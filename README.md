@@ -82,7 +82,7 @@ npm install
 npm run dev --workspace=apps/mobile
 
 # run the web app at http://localhost:5173 against stage
-# (settings in apps/web/.env.development)
+# (see apps/web/README.md for the one-time setup)
 npm run dev --workspace=apps/web
 ```
 
