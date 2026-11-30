@@ -164,6 +164,10 @@ in that area. It isn't a scheduled audit.
   to reverse: `cdk diff` shows a delete or replacement of any resource, the
   change touches IAM or OIDC trust, or it alters a DynamoDB key schema or
   GSI.
+  One delete doesn't count: an `AWS::ApiGateway::Deployment` swapped for a
+  new one. API Gateway publishes every change to the API's shape as a new
+  immutable deployment and moves the stage to it, so the old one's
+  "destroy" loses nothing and the URL stays the same.
 - Promotion `stage` → `main` happens only when Elise says "promote". Then
   Claude opens the PR (base `main`, head `stage`), merges it, watches the
   Deploy Prod run to a conclusion, and checks `/health` on prod. Never
