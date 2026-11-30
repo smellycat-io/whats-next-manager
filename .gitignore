@@ -52,3 +52,6 @@ yarn-error.*
 .idea/
 .vscode/
 *.swp
+
+# apps/web dev settings (copied from config.example.json)
+apps/web/config.local.json

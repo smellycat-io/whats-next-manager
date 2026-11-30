@@ -1,17 +1,24 @@
-/** This build's environment, from the VITE_* variables (see .env.development). */
+/** Where this environment's API and sign-in live. Public identifiers, not secrets. */
 export interface AppConfig {
   apiUrl: string;
   userPoolId: string;
   webClientId: string;
 }
 
-function required(name: string, value: string | undefined): string {
-  if (!value) throw new Error(`${name} is not set; see apps/web/README.md`);
-  return value;
+// Served next to the page: the stack writes it on deploy, and the dev server
+// serves config.local.json under this path (vite.config.ts). Loading it at
+// startup keeps one build usable against any environment.
+const CONFIG_PATH = "/config.json";
+const FIELDS = ["apiUrl", "userPoolId", "webClientId"] as const;
+
+async function loadConfig(): Promise<AppConfig> {
+  const response = await fetch(CONFIG_PATH, { cache: "no-cache" });
+  if (!response.ok) throw new Error(`Couldn't load ${CONFIG_PATH} (${response.status}); see apps/web/README.md`);
+  const loaded: Partial<Record<(typeof FIELDS)[number], unknown>> = await response.json();
+  for (const field of FIELDS) {
+    if (typeof loaded[field] !== "string" || !loaded[field]) throw new Error(`${CONFIG_PATH} has no ${field}`);
+  }
+  return loaded as AppConfig;
 }
 
-export const config: AppConfig = {
-  apiUrl: required("VITE_API_URL", import.meta.env.VITE_API_URL),
-  userPoolId: required("VITE_USER_POOL_ID", import.meta.env.VITE_USER_POOL_ID),
-  webClientId: required("VITE_WEB_CLIENT_ID", import.meta.env.VITE_WEB_CLIENT_ID),
-};
+export const config: AppConfig = await loadConfig();

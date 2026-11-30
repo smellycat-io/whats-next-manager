@@ -47,6 +47,11 @@ jobs:
       - name: Type-check and test the shared packages and web app
         run: npm run typecheck --workspaces --if-present && npm test --workspaces --if-present
 
+      # The stack uploads apps/web/dist to the site bucket, so it must be
+      # built before cdk synthesizes (WebHostingConstruct).
+      - name: Build the web app
+        run: npm run build --workspace=apps/web
+
       - name: Install infra dependencies
         working-directory: infra
         run: npm ci

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import type { Task, TaskInput } from "life-dashboard-shared-types";
-import { api, messageOf } from "../api";
+import { api } from "../api";
+import { messageOf } from "../errors";
 import { TaskDirectory } from "./directory";
 
 // Agents report progress every few minutes, so this keeps the board

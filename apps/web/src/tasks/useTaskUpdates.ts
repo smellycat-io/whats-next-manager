@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import type { TaskUpdate } from "life-dashboard-shared-types";
-import { api, messageOf } from "../api";
+import { api } from "../api";
+import { messageOf } from "../errors";
 
 // Faster than the board's refresh, since someone watching a task is
 // waiting on it.
