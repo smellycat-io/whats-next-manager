@@ -39,6 +39,14 @@ jobs:
         working-directory: backend
         run: npm run typecheck && npm test
 
+      # The npm workspaces (packages/*, apps/*) aren't deployed by cdk, but a
+      # failing type-check or test in them still stops the deploy.
+      - name: Install workspace dependencies
+        run: npm ci
+
+      - name: Type-check and test the shared packages and web app
+        run: npm run typecheck --workspaces --if-present && npm test --workspaces --if-present
+
       - name: Install infra dependencies
         working-directory: infra
         run: npm ci
