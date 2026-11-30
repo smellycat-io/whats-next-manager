@@ -367,16 +367,35 @@ worth its own UI, given how much this app is expected to keep growing.
 - Navigation/layout is desktop-appropriate from the start (not a
   responsive reflow of the mobile tab bar) — sidebar or top nav instead of
   bottom tabs, wider multi-column layouts where it helps (e.g., Kanban)
+- **First release: To-Dos plus agent progress**, not parity with mobile.
+  Sign in, add a task (it lands in `Unsorted` with `source: web`), browse
+  tasks in the List and Kanban views, and open a task to read its
+  progress log (`TASK_UPDATE`s from the dispatcher and agent workers —
+  see `AGENT-WORKERS.md`). The other tabs come later.
+- **Sign-in** is the app's own email/password form using SRP against the
+  web app client, the same flow as mobile. No Cognito Hosted UI, so no
+  Cognito domain.
+- **Token storage: localStorage**, so a session survives reloads for the
+  refresh token's 30 days. The cost is that any script running on the page
+  could read the tokens, so CloudFront serves a strict
+  Content-Security-Policy (scripts only from the app's own origin; network
+  calls only to the API and Cognito) to keep injected scripts from
+  running. The bundle loads no third-party scripts.
+- **Domain:** the CloudFront distribution's default domain until a custom
+  domain is chosen.
 
 ## Backend
 
 - **API Gateway + Lambda** — Express app via `serverless-http`, same pattern
   used on other projects for familiarity, but its own separate deployment
-- **CORS on API Gateway** — required once the browser client exists.
-  Mobile apps aren't subject to browser same-origin policy, but `apps/web`
-  is — this is a real infra change to `api-construct.ts`, not just a
-  client-side concern. Not yet implemented; `OPTIONS` requests are
-  already unauthenticated so preflight can be handled when it is added.
+- **CORS** — required for the browser client; mobile apps aren't subject
+  to the same-origin policy. Handled in two places: the Express app
+  answers preflight (`OPTIONS` is unauthenticated and reaches the Lambda)
+  and adds CORS headers to its responses, and API Gateway's own error
+  responses (a 401 from the authorizer never reaches the Lambda) carry
+  the same headers. Allowed origins are an allowlist per environment —
+  the web app's CloudFront domain, plus `http://localhost:5173` on stage
+  for local development. Not yet implemented.
 - **Request authentication** — API Gateway's Cognito user pool authorizer
   verifies a Cognito **access token** (`Authorization` header, scope
   `aws.cognito.signin.user.admin`) on every method except `GET /health`
@@ -395,9 +414,9 @@ worth its own UI, given how much this app is expected to keep growing.
   structured for real multi-tenant/team use from the start (see
   `WORKSPACES.md`). **One app client per platform** — mobile, web, and
   agent workers — so each one's access can be audited/revoked
-  independently. Mobile and web are public clients with no secret; the
-  agent client is confidential, with a secret, since workers run on
-  machines the user controls (see `AGENT-WORKERS.md`). The mobile and
+  independently. Mobile and web are public clients with no secret, using
+  SRP; the agent client is confidential, with a secret, since workers run
+  on machines the user controls (see `AGENT-WORKERS.md`). The mobile and
   agent clients exist in `auth-construct.ts`; web is added with
   `apps/web`.
 - **S3** — used for exports (PDF/CSV budget or goal snapshots) and for
@@ -469,11 +488,9 @@ worth its own UI, given how much this app is expected to keep growing.
   institutions need support first
 - Merchant-based auto-recategorization: exact matching rule (merchant name
   string match vs. Plaid merchant ID) not yet decided
-- Domain/DNS for the hosted web app — not yet chosen
-- Web token storage: Cognito tokens in the browser via localStorage vs.
-  httpOnly cookies — a real security tradeoff not yet decided
-- Whether `apps/web` needs full feature parity with mobile before first
-  release, or can ship a smaller subset first
+- Custom domain/DNS for the hosted web app — not yet chosen
+- Whether the web app moves its tokens to httpOnly cookies (through new
+  backend auth endpoints) once it has more than one user
 
 See also `DATA-MODEL.md` for schema-level open questions and `AGENT.md`
 for the Journal agent's open questions.
