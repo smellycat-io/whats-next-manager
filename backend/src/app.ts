@@ -9,6 +9,7 @@ import { tasksRouter } from "./routes/tasks";
 import { settingsRouter } from "./routes/settings";
 import { timeEntriesRouter } from "./routes/time-entries";
 import { usageRouter } from "./routes/usage";
+import { allowedOriginsFromEnv, cors } from "./http/cors";
 import { errorHandler } from "./http/errors";
 import { parseLambdaJsonBody } from "./http/lambda-json-body";
 
@@ -23,6 +24,8 @@ import { parseLambdaJsonBody } from "./http/lambda-json-body";
 export function createApp(): Express {
   const app = express();
 
+  // First, so preflight requests are answered before any route or body parsing.
+  app.use(cors(allowedOriginsFromEnv()));
   app.use(express.json());
   app.use(parseLambdaJsonBody);
 
