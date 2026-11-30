@@ -1,0 +1,123 @@
+import { Construct } from "constructs";
+import { Duration, RemovalPolicy } from "aws-cdk-lib";
+import * as s3 from "aws-cdk-lib/aws-s3";
+import * as s3deploy from "aws-cdk-lib/aws-s3-deployment";
+import * as cloudfront from "aws-cdk-lib/aws-cloudfront";
+import * as origins from "aws-cdk-lib/aws-cloudfront-origins";
+import * as fs from "fs";
+import * as path from "path";
+
+const WEB_DIST = path.join(__dirname, "../../../apps/web/dist");
+
+// Vite puts every content-hashed file under assets/, so those can be cached
+// forever; index.html and config.json keep their names across deploys and
+// must be revalidated so a deploy shows up on the next load.
+const HASHED_ASSETS_DIR = "assets";
+
+/** What the app needs to reach this environment, served as /config.json. */
+export interface WebAppConfig {
+  apiUrl: string;
+  userPoolId: string;
+  webClientId: string;
+}
+
+export interface WebHostingConstructProps {
+  config: WebAppConfig;
+  /** Origins the page may call besides its own: the API and Cognito. */
+  connectOrigins: string[];
+}
+
+/**
+ * The built apps/web bundle in a private S3 bucket behind CloudFront, which
+ * serves the strict Content-Security-Policy the localStorage token decision
+ * depends on (Client — Web in ARCHITECTURE.md).
+ */
+export class WebHostingConstruct extends Construct {
+  public readonly distribution: cloudfront.Distribution;
+
+  constructor(scope: Construct, id: string, props: WebHostingConstructProps) {
+    super(scope, id);
+
+    if (!fs.existsSync(path.join(WEB_DIST, "index.html"))) {
+      throw new Error(`${WEB_DIST} has no build; run \`npm run build --workspace=apps/web\` first`);
+    }
+
+    // Only build output lives here, so it's safe to delete with the stack.
+    const bucket = new s3.Bucket(this, "SiteBucket", {
+      blockPublicAccess: s3.BlockPublicAccess.BLOCK_ALL,
+      encryption: s3.BucketEncryption.S3_MANAGED,
+      enforceSSL: true,
+      removalPolicy: RemovalPolicy.DESTROY,
+      autoDeleteObjects: true,
+    });
+
+    this.distribution = new cloudfront.Distribution(this, "Distribution", {
+      defaultRootObject: "index.html",
+      priceClass: cloudfront.PriceClass.PRICE_CLASS_100,
+      defaultBehavior: {
+        origin: origins.S3BucketOrigin.withOriginAccessControl(bucket),
+        viewerProtocolPolicy: cloudfront.ViewerProtocolPolicy.REDIRECT_TO_HTTPS,
+        cachePolicy: cloudfront.CachePolicy.CACHING_OPTIMIZED,
+        responseHeadersPolicy: this.securityHeaders(props.connectOrigins),
+      },
+    });
+
+    new s3deploy.BucketDeployment(this, "DeployAssets", {
+      destinationBucket: bucket,
+      destinationKeyPrefix: `${HASHED_ASSETS_DIR}/`,
+      sources: [s3deploy.Source.asset(path.join(WEB_DIST, HASHED_ASSETS_DIR))],
+      cacheControl: [
+        s3deploy.CacheControl.setPublic(),
+        s3deploy.CacheControl.maxAge(Duration.days(365)),
+        s3deploy.CacheControl.immutable(),
+      ],
+    });
+
+    // The exclude skips assets/ in the source and also keeps this deployment
+    // from pruning the files the deployment above put there.
+    new s3deploy.BucketDeployment(this, "DeployPages", {
+      destinationBucket: bucket,
+      sources: [
+        s3deploy.Source.asset(WEB_DIST),
+        s3deploy.Source.jsonData("config.json", props.config),
+      ],
+      exclude: [`${HASHED_ASSETS_DIR}/*`],
+      cacheControl: [s3deploy.CacheControl.noCache()],
+    });
+  }
+
+  /** The site's https:// origin, for the API's CORS allowlist. */
+  get origin(): string {
+    return `https://${this.distribution.distributionDomainName}`;
+  }
+
+  // Tokens sit in localStorage, so the policy's job is to stop any script
+  // but the app's own bundle from running and to keep the page from sending
+  // anything anywhere but the API and Cognito.
+  private securityHeaders(connectOrigins: string[]): cloudfront.ResponseHeadersPolicy {
+    const contentSecurityPolicy = [
+      "default-src 'none'",
+      "script-src 'self'",
+      "style-src 'self'",
+      "img-src 'self' data:",
+      `connect-src 'self' ${connectOrigins.join(" ")}`,
+      "base-uri 'none'",
+      "form-action 'none'",
+      "frame-ancestors 'none'",
+    ].join("; ");
+
+    return new cloudfront.ResponseHeadersPolicy(this, "SecurityHeaders", {
+      securityHeadersBehavior: {
+        contentSecurityPolicy: { contentSecurityPolicy, override: true },
+        strictTransportSecurity: {
+          accessControlMaxAge: Duration.days(365),
+          includeSubdomains: true,
+          override: true,
+        },
+        contentTypeOptions: { override: true },
+        frameOptions: { frameOption: cloudfront.HeadersFrameOption.DENY, override: true },
+        referrerPolicy: { referrerPolicy: cloudfront.HeadersReferrerPolicy.NO_REFERRER, override: true },
+      },
+    });
+  }
+}

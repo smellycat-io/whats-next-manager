@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from "react";
-import { authSession, messageOf } from "../api";
+import { authSession } from "../api";
+import { messageOf } from "../errors";
 
 /** Email and password sign-in; calls onSignedIn once Cognito accepts them. */
 export function SignInForm({ onSignedIn }: { onSignedIn: () => void }) {

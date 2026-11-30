@@ -367,7 +367,17 @@ worth its own UI, given how much this app is expected to keep growing.
   (Next.js) needed, since this is an authenticated app with no public
   pages requiring SEO. A static bundle keeps hosting simple.
 - **Hosting: S3 + CloudFront** — the same static-hosting pattern already
-  used on other projects, not a new pattern to learn
+  used on other projects, not a new pattern to learn. A private bucket,
+  read by CloudFront through origin access control
+  (`web-hosting-construct.ts`). CI builds `apps/web` before `cdk deploy`,
+  and the stack uploads `dist/`: content-hashed files under `assets/` are
+  cached for a year, `index.html` and `config.json` are revalidated on
+  every load.
+- **Runtime config:** the app reads its API URL, user pool id and web
+  client id from `/config.json` at startup, which the stack writes from
+  its own outputs on deploy. One build works against any environment, and
+  a missing or broken config shows an error rather than a blank page. The
+  dev server serves `apps/web/config.local.json` at that path.
 - Uses the same `shared-types` and `api-client` packages as mobile — the
   UI layer is separate, the data layer isn't
 - Navigation/layout is desktop-appropriate from the start (not a
@@ -384,9 +394,12 @@ worth its own UI, given how much this app is expected to keep growing.
 - **Token storage: localStorage**, so a session survives reloads for the
   refresh token's 30 days. The cost is that any script running on the page
   could read the tokens, so CloudFront serves a strict
-  Content-Security-Policy (scripts only from the app's own origin; network
-  calls only to the API and Cognito) to keep injected scripts from
-  running. The bundle loads no third-party scripts.
+  Content-Security-Policy to keep injected scripts from running:
+  `default-src 'none'`, scripts, styles and images only from the app's own
+  origin, network calls only to itself, the API's origin and Cognito, and
+  no framing, `<base>` or form posts. It also sends HSTS, `nosniff`,
+  `X-Frame-Options: DENY` and `Referrer-Policy: no-referrer`. The bundle
+  loads no third-party scripts.
 - **Domain:** the CloudFront distribution's default domain until a custom
   domain is chosen.
 
@@ -402,7 +415,8 @@ worth its own UI, given how much this app is expected to keep growing.
   the same headers. Allowed origins are an allowlist per environment
   (`ALLOWED_ORIGINS_BY_ENV` in the stack, passed to the Lambda as
   `CORS_ALLOWED_ORIGINS`): `http://localhost:5173` on stage for local
-  development, and the web app's CloudFront domain once it's hosted.
+  development, plus each environment's web app CloudFront domain, which
+  the stack adds itself.
   Gateway responses can't check that allowlist, so they echo the request's
   `Origin`; they carry only an error message, and the API uses bearer
   tokens rather than cookies.

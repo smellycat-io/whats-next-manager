@@ -1,5 +1,5 @@
 import { Construct } from "constructs";
-import { Duration } from "aws-cdk-lib";
+import { Duration, Lazy, Stack } from "aws-cdk-lib";
 import * as lambda from "aws-cdk-lib/aws-lambda-nodejs";
 import { Runtime } from "aws-cdk-lib/aws-lambda";
 import * as apigateway from "aws-cdk-lib/aws-apigateway";
@@ -19,7 +19,7 @@ export interface ApiConstructProps {
   userPool: cognito.UserPool;
   tokenEncryptionKey: kms.Key;
   exportsBucket: s3.Bucket;
-  /** Browser origins allowed to call the API (the web app). */
+  /** Browser origins allowed to call the API; allowOrigin adds more. */
   allowedOrigins: string[];
 }
 
@@ -30,9 +30,11 @@ export interface ApiConstructProps {
  */
 export class ApiConstruct extends Construct {
   public readonly api: apigateway.RestApi;
+  private readonly allowedOrigins: string[];
 
   constructor(scope: Construct, id: string, props: ApiConstructProps) {
     super(scope, id);
+    this.allowedOrigins = [...props.allowedOrigins];
 
     // backend/ is a sibling npm project, not a subdirectory of infra/ — its
     // own package-lock.json must be passed explicitly. Left to auto-discovery,
@@ -58,7 +60,10 @@ export class ApiConstruct extends Construct {
         USER_POOL_ID: props.userPool.userPoolId,
         TOKEN_KEY_ID: props.tokenEncryptionKey.keyId,
         EXPORTS_BUCKET_NAME: props.exportsBucket.bucketName,
-        CORS_ALLOWED_ORIGINS: props.allowedOrigins.join(","),
+        // Lazy because the hosted web app's origin is only known after its
+        // distribution exists, and that distribution's CSP needs this API's
+        // origin (see allowOrigin).
+        CORS_ALLOWED_ORIGINS: Lazy.string({ produce: () => this.allowedOrigins.join(",") }),
         // Set via a deploy-time secret, never committed:
         // ANTHROPIC_API_KEY, GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET
       },
@@ -147,5 +152,16 @@ export class ApiConstruct extends Construct {
       type: apigateway.ResponseType.DEFAULT_5XX,
       responseHeaders: corsHeaders,
     });
+  }
+
+  /** Lets a browser origin created after this construct call the API. */
+  allowOrigin(origin: string): void {
+    this.allowedOrigins.push(origin);
+  }
+
+  /** The API's https:// origin, without the stage path. */
+  get origin(): string {
+    const stack = Stack.of(this);
+    return `https://${this.api.restApiId}.execute-api.${stack.region}.${stack.urlSuffix}`;
   }
 }

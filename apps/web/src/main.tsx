@@ -1,10 +1,19 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import { App } from "./App";
+import { messageOf } from "./errors";
 import "./styles.css";
 
-createRoot(document.getElementById("root")!).render(
-  <StrictMode>
-    <App />
-  </StrictMode>,
-);
+const root = createRoot(document.getElementById("root")!);
+
+// App is imported only once config.json has loaded (config.ts awaits it), so
+// a missing or broken config shows a message instead of a blank page.
+try {
+  const { App } = await import("./App");
+  root.render(
+    <StrictMode>
+      <App />
+    </StrictMode>,
+  );
+} catch (error) {
+  root.render(<p className="status error">The app couldn't start: {messageOf(error)}</p>);
+}
