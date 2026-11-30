@@ -393,9 +393,13 @@ worth its own UI, given how much this app is expected to keep growing.
   answers preflight (`OPTIONS` is unauthenticated and reaches the Lambda)
   and adds CORS headers to its responses, and API Gateway's own error
   responses (a 401 from the authorizer never reaches the Lambda) carry
-  the same headers. Allowed origins are an allowlist per environment —
-  the web app's CloudFront domain, plus `http://localhost:5173` on stage
-  for local development. Not yet implemented.
+  the same headers. Allowed origins are an allowlist per environment
+  (`ALLOWED_ORIGINS_BY_ENV` in the stack, passed to the Lambda as
+  `CORS_ALLOWED_ORIGINS`): `http://localhost:5173` on stage for local
+  development, and the web app's CloudFront domain once it's hosted.
+  Gateway responses can't check that allowlist, so they echo the request's
+  `Origin`; they carry only an error message, and the API uses bearer
+  tokens rather than cookies.
 - **Request authentication** — API Gateway's Cognito user pool authorizer
   verifies a Cognito **access token** (`Authorization` header, scope
   `aws.cognito.signin.user.admin`) on every method except `GET /health`
@@ -417,8 +421,7 @@ worth its own UI, given how much this app is expected to keep growing.
   independently. Mobile and web are public clients with no secret, using
   SRP; the agent client is confidential, with a secret, since workers run
   on machines the user controls (see `AGENT-WORKERS.md`). The mobile and
-  agent clients exist in `auth-construct.ts`; web is added with
-  `apps/web`.
+  agent and web clients are in `auth-construct.ts`.
 - **S3** — used for exports (PDF/CSV budget or goal snapshots) and for
   hosting the built `apps/web` static bundle behind CloudFront
 

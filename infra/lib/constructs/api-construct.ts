@@ -19,6 +19,8 @@ export interface ApiConstructProps {
   userPool: cognito.UserPool;
   tokenEncryptionKey: kms.Key;
   exportsBucket: s3.Bucket;
+  /** Browser origins allowed to call the API (the web app). */
+  allowedOrigins: string[];
 }
 
 /**
@@ -56,6 +58,7 @@ export class ApiConstruct extends Construct {
         USER_POOL_ID: props.userPool.userPoolId,
         TOKEN_KEY_ID: props.tokenEncryptionKey.keyId,
         EXPORTS_BUCKET_NAME: props.exportsBucket.bucketName,
+        CORS_ALLOWED_ORIGINS: props.allowedOrigins.join(","),
         // Set via a deploy-time secret, never committed:
         // ANTHROPIC_API_KEY, GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET
       },
@@ -124,5 +127,25 @@ export class ApiConstruct extends Construct {
     const healthProxy = health.addProxy({ anyMethod: false });
     requireTokenForAnyMethod(healthProxy);
     allowUnauthenticatedPreflight(healthProxy);
+
+    // A request the authorizer rejects (401, 403) never reaches the Lambda,
+    // so its CORS middleware can't label the response, and the browser
+    // would hide the real status from the web app behind a CORS error.
+    // Gateway responses can't check an allowlist, so they echo the
+    // request's Origin. That's safe here: they carry only an error message,
+    // and the API uses bearer tokens, not cookies, so no credentials ride
+    // along with a cross-origin request.
+    const corsHeaders = {
+      "Access-Control-Allow-Origin": "method.request.header.Origin",
+      Vary: "'Origin'",
+    };
+    this.api.addGatewayResponse("Default4xxCors", {
+      type: apigateway.ResponseType.DEFAULT_4XX,
+      responseHeaders: corsHeaders,
+    });
+    this.api.addGatewayResponse("Default5xxCors", {
+      type: apigateway.ResponseType.DEFAULT_5XX,
+      responseHeaders: corsHeaders,
+    });
   }
 }

@@ -15,6 +15,7 @@ export class AuthConstruct extends Construct {
   public readonly userPool: cognito.UserPool;
   public readonly mobileClient: cognito.UserPoolClient;
   public readonly agentClient: cognito.UserPoolClient;
+  public readonly webClient: cognito.UserPoolClient;
 
   constructor(scope: Construct, id: string, props: AuthConstructProps) {
     super(scope, id);
@@ -55,6 +56,16 @@ export class AuthConstruct extends Construct {
       accessTokenValidity: Duration.hours(1),
       refreshTokenValidity: Duration.days(30),
       generateSecret: true,
+    });
+
+    // The web app (apps/web) is a public client in the browser, so no
+    // secret, and SRP like mobile. Separate from mobile so each platform's
+    // access can be revoked on its own (see ARCHITECTURE.md).
+    this.webClient = this.userPool.addClient("WebClient", {
+      authFlows: { userSrp: true },
+      accessTokenValidity: Duration.hours(1),
+      refreshTokenValidity: Duration.days(30),
+      generateSecret: false,
     });
   }
 }

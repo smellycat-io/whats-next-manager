@@ -26,6 +26,15 @@ const TRUSTED_BRANCH_BY_ENV: Record<string, string> = {
   prod: "main",
 };
 
+// Browser origins allowed to call each env's API (see CORS in
+// ARCHITECTURE.md). Stage also allows the Vite dev server, so apps/web
+// can run locally against it.
+const WEB_DEV_ORIGIN = "http://localhost:5173";
+const ALLOWED_ORIGINS_BY_ENV: Record<string, string[]> = {
+  stage: [WEB_DEV_ORIGIN],
+  prod: [],
+};
+
 export interface LifeDashboardStackProps extends StackProps {
   envName: string;
 }
@@ -58,6 +67,7 @@ export class LifeDashboardStack extends Stack {
       userPool: auth.userPool,
       tokenEncryptionKey: storage.tokenEncryptionKey,
       exportsBucket: storage.exportsBucket,
+      allowedOrigins: ALLOWED_ORIGINS_BY_ENV[props.envName] ?? [],
     });
 
     const cicd = new CiCdConstruct(this, "CiCd", {
@@ -77,6 +87,9 @@ export class LifeDashboardStack extends Stack {
     new CfnOutput(this, "UserPoolId", { value: auth.userPool.userPoolId });
     new CfnOutput(this, "MobileClientId", {
       value: auth.mobileClient.userPoolClientId,
+    });
+    new CfnOutput(this, "WebClientId", {
+      value: auth.webClient.userPoolClientId,
     });
     new CfnOutput(this, "AgentClientId", {
       value: auth.agentClient.userPoolClientId,
