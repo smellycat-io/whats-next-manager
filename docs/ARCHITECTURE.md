@@ -338,6 +338,12 @@ UIs — this keeps the data layer DRY (matching `CLAUDE.md`) while letting
 mobile and web be genuinely independent UI codebases, each free to use
 whatever navigation/layout pattern fits its platform.
 
+Both packages ship TypeScript source (`main` points at `src/index.ts`)
+rather than a compiled `dist/`: each app's bundler (Vite, later Metro)
+compiles them along with the app, so there's no build step to keep in
+sync. `api-client` takes a `getAccessToken` function, so each app keeps
+its own sign-in and token storage.
+
 ## Client — Mobile (`apps/mobile`)
 
 - **Expo (React Native + TypeScript)** — single codebase for iOS/Android
