@@ -46,7 +46,11 @@ export class TaskDirectory {
   /** The task's own Area tags if it has any, otherwise its project's. */
   areaNames(task: Task): string[] {
     const project = task.projectId ? this.projects.get(task.projectId) : undefined;
-    const areaIds = task.areaIds.length > 0 ? task.areaIds : (project?.areaIds ?? []);
+    return this.areaNamesFor(task.areaIds.length > 0 ? task.areaIds : (project?.areaIds ?? []));
+  }
+
+  /** Names of the Areas these ids point at, skipping any unknown. */
+  areaNamesFor(areaIds: string[]): string[] {
     return areaIds.map((id) => this.areas.get(id)?.name).filter((name): name is string => Boolean(name));
   }
 

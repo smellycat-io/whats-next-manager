@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import type { TaskDirectory } from "./directory";
-import { EMPTY_DRAFT, placementFromDraft, type Placement } from "./placement";
+import { EMPTY_DRAFT, lockedAreaIds, placementFromDraft, type Placement } from "./placement";
 import { PlacementPicker } from "./PlacementPicker";
 
 interface AddTaskFormProps {
@@ -15,7 +15,8 @@ export function AddTaskForm({ directory, onAdd }: AddTaskFormProps) {
   const [description, setDescription] = useState("");
   const [draft, setDraft] = useState(EMPTY_DRAFT);
   const [saving, setSaving] = useState(false);
-  const placement = placementFromDraft(draft);
+  const locked = lockedAreaIds(draft, directory.projectsByName());
+  const placement = placementFromDraft(draft, locked);
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -45,7 +46,7 @@ export function AddTaskForm({ directory, onAdd }: AddTaskFormProps) {
         value={description}
         onChange={(event) => setDescription(event.target.value)}
       />
-      <PlacementPicker directory={directory} draft={draft} onChange={setDraft} />
+      <PlacementPicker directory={directory} draft={draft} lockedAreaIds={locked} onChange={setDraft} />
       <button type="submit" disabled={saving || !name.trim() || !placement}>
         {saving ? "Adding…" : "Add"}
       </button>

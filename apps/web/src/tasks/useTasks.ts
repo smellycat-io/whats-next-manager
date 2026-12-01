@@ -3,7 +3,7 @@ import type { Task, TaskInput } from "life-dashboard-shared-types";
 import { api } from "../api";
 import { messageOf } from "../errors";
 import { TaskDirectory } from "./directory";
-import { destinationFields, type Destination, type Placement } from "./placement";
+import { destinationFields, destinationFor, type Placement } from "./placement";
 
 // Agents report progress every few minutes, so this keeps the board
 // current without hammering the API.
@@ -51,23 +51,23 @@ export function useTasks(): TasksState {
     return () => window.clearInterval(timer);
   }, [loadTasks]);
 
-  /** Creates the placement's new Area or project, if it has one, and returns where the task goes. */
-  const resolveDestination = useCallback(async (placement: Placement): Promise<Destination> => {
-    if (placement.kind === "newArea") {
-      const area = await api.createArea({
-        name: placement.name,
-        kind: placement.areaKind,
-        defaultPriorityLevelId: placement.defaultPriorityLevelId,
-      });
-      setDirectory((current) => current.withArea(area));
-      return { areaId: area.id };
+  /** Creates the placement's new Area and project, if it has them (the Area first, so the project can live in it), and returns where the task goes. */
+  const resolveDestination = useCallback(async ({ area, project }: Placement): Promise<TaskInput> => {
+    let areaId: string | null = null;
+    if (area && "newArea" in area) {
+      const created = await api.createArea(area.newArea);
+      setDirectory((current) => current.withArea(created));
+      areaId = created.id;
+    } else if (area) {
+      areaId = area.areaId;
     }
-    if (placement.kind === "newProject") {
-      const project = await api.createProject({ name: placement.name, areaIds: placement.areaId ? [placement.areaId] : [] });
-      setDirectory((current) => current.withProject(project));
-      return { projectId: project.id };
+
+    if (project && "newProjectName" in project) {
+      const created = await api.createProject({ name: project.newProjectName, areaIds: areaId ? [areaId] : [] });
+      setDirectory((current) => current.withProject(created));
+      return destinationFor(areaId, { id: created.id, isNew: true });
     }
-    return placement.destination;
+    return destinationFor(areaId, project && { id: project.projectId, isNew: false });
   }, []);
 
   const addTask = useCallback(async (name: string, description: string, placement: Placement) => {
