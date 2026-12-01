@@ -1,24 +1,31 @@
 import { useState, type FormEvent } from "react";
+import type { TaskDirectory } from "./directory";
+import { EMPTY_DRAFT, placementFromDraft, type Placement } from "./placement";
+import { PlacementPicker } from "./PlacementPicker";
 
 interface AddTaskFormProps {
+  directory: TaskDirectory;
   /** Resolves true once the task is saved, so the form can clear. */
-  onAdd: (name: string, description: string) => Promise<boolean>;
+  onAdd: (name: string, description: string, placement: Placement) => Promise<boolean>;
 }
 
-/** Drops a new task into Unsorted, where the dispatcher picks it up. */
-export function AddTaskForm({ onAdd }: AddTaskFormProps) {
+/** Adds a task to Unsorted, where the dispatcher picks it up, or straight to an Area or project. */
+export function AddTaskForm({ directory, onAdd }: AddTaskFormProps) {
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
+  const [draft, setDraft] = useState(EMPTY_DRAFT);
   const [saving, setSaving] = useState(false);
+  const placement = placementFromDraft(draft);
 
   async function submit(event: FormEvent) {
     event.preventDefault();
     const trimmed = name.trim();
-    if (!trimmed) return;
+    if (!trimmed || !placement) return;
     setSaving(true);
-    if (await onAdd(trimmed, description.trim())) {
+    if (await onAdd(trimmed, description.trim(), placement)) {
       setName("");
       setDescription("");
+      setDraft(EMPTY_DRAFT);
     }
     setSaving(false);
   }
@@ -38,7 +45,8 @@ export function AddTaskForm({ onAdd }: AddTaskFormProps) {
         value={description}
         onChange={(event) => setDescription(event.target.value)}
       />
-      <button type="submit" disabled={saving || !name.trim()}>
+      <PlacementPicker directory={directory} draft={draft} onChange={setDraft} />
+      <button type="submit" disabled={saving || !name.trim() || !placement}>
         {saving ? "Adding…" : "Add"}
       </button>
     </form>

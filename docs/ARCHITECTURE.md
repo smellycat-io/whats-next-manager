@@ -384,10 +384,18 @@ worth its own UI, given how much this app is expected to keep growing.
   responsive reflow of the mobile tab bar) — sidebar or top nav instead of
   bottom tabs, wider multi-column layouts where it helps (e.g., Kanban)
 - **First release: To-Dos plus agent progress**, not parity with mobile.
-  Sign in, add a task (it lands in `Unsorted` with `source: web`), browse
-  tasks in the List and Kanban views, and open a task to read its
-  progress log (`TASK_UPDATE`s from the dispatcher and agent workers —
-  see `AGENT-WORKERS.md`). The other tabs come later.
+  Sign in, add a task, browse tasks in the List and Kanban views, and
+  open a task to read its progress log (`TASK_UPDATE`s from the
+  dispatcher and agent workers — see `AGENT-WORKERS.md`). The other tabs
+  come later.
+- **Adding a task** (`source: web`) files it where the user picks:
+  `Unsorted` by default, for the dispatcher to sort; an existing project
+  or Area; or a new project (name, optional Area) or new Area (name,
+  kind, default priority level) created on the spot, before the task.
+  A task filed straight to a project or Area takes the API's default
+  status (`Backlog`) and default priority. If its name has `#agent`, the
+  web app sets `agentState: queued` itself, since the dispatcher only
+  sees `Unsorted` tasks.
 - **Sign-in** is the app's own email/password form using SRP against the
   web app client, the same flow as mobile. No Cognito Hosted UI, so no
   Cognito domain.

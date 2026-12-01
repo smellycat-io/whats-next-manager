@@ -3,6 +3,7 @@ import type { Task, TaskInput } from "life-dashboard-shared-types";
 import { api } from "../api";
 import { messageOf } from "../errors";
 import { TaskDirectory } from "./directory";
+import { destinationFields, type Destination, type Placement } from "./placement";
 
 // Agents report progress every few minutes, so this keeps the board
 // current without hammering the API.
@@ -14,7 +15,7 @@ export interface TasksState {
   loading: boolean;
   /** The last failed load or save, shown to the user; cleared on the next success. */
   error: string | null;
-  addTask: (name: string, description: string) => Promise<boolean>;
+  addTask: (name: string, description: string, placement: Placement) => Promise<boolean>;
   updateTask: (id: string, fields: TaskInput) => Promise<void>;
 }
 
@@ -50,9 +51,34 @@ export function useTasks(): TasksState {
     return () => window.clearInterval(timer);
   }, [loadTasks]);
 
-  const addTask = useCallback(async (name: string, description: string) => {
+  /** Creates the placement's new Area or project, if it has one, and returns where the task goes. */
+  const resolveDestination = useCallback(async (placement: Placement): Promise<Destination> => {
+    if (placement.kind === "newArea") {
+      const area = await api.createArea({
+        name: placement.name,
+        kind: placement.areaKind,
+        defaultPriorityLevelId: placement.defaultPriorityLevelId,
+      });
+      setDirectory((current) => current.withArea(area));
+      return { areaId: area.id };
+    }
+    if (placement.kind === "newProject") {
+      const project = await api.createProject({ name: placement.name, areaIds: placement.areaId ? [placement.areaId] : [] });
+      setDirectory((current) => current.withProject(project));
+      return { projectId: project.id };
+    }
+    return placement.destination;
+  }, []);
+
+  const addTask = useCallback(async (name: string, description: string, placement: Placement) => {
     try {
-      const created = await api.createTask({ name, description: description || undefined, source: "web" });
+      const destination = await resolveDestination(placement);
+      const created = await api.createTask({
+        name,
+        description: description || undefined,
+        source: "web",
+        ...destinationFields(destination, name),
+      });
       setTasks((current) => [...current, created]);
       setError(null);
       return true;
@@ -60,7 +86,7 @@ export function useTasks(): TasksState {
       setError(`Couldn't add "${name}": ${messageOf(saveError)}`);
       return false;
     }
-  }, []);
+  }, [resolveDestination]);
 
   const updateTask = useCallback(
     async (id: string, fields: TaskInput) => {

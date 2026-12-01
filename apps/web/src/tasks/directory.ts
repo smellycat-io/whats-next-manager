@@ -1,6 +1,6 @@
 import type { Area, PriorityLevel, Project, Task } from "life-dashboard-shared-types";
 
-/** Looks up the names and ladder positions a task's ids point at. */
+/** Looks up the names and ladder positions a task's ids point at, and lists the choices for filing one. */
 export class TaskDirectory {
   private readonly areas: Map<string, Area>;
   private readonly projects: Map<string, Project>;
@@ -14,6 +14,29 @@ export class TaskDirectory {
 
   static empty(): TaskDirectory {
     return new TaskDirectory([], [], []);
+  }
+
+  /** A copy that also knows a just-created Area. */
+  withArea(area: Area): TaskDirectory {
+    return new TaskDirectory([...this.areas.values(), area], [...this.projects.values()], [...this.levels.values()]);
+  }
+
+  /** A copy that also knows a just-created project. */
+  withProject(project: Project): TaskDirectory {
+    return new TaskDirectory([...this.areas.values()], [...this.projects.values(), project], [...this.levels.values()]);
+  }
+
+  areasByName(): Area[] {
+    return byName([...this.areas.values()]);
+  }
+
+  projectsByName(): Project[] {
+    return byName([...this.projects.values()]);
+  }
+
+  /** Most urgent first. */
+  levelsByUrgency(): PriorityLevel[] {
+    return [...this.levels.values()].sort((a, b) => a.order - b.order);
   }
 
   projectName(task: Task): string | null {
@@ -36,4 +59,8 @@ export class TaskDirectory {
     const level = task.priorityLevelId ? this.levels.get(task.priorityLevelId) : undefined;
     return level?.order ?? Number.MAX_SAFE_INTEGER;
   }
+}
+
+function byName<T extends { name: string }>(items: T[]): T[] {
+  return items.sort((a, b) => a.name.localeCompare(b.name));
 }

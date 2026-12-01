@@ -76,7 +76,9 @@ phone / web / email ─► Unsorted ─► dispatcher sorts ─► To Do / Backl
   `Unsorted`, whatever its `source` (phone, web, and later email — see
   `ROADMAP.md`). Tasks created by a delegate always get `source: agent`.
   The dispatcher sets `areaIds` and `projectId`, moves the status to `To Do`
-  or `Backlog`, and sets `agentState: queued` when the task is agent work.
+  or `Backlog`, and sets `agentState: queued` when the task is agent work
+  (its text has `#agent`). A task the web app files straight to a project
+  or Area skips `Unsorted`, so the web app queues `#agent` work itself.
 - **`agentState`** is separate from `status`, so the user's Kanban stays
   meaningful to a human. Absent means not agent work.
 - **Claiming.** `POST /tasks/:id/claim` with `{ workerId }` succeeds only
