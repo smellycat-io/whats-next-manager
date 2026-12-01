@@ -35,7 +35,17 @@ export function TaskCard({ task, directory, selected, onSelect, draggable = fals
       <span className="task-name">{task.name}</span>
       <span className="task-meta">
         {priority && <span className="badge">{priority}</span>}
+        {task.importance !== null && (
+          <span className="badge" title="Priority within its project">
+            P{task.importance}
+          </span>
+        )}
         {task.deadline && <span className="badge">Due {task.deadline.slice(0, 10)}</span>}
+        {task.subtasks.length > 0 && (
+          <span className="badge">
+            {task.subtasks.filter((subtask) => subtask.completed).length}/{task.subtasks.length} subtasks
+          </span>
+        )}
         <AgentBadge state={task.agentState} />
       </span>
       {where && <span className="task-where">{where}</span>}

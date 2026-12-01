@@ -1,7 +1,9 @@
-import { TASK_STATUSES, type Task, type TaskStatus } from "life-dashboard-shared-types";
+import { TASK_STATUSES, type Task, type TaskInput, type TaskStatus } from "life-dashboard-shared-types";
 import { AgentBadge } from "./AgentBadge";
 import type { TaskDirectory } from "./directory";
+import { ImportanceSelect } from "./ImportanceSelect";
 import { hasActiveAgent } from "./ordering";
+import { SubtaskEditor } from "./SubtaskEditor";
 import { timeAgo } from "./time";
 import { useTaskUpdates } from "./useTaskUpdates";
 
@@ -9,11 +11,12 @@ interface TaskPanelProps {
   task: Task;
   directory: TaskDirectory;
   onMove: (taskId: string, status: TaskStatus) => void;
+  onUpdate: (taskId: string, fields: TaskInput) => void;
   onClose: () => void;
 }
 
-/** A task's details and its progress log from the dispatcher and agents. */
-export function TaskPanel({ task, directory, onMove, onClose }: TaskPanelProps) {
+/** A task's details, editable, and its progress log from the dispatcher and agents. */
+export function TaskPanel({ task, directory, onMove, onUpdate, onClose }: TaskPanelProps) {
   const { updates, error } = useTaskUpdates(task.id, hasActiveAgent(task));
   const where = [directory.projectName(task), ...directory.areaNames(task)].filter(Boolean).join(" · ") || "Not sorted yet";
 
@@ -40,10 +43,27 @@ export function TaskPanel({ task, directory, onMove, onClose }: TaskPanelProps) 
         <dd>{where}</dd>
         {directory.priorityName(task) && (
           <>
-            <dt>Priority</dt>
+            <dt>Ladder level</dt>
             <dd>{directory.priorityName(task)}</dd>
           </>
         )}
+        <dt>Priority</dt>
+        <dd>
+          <ImportanceSelect
+            label="Priority within its project"
+            value={task.importance}
+            onChange={(importance) => onUpdate(task.id, { importance })}
+          />
+        </dd>
+        <dt>Deadline</dt>
+        <dd>
+          <input
+            type="date"
+            aria-label="Deadline"
+            value={task.deadline?.slice(0, 10) ?? ""}
+            onChange={(event) => onUpdate(task.id, { deadline: event.target.value || null })}
+          />
+        </dd>
         {task.agentState && (
           <>
             <dt>Agent</dt>
@@ -55,6 +75,9 @@ export function TaskPanel({ task, directory, onMove, onClose }: TaskPanelProps) 
           </>
         )}
       </dl>
+
+      <h3>Subtasks</h3>
+      <SubtaskEditor subtasks={task.subtasks} onChange={(subtasks) => onUpdate(task.id, { subtasks })} />
 
       <h3>Progress</h3>
       {error && <p className="status error">{error}</p>}

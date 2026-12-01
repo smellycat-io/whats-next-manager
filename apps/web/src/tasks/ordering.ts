@@ -1,4 +1,4 @@
-import { TASK_STATUSES, type AgentState, type Task, type TaskInput, type TaskStatus } from "life-dashboard-shared-types";
+import { TASK_STATUSES, type AgentState, type Subtask, type Task, type TaskInput, type TaskStatus } from "life-dashboard-shared-types";
 import type { TaskDirectory } from "./directory";
 
 export const NO_PROJECT = "No project";
@@ -8,14 +8,37 @@ export interface ProjectGroup {
   tasks: Task[];
 }
 
-/** Priority Ladder position first, then the nearest deadline, then name. */
+// Sorts after every real date, so undated items come last.
+const NO_DEADLINE = "\uffff";
+
+/** Higher importance first (10 before 1); none sorts after every number. */
+function byImportance(a: { importance: number | null }, b: { importance: number | null }): number {
+  return (b.importance ?? 0) - (a.importance ?? 0);
+}
+
+function byDeadline(a: { deadline: string | null }, b: { deadline: string | null }): number {
+  return (a.deadline ?? NO_DEADLINE).localeCompare(b.deadline ?? NO_DEADLINE);
+}
+
+/**
+ * Priority Ladder position first, so a task's importance never lifts it
+ * past another project's or Area's level; then importance, which orders
+ * tasks that share a level, such as those in one project; then the nearest
+ * deadline, then name.
+ */
 export function sortForList(tasks: Task[], directory: TaskDirectory): Task[] {
   return [...tasks].sort(
     (a, b) =>
       directory.ladderPosition(a) - directory.ladderPosition(b) ||
-      (a.deadline ?? "￿").localeCompare(b.deadline ?? "￿") ||
+      byImportance(a, b) ||
+      byDeadline(a, b) ||
       a.name.localeCompare(b.name),
   );
+}
+
+/** Within a task: importance, then the nearest deadline; otherwise the order they were added. */
+export function sortSubtasks(subtasks: Subtask[]): Subtask[] {
+  return [...subtasks].sort((a, b) => byImportance(a, b) || byDeadline(a, b));
 }
 
 /** The List view: sorted tasks grouped by project, with standalone tasks last. */

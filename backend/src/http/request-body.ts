@@ -56,3 +56,15 @@ export function assertNonNegativeNumber(
     throw badRequest(`${fieldName} must be a number of zero or more`);
   }
 }
+
+/** Rejects a value that isn't a whole number from min to max. Absent values pass. */
+export function assertIntegerInRange(
+  value: unknown,
+  min: number,
+  max: number,
+  fieldName: string,
+): asserts value is number | undefined {
+  if (value !== undefined && (!Number.isInteger(value) || (value as number) < min || (value as number) > max)) {
+    throw badRequest(`${fieldName} must be a whole number from ${min} to ${max}`);
+  }
+}
