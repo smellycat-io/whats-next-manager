@@ -1,4 +1,14 @@
-import type { Area, PriorityLevel, Project, Task, TaskInput, TaskStatus, TaskUpdate } from "life-dashboard-shared-types";
+import type {
+  Area,
+  AreaInput,
+  PriorityLevel,
+  Project,
+  ProjectInput,
+  Task,
+  TaskInput,
+  TaskStatus,
+  TaskUpdate,
+} from "life-dashboard-shared-types";
 
 /** A non-2xx response, carrying the backend's `{ message }` when it sent one. */
 export class ApiError extends Error {
@@ -56,8 +66,16 @@ export class ApiClient {
     return this.request("GET", "/areas");
   }
 
+  createArea(fields: AreaInput): Promise<Area> {
+    return this.request("POST", "/areas", fields);
+  }
+
   listProjects(): Promise<Project[]> {
     return this.request("GET", "/projects");
+  }
+
+  createProject(fields: ProjectInput): Promise<Project> {
+    return this.request("POST", "/projects", fields);
   }
 
   listPriorityLevels(): Promise<PriorityLevel[]> {

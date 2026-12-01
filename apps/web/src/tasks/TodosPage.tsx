@@ -33,7 +33,7 @@ export function TodosPage() {
             </button>
           </div>
         </header>
-        <AddTaskForm onAdd={addTask} />
+        <AddTaskForm directory={directory} onAdd={addTask} />
         {error && <p className="status error">{error}</p>}
         {loading ? (
           <p className="empty">Loading…</p>

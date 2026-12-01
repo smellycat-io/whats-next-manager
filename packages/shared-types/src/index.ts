@@ -43,7 +43,10 @@ export interface Task {
 
 /** The fields a client may send when creating or updating a task. */
 export type TaskInput = Partial<
-  Pick<Task, "name" | "description" | "deadline" | "projectId" | "areaIds" | "priorityLevelId" | "status" | "completed" | "source">
+  Pick<
+    Task,
+    "name" | "description" | "deadline" | "projectId" | "areaIds" | "priorityLevelId" | "status" | "completed" | "source" | "agentState"
+  >
 >;
 
 export type TaskUpdateKind = "progress" | "result" | "error";
@@ -76,6 +79,12 @@ export interface Project {
   marketRateMin: number | null;
   marketRateMax: number | null;
 }
+
+/** The fields a client sends to create an Area. */
+export type AreaInput = Pick<Area, "name" | "kind" | "defaultPriorityLevelId">;
+
+/** The fields a client sends to create a project. */
+export type ProjectInput = Pick<Project, "name" | "areaIds">;
 
 /** A rung on the Priority Ladder; lower `order` is more urgent. */
 export interface PriorityLevel {
