@@ -21,7 +21,7 @@ task queue, token budgets), see `AGENT-WORKERS.md`.
 | `USER#<id>` | `GOAL#<goalId>` | `GOAL` | name, cadence, count, goalType (tally/target), target (optional — required for target-type goals), areaIds (array — many-to-many, same as Projects/Tasks), priorityLevelId (optional override — defaults from areaIds using the same resolution logic as Tasks) |
 | `USER#<id>` | `JOURNAL#<timestamp>` | `JOURNAL_ENTRY` | text, date |
 | `USER#<id>` | `SCHEDULE#<day>` | `SCHEDULE_OVERRIDE` | blocks (only if the schedule becomes editable in-app) |
-| `USER#<id>` | `TASK#<taskId>` | `TASK` | projectId (optional — omitted for standalone tasks), name, description, deadline, priorityLevelId, areaIds (optional array — overrides project's tags when set), status (Unsorted/Backlog/To Do/In Progress/Done), completed, subtasks (array of `{id, name, completed}`), linkedCalendarEventId (optional — set once a deadline or time-slot triggers calendar sync), assignedToUserId (optional — see `WORKSPACES.md`), source (phone/web/agent), createdAt, updatedAt, createdBy, agentState, agentClaimedBy, agentClaimedAt, agentHeartbeatAt (agent fields optional — see `AGENT-WORKERS.md`) |
+| `USER#<id>` | `TASK#<taskId>` | `TASK` | projectId (optional — omitted for standalone tasks), name, description, deadline (`YYYY-MM-DD`), priorityLevelId, importance (optional 1–10, 10 first — orders the task within its project, never across ladder levels), areaIds (optional array — overrides project's tags when set), status (Unsorted/Backlog/To Do/In Progress/Done), completed, subtasks (array of `{id, name, status (Backlog/To Do/In Progress/Done), completed (= status is Done), importance (optional 1–10, orders it within the task), deadline (optional `YYYY-MM-DD`)}`), linkedCalendarEventId (optional — set once a deadline or time-slot triggers calendar sync), assignedToUserId (optional — see `WORKSPACES.md`), source (phone/web/agent), createdAt, updatedAt, createdBy, agentState, agentClaimedBy, agentClaimedAt, agentHeartbeatAt (agent fields optional — see `AGENT-WORKERS.md`) |
 | `USER#<id>` | `TASK_UPDATE#<taskId>#<timestamp>` | `TASK_UPDATE` | kind (progress/result/error), text, actorUserId — see `AGENT-WORKERS.md` |
 | `USER#<id>` | `PRIORITY_LEVEL#<levelId>` | `PRIORITY_LEVEL` | name, order |
 | `USER#<id>` | `AREA#<areaId>` | `AREA` | name, kind (life/work/project), defaultPriorityLevelId, sharedWorkspaceId (optional — see `WORKSPACES.md`) |
@@ -60,6 +60,12 @@ Budget tab logic for the phased plan.
   initially; `SCHEDULE_OVERRIDE` items are only needed once in-app editing
   is built.
 - `TASK.projectId` is optional — a task can stand alone with no project.
+- `TASK.subtasks` is replaced as a whole on every write. The API assigns
+  an id to any subtask sent without one, defaults its status to `To Do`,
+  and sets `completed` from the status. Subtasks have no Areas, project
+  or ladder level of their own; they're filed wherever their task is.
+  Subtasks saved before they had a status read as `Done` if completed,
+  otherwise `To Do`.
 - `AREA.kind` decides billing: `work` Areas are billable through
   contracts; `project` and `life` Areas are tracked as the user's own cost.
   A project or task may have at most one Work Area among its effective

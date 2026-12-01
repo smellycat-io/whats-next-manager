@@ -9,13 +9,16 @@ import { destinationFields, destinationFor, type Placement } from "./placement";
 // current without hammering the API.
 const REFRESH_SECONDS = 30;
 
+/** What the add-task form sends, besides where the task goes. */
+export type NewTask = Pick<TaskInput, "description" | "deadline" | "importance" | "subtasks"> & { name: string };
+
 export interface TasksState {
   tasks: Task[];
   directory: TaskDirectory;
   loading: boolean;
   /** The last failed load or save, shown to the user; cleared on the next success. */
   error: string | null;
-  addTask: (name: string, description: string, placement: Placement) => Promise<boolean>;
+  addTask: (task: NewTask, placement: Placement) => Promise<boolean>;
   updateTask: (id: string, fields: TaskInput) => Promise<void>;
 }
 
@@ -70,20 +73,15 @@ export function useTasks(): TasksState {
     return destinationFor(areaId, project && { id: project.projectId, isNew: false });
   }, []);
 
-  const addTask = useCallback(async (name: string, description: string, placement: Placement) => {
+  const addTask = useCallback(async (task: NewTask, placement: Placement) => {
     try {
       const destination = await resolveDestination(placement);
-      const created = await api.createTask({
-        name,
-        description: description || undefined,
-        source: "web",
-        ...destinationFields(destination, name),
-      });
+      const created = await api.createTask({ ...task, source: "web", ...destinationFields(destination, task.name) });
       setTasks((current) => [...current, created]);
       setError(null);
       return true;
     } catch (saveError) {
-      setError(`Couldn't add "${name}": ${messageOf(saveError)}`);
+      setError(`Couldn't add "${task.name}": ${messageOf(saveError)}`);
       return false;
     }
   }, [resolveDestination]);

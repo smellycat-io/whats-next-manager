@@ -12,7 +12,7 @@ import {
 } from "../db/client";
 import { sortKeys } from "../db/keys";
 import { badRequest, notFound } from "../http/errors";
-import { assertOneOf, bodyOf, pickDefinedFields } from "../http/request-body";
+import { assertIsoDate, assertOneOf, bodyOf, pickDefinedFields } from "../http/request-body";
 import { assertAtMostOneWorkArea } from "../lib/areas";
 import { resolveHighestUrgencyPriorityLevelId } from "../lib/priority-resolution";
 import {
@@ -20,7 +20,9 @@ import {
   TASK_SOURCES,
   TASK_STATUSES,
   TaskFields,
+  assertValidImportance,
   defaultStatusFor,
+  normalizeSubtasks,
   taskUpdatesPrefix,
   toTask,
 } from "../lib/tasks";
@@ -34,6 +36,7 @@ const UPDATABLE_FIELDS = [
   "projectId",
   "areaIds",
   "priorityLevelId",
+  "importance",
   "status",
   "completed",
   "subtasks",
@@ -48,6 +51,9 @@ function assertValidTaskFields(body: Partial<TaskFields>): void {
   assertOneOf(body.status, TASK_STATUSES, "status");
   assertOneOf(body.agentState, AGENT_STATES, "agentState");
   assertOneOf(body.source, TASK_SOURCES, "source");
+  // null clears a deadline or importance on update.
+  assertIsoDate(body.deadline ?? undefined, "deadline");
+  assertValidImportance(body.importance);
   if (body.agentState === "claimed") throw badRequest(CLAIM_ONLY_MESSAGE);
 }
 
@@ -120,12 +126,13 @@ tasksRouter.post("/", async (req, res) => {
     projectId: body.projectId,
     name: body.name,
     description: body.description,
-    deadline: body.deadline,
+    deadline: body.deadline ?? undefined,
     priorityLevelId,
+    importance: body.importance ?? undefined,
     areaIds: body.areaIds ?? [],
     status: body.status ?? defaultStatusFor(body),
     completed: body.completed ?? false,
-    subtasks: body.subtasks ?? [],
+    subtasks: normalizeSubtasks(body.subtasks ?? []),
     assignedToUserId: body.assignedToUserId,
     // An agent can't pass its tasks off as the user's own.
     source: isDelegated ? "agent" : body.source,
@@ -142,6 +149,7 @@ tasksRouter.put("/:id", async (req, res) => {
   const body = bodyOf<TaskFields>(req.body);
   assertValidTaskFields(body);
   const updates = pickDefinedFields(body, UPDATABLE_FIELDS);
+  if (body.subtasks !== undefined) updates.subtasks = normalizeSubtasks(body.subtasks);
   if (updates.areaIds) await assertAtMostOneWorkArea(req.userId, updates.areaIds as string[]);
 
   // Requeueing (e.g. after a stale heartbeat) releases the old claim.

@@ -181,7 +181,17 @@ not needed — no separate entity, no restricted task shape, no
   (e.g., Family→Love/Belonging + Security→Safety resolves to Safety, since
   that's higher on the ladder). Always manually overridable per task,
   regardless of inheritance.
-- **Subtask** — nested under a task.
+- **Importance (1–10)** — a task's optional priority *within its
+  project*, 10 first. It orders tasks that share a ladder level (as a
+  project's tasks usually do) and never lifts a task past a higher
+  ladder level, so a project's or Area's place relative to others is
+  untouched. Shown in the apps as "Priority" (P1–P10); the ladder level
+  is shown separately.
+- **Subtask** — nested under a task, and works like a small to-do: a
+  name, its own status (`Backlog / To Do / In Progress / Done`, no
+  `Unsorted`), its own optional deadline, and its own optional 1–10
+  importance, which orders it among its task's subtasks only. It has no
+  Areas or project of its own.
 
 **Priority Ladder screen** — a dedicated screen, separate from the task
 views themselves:
@@ -206,8 +216,8 @@ Three interchangeable views over the same underlying task data — since
 Simple Lists are now just lightweight Projects (see above), all view
 switching applies uniformly to every list/project, quick or structured:
 
-- **List** — sorted by Priority Ladder position, then deadline, grouped by
-  project. Standalone tasks (no project) group under an implicit "No
+- **List** — sorted by Priority Ladder position, then importance (10
+  first), then deadline, grouped by project. Standalone tasks (no project) group under an implicit "No
   Project" bucket within their tagged Area, or across all Areas
   if untagged.
 - **Kanban** — status-based columns (`Unsorted / Backlog / To Do / In
@@ -385,7 +395,8 @@ worth its own UI, given how much this app is expected to keep growing.
   bottom tabs, wider multi-column layouts where it helps (e.g., Kanban)
 - **First release: To-Dos plus agent progress**, not parity with mobile.
   Sign in, add a task, browse tasks in the List and Kanban views, and
-  open a task to read its progress log (`TASK_UPDATE`s from the
+  open a task to change its status, deadline, 1–10 priority and subtasks
+  and to read its progress log (`TASK_UPDATE`s from the
   dispatcher and agent workers — see `AGENT-WORKERS.md`). The other tabs
   come later.
 - **Adding a task** (`source: web`) has separate Area and project
@@ -396,8 +407,9 @@ worth its own UI, given how much this app is expected to keep growing.
   that already has an Area shows that Area in the Area field, greyed out,
   until a different project is chosen: the task belongs where its
   project does. An existing project with no Area plus a chosen Area tags
-  the task itself with that Area. A filed task takes the API's default
-  status (`Backlog`) and default priority. If its name has `#agent`, the
+  the task itself with that Area. The form also takes an optional
+  deadline, 1–10 priority and subtasks. A filed task takes the API's
+  default status (`Backlog`) and default ladder level. If its name has `#agent`, the
   web app sets `agentState: queued` itself, since the dispatcher only
   sees `Unsorted` tasks.
 - **Sign-in** is the app's own email/password form using SRP against the

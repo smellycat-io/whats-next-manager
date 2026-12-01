@@ -280,6 +280,64 @@ button.quiet:hover {
   color: var(--muted);
 }
 
+.task-details,
+.add-task .subtasks {
+  grid-column: 1;
+}
+
+.task-details {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+}
+
+.task-details label {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+
+.subtasks {
+  display: grid;
+  gap: 0.4rem;
+}
+
+.subtasks ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.3rem;
+}
+
+.subtasks li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.subtasks li.completed .subtask-name {
+  text-decoration: line-through;
+  color: var(--muted);
+}
+
+.subtask-name {
+  flex: 1 1 10rem;
+}
+
+.subtask-add {
+  display: flex;
+  gap: 0.4rem;
+}
+
+.subtask-add input {
+  flex: 1;
+}
+
 .placement-new {
   flex: 1 1 100%;
   display: flex;

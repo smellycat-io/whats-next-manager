@@ -12,10 +12,22 @@ export type AgentState = (typeof AGENT_STATES)[number];
 
 export type TaskSource = "phone" | "web" | "agent";
 
+/** A task's importance within its project, and a subtask's within its task; 10 comes first. */
+export const IMPORTANCE_MIN = 1;
+export const IMPORTANCE_MAX = 10;
+
+/** A subtask's statuses: a task's, minus Unsorted. */
+export const SUBTASK_STATUSES = ["Backlog", "To Do", "In Progress", "Done"] as const;
+export type SubtaskStatus = (typeof SUBTASK_STATUSES)[number];
+
 export interface Subtask {
   id: string;
   name: string;
+  status: SubtaskStatus;
+  /** The API keeps this equal to `status === "Done"`. */
   completed: boolean;
+  importance: number | null;
+  deadline: string | null;
 }
 
 export interface Task {
@@ -25,6 +37,7 @@ export interface Task {
   description: string | null;
   deadline: string | null;
   priorityLevelId: string | null;
+  importance: number | null;
   areaIds: string[];
   status: TaskStatus;
   completed: boolean;
@@ -45,7 +58,18 @@ export interface Task {
 export type TaskInput = Partial<
   Pick<
     Task,
-    "name" | "description" | "deadline" | "projectId" | "areaIds" | "priorityLevelId" | "status" | "completed" | "source" | "agentState"
+    | "name"
+    | "description"
+    | "deadline"
+    | "projectId"
+    | "areaIds"
+    | "priorityLevelId"
+    | "importance"
+    | "status"
+    | "completed"
+    | "subtasks"
+    | "source"
+    | "agentState"
   >
 >;
 

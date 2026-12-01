@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import type { Task } from "life-dashboard-shared-types";
+import type { Subtask, Task } from "life-dashboard-shared-types";
 import { TaskDirectory } from "./directory";
-import { groupByProject, groupByStatus, hasActiveAgent, NO_PROJECT, sortForList, statusChange } from "./ordering";
+import { groupByProject, groupByStatus, hasActiveAgent, NO_PROJECT, sortForList, sortSubtasks, statusChange } from "./ordering";
 import { timeAgo } from "./time";
 
 const directory = new TaskDirectory(
@@ -25,6 +25,7 @@ function task(id: string, fields: Partial<Task> = {}): Task {
     description: null,
     deadline: null,
     priorityLevelId: null,
+    importance: null,
     areaIds: [],
     status: "To Do",
     completed: false,
@@ -61,6 +62,39 @@ describe("sortForList", () => {
       "love",
       "no-level",
     ]);
+  });
+
+  it("orders by importance within a ladder level, 10 first, but never past a higher level", () => {
+    const tasks = [
+      task("safety-3", { priorityLevelId: "safety", importance: 3 }),
+      task("love-10", { priorityLevelId: "love", importance: 10 }),
+      task("safety-none", { priorityLevelId: "safety", deadline: "2026-12-01" }),
+      task("safety-9", { priorityLevelId: "safety", importance: 9, deadline: "2026-12-20" }),
+    ];
+    expect(sortForList(tasks, directory).map((t) => t.id)).toEqual(["safety-9", "safety-3", "safety-none", "love-10"]);
+  });
+});
+
+describe("sortSubtasks", () => {
+  const subtask = (id: string, fields: Partial<Subtask> = {}): Subtask => ({
+    id,
+    name: id,
+    status: "To Do",
+    completed: false,
+    importance: null,
+    deadline: null,
+    ...fields,
+  });
+
+  it("orders by importance, then deadline, keeping the added order otherwise", () => {
+    const subtasks = [
+      subtask("first-added"),
+      subtask("dated", { deadline: "2026-12-05" }),
+      subtask("p4", { importance: 4 }),
+      subtask("second-added"),
+      subtask("p10", { importance: 10 }),
+    ];
+    expect(sortSubtasks(subtasks).map((s) => s.id)).toEqual(["p10", "p4", "dated", "first-added", "second-added"]);
   });
 });
 
