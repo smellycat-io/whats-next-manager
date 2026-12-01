@@ -44,7 +44,13 @@ export function TodosPage() {
         )}
       </div>
       {selectedTask && (
-        <TaskPanel task={selectedTask} directory={directory} onMove={moveTask} onClose={() => setSelectedTaskId(null)} />
+        <TaskPanel
+          task={selectedTask}
+          directory={directory}
+          onMove={moveTask}
+          onUpdate={(taskId, fields) => void updateTask(taskId, fields)}
+          onClose={() => setSelectedTaskId(null)}
+        />
       )}
     </div>
   );
