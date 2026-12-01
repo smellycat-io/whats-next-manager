@@ -1,7 +1,10 @@
-import type { AreaKind, TaskInput } from "life-dashboard-shared-types";
+import type { AreaInput, AreaKind, Project, TaskInput } from "life-dashboard-shared-types";
 
 /** The same marker the dispatcher looks for when it sorts Unsorted tasks (AGENT-WORKERS.md). */
 const AGENT_MARKER = /#agent\b/i;
+
+/** The select value for "create a new one". */
+export const NEW_CHOICE = "new";
 
 export const AREA_KIND_LABELS: Record<AreaKind, string> = {
   work: "Work",
@@ -9,48 +12,71 @@ export const AREA_KIND_LABELS: Record<AreaKind, string> = {
   life: "Life",
 };
 
-/** Where an existing task goes: an Area, a project, or nowhere yet (Unsorted). */
-export type Destination = { areaId: string } | { projectId: string } | null;
-
-/** Where the add-task form files a new task, including an Area or project it creates first. */
-export type Placement =
-  | { kind: "existing"; destination: Destination }
-  | { kind: "newArea"; name: string; areaKind: AreaKind; defaultPriorityLevelId: string }
-  | { kind: "newProject"; name: string; areaId: string | null };
-
-/** The add-task form's placement inputs, as typed. */
+/** The add-task form's Area and project inputs, as typed. A choice is "" (none), an id, or NEW_CHOICE. */
 export interface PlacementDraft {
-  /** "unsorted", "area:<id>", "project:<id>", "newArea" or "newProject". */
-  choice: string;
-  newName: string;
+  areaChoice: string;
+  newAreaName: string;
   newAreaKind: AreaKind | "";
   newAreaLevelId: string;
-  /** The new project's Area id, or "" for none. */
-  newProjectAreaId: string;
+  projectChoice: string;
+  newProjectName: string;
 }
 
 export const EMPTY_DRAFT: PlacementDraft = {
-  choice: "unsorted",
-  newName: "",
+  areaChoice: "",
+  newAreaName: "",
   newAreaKind: "",
   newAreaLevelId: "",
-  newProjectAreaId: "",
+  projectChoice: "",
+  newProjectName: "",
 };
 
+/** Where a new task goes, including an Area or project the form creates first. Neither means Unsorted. */
+export interface Placement {
+  area: { areaId: string } | { newArea: AreaInput } | null;
+  project: { projectId: string } | { newProjectName: string } | null;
+}
+
+/**
+ * The Area ids the chosen existing project already lives in. While there
+ * are any, the form shows them in place of its own Area choice and won't
+ * let it change: the task belongs where its project does.
+ */
+export function lockedAreaIds(draft: PlacementDraft, projects: Project[]): string[] {
+  return projects.find((project) => project.id === draft.projectChoice)?.areaIds ?? [];
+}
+
 /** The placement the draft describes, or null while a new Area or project is missing a required field. */
-export function placementFromDraft(draft: PlacementDraft): Placement | null {
-  const name = draft.newName.trim();
-  if (draft.choice === "newArea") {
+export function placementFromDraft(draft: PlacementDraft, locked: string[]): Placement | null {
+  let area: Placement["area"] = null;
+  if (locked.length === 0 && draft.areaChoice === NEW_CHOICE) {
+    const name = draft.newAreaName.trim();
     if (!name || !draft.newAreaKind || !draft.newAreaLevelId) return null;
-    return { kind: "newArea", name, areaKind: draft.newAreaKind, defaultPriorityLevelId: draft.newAreaLevelId };
+    area = { newArea: { name, kind: draft.newAreaKind, defaultPriorityLevelId: draft.newAreaLevelId } };
+  } else if (locked.length === 0 && draft.areaChoice) {
+    area = { areaId: draft.areaChoice };
   }
-  if (draft.choice === "newProject") {
-    return name ? { kind: "newProject", name, areaId: draft.newProjectAreaId || null } : null;
+
+  let project: Placement["project"] = null;
+  if (draft.projectChoice === NEW_CHOICE) {
+    const name = draft.newProjectName.trim();
+    if (!name) return null;
+    project = { newProjectName: name };
+  } else if (draft.projectChoice) {
+    project = { projectId: draft.projectChoice };
   }
-  const [type, id] = draft.choice.split(":");
-  if (type === "area") return { kind: "existing", destination: { areaId: id } };
-  if (type === "project") return { kind: "existing", destination: { projectId: id } };
-  return { kind: "existing", destination: null };
+  return { area, project };
+}
+
+/**
+ * Where the task points once any new Area or project exists. A new
+ * project is created in the chosen Area, so the task only names the
+ * project; an existing project with no Area leaves the Area on the task.
+ */
+export function destinationFor(areaId: string | null, project: { id: string; isNew: boolean } | null): TaskInput {
+  if (!project) return areaId ? { areaIds: [areaId] } : {};
+  if (project.isNew || !areaId) return { projectId: project.id };
+  return { projectId: project.id, areaIds: [areaId] };
 }
 
 /**
@@ -58,8 +84,7 @@ export function placementFromDraft(draft: PlacementDraft): Placement | null {
  * dispatcher files it and queues it if it's #agent work. A task filed here
  * skips the dispatcher, so #agent work is queued here instead.
  */
-export function destinationFields(destination: Destination, taskName: string): TaskInput {
-  if (!destination) return {};
-  const place: TaskInput = "projectId" in destination ? { projectId: destination.projectId } : { areaIds: [destination.areaId] };
-  return AGENT_MARKER.test(taskName) ? { ...place, agentState: "queued" } : place;
+export function destinationFields(destination: TaskInput, taskName: string): TaskInput {
+  const filed = Boolean(destination.projectId || destination.areaIds?.length);
+  return filed && AGENT_MARKER.test(taskName) ? { ...destination, agentState: "queued" } : destination;
 }

@@ -388,11 +388,15 @@ worth its own UI, given how much this app is expected to keep growing.
   open a task to read its progress log (`TASK_UPDATE`s from the
   dispatcher and agent workers — see `AGENT-WORKERS.md`). The other tabs
   come later.
-- **Adding a task** (`source: web`) files it where the user picks:
-  `Unsorted` by default, for the dispatcher to sort; an existing project
-  or Area; or a new project (name, optional Area) or new Area (name,
-  kind, default priority level) created on the spot, before the task.
-  A task filed straight to a project or Area takes the API's default
+- **Adding a task** (`source: web`) has separate Area and project
+  fields, each "none", an existing one, or a new one created on the spot
+  (a new Area takes a name, kind and default priority level; a new
+  project takes a name and is created in the chosen Area). Neither means
+  `Unsorted`, for the dispatcher to sort. Choosing an existing project
+  that already has an Area shows that Area in the Area field, greyed out,
+  until a different project is chosen: the task belongs where its
+  project does. An existing project with no Area plus a chosen Area tags
+  the task itself with that Area. A filed task takes the API's default
   status (`Backlog`) and default priority. If its name has `#agent`, the
   web app sets `agentState: queued` itself, since the dispatcher only
   sees `Unsorted` tasks.

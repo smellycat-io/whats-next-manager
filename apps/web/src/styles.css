@@ -117,6 +117,11 @@ button:disabled {
   cursor: default;
 }
 
+select:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
 button.quiet {
   background: none;
   border: 0;
@@ -264,10 +269,25 @@ button.quiet:hover {
   grid-column: 1;
   display: flex;
   flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+}
+
+.placement label {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+
+.placement-new {
+  flex: 1 1 100%;
+  display: flex;
+  flex-wrap: wrap;
   gap: 0.5rem;
 }
 
-.placement input {
+.placement-new input {
   flex: 1 1 12rem;
 }
 
