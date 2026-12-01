@@ -27,9 +27,33 @@ export class AuthSession {
       user.authenticateUser(details, {
         onSuccess: () => resolve(),
         onFailure: (error: Error) => reject(error),
-        // Only users created by an admin land here; the web app has no
-        // set-a-new-password screen yet.
-        newPasswordRequired: () => reject(new Error("This account needs a new password before it can sign in.")),
+        // Only accounts created with a temporary password land here. Invites
+        // send a set-password link instead (ARCHITECTURE.md, "Inviting a user").
+        newPasswordRequired: () => reject(new Error("This account still has a temporary password. Ask for a set-password link instead.")),
+      });
+    });
+  }
+
+  /** Has Cognito email a link that sets a new password (see backend/src/auth/password-link.ts). */
+  sendPasswordLink(email: string): Promise<void> {
+    const user = new CognitoUser({ Username: email, Pool: this.pool });
+    return new Promise((resolve, reject) => {
+      user.forgotPassword({
+        onSuccess: () => resolve(),
+        onFailure: (error: Error) => reject(error),
+        // Called instead of onSuccess once the email is on its way.
+        inputVerificationCode: () => resolve(),
+      });
+    });
+  }
+
+  /** Sets a new password with the code from a password link. */
+  setPassword(email: string, code: string, newPassword: string): Promise<void> {
+    const user = new CognitoUser({ Username: email, Pool: this.pool });
+    return new Promise((resolve, reject) => {
+      user.confirmPassword(code, newPassword, {
+        onSuccess: () => resolve(),
+        onFailure: (error: Error) => reject(error),
       });
     });
   }

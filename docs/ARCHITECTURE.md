@@ -399,6 +399,16 @@ worth its own UI, given how much this app is expected to keep growing.
 - **Sign-in** is the app's own email/password form using SRP against the
   web app client, the same flow as mobile. No Cognito Hosted UI, so no
   Cognito domain.
+- **Setting a password is by emailed link**, for new and forgotten
+  passwords alike; nobody is sent a temporary password. "Email me a
+  link" on the sign-in form starts Cognito's forgot-password flow, and a
+  CustomMessage trigger (`backend/src/auth/password-link.ts`) turns its
+  code email into a link to
+  `<web app>/#set-password?email=…&code=…`. The email and code ride in the
+  fragment, so they never reach CloudFront. That screen sets the password
+  and signs straight in. The link works for one hour; an expired one
+  offers to send another. Every other Cognito email keeps its default
+  text.
 - **Token storage: localStorage**, so a session survives reloads for the
   refresh token's 30 days. The cost is that any script running on the page
   could read the tokens, so CloudFront serves a strict
@@ -450,6 +460,22 @@ worth its own UI, given how much this app is expected to keep growing.
   SRP; the agent client is confidential, with a secret, since workers run
   on machines the user controls (see `AGENT-WORKERS.md`). The mobile and
   agent and web clients are in `auth-construct.ts`.
+- **Inviting a user** — an admin creates the account with no email, gives
+  it a random password nobody knows (Cognito only sends reset links to
+  confirmed accounts, not ones still holding a temporary password), then
+  sends the set-password link. Values come from the stack outputs:
+
+  ```
+  aws cognito-idp admin-create-user --user-pool-id $USER_POOL_ID --username $EMAIL \
+    --user-attributes Name=email,Value=$EMAIL Name=email_verified,Value=true --message-action SUPPRESS
+  aws cognito-idp admin-set-user-password --user-pool-id $USER_POOL_ID --username $EMAIL \
+    --permanent --password "$(openssl rand -base64 30)Aa1"
+  aws cognito-idp forgot-password --client-id $WEB_CLIENT_ID --username $EMAIL
+  ```
+
+  The second step also moves an account created the old way, with a
+  temporary password, onto the link flow. The person can instead use
+  "Email me a link" on the sign-in form after the first two steps.
 - **S3** — used for exports (PDF/CSV budget or goal snapshots) and for
   hosting the built `apps/web` static bundle behind CloudFront
 

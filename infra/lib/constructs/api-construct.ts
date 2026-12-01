@@ -1,13 +1,11 @@
 import { Construct } from "constructs";
 import { Duration, Lazy, Stack } from "aws-cdk-lib";
-import * as lambda from "aws-cdk-lib/aws-lambda-nodejs";
-import { Runtime } from "aws-cdk-lib/aws-lambda";
 import * as apigateway from "aws-cdk-lib/aws-apigateway";
 import * as dynamodb from "aws-cdk-lib/aws-dynamodb";
 import * as cognito from "aws-cdk-lib/aws-cognito";
 import * as kms from "aws-cdk-lib/aws-kms";
 import * as s3 from "aws-cdk-lib/aws-s3";
-import * as path from "path";
+import { backendFunction } from "./backend-function";
 
 // The OAuth scope Cognito puts on access tokens issued through its user
 // APIs (SRP sign-in), as opposed to hosted-UI custom scopes.
@@ -36,22 +34,8 @@ export class ApiConstruct extends Construct {
     super(scope, id);
     this.allowedOrigins = [...props.allowedOrigins];
 
-    // backend/ is a sibling npm project, not a subdirectory of infra/ — its
-    // own package-lock.json must be passed explicitly. Left to auto-discovery,
-    // NodejsFunction resolves the lock file (and project root) from wherever
-    // `cdk` is invoked rather than from `entry`, which would find infra/'s
-    // lock file instead and reject backend/'s entry as outside that root.
-    const backendRoot = path.join(__dirname, "../../../backend");
-
-    const handler = new lambda.NodejsFunction(this, "ApiHandler", {
-      entry: path.join(backendRoot, "src/lambda.ts"),
-      depsLockFilePath: path.join(backendRoot, "package-lock.json"),
-      projectRoot: backendRoot,
-      handler: "handler",
-      // NodejsFunction still defaults to the long-deprecated Node 16 runtime
-      // when this isn't set explicitly (true as of aws-cdk-lib 2.269.0) —
-      // pin a current, actively-supported LTS instead.
-      runtime: Runtime.NODEJS_22_X,
+    const handler = backendFunction(this, "ApiHandler", {
+      entry: "lambda.ts",
       timeout: Duration.seconds(15),
       memorySize: 256,
       environment: {
