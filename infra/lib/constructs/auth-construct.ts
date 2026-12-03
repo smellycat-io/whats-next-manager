@@ -1,6 +1,7 @@
 import { Construct } from "constructs";
 import { RemovalPolicy, Duration } from "aws-cdk-lib";
 import * as cognito from "aws-cdk-lib/aws-cognito";
+import { backendFunction } from "./backend-function";
 
 export interface AuthConstructProps {
   envName: string;
@@ -67,5 +68,21 @@ export class AuthConstruct extends Construct {
       refreshTokenValidity: Duration.days(30),
       generateSecret: false,
     });
+  }
+
+  /**
+   * Makes Cognito's forgot-password email a link into the web app at
+   * webOrigin instead of a bare code (backend/src/auth/password-link.ts).
+   * Called once the web app's origin exists; the pool doesn't depend on
+   * the distribution any other way, so this adds no cycle.
+   */
+  sendPasswordLinksTo(webOrigin: string): void {
+    const trigger = backendFunction(this, "PasswordLinkMessage", {
+      entry: "password-link-lambda.ts",
+      timeout: Duration.seconds(5),
+      memorySize: 128,
+      environment: { WEB_ORIGIN: webOrigin },
+    });
+    this.userPool.addTrigger(cognito.UserPoolOperation.CUSTOM_MESSAGE, trigger);
   }
 }

@@ -160,6 +160,22 @@ button.quiet:hover {
   color: var(--muted);
 }
 
+.sign-in .muted {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+
+.link-button {
+  background: none;
+  border: 0;
+  padding: 0;
+  color: var(--accent);
+  text-decoration: underline;
+  cursor: pointer;
+  justify-self: start;
+}
+
 /* Shell */
 
 .shell {

@@ -80,6 +80,7 @@ export class LifeDashboardStack extends Stack {
       connectOrigins: [api.origin, `https://cognito-idp.${this.region}.${this.urlSuffix}`],
     });
     api.allowOrigin(web.origin);
+    auth.sendPasswordLinksTo(web.origin);
 
     const cicd = new CiCdConstruct(this, "CiCd", {
       envName: props.envName,
