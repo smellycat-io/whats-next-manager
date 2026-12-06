@@ -1,5 +1,6 @@
 import { TASK_STATUSES, type Task, type TaskInput, type TaskStatus } from "life-dashboard-shared-types";
 import { AgentBadge } from "./AgentBadge";
+import { BlockerPicker } from "./BlockerPicker";
 import type { TaskDirectory } from "./directory";
 import { ImportanceSelect } from "./ImportanceSelect";
 import { hasActiveAgent } from "./ordering";
@@ -9,6 +10,8 @@ import { useTaskUpdates } from "./useTaskUpdates";
 
 interface TaskPanelProps {
   task: Task;
+  /** Every task, for choosing what this one waits on. */
+  tasks: Task[];
   directory: TaskDirectory;
   onMove: (taskId: string, status: TaskStatus) => void;
   onUpdate: (taskId: string, fields: TaskInput) => void;
@@ -16,7 +19,7 @@ interface TaskPanelProps {
 }
 
 /** A task's details, editable, and its progress log from the dispatcher and agents. */
-export function TaskPanel({ task, directory, onMove, onUpdate, onClose }: TaskPanelProps) {
+export function TaskPanel({ task, tasks, directory, onMove, onUpdate, onClose }: TaskPanelProps) {
   const { updates, error } = useTaskUpdates(task.id, hasActiveAgent(task));
   const where = [directory.projectName(task), ...directory.areaNames(task)].filter(Boolean).join(" · ") || "Not sorted yet";
 
@@ -53,6 +56,24 @@ export function TaskPanel({ task, directory, onMove, onUpdate, onClose }: TaskPa
             label="Priority within its project"
             value={task.importance}
             onChange={(importance) => onUpdate(task.id, { importance })}
+          />
+        </dd>
+        <dt>Start</dt>
+        <dd>
+          <input
+            type="date"
+            aria-label="Start date"
+            value={task.startDate ?? ""}
+            onChange={(event) => onUpdate(task.id, { startDate: event.target.value || null })}
+          />
+        </dd>
+        <dt>Waits on</dt>
+        <dd>
+          <BlockerPicker
+            candidates={tasks.filter((other) => !other.completed && other.id !== task.id)}
+            tasks={tasks}
+            value={task.blockedByTaskIds}
+            onChange={(blockedByTaskIds) => onUpdate(task.id, { blockedByTaskIds })}
           />
         </dd>
         <dt>Deadline</dt>

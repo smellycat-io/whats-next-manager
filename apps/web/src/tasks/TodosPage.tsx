@@ -33,7 +33,7 @@ export function TodosPage() {
             </button>
           </div>
         </header>
-        <AddTaskForm directory={directory} onAdd={addTask} />
+        <AddTaskForm directory={directory} tasks={tasks} onAdd={addTask} />
         {error && <p className="status error">{error}</p>}
         {loading ? (
           <p className="empty">Loading…</p>
@@ -46,6 +46,7 @@ export function TodosPage() {
       {selectedTask && (
         <TaskPanel
           task={selectedTask}
+          tasks={tasks}
           directory={directory}
           onMove={moveTask}
           onUpdate={(taskId, fields) => void updateTask(taskId, fields)}

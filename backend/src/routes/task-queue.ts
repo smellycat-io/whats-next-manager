@@ -3,7 +3,7 @@ import { getItem, updateItem, userPk } from "../db/client";
 import { sortKeys } from "../db/keys";
 import { HttpError, badRequest, conflict, notFound } from "../http/errors";
 import { bodyOf } from "../http/request-body";
-import { toTask } from "../lib/tasks";
+import { notReadyReason, toTask } from "../lib/tasks";
 
 /**
  * Claiming and heartbeats for agent workers — see AGENT-WORKERS.md.
@@ -27,12 +27,17 @@ async function notFoundOrConflict(pk: string, sk: string, conflictMessage: strin
 }
 
 // Only succeeds while the task is still queued, so two workers can't take
-// the same task.
+// the same task, and once its start date has come and its blockers are done.
 taskQueueRouter.post("/:id/claim", async (req, res) => {
   const workerId = requireWorkerId(req.body);
   const pk = userPk(req.userId);
   const sk = sortKeys.task.for(req.params.id);
   const now = new Date().toISOString();
+
+  const task = await getItem(pk, sk);
+  if (!task) throw notFound("Task");
+  const notReady = await notReadyReason(pk, task, now.slice(0, 10));
+  if (notReady) throw conflict(notReady);
 
   const claimed = await updateItem(
     pk,

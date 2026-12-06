@@ -1,4 +1,5 @@
 import type { Task } from "life-dashboard-shared-types";
+import { waitingLookup } from "./availability";
 import type { TaskDirectory } from "./directory";
 import { groupByProject } from "./ordering";
 import { TaskCard } from "./TaskCard";
@@ -16,6 +17,7 @@ export function TaskList({ tasks, directory, selectedTaskId, onSelect }: TaskLis
     tasks.filter((task) => !task.completed),
     directory,
   );
+  const waitingOn = waitingLookup(tasks);
   if (groups.length === 0) return <p className="empty">Nothing open. Add a task above.</p>;
 
   return (
@@ -24,7 +26,13 @@ export function TaskList({ tasks, directory, selectedTaskId, onSelect }: TaskLis
         <section key={group.name} className="task-group">
           <h2>{group.name}</h2>
           {group.tasks.map((task) => (
-            <TaskCard key={task.id} task={task} directory={directory} selected={task.id === selectedTaskId} onSelect={onSelect} />
+            <TaskCard
+              key={task.id}
+              task={task}
+              directory={directory}
+              waiting={waitingOn(task)}
+              selected={task.id === selectedTaskId} onSelect={onSelect}
+            />
           ))}
         </section>
       ))}

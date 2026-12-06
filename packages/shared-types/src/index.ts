@@ -36,6 +36,10 @@ export interface Task {
   name: string;
   description: string | null;
   deadline: string | null;
+  /** The day the task can be started, `YYYY-MM-DD`. */
+  startDate: string | null;
+  /** Tasks that must be done before this one can start. */
+  blockedByTaskIds: string[];
   priorityLevelId: string | null;
   importance: number | null;
   areaIds: string[];
@@ -61,6 +65,8 @@ export type TaskInput = Partial<
     | "name"
     | "description"
     | "deadline"
+    | "startDate"
+    | "blockedByTaskIds"
     | "projectId"
     | "areaIds"
     | "priorityLevelId"

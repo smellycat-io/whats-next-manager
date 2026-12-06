@@ -25,6 +25,7 @@ import {
   normalizeSubtasks,
   taskUpdatesPrefix,
   toTask,
+  validBlockers,
 } from "../lib/tasks";
 import { taskQueueRouter } from "./task-queue";
 import { taskUpdatesRouter } from "./task-updates";
@@ -33,6 +34,8 @@ const UPDATABLE_FIELDS = [
   "name",
   "description",
   "deadline",
+  "startDate",
+  "blockedByTaskIds",
   "projectId",
   "areaIds",
   "priorityLevelId",
@@ -51,8 +54,9 @@ function assertValidTaskFields(body: Partial<TaskFields>): void {
   assertOneOf(body.status, TASK_STATUSES, "status");
   assertOneOf(body.agentState, AGENT_STATES, "agentState");
   assertOneOf(body.source, TASK_SOURCES, "source");
-  // null clears a deadline or importance on update.
+  // null clears a date or importance on update.
   assertIsoDate(body.deadline ?? undefined, "deadline");
+  assertIsoDate(body.startDate ?? undefined, "startDate");
   assertValidImportance(body.importance);
   if (body.agentState === "claimed") throw badRequest(CLAIM_ONLY_MESSAGE);
 }
@@ -127,6 +131,8 @@ tasksRouter.post("/", async (req, res) => {
     name: body.name,
     description: body.description,
     deadline: body.deadline ?? undefined,
+    startDate: body.startDate ?? undefined,
+    blockedByTaskIds: await validBlockers(req.userId, null, body.blockedByTaskIds ?? []),
     priorityLevelId,
     importance: body.importance ?? undefined,
     areaIds: body.areaIds ?? [],
@@ -150,6 +156,9 @@ tasksRouter.put("/:id", async (req, res) => {
   assertValidTaskFields(body);
   const updates = pickDefinedFields(body, UPDATABLE_FIELDS);
   if (body.subtasks !== undefined) updates.subtasks = normalizeSubtasks(body.subtasks);
+  if (body.blockedByTaskIds !== undefined) {
+    updates.blockedByTaskIds = await validBlockers(req.userId, req.params.id, body.blockedByTaskIds);
+  }
   if (updates.areaIds) await assertAtMostOneWorkArea(req.userId, updates.areaIds as string[]);
 
   // Requeueing (e.g. after a stale heartbeat) releases the old claim.

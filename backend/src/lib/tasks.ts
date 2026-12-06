@@ -1,5 +1,5 @@
 import { randomUUID } from "crypto";
-import { TableItem } from "../db/client";
+import { TableItem, getItem, queryByPk, userPk } from "../db/client";
 import { sortKeys } from "../db/keys";
 import { badRequest } from "../http/errors";
 import { assertIntegerInRange, assertIsoDate, assertOneOf } from "../http/request-body";
@@ -49,6 +49,8 @@ export interface TaskFields {
   name: string;
   description: string;
   deadline: string;
+  startDate: string;
+  blockedByTaskIds: string[];
   projectId: string;
   areaIds: string[];
   priorityLevelId: string;
@@ -102,6 +104,62 @@ export function normalizeSubtasks(value: unknown): Subtask[] {
   });
 }
 
+/**
+ * Checks a task's blockers and returns them without repeats: the user's
+ * other tasks, none of which already waits on this one, directly or
+ * through others, since then neither could ever start. `taskId` is null
+ * for a new task, which nothing can wait on yet.
+ */
+export async function validBlockers(userId: string, taskId: string | null, value: unknown): Promise<string[]> {
+  if (!Array.isArray(value) || value.some((id) => typeof id !== "string")) {
+    throw badRequest("blockedByTaskIds must be a list of task ids");
+  }
+  const ids = [...new Set(value as string[])];
+  if (ids.length === 0) return ids;
+  if (taskId && ids.includes(taskId)) throw badRequest("A task can't be blocked by itself");
+
+  const items = await queryByPk(userPk(userId), sortKeys.task.prefix);
+  const blockersOf = new Map(items.map((item) => [sortKeys.task.idOf(item), blockerIdsOf(item)]));
+  const unknown = ids.find((id) => !blockersOf.has(id));
+  if (unknown) throw badRequest(`blockedByTaskIds has no task ${unknown}`);
+  if (taskId && waitsOn(ids, taskId, blockersOf)) {
+    throw badRequest("That blocker already waits on this task, so neither could start");
+  }
+  return ids;
+}
+
+/** Whether any of `ids`, or anything they wait on in turn, is `target`. */
+function waitsOn(ids: string[], target: string, blockersOf: Map<string, string[]>): boolean {
+  const seen = new Set<string>();
+  const pending = [...ids];
+  while (pending.length > 0) {
+    const id = pending.pop() as string;
+    if (id === target) return true;
+    if (seen.has(id)) continue;
+    seen.add(id);
+    pending.push(...(blockersOf.get(id) ?? []));
+  }
+  return false;
+}
+
+function blockerIdsOf(item: TableItem): string[] {
+  return (item.blockedByTaskIds as string[] | undefined) ?? [];
+}
+
+/**
+ * Why a task can't be worked on yet, or null if it can: its start date is
+ * still ahead (`today` is a UTC date; no time zone is stored), or a
+ * blocker isn't done. A blocker deleted since no longer holds it up.
+ */
+export async function notReadyReason(pk: string, item: TableItem, today: string): Promise<string | null> {
+  if (typeof item.startDate === "string" && item.startDate > today) return `Task can't start until ${item.startDate}`;
+  for (const blockerId of blockerIdsOf(item)) {
+    const blocker = await getItem(pk, sortKeys.task.for(blockerId));
+    if (blocker && !blocker.completed) return `Task is waiting on "${blocker.name}"`;
+  }
+  return null;
+}
+
 /** A stored subtask, filling in fields that subtasks saved before they had a status lack. */
 function toSubtask(item: Partial<Subtask>): Subtask {
   const status = item.status ?? (item.completed ? "Done" : DEFAULT_SUBTASK_STATUS);
@@ -122,6 +180,8 @@ export function toTask(item: TableItem) {
     name: item.name,
     description: item.description ?? null,
     deadline: item.deadline ?? null,
+    startDate: item.startDate ?? null,
+    blockedByTaskIds: blockerIdsOf(item),
     priorityLevelId: item.priorityLevelId ?? null,
     importance: item.importance ?? null,
     areaIds: (item.areaIds as string[] | undefined) ?? [],

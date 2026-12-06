@@ -85,6 +85,10 @@ phone / web / email ─► Unsorted ─► dispatcher sorts ─► To Do / Backl
   if the task is still `queued` (a conditional write), so two workers
   can't take the same task. It sets `agentClaimedBy`, `agentClaimedAt`
   and `agentHeartbeatAt`; a task that's no longer queued returns 409.
+  So does a task that's still waiting: its `startDate` is after today
+  (UTC, since no time zone is stored) or a task in its
+  `blockedByTaskIds` isn't done. The worker skips it and tries again on
+  a later pass.
   `claimed` can only be set this way, never through a create or update.
 - **Heartbeats.** A running worker calls `POST /tasks/:id/heartbeat`
   periodically, with the same `workerId`; a heartbeat from any other
