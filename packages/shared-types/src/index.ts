@@ -12,7 +12,7 @@ export type AgentState = (typeof AGENT_STATES)[number];
 
 export type TaskSource = "phone" | "web" | "agent";
 
-/** A task's importance within its project, and a subtask's within its task; 10 comes first. */
+/** A task's importance within its project, and a subtask's within its task; 1 is highest and comes first. */
 export const IMPORTANCE_MIN = 1;
 export const IMPORTANCE_MAX = 10;
 
