@@ -38,9 +38,12 @@ describe("placementFromDraft", () => {
     expect(placementFromDraft(draft, ["pin"])).toEqual({ area: null, project: { projectId: "maf" } });
   });
 
-  it("needs a name, kind and default priority for a new Area", () => {
+  it("needs a name, kind and default priority for a new Area, naming what's missing", () => {
     const draft = { ...EMPTY_DRAFT, areaChoice: NEW_CHOICE, newAreaName: " Health ", newAreaKind: "life" as const };
-    expect(placementFromDraft(draft, [])).toBeNull();
+    expect(placementFromDraft({ ...draft, newAreaName: "", newAreaKind: "" }, [])).toEqual({
+      missing: ["the new Area's name", "the new Area's kind", "the new Area's default priority"],
+    });
+    expect(placementFromDraft(draft, [])).toEqual({ missing: ["the new Area's default priority"] });
     expect(placementFromDraft({ ...draft, newAreaLevelId: "safety" }, [])).toEqual({
       area: { newArea: { name: "Health", kind: "life", defaultPriorityLevelId: "safety" } },
       project: null,
@@ -49,7 +52,7 @@ describe("placementFromDraft", () => {
 
   it("needs a name for a new project", () => {
     const draft = { ...EMPTY_DRAFT, projectChoice: NEW_CHOICE };
-    expect(placementFromDraft({ ...draft, newProjectName: "  " }, [])).toBeNull();
+    expect(placementFromDraft({ ...draft, newProjectName: "  " }, [])).toEqual({ missing: ["the new project's name"] });
     expect(placementFromDraft({ ...draft, newProjectName: "Garden" }, [])).toEqual({ area: null, project: { newProjectName: "Garden" } });
   });
 });

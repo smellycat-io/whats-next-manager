@@ -46,13 +46,23 @@ export function lockedAreaIds(draft: PlacementDraft, projects: Project[]): strin
   return projects.find((project) => project.id === draft.projectChoice)?.areaIds ?? [];
 }
 
-/** The placement the draft describes, or null while a new Area or project is missing a required field. */
-export function placementFromDraft(draft: PlacementDraft, locked: string[]): Placement | null {
+/** What a new Area or project still needs before the task can be added, for the form to say. */
+export interface MissingFields {
+  missing: string[];
+}
+
+/** The placement the draft describes, or the fields a new Area or project is still missing. */
+export function placementFromDraft(draft: PlacementDraft, locked: string[]): Placement | MissingFields {
+  const missing: string[] = [];
   let area: Placement["area"] = null;
   if (locked.length === 0 && draft.areaChoice === NEW_CHOICE) {
     const name = draft.newAreaName.trim();
-    if (!name || !draft.newAreaKind || !draft.newAreaLevelId) return null;
-    area = { newArea: { name, kind: draft.newAreaKind, defaultPriorityLevelId: draft.newAreaLevelId } };
+    if (!name) missing.push("the new Area's name");
+    if (!draft.newAreaKind) missing.push("the new Area's kind");
+    if (!draft.newAreaLevelId) missing.push("the new Area's default priority");
+    if (name && draft.newAreaKind && draft.newAreaLevelId) {
+      area = { newArea: { name, kind: draft.newAreaKind, defaultPriorityLevelId: draft.newAreaLevelId } };
+    }
   } else if (locked.length === 0 && draft.areaChoice) {
     area = { areaId: draft.areaChoice };
   }
@@ -60,12 +70,12 @@ export function placementFromDraft(draft: PlacementDraft, locked: string[]): Pla
   let project: Placement["project"] = null;
   if (draft.projectChoice === NEW_CHOICE) {
     const name = draft.newProjectName.trim();
-    if (!name) return null;
-    project = { newProjectName: name };
+    if (name) project = { newProjectName: name };
+    else missing.push("the new project's name");
   } else if (draft.projectChoice) {
     project = { projectId: draft.projectChoice };
   }
-  return { area, project };
+  return missing.length > 0 ? { missing } : { area, project };
 }
 
 /**

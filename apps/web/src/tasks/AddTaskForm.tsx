@@ -13,6 +13,11 @@ interface AddTaskFormProps {
   onAdd: (task: NewTask, placement: Placement) => Promise<boolean>;
 }
 
+/** "a", "a and b", "a, b and c". */
+function listOf(items: string[]): string {
+  return items.length < 2 ? items.join("") : `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`;
+}
+
 /** Adds a task to Unsorted, where the dispatcher picks it up, or straight to an Area or project. */
 export function AddTaskForm({ directory, onAdd }: AddTaskFormProps) {
   const [name, setName] = useState("");
@@ -23,7 +28,8 @@ export function AddTaskForm({ directory, onAdd }: AddTaskFormProps) {
   const [draft, setDraft] = useState(EMPTY_DRAFT);
   const [saving, setSaving] = useState(false);
   const locked = lockedAreaIds(draft, directory.projectsByName());
-  const placement = placementFromDraft(draft, locked);
+  const result = placementFromDraft(draft, locked);
+  const placement = "missing" in result ? null : result;
 
   function clear() {
     setName("");
@@ -77,6 +83,11 @@ export function AddTaskForm({ directory, onAdd }: AddTaskFormProps) {
       <button type="submit" disabled={saving || !name.trim() || !placement}>
         {saving ? "Adding…" : "Add"}
       </button>
+      {"missing" in result && (
+        <p className="add-task-missing" role="status">
+          To add this task, fill in {listOf(result.missing)}.
+        </p>
+      )}
     </form>
   );
 }

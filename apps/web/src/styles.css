@@ -297,8 +297,15 @@ button.quiet:hover {
 }
 
 .task-details,
-.add-task .subtasks {
+.add-task .subtasks,
+.add-task-missing {
   grid-column: 1;
+}
+
+.add-task-missing {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--muted);
 }
 
 .task-details {
