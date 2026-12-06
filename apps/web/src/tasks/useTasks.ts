@@ -10,7 +10,10 @@ import { destinationFields, destinationFor, type Placement } from "./placement";
 const REFRESH_SECONDS = 30;
 
 /** What the add-task form sends, besides where the task goes. */
-export type NewTask = Pick<TaskInput, "description" | "deadline" | "importance" | "subtasks"> & { name: string };
+export type NewTask = Pick<
+  TaskInput,
+  "description" | "deadline" | "startDate" | "blockedByTaskIds" | "importance" | "subtasks"
+> & { name: string };
 
 export interface TasksState {
   tasks: Task[];

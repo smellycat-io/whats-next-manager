@@ -2,6 +2,7 @@ import { useState, type DragEvent } from "react";
 import { TASK_STATUSES, type Task, type TaskStatus } from "life-dashboard-shared-types";
 import type { TaskDirectory } from "./directory";
 import { groupByStatus } from "./ordering";
+import { waitingLookup } from "./availability";
 import { TASK_ID_DRAG_TYPE, TaskCard } from "./TaskCard";
 
 interface KanbanBoardProps {
@@ -15,6 +16,7 @@ interface KanbanBoardProps {
 /** One column per status; drag a card to another column to change its status. */
 export function KanbanBoard({ tasks, directory, selectedTaskId, onSelect, onMove }: KanbanBoardProps) {
   const columns = groupByStatus(tasks, directory);
+  const waitingOn = waitingLookup(tasks);
   const [dropTarget, setDropTarget] = useState<TaskStatus | null>(null);
 
   function allowDrop(event: DragEvent, status: TaskStatus) {
@@ -49,6 +51,7 @@ export function KanbanBoard({ tasks, directory, selectedTaskId, onSelect, onMove
               key={task.id}
               task={task}
               directory={directory}
+              waiting={waitingOn(task)}
               selected={task.id === selectedTaskId}
               onSelect={onSelect}
               draggable

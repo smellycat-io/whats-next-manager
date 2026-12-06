@@ -452,6 +452,10 @@ button.quiet:hover {
   color: var(--muted);
 }
 
+.task-card.waiting {
+  opacity: 0.65;
+}
+
 .task-card[draggable="true"] {
   cursor: grab;
 }
@@ -482,6 +486,34 @@ button.quiet:hover {
   background: var(--surface-sunk);
   color: var(--muted);
   white-space: nowrap;
+}
+
+.badge.waiting-on {
+  background: var(--queued-bg);
+  color: var(--queued);
+}
+
+.blockers {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.badge.blocker {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  font-size: 0.85rem;
+}
+
+.badge.blocker.done {
+  text-decoration: line-through;
+}
+
+.badge.blocker button {
+  padding: 0 0.2rem;
+  line-height: 1;
 }
 
 .agent-queued,

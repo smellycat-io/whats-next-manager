@@ -24,6 +24,8 @@ function task(id: string, fields: Partial<Task> = {}): Task {
     name: id,
     description: null,
     deadline: null,
+    startDate: null,
+    blockedByTaskIds: [],
     priorityLevelId: null,
     importance: null,
     areaIds: [],

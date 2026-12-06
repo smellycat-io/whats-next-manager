@@ -187,6 +187,13 @@ not needed — no separate entity, no restricted task shape, no
   ladder level, so a project's or Area's place relative to others is
   untouched. Shown in the apps as "Priority" (P1–P10); the ladder level
   is shown separately.
+- **Start date and blockers** — a task can have an optional start date
+  and a list of other tasks it waits on. Until the start date comes and
+  every blocker is done (a deleted blocker no longer counts), the task is
+  *waiting*: the apps dim it and say what it waits on, and agent workers
+  can't claim it. Waiting doesn't change its sort order or status. The
+  API refuses a blocker that already waits on the task, directly or
+  through other tasks, since neither could then start.
 - **Subtask** — nested under a task, and works like a small to-do: a
   name, its own status (`Backlog / To Do / In Progress / Done`, no
   `Unsorted`), its own optional deadline, and its own optional 1–10
@@ -395,7 +402,7 @@ worth its own UI, given how much this app is expected to keep growing.
   bottom tabs, wider multi-column layouts where it helps (e.g., Kanban)
 - **First release: To-Dos plus agent progress**, not parity with mobile.
   Sign in, add a task, browse tasks in the List and Kanban views, and
-  open a task to change its status, deadline, 1–10 priority and subtasks
+  open a task to change its status, start date, deadline, 1–10 priority, the tasks it waits on, and subtasks
   and to read its progress log (`TASK_UPDATE`s from the
   dispatcher and agent workers — see `AGENT-WORKERS.md`). The other tabs
   come later.
@@ -409,7 +416,7 @@ worth its own UI, given how much this app is expected to keep growing.
   until a different project is chosen: the task belongs where its
   project does. An existing project with no Area plus a chosen Area tags
   the task itself with that Area. The form also takes an optional
-  deadline, 1–10 priority and subtasks. A filed task takes the API's
+  start date, deadline, 1–10 priority, tasks it waits on, and subtasks. A filed task takes the API's
   default status (`Backlog`) and default ladder level. If its name has `#agent`, the
   web app sets `agentState: queued` itself, since the dispatcher only
   sees `Unsorted` tasks.

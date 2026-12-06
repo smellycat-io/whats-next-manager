@@ -1,6 +1,7 @@
 import type { DragEvent } from "react";
 import type { Task } from "life-dashboard-shared-types";
 import { AgentBadge } from "./AgentBadge";
+import { isWaiting, type Waiting } from "./availability";
 import type { TaskDirectory } from "./directory";
 
 export const TASK_ID_DRAG_TYPE = "application/x-task-id";
@@ -8,6 +9,8 @@ export const TASK_ID_DRAG_TYPE = "application/x-task-id";
 interface TaskCardProps {
   task: Task;
   directory: TaskDirectory;
+  /** What it waits on before it can start; shown, and the card dimmed, until then. */
+  waiting: Waiting;
   selected: boolean;
   onSelect: (taskId: string) => void;
   /** Lets the card be dragged between Kanban columns. */
@@ -15,7 +18,7 @@ interface TaskCardProps {
 }
 
 /** One task in the List or Kanban view; clicking it opens its details. */
-export function TaskCard({ task, directory, selected, onSelect, draggable = false }: TaskCardProps) {
+export function TaskCard({ task, directory, waiting, selected, onSelect, draggable = false }: TaskCardProps) {
   const where = [directory.projectName(task), ...directory.areaNames(task)].filter(Boolean).join(" · ");
   const priority = directory.priorityName(task);
 
@@ -27,7 +30,7 @@ export function TaskCard({ task, directory, selected, onSelect, draggable = fals
   return (
     <button
       type="button"
-      className={`task-card${selected ? " selected" : ""}${task.completed ? " completed" : ""}`}
+      className={`task-card${selected ? " selected" : ""}${task.completed ? " completed" : ""}${isWaiting(waiting) ? " waiting" : ""}`}
       onClick={() => onSelect(task.id)}
       draggable={draggable}
       onDragStart={draggable ? startDrag : undefined}
@@ -38,6 +41,12 @@ export function TaskCard({ task, directory, selected, onSelect, draggable = fals
         {task.importance !== null && (
           <span className="badge" title="Priority within its project">
             P{task.importance}
+          </span>
+        )}
+        {waiting.startsOn && <span className="badge waiting-on">Starts {waiting.startsOn}</span>}
+        {waiting.blockers.length > 0 && (
+          <span className="badge waiting-on" title={waiting.blockers.map((blocker) => blocker.name).join(", ")}>
+            Waiting on {waiting.blockers.length === 1 ? waiting.blockers[0].name : `${waiting.blockers.length} tasks`}
           </span>
         )}
         {task.deadline && <span className="badge">Due {task.deadline.slice(0, 10)}</span>}

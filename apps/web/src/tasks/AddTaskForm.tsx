@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from "react";
-import type { Subtask } from "life-dashboard-shared-types";
+import type { Subtask, Task } from "life-dashboard-shared-types";
+import { BlockerPicker } from "./BlockerPicker";
 import type { TaskDirectory } from "./directory";
 import { ImportanceSelect } from "./ImportanceSelect";
 import { EMPTY_DRAFT, lockedAreaIds, placementFromDraft, type Placement } from "./placement";
@@ -9,6 +10,8 @@ import type { NewTask } from "./useTasks";
 
 interface AddTaskFormProps {
   directory: TaskDirectory;
+  /** Every task, for choosing what the new one waits on. */
+  tasks: Task[];
   /** Resolves true once the task is saved, so the form can clear. */
   onAdd: (task: NewTask, placement: Placement) => Promise<boolean>;
 }
@@ -19,10 +22,12 @@ function listOf(items: string[]): string {
 }
 
 /** Adds a task to Unsorted, where the dispatcher picks it up, or straight to an Area or project. */
-export function AddTaskForm({ directory, onAdd }: AddTaskFormProps) {
+export function AddTaskForm({ directory, tasks, onAdd }: AddTaskFormProps) {
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [deadline, setDeadline] = useState("");
+  const [startDate, setStartDate] = useState("");
+  const [blockedByTaskIds, setBlockedByTaskIds] = useState<string[]>([]);
   const [importance, setImportance] = useState<number | null>(null);
   const [subtasks, setSubtasks] = useState<Subtask[]>([]);
   const [draft, setDraft] = useState(EMPTY_DRAFT);
@@ -35,6 +40,8 @@ export function AddTaskForm({ directory, onAdd }: AddTaskFormProps) {
     setName("");
     setDescription("");
     setDeadline("");
+    setStartDate("");
+    setBlockedByTaskIds([]);
     setImportance(null);
     setSubtasks([]);
     setDraft(EMPTY_DRAFT);
@@ -49,6 +56,8 @@ export function AddTaskForm({ directory, onAdd }: AddTaskFormProps) {
       name: trimmed,
       description: description.trim() || undefined,
       deadline: deadline || undefined,
+      startDate: startDate || undefined,
+      blockedByTaskIds,
       importance: importance ?? undefined,
       subtasks,
     };
@@ -74,10 +83,20 @@ export function AddTaskForm({ directory, onAdd }: AddTaskFormProps) {
       <PlacementPicker directory={directory} draft={draft} lockedAreaIds={locked} onChange={setDraft} />
       <div className="task-details">
         <label>
+          Start
+          <input type="date" value={startDate} onChange={(event) => setStartDate(event.target.value)} />
+        </label>
+        <label>
           Deadline
           <input type="date" value={deadline} onChange={(event) => setDeadline(event.target.value)} />
         </label>
         <ImportanceSelect label="Priority within its project" value={importance} onChange={setImportance} />
+        <BlockerPicker
+          candidates={tasks.filter((task) => !task.completed)}
+          tasks={tasks}
+          value={blockedByTaskIds}
+          onChange={setBlockedByTaskIds}
+        />
       </div>
       <SubtaskEditor subtasks={subtasks} onChange={setSubtasks} />
       <button type="submit" disabled={saving || !name.trim() || !placement}>
