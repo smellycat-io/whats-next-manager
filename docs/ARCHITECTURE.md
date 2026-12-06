@@ -402,7 +402,8 @@ worth its own UI, given how much this app is expected to keep growing.
 - **Adding a task** (`source: web`) has separate Area and project
   fields, each "none", an existing one, or a new one created on the spot
   (a new Area takes a name, kind and default priority level; a new
-  project takes a name and is created in the chosen Area). Neither means
+  project takes a name and is created in the chosen Area; until those are
+  filled in, Add stays disabled and the form says which are missing). Neither means
   `Unsorted`, for the dispatcher to sort. Choosing an existing project
   that already has an Area shows that Area in the Area field, greyed out,
   until a different project is chosen: the task belongs where its
