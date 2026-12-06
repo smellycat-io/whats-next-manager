@@ -8,12 +8,13 @@ export interface ProjectGroup {
   tasks: Task[];
 }
 
-// Sorts after every real date, so undated items come last.
+// Sort after every real date and every priority, so items without one come last.
 const NO_DEADLINE = "\uffff";
+const NO_IMPORTANCE = Number.MAX_SAFE_INTEGER;
 
-/** Higher importance first (10 before 1); none sorts after every number. */
+/** Priority 1 first, 10 last; none sorts after every number. */
 function byImportance(a: { importance: number | null }, b: { importance: number | null }): number {
-  return (b.importance ?? 0) - (a.importance ?? 0);
+  return (a.importance ?? NO_IMPORTANCE) - (b.importance ?? NO_IMPORTANCE);
 }
 
 function byDeadline(a: { deadline: string | null }, b: { deadline: string | null }): number {

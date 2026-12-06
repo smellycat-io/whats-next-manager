@@ -182,7 +182,7 @@ not needed — no separate entity, no restricted task shape, no
   that's higher on the ladder). Always manually overridable per task,
   regardless of inheritance.
 - **Importance (1–10)** — a task's optional priority *within its
-  project*, 10 first. It orders tasks that share a ladder level (as a
+  project*, 1 is highest and 10 lowest. It orders tasks that share a ladder level (as a
   project's tasks usually do) and never lifts a task past a higher
   ladder level, so a project's or Area's place relative to others is
   untouched. Shown in the apps as "Priority" (P1–P10); the ladder level
@@ -216,7 +216,7 @@ Three interchangeable views over the same underlying task data — since
 Simple Lists are now just lightweight Projects (see above), all view
 switching applies uniformly to every list/project, quick or structured:
 
-- **List** — sorted by Priority Ladder position, then importance (10
+- **List** — sorted by Priority Ladder position, then importance (1
   first), then deadline, grouped by project. Standalone tasks (no project) group under an implicit "No
   Project" bucket within their tagged Area, or across all Areas
   if untagged.

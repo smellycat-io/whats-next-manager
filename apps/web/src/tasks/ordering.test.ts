@@ -64,14 +64,14 @@ describe("sortForList", () => {
     ]);
   });
 
-  it("orders by importance within a ladder level, 10 first, but never past a higher level", () => {
+  it("orders by importance within a ladder level, 1 first, but never past a higher level", () => {
     const tasks = [
-      task("safety-3", { priorityLevelId: "safety", importance: 3 }),
-      task("love-10", { priorityLevelId: "love", importance: 10 }),
+      task("safety-8", { priorityLevelId: "safety", importance: 8 }),
+      task("love-1", { priorityLevelId: "love", importance: 1 }),
       task("safety-none", { priorityLevelId: "safety", deadline: "2026-12-01" }),
-      task("safety-9", { priorityLevelId: "safety", importance: 9, deadline: "2026-12-20" }),
+      task("safety-2", { priorityLevelId: "safety", importance: 2, deadline: "2026-12-20" }),
     ];
-    expect(sortForList(tasks, directory).map((t) => t.id)).toEqual(["safety-9", "safety-3", "safety-none", "love-10"]);
+    expect(sortForList(tasks, directory).map((t) => t.id)).toEqual(["safety-2", "safety-8", "safety-none", "love-1"]);
   });
 });
 
@@ -90,11 +90,11 @@ describe("sortSubtasks", () => {
     const subtasks = [
       subtask("first-added"),
       subtask("dated", { deadline: "2026-12-05" }),
-      subtask("p4", { importance: 4 }),
+      subtask("p7", { importance: 7 }),
       subtask("second-added"),
-      subtask("p10", { importance: 10 }),
+      subtask("p1", { importance: 1 }),
     ];
-    expect(sortSubtasks(subtasks).map((s) => s.id)).toEqual(["p10", "p4", "dated", "first-added", "second-added"]);
+    expect(sortSubtasks(subtasks).map((s) => s.id)).toEqual(["p1", "p7", "dated", "first-added", "second-added"]);
   });
 });
 

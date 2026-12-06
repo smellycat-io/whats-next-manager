@@ -24,7 +24,7 @@ export type TaskSource = (typeof TASK_SOURCES)[number];
 
 /**
  * A task's 1–10 importance orders it within its project, and a subtask's
- * orders it within its task; 10 comes first. It never outranks the
+ * orders it within its task; 1 is highest and comes first. It never outranks the
  * Priority Ladder, which orders across projects and Areas.
  */
 export const IMPORTANCE_MIN = 1;

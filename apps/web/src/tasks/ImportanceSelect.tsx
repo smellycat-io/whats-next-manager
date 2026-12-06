@@ -1,6 +1,6 @@
 import { IMPORTANCE_MAX, IMPORTANCE_MIN } from "life-dashboard-shared-types";
 
-const LEVELS = Array.from({ length: IMPORTANCE_MAX - IMPORTANCE_MIN + 1 }, (_, index) => IMPORTANCE_MAX - index);
+const LEVELS = Array.from({ length: IMPORTANCE_MAX - IMPORTANCE_MIN + 1 }, (_, index) => IMPORTANCE_MIN + index);
 
 interface ImportanceSelectProps {
   value: number | null;
@@ -8,7 +8,7 @@ interface ImportanceSelectProps {
   label: string;
 }
 
-/** A 1–10 priority, 10 first, or none. */
+/** A 1–10 priority, 1 (highest) first, or none. */
 export function ImportanceSelect({ value, onChange, label }: ImportanceSelectProps) {
   return (
     <select
