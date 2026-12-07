@@ -70,20 +70,51 @@ is, so it never reaches CloudFront logs. The invite id is a random UUID.
 
 ## Priority in shared Projects
 
-- **Inside a shared Project, tasks sort by their 1–10 priority
-  (importance, P1 first), then deadline, then creation time.** This is
-  the same importance field personal tasks use within a project. Nothing
-  about the ladder is stored on a shared task: no `priorityLevelId` and
-  no `areaIds`.
+- **Inside a shared Project, a task due within the sprint window (the
+  next 14 days, or already overdue) comes first, earliest deadline
+  first. The rest sort by their 1–10 priority (importance, P1 first),
+  then deadline, then creation time.** This is the same ordering
+  personal tasks use below their ladder level (see `ARCHITECTURE.md`).
+  Nothing about the ladder is stored on a shared task: no
+  `priorityLevelId` and no `areaIds`.
 - **On the full-life plan**, each member can file a shared Project into
   their own Areas. Those tags are private to that member (stored on their
-  `PROJECT_MEMBERSHIP` record), and they give the Project's tasks a ladder
-  level in that member's own views, through the usual
+  `PROJECT_MEMBERSHIP` record). The Project then appears in that member's
+  To-Dos under those Areas like any of their own projects, and its tasks
+  take a ladder level in their views through the usual
   highest-urgency-Area resolution in `ARCHITECTURE.md`. Without tags, the
   tasks take the member's default ladder level.
-- **Which shared tasks reach a member's personal views** (Daily, To-Dos):
-  the ones assigned to them. Unassigned and other people's tasks stay in
-  the Project's own view.
+
+## Which shared tasks reach each person
+
+A member's own task views (their personal Daily and To-Dos on the
+full-life plan, and their "My tasks" list on either plan) include a
+shared Project's:
+
+- tasks assigned to them, and
+- unassigned tasks that need someone, which by default means an
+  unassigned task with a deadline, or with a priority of P3 or higher
+  (P1–P3). These reach every owner and member, so someone picks them up.
+  Viewers don't get them, since they can't take tasks.
+
+Which unassigned tasks count is set per Project in its settings. Every
+other task stays in the Project's own view.
+
+## Project settings
+
+Every project has a settings panel. On a personal project it holds the
+name, its Areas, and sharing. A shared Project adds these, which its
+owners change and everyone can see:
+
+| Setting | Default | What it does |
+|---|---|---|
+| Show unassigned tasks to everyone | on | Whether unassigned tasks reach members' own views at all |
+| Priority cutoff | P3 | Unassigned tasks at this priority or higher reach everyone |
+| Include unassigned tasks with a deadline | on | Unassigned tasks with any deadline reach everyone |
+| Backup person | the person who shared or created the Project | Gets the tasks of anyone who leaves (see Task assignment) |
+
+Each member's private Areas for the Project live in the same panel, under
+their own name, and only they see them.
 
 ## Task assignment
 
@@ -91,7 +122,10 @@ is, so it never reaches CloudFront logs. The invite id is a random UUID.
   Project (directly or through its Workspace). Viewers can't be assigned.
 - Any owner or member can assign or unassign any task.
 - When someone loses access to a Project, the tasks assigned to them
-  there are unassigned.
+  there move to the Project's backup person. If there's no backup, or
+  the backup is the one leaving, they're unassigned. The backup must be
+  an owner or member; if the backup loses access, the setting is cleared
+  and the owners see that it needs a new one.
 - Personal (unshared) tasks have no assignee.
 
 ## Sharing an existing project
@@ -110,8 +144,23 @@ Along the way:
 - Time entries stay in the owner's partition, still pointing at the same
   project id (ids are unique across partitions).
 
-A shared Project isn't moved back. Removing every other member leaves a
-shared Project with one owner, which works the same.
+## Moving a Project back
+
+Once the owner is the only person left on a shared Project, they can
+make it personal again. The reverse of sharing:
+
+- Only possible when no one else can reach it: no other members, and not
+  in a Workspace. Pending invites and invite links are deleted.
+- The Project and its tasks move back to the owner's partition, and the
+  owner's private Areas become the project's `areaIds`.
+- Each task's ladder level comes from those Areas again, through the
+  usual resolution, so the Project sits where it did in the owner's
+  personal list while it was shared.
+- Assignees are cleared, since personal tasks have none.
+- The Project's settings that only matter when shared are dropped.
+
+On the free plan there are no Areas or ladder, so a moved-back Project
+simply becomes one of the user's own projects.
 
 ## Access control
 
@@ -141,7 +190,7 @@ stored once, on `MEMBER`.
 
 | PK | SK | type | attributes |
 |---|---|---|---|
-| `PROJECT#<projectId>` | `METADATA` | `PROJECT` | name, workspaceId (optional), createdBy, createdAt |
+| `PROJECT#<projectId>` | `METADATA` | `PROJECT` | name, workspaceId (optional), createdBy, createdAt, showUnassignedToEveryone, unassignedPriorityCutoff (1–10), includeUnassignedWithDeadline, backupAssigneeUserId (optional) |
 | `PROJECT#<projectId>` | `MEMBER#<userId>` | `MEMBER` | role (owner/member/viewer), email, displayName, joinedAt, joinedVia (direct/email/link) |
 | `PROJECT#<projectId>` | `INVITE#<inviteId>` | `INVITE` | email, role, invitedBy, createdAt, expiresAt |
 | `PROJECT#<projectId>` | `INVITE_LINK#<linkId>` | `INVITE_LINK` | role (member/viewer), createdBy, createdAt, expiresAt (optional) |
@@ -178,15 +227,18 @@ listed by `GET /projects` says which it is.
   `workspaceId` implies shared.
 - `POST /projects/:id/share` — `{ workspaceId? }`, shares a personal
   project (see Sharing an existing project).
-- `PUT /projects/:id` — on a shared Project, `name` takes the owner role
-  and `areaIds` sets the caller's own private tags.
+- `POST /projects/:id/unshare` — owner, once no one else can reach it
+  (see Moving a Project back).
+- `PUT /projects/:id` — on a shared Project, `name` and the settings
+  take the owner role, and `areaIds` sets the caller's own private tags.
 - `DELETE /projects/:id` — owner.
 - `GET|POST /projects/:projectId/tasks`, `PUT|DELETE
   /projects/:projectId/tasks/:id`, `GET|POST
   /projects/:projectId/tasks/:id/updates` — the personal task routes,
   run against the Project's partition. Same handlers, mounted twice.
-- `GET /tasks/assigned` — shared tasks assigned to the caller, across
-  their Projects, for the personal views.
+- `GET /tasks/mine` — the shared tasks that reach the caller across
+  their Projects (see Which shared tasks reach each person), for "My
+  tasks" and the personal views.
 - `GET /projects/:id/members`, `POST /projects/:id/members` (add directly:
   `{ email, role }`, 404 when no account has that email), `PUT
   /projects/:id/members/:userId` (`{ role }`), `DELETE
@@ -209,9 +261,14 @@ one module handles them for both scopes.
 
 - The project list groups shared Projects by Workspace, then those shared
   directly, then personal ones.
-- A shared Project's List and Kanban views sort by priority (P1–P10),
-  then deadline. Each task shows its assignee, and an "Assigned to me"
-  filter narrows the view.
+- A shared Project's List and Kanban views sort as described in Priority
+  in shared Projects. Each task shows its assignee, and an "Assigned to
+  me" filter narrows the view.
+- "My tasks" lists the shared tasks that reach the user across all their
+  Projects, sorted the same way. It's the main task view on the free
+  plan; on the full-life plan those tasks also appear in Daily and
+  To-Dos.
+- Every project has a Settings panel (see Project settings).
 - The project screen has a People panel: members and their roles, pending
   invites, invite links, and add/invite controls for owners.
 - An invite or join link opens the app, signs in or signs up, and shows
@@ -230,9 +287,10 @@ verified.
 ## Build order
 
 1. Shared Projects: partitions, roles, the access check, project task
-   routes, assignment, sharing an existing project, and invite links.
-   Web app: People panel, link joining, assignee, priority-sorted
-   shared views.
+   routes, assignment and the backup person, project settings, sharing
+   and moving back, the sprint-deadline ordering, and invite links.
+   Web app: Settings and People panels, link joining, assignee, "My
+   tasks".
 2. Workspaces: the same people tools on a Workspace, and Workspace
    Projects.
 3. Email invites and adding directly: SES, Cognito lookup, the invite
@@ -263,3 +321,5 @@ verified.
   shared data: whose confirmation counts.
 - Whether owners can move a Project into or out of a Workspace after it's
   created.
+- Whether the sprint window should follow fixed sprint dates (and be set
+  per Project) rather than always being the next 14 days.

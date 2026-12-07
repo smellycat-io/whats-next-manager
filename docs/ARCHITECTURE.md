@@ -206,6 +206,13 @@ not needed — no separate entity, no restricted task shape, no
   ladder level, so a project's or Area's place relative to others is
   untouched. Shown in the apps as "Priority" (P1–P10); the ladder level
   is shown separately.
+- **Sprint deadlines come before importance.** Wherever importance
+  orders tasks, a task due within the sprint window (the next 14 days,
+  or already overdue) comes first, earliest deadline first. The rest
+  follow by importance, then deadline. Like importance, this never lifts
+  a task past a higher ladder level. Shared Projects order their tasks
+  the same way, with no ladder (see `COLLABORATION.md`). Not yet
+  implemented: the apps still order by importance, then deadline.
 - **Start date and blockers** — a task can have an optional start date
   and a list of other tasks it waits on. Until the start date comes and
   every blocker is done (a deleted blocker no longer counts), the task is
@@ -242,8 +249,8 @@ Three interchangeable views over the same underlying task data — since
 Simple Lists are now just lightweight Projects (see above), all view
 switching applies uniformly to every list/project, quick or structured:
 
-- **List** — sorted by Priority Ladder position, then importance (1
-  first), then deadline, grouped by project. Standalone tasks (no project) group under an implicit "No
+- **List** — sorted by Priority Ladder position, then sprint deadlines
+  and importance as described above, grouped by project. Standalone tasks (no project) group under an implicit "No
   Project" bucket within their tagged Area, or across all Areas
   if untagged.
 - **Kanban** — status-based columns (`Unsorted / Backlog / To Do / In
