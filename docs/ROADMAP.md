@@ -15,6 +15,25 @@ Four horizons, in rough build order:
 
 ## 1. Core additions
 
+### Voice assistant (mobile)
+
+Talk to the agent on the phone about tasks: ask what's next or what's due,
+add tasks, and organize them (move, reprioritize, assign, complete) by
+voice, hands-free.
+
+- Priority: medium. Needed before the App Store release, not started
+  until the mobile app exists
+- A voice front end on the existing agent in `AGENT.md`, not a second
+  agent: same tools, permissions, audit trail and confirm-before-acting
+  default, with confirmations spoken back and answered by voice
+- Spoken conversations land in the same `AGENT_MESSAGE` history as typed
+  ones
+- Agent feature, so on the full-life plan
+- Open: on-device speech (iOS/Android speech recognition and
+  text-to-speech, free) or a hosted speech service (better accuracy and
+  voices, per-minute cost); push-to-talk or a wake word; whether a free
+  Projects-plan user gets a limited version for their shared Projects
+
 ### Recurring tasks and routines
 
 A Task can repeat on a cadence (daily, weekly, monthly, custom). One-time
