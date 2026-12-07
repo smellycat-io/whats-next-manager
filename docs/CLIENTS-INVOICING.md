@@ -47,11 +47,11 @@ all (e.g., an outside company or individual). A Work Area that the user
 bills is also a Client: PIN is a Work Area (where the work is organized)
 and a Client (who the user invoices).
 
-Clients use the **same manual-share mechanism already built for Areas**
-(`sharedWorkspaceId`, optional) — a Client can be personal or shared with
-a Workspace, so multiple team members logging work against the same
-client see one consistent Client record rather than duplicating it per
-person.
+A Client can be personal or shared with a Workspace (see
+`COLLABORATION.md`), so team members logging work against the same client
+see one Client record rather than one copy each. Not yet implemented;
+`CLIENT.sharedWorkspaceId` is reserved for it, and how it works is an
+open question in `COLLABORATION.md`.
 
 Billing history is never deleted, so historical records stay intact:
 

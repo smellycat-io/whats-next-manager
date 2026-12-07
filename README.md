@@ -3,7 +3,7 @@
 A personal life-design dashboard — schedule, tasks, budget, and goal
 tracking in one place, built to be actually usable day-to-day instead of
 living in a chat history. Personal use and real team collaboration from
-the start (see `WORKSPACES.md`), with an eventual App Store / web release
+the start (see `COLLABORATION.md`), with an eventual App Store / web release
 to other users as the goal.
 
 ## What this is
@@ -28,10 +28,11 @@ Six tabs:
 - **Journal** — dated reflection notes, plus a general-purpose AI agent
   that can create, edit, or delete tasks, budget cards, goals, and calendar
   events on request
-- **Team collaboration** — any Area can be manually shared with a
-  Workspace (multiple members, growing beyond one partner); shared Tasks
-  support assignment, push notifications, and a shared agent conversation
-  separate from your private one — see `WORKSPACES.md`
+- **Collaboration** (free) — share a Project with anyone by email invite,
+  direct add or invite link, with owner, member and viewer roles and task
+  assignment. Companies group shared Projects in a Workspace. Shared
+  Projects order tasks by their own 1–10 priority; the Priority Ladder
+  and the life tabs are the paid full-life plan — see `COLLABORATION.md`
 - **Clients & Invoicing** (hamburger menu, alongside Settings/Profile) —
   set flat or hourly contracts per engagement, log billable hours and
   agent token usage against them, and generate real invoices for external
@@ -64,8 +65,8 @@ See [`ARCHITECTURE.md`](./docs/ARCHITECTURE.md) for the stack, repo structure,
 deploy flow, and each tab's behavioral design. See
 [`DATA-MODEL.md`](./docs/DATA-MODEL.md) for the full DynamoDB schema and API
 endpoint list. See [`AGENT.md`](./docs/AGENT.md) for the Journal tab AI agent's
-design. See [`WORKSPACES.md`](./docs/WORKSPACES.md) for team collaboration and
-shared Areas. See [`CLIENTS-INVOICING.md`](./docs/CLIENTS-INVOICING.md)
+design. See [`COLLABORATION.md`](./docs/COLLABORATION.md) for shared
+Projects and Workspaces. See [`CLIENTS-INVOICING.md`](./docs/CLIENTS-INVOICING.md)
 for time tracking, contracts and invoicing. See
 [`AGENT-WORKERS.md`](./docs/AGENT-WORKERS.md) for agent workers, delegated
 access, and token budgets. See [`ROADMAP.md`](./docs/ROADMAP.md) for
@@ -101,4 +102,4 @@ PR base branch, pre-merge checklist, deploy rules, reporting): see
 
 ## Status
 
-Backend (`infra/`, `backend/`) is deployed to a `stage` AWS environment with the Priority Levels, Areas (life / work / project, at most one Work Area per project or task), Projects and Tasks routers plus `/health`, on the DynamoDB data-access layer. Requests are authenticated with a Cognito user pool authorizer, and agent workers can act on a user's data through delegated access (`AGENT-WORKERS.md`). Production runs the same foundation stack. `stage` deploys from GitHub Actions on push to `stage`, and `prod` on push to `main`, both through OIDC. Design is complete for all six tabs plus team collaboration. Agent workers can claim queued tasks, heartbeat, and post progress updates. Clients, Contracts (flat, hourly or per-project, issued by the user or a Work Area) and time entries for human hours and agent token usage are built. The usage summary (by Area, client or contract, with the flat-rate check) and token budgets are built. Designed but not yet implemented: invoices. `apps/web` has its first release: sign-in (passwords are set by emailed link, for invites and resets), adding tasks (to Unsorted, or straight to an existing or new project or Area, with a start date, deadline, 1–10 priority, tasks it waits on, and subtasks), List and Kanban views, and each task's agent progress log. Each environment hosts it on CloudFront (the stack's `WebUrl` output) behind a strict Content-Security-Policy, and it also runs locally against stage. `apps/mobile` has not been scaffolded yet. See "Open questions" in `ARCHITECTURE.md` and `DATA-MODEL.md` for outstanding decisions.
+Backend (`infra/`, `backend/`) is deployed to a `stage` AWS environment with the Priority Levels, Areas (life / work / project, at most one Work Area per project or task), Projects and Tasks routers plus `/health`, on the DynamoDB data-access layer. Requests are authenticated with a Cognito user pool authorizer, and agent workers can act on a user's data through delegated access (`AGENT-WORKERS.md`). Production runs the same foundation stack. `stage` deploys from GitHub Actions on push to `stage`, and `prod` on push to `main`, both through OIDC. Design is complete for all six tabs plus team collaboration. Agent workers can claim queued tasks, heartbeat, and post progress updates. Clients, Contracts (flat, hourly or per-project, issued by the user or a Work Area) and time entries for human hours and agent token usage are built. The usage summary (by Area, client or contract, with the flat-rate check) and token budgets are built. Designed but not yet implemented: invoices, collaboration (shared Projects, Workspaces, invites and task assignment, `COLLABORATION.md`), and the free Projects / paid full-life plans. `apps/web` has its first release: sign-in (passwords are set by emailed link, for invites and resets), adding tasks (to Unsorted, or straight to an existing or new project or Area, with a start date, deadline, 1–10 priority, tasks it waits on, and subtasks), List and Kanban views, and each task's agent progress log. Each environment hosts it on CloudFront (the stack's `WebUrl` output) behind a strict Content-Security-Policy, and it also runs locally against stage. `apps/mobile` has not been scaffolded yet. See "Open questions" in `ARCHITECTURE.md` and `DATA-MODEL.md` for outstanding decisions.

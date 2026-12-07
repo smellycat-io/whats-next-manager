@@ -7,18 +7,37 @@ PIN or any other project.
 **Product context:** intended for eventual App Store release to multiple
 users, with more complex features added over time — not just a personal
 single-user tool. This includes real team collaboration (see
-`WORKSPACES.md`): a personal-use core plus shared Workspaces for
-multi-person collaboration, freemium (core features free, AI agent paid).
+`COLLABORATION.md`): shared Projects and company Workspaces, free, with
+the full-life features as a paid plan (see Plans below).
 This shapes decisions elsewhere in this doc (e.g., Cognito is a real
 multi-tenant user pool from the start, not a single-user placeholder;
 infra-as-code choice below accounts for long-term growth).
 
 For the DynamoDB schema and API endpoint list, see `DATA-MODEL.md`. For the
-Journal tab's AI agent design, see `AGENT.md`. For team collaboration and
-shared Areas, see `WORKSPACES.md`. For time tracking, contracts and
+Journal tab's AI agent design, see `AGENT.md`. For shared Projects and
+Workspaces, see `COLLABORATION.md`. For time tracking, contracts and
 invoicing, see `CLIENTS-INVOICING.md`. For external agent workers that use
 the API as a task queue, see `AGENT-WORKERS.md`. This doc covers the stack, deploy flow, and
 each tab's behavioral design.
+
+## Plans
+
+Two plans, so someone can use the app only to work on Projects with
+others:
+
+- **Projects (free).** Create, share and join Projects and Workspaces,
+  invite people, assign tasks, and work in each Project's List and Kanban
+  views, ordered by each task's 1–10 priority. No Priority Ladder, Areas
+  or life tabs.
+- **Full life (paid add-on).** Everything in Projects, plus the Priority
+  Ladder and Areas, Daily, Calendar, Budget, Goals, Journal and the
+  agent, Clients & Invoicing, and agent workers. Shared Projects show up
+  here too, placed on the ladder by the user's own private Area tags (see
+  `COLLABORATION.md`).
+
+Inviting someone never costs them anything: an invitee joins on the free
+plan, whatever plan the inviter is on. Not yet implemented: the plan
+itself and billing. Until they exist every account has every feature.
 
 ## Navigation (bottom tabs)
 
@@ -187,6 +206,13 @@ not needed — no separate entity, no restricted task shape, no
   ladder level, so a project's or Area's place relative to others is
   untouched. Shown in the apps as "Priority" (P1–P10); the ladder level
   is shown separately.
+- **Sprint deadlines come before importance.** Wherever importance
+  orders tasks, a task due within the sprint window (the next 14 days,
+  or already overdue) comes first, earliest deadline first. The rest
+  follow by importance, then deadline. Like importance, this never lifts
+  a task past a higher ladder level. Shared Projects order their tasks
+  the same way, with no ladder (see `COLLABORATION.md`). Not yet
+  implemented: the apps still order by importance, then deadline.
 - **Start date and blockers** — a task can have an optional start date
   and a list of other tasks it waits on. Until the start date comes and
   every blocker is done (a deleted blocker no longer counts), the task is
@@ -223,8 +249,8 @@ Three interchangeable views over the same underlying task data — since
 Simple Lists are now just lightweight Projects (see above), all view
 switching applies uniformly to every list/project, quick or structured:
 
-- **List** — sorted by Priority Ladder position, then importance (1
-  first), then deadline, grouped by project. Standalone tasks (no project) group under an implicit "No
+- **List** — sorted by Priority Ladder position, then sprint deadlines
+  and importance as described above, grouped by project. Standalone tasks (no project) group under an implicit "No
   Project" bucket within their tagged Area, or across all Areas
   if untagged.
 - **Kanban** — status-based columns (`Unsorted / Backlog / To Do / In
@@ -478,7 +504,7 @@ worth its own UI, given how much this app is expected to keep growing.
 - **DynamoDB** — single-table design (full schema in `DATA-MODEL.md`)
 - **Cognito** — own user pool, separate from any other project's auth,
   structured for real multi-tenant/team use from the start (see
-  `WORKSPACES.md`). **One app client per platform** — mobile, web, and
+  `COLLABORATION.md`). **One app client per platform** — mobile, web, and
   agent workers — so each one's access can be audited/revoked
   independently. Mobile and web are public clients with no secret, using
   SRP; the agent client is confidential, with a secret, since workers run
