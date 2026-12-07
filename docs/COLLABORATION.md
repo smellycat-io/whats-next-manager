@@ -70,8 +70,9 @@ is, so it never reaches CloudFront logs. The invite id is a random UUID.
 
 ## Priority in shared Projects
 
-- **Inside a shared Project, a task due within the sprint window (the
-  next 14 days, or already overdue) comes first, earliest deadline
+- **Inside a shared Project, the 1–10 priority decides the order until a
+  task's deadline enters the sprint window, a rolling 14 days from today
+  (overdue counts). From then on it comes first, earliest deadline
   first. The rest sort by their 1–10 priority (importance, P1 first),
   then deadline, then creation time.** This is the same ordering
   personal tasks use below their ladder level (see `ARCHITECTURE.md`).
@@ -93,8 +94,8 @@ shared Project's:
 
 - tasks assigned to them, and
 - unassigned tasks that need someone, which by default means an
-  unassigned task with a deadline, or with a priority of P3 or higher
-  (P1–P3). These reach every owner and member, so someone picks them up.
+  unassigned task due within the sprint window (the next 14 days, or
+  overdue), or with a priority of P3 or higher (P1–P3). These reach every owner and member, so someone picks them up.
   Viewers don't get them, since they can't take tasks.
 
 Which unassigned tasks count is set per Project in its settings. Every
@@ -110,7 +111,7 @@ owners change and everyone can see:
 |---|---|---|
 | Show unassigned tasks to everyone | on | Whether unassigned tasks reach members' own views at all |
 | Priority cutoff | P3 | Unassigned tasks at this priority or higher reach everyone |
-| Include unassigned tasks with a deadline | on | Unassigned tasks with any deadline reach everyone |
+| Include unassigned tasks due soon | on | Unassigned tasks due within the sprint window reach everyone |
 | Backup person | the person who shared or created the Project | Gets the tasks of anyone who leaves (see Task assignment) |
 
 Each member's private Areas for the Project live in the same panel, under
@@ -190,7 +191,7 @@ stored once, on `MEMBER`.
 
 | PK | SK | type | attributes |
 |---|---|---|---|
-| `PROJECT#<projectId>` | `METADATA` | `PROJECT` | name, workspaceId (optional), createdBy, createdAt, showUnassignedToEveryone, unassignedPriorityCutoff (1–10), includeUnassignedWithDeadline, backupAssigneeUserId (optional) |
+| `PROJECT#<projectId>` | `METADATA` | `PROJECT` | name, workspaceId (optional), createdBy, createdAt, showUnassignedToEveryone, unassignedPriorityCutoff (1–10), includeUnassignedDueSoon, backupAssigneeUserId (optional) |
 | `PROJECT#<projectId>` | `MEMBER#<userId>` | `MEMBER` | role (owner/member/viewer), email, displayName, joinedAt, joinedVia (direct/email/link) |
 | `PROJECT#<projectId>` | `INVITE#<inviteId>` | `INVITE` | email, role, invitedBy, createdAt, expiresAt |
 | `PROJECT#<projectId>` | `INVITE_LINK#<linkId>` | `INVITE_LINK` | role (member/viewer), createdBy, createdAt, expiresAt (optional) |
@@ -321,5 +322,3 @@ verified.
   shared data: whose confirmation counts.
 - Whether owners can move a Project into or out of a Workspace after it's
   created.
-- Whether the sprint window should follow fixed sprint dates (and be set
-  per Project) rather than always being the next 14 days.
