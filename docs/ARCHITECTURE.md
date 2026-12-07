@@ -7,18 +7,37 @@ PIN or any other project.
 **Product context:** intended for eventual App Store release to multiple
 users, with more complex features added over time — not just a personal
 single-user tool. This includes real team collaboration (see
-`WORKSPACES.md`): a personal-use core plus shared Workspaces for
-multi-person collaboration, freemium (core features free, AI agent paid).
+`COLLABORATION.md`): shared Projects and company Workspaces, free, with
+the full-life features as a paid plan (see Plans below).
 This shapes decisions elsewhere in this doc (e.g., Cognito is a real
 multi-tenant user pool from the start, not a single-user placeholder;
 infra-as-code choice below accounts for long-term growth).
 
 For the DynamoDB schema and API endpoint list, see `DATA-MODEL.md`. For the
-Journal tab's AI agent design, see `AGENT.md`. For team collaboration and
-shared Areas, see `WORKSPACES.md`. For time tracking, contracts and
+Journal tab's AI agent design, see `AGENT.md`. For shared Projects and
+Workspaces, see `COLLABORATION.md`. For time tracking, contracts and
 invoicing, see `CLIENTS-INVOICING.md`. For external agent workers that use
 the API as a task queue, see `AGENT-WORKERS.md`. This doc covers the stack, deploy flow, and
 each tab's behavioral design.
+
+## Plans
+
+Two plans, so someone can use the app only to work on Projects with
+others:
+
+- **Projects (free).** Create, share and join Projects and Workspaces,
+  invite people, assign tasks, and work in each Project's List and Kanban
+  views, ordered by each task's 1–10 priority. No Priority Ladder, Areas
+  or life tabs.
+- **Full life (paid add-on).** Everything in Projects, plus the Priority
+  Ladder and Areas, Daily, Calendar, Budget, Goals, Journal and the
+  agent, Clients & Invoicing, and agent workers. Shared Projects show up
+  here too, placed on the ladder by the user's own private Area tags (see
+  `COLLABORATION.md`).
+
+Inviting someone never costs them anything: an invitee joins on the free
+plan, whatever plan the inviter is on. Not yet implemented: the plan
+itself and billing. Until they exist every account has every feature.
 
 ## Navigation (bottom tabs)
 
@@ -478,7 +497,7 @@ worth its own UI, given how much this app is expected to keep growing.
 - **DynamoDB** — single-table design (full schema in `DATA-MODEL.md`)
 - **Cognito** — own user pool, separate from any other project's auth,
   structured for real multi-tenant/team use from the start (see
-  `WORKSPACES.md`). **One app client per platform** — mobile, web, and
+  `COLLABORATION.md`). **One app client per platform** — mobile, web, and
   agent workers — so each one's access can be audited/revoked
   independently. Mobile and web are public clients with no secret, using
   SRP; the agent client is confidential, with a secret, since workers run

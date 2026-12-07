@@ -2,7 +2,7 @@
 
 Potential additions to What's Next. Nothing here is committed design.
 When an item is committed, its design moves into the relevant doc
-(`ARCHITECTURE.md`, `DATA-MODEL.md`, `WORKSPACES.md`,
+(`ARCHITECTURE.md`, `DATA-MODEL.md`, `COLLABORATION.md`,
 `CLIENTS-INVOICING.md`, `AGENT.md`, `AGENT-WORKERS.md`) and it is removed
 from this file.
 
@@ -50,28 +50,28 @@ next week's plan for confirmation.
 
 ### Task comments and activity feed
 
-Members of a shared workspace can comment on a Task and see what changed
+Members of a shared Project can comment on a Task and see what changed
 since they last looked.
 
-- Likely schema: `TASK_COMMENT` and `ACTIVITY` items in the task owner's
+- Likely schema: `TASK_COMMENT` and `ACTIVITY` items in the Project's
   partition, readable through the same access check as the Task
-- Comment notifications use the existing Expo push setup in
-  `WORKSPACES.md`
+- Comment notifications use the Expo push plan in `COLLABORATION.md`
 - Agent progress notes already exist as `TASK_UPDATE` (see
   `AGENT-WORKERS.md`); comments should share its display rather than
   becoming a second, parallel log
 
-### Workspace roles and permissions
+### Household sharing
 
-Owner, member, and guest levels inside a Workspace. This resolves the
-first open question in `WORKSPACES.md`, which currently treats all
-members as equals.
+Share a whole Area, and everything filed under it, with the people in a
+household, for shared home life rather than one Project. Unlike shared
+Projects, this shares life data, so it's on the full-life plan.
 
-- Owner: manage members, share and unshare Areas, delete the workspace
-- Member: full read/write on shared items, assign tasks
-- Guest: limited to specific shared Projects, comment and complete only
-- Should be designed before the team grows past two people, since it
-  changes the authorization middleware
+- Started before the shared-Project design: `AREA.sharedWorkspaceId`,
+  `PUT /areas/:id/share`, and the sparse `GSI1-sharedWorkspace` index
+  exist, and nothing reads them yet
+- Open: whether a household is a kind of Workspace or its own group, and
+  how a shared Area's ladder level works when each person has their own
+  ladder
 
 ### Project templates
 
@@ -79,7 +79,8 @@ Save a Project's task and subtask structure as a reusable template, then
 create new Projects from it (for example, onboarding a new client).
 
 - Likely schema: `PROJECT_TEMPLATE` (name, tasks, subtasks, default Area tags)
-- Templates can be personal or shared with a Workspace
+- Templates can be personal or shared with a Workspace (see
+  `COLLABORATION.md`)
 
 ## 2. Clients & Invoicing extensions
 
