@@ -2,7 +2,7 @@ import { TASK_STATUSES, type Task, type TaskInput, type TaskStatus } from "life-
 import { AgentBadge } from "./AgentBadge";
 import { BlockerPicker } from "./BlockerPicker";
 import type { TaskDirectory } from "./directory";
-import { ImportanceSelect } from "./ImportanceSelect";
+import { ImportanceSlider } from "./ImportanceSlider";
 import { hasActiveAgent } from "./ordering";
 import { SubtaskEditor } from "./SubtaskEditor";
 import { timeAgo } from "./time";
@@ -52,7 +52,7 @@ export function TaskPanel({ task, tasks, directory, onMove, onUpdate, onClose }:
         )}
         <dt>Priority</dt>
         <dd>
-          <ImportanceSelect
+          <ImportanceSlider
             label="Priority within its project"
             value={task.importance}
             onChange={(importance) => onUpdate(task.id, { importance })}

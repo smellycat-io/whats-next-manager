@@ -1,6 +1,6 @@
 import { useState, type KeyboardEvent } from "react";
 import { SUBTASK_STATUSES, type Subtask, type SubtaskStatus } from "life-dashboard-shared-types";
-import { ImportanceSelect } from "./ImportanceSelect";
+import { ImportanceSlider } from "./ImportanceSlider";
 import { sortSubtasks } from "./ordering";
 
 interface SubtaskEditorProps {
@@ -66,7 +66,7 @@ export function SubtaskEditor({ subtasks, onChange }: SubtaskEditorProps) {
                 <option key={status}>{status}</option>
               ))}
             </select>
-            <ImportanceSelect label="Subtask priority" value={subtask.importance} onChange={(importance) => update(subtask.id, { importance })} />
+            <ImportanceSlider label="Subtask priority" value={subtask.importance} onChange={(importance) => update(subtask.id, { importance })} />
             <input
               type="date"
               aria-label="Subtask deadline"

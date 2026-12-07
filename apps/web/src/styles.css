@@ -134,6 +134,25 @@ button.quiet:hover {
   color: var(--text);
 }
 
+.importance-slider {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.importance-slider input[type="range"] {
+  width: 7rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  accent-color: var(--accent);
+}
+
+.importance-slider output {
+  min-width: 2.2em;
+  font-variant-numeric: tabular-nums;
+}
+
 /* Sign-in */
 
 .sign-in {
