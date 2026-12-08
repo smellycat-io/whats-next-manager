@@ -1,8 +1,9 @@
 import { useState, type ReactNode } from "react";
-import type { TaskDirectory } from "../tasks/directory";
+import type { Project } from "life-dashboard-shared-types";
 import { ALL_TASKS, MY_TASKS, hashFor, isSameFilter, type TaskFilter } from "../tasks/filter";
 import { NewAreaForm } from "../tasks/NewAreaForm";
 import { NewProjectForm } from "../tasks/NewProjectForm";
+import { NewWorkspaceForm } from "../tasks/NewWorkspaceForm";
 import type { TasksState } from "../tasks/useTasks";
 
 interface AppShellProps {
@@ -12,14 +13,26 @@ interface AppShellProps {
   children: ReactNode;
 }
 
-/** Opens the To-Dos page on an Area or project, as its sidebar link would. */
+/** Opens the To-Dos page on an Area, project or Workspace, as its sidebar link would. */
 function show(filter: TaskFilter) {
   window.location.hash = hashFor(filter);
 }
 
-/** Sidebar navigation around the current page: every to-do, or one Area's or project's, and adding either. */
+/**
+ * Sidebar navigation around the current page: every to-do, "My tasks",
+ * and each Area, Workspace (with its Projects nested under it) and project
+ * of the user's own or shared directly, with a way to add each.
+ */
 export function AppShell({ tasksState, filter, onSignOut, children }: AppShellProps) {
-  const { directory, createArea, createProject } = tasksState;
+  const { directory, createArea, createProject, createWorkspace } = tasksState;
+  const areas = directory.areasByName();
+  const workspaces = directory.workspacesByName();
+  // A Workspace's Projects are listed under it instead.
+  const projects = directory.projectsByName().filter((project) => !project.workspaceId);
+  const projectLink = (project: Project, nested = false) => (
+    <NavItem key={project.id} target={{ kind: "project", id: project.id }} current={filter} label={project.name} shared={project.shared} nested={nested} />
+  );
+
   return (
     <div className="shell">
       <nav className="sidebar" aria-label="Main">
@@ -28,9 +41,8 @@ export function AppShell({ tasksState, filter, onSignOut, children }: AppShellPr
         {directory.projectsByName().some((project) => project.shared) && <NavItem target={MY_TASKS} current={filter} label="My tasks" />}
         <NavSection
           heading="Areas"
-          items={directory.areasByName()}
-          kind="area"
-          current={filter}
+          singular="Area"
+          empty={areas.length === 0}
           newForm={(close) => (
             <NewAreaForm
               directory={directory}
@@ -41,12 +53,36 @@ export function AppShell({ tasksState, filter, onSignOut, children }: AppShellPr
               }}
             />
           )}
-        />
+        >
+          {areas.map((area) => (
+            <NavItem key={area.id} target={{ kind: "area", id: area.id }} current={filter} label={area.name} />
+          ))}
+        </NavSection>
+        <NavSection
+          heading="Workspaces"
+          singular="Workspace"
+          empty={workspaces.length === 0}
+          newForm={(close) => (
+            <NewWorkspaceForm
+              onCreate={createWorkspace}
+              onDone={(workspace) => {
+                close();
+                if (workspace) show({ kind: "workspace", id: workspace.id });
+              }}
+            />
+          )}
+        >
+          {workspaces.map((workspace) => (
+            <div key={workspace.id} className="nav-group">
+              <NavItem target={{ kind: "workspace", id: workspace.id }} current={filter} label={workspace.name} />
+              {directory.projectsInWorkspace(workspace.id).map((project) => projectLink(project, true))}
+            </div>
+          ))}
+        </NavSection>
         <NavSection
           heading="Projects"
-          items={directory.projectsByName()}
-          kind="project"
-          current={filter}
+          singular="project"
+          empty={projects.length === 0}
           newForm={(close) => (
             <NewProjectForm
               directory={directory}
@@ -57,7 +93,9 @@ export function AppShell({ tasksState, filter, onSignOut, children }: AppShellPr
               }}
             />
           )}
-        />
+        >
+          {projects.map((project) => projectLink(project))}
+        </NavSection>
         <button type="button" className="quiet sign-out" onClick={onSignOut}>
           Sign out
         </button>
@@ -69,16 +107,17 @@ export function AppShell({ tasksState, filter, onSignOut, children }: AppShellPr
 
 interface NavSectionProps {
   heading: string;
-  items: { id: string; name: string; shared?: boolean }[];
-  kind: "area" | "project";
-  current: TaskFilter;
+  /** What its "+" adds, e.g. "Area". */
+  singular: string;
+  /** Says "None yet" instead of its entries. */
+  empty: boolean;
   /** The form for adding one, given a way to close it. */
   newForm: (close: () => void) => ReactNode;
+  children: ReactNode;
 }
 
-function NavSection({ heading, items, kind, current, newForm }: NavSectionProps) {
+function NavSection({ heading, singular, empty, newForm, children }: NavSectionProps) {
   const [adding, setAdding] = useState(false);
-  const singular = kind === "area" ? "Area" : "project";
   return (
     <section className="nav-section" aria-label={heading}>
       <div className="nav-heading">
@@ -95,11 +134,7 @@ function NavSection({ heading, items, kind, current, newForm }: NavSectionProps)
         </button>
       </div>
       {adding && newForm(() => setAdding(false))}
-      {items.length === 0 && !adding ? (
-        <p className="nav-empty">None yet</p>
-      ) : (
-        items.map((item) => <NavItem key={item.id} target={{ kind, id: item.id }} current={current} label={item.name} shared={item.shared} />)
-      )}
+      {empty && !adding ? <p className="nav-empty">None yet</p> : children}
     </section>
   );
 }
@@ -110,12 +145,18 @@ interface NavItemProps {
   label: string;
   /** Marks a shared Project. */
   shared?: boolean;
+  /** Indents a Workspace's Project under it. */
+  nested?: boolean;
 }
 
-function NavItem({ target, current, label, shared = false }: NavItemProps) {
+function NavItem({ target, current, label, shared = false, nested = false }: NavItemProps) {
   const active = isSameFilter(target, current);
   return (
-    <a className={`nav-item${active ? " active" : ""}`} aria-current={active ? "page" : undefined} href={hashFor(target)}>
+    <a
+      className={`nav-item${active ? " active" : ""}${nested ? " nested" : ""}`}
+      aria-current={active ? "page" : undefined}
+      href={hashFor(target)}
+    >
       {label}
       {shared && (
         <span className="nav-shared" title="Shared" aria-label="shared">

@@ -86,14 +86,13 @@ describe("destinationFields", () => {
 });
 
 describe("TaskDirectory choices", () => {
-  const directory = new TaskDirectory(
-    [{ id: "pin", name: "PIN", kind: "work", defaultPriorityLevelId: "safety", sharedWorkspaceId: null }],
-    [],
-    [
+  const directory = new TaskDirectory({
+    areas: [{ id: "pin", name: "PIN", kind: "work", defaultPriorityLevelId: "safety", sharedWorkspaceId: null }],
+    levels: [
       { id: "esteem", name: "Esteem", order: 3 },
       { id: "safety", name: "Safety", order: 1 },
     ],
-  );
+  });
 
   it("lists levels most urgent first", () => {
     expect(directory.levelsByUrgency().map((level) => level.id)).toEqual(["safety", "esteem"]);

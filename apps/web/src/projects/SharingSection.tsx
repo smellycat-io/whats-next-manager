@@ -1,4 +1,5 @@
-import type { Project } from "life-dashboard-shared-types";
+import { useState } from "react";
+import type { Project, Workspace } from "life-dashboard-shared-types";
 import { ConfirmButton } from "./ConfirmButton";
 
 interface SharingSectionProps {
@@ -8,13 +9,17 @@ interface SharingSectionProps {
   /** Whether the user is on it directly, rather than only through its Workspace. */
   onItDirectly: boolean;
   busy: boolean;
-  onShare: () => void;
+  /** The Workspaces it could be shared into. */
+  workspaces: Workspace[];
+  /** Shares it, into a Workspace if one is chosen. */
+  onShare: (workspaceId?: string) => void;
   onLeave: () => void;
   onMakePersonal: () => void;
 }
 
 /** Sharing a personal project, and leaving or un-sharing a shared one (COLLABORATION.md). */
-export function SharingSection({ project, othersOnIt, onItDirectly, busy, onShare, onLeave, onMakePersonal }: SharingSectionProps) {
+export function SharingSection({ project, othersOnIt, onItDirectly, busy, workspaces, onShare, onLeave, onMakePersonal }: SharingSectionProps) {
+  const [workspaceId, setWorkspaceId] = useState("");
   if (!project.shared) {
     return (
       <section className="panel-section" aria-label="Sharing">
@@ -23,7 +28,17 @@ export function SharingSection({ project, othersOnIt, onItDirectly, busy, onShar
           Share it to invite people. Its tasks keep their priority; their ladder level then comes from your Areas for it, and only
           you see those.
         </p>
-        <button type="button" disabled={busy} onClick={onShare}>
+        {workspaces.length > 0 && (
+          <select aria-label="Share into" value={workspaceId} onChange={(event) => setWorkspaceId(event.target.value)}>
+            <option value="">Just with people I invite</option>
+            {workspaces.map((workspace) => (
+              <option key={workspace.id} value={workspace.id}>
+                With everyone in {workspace.name}
+              </option>
+            ))}
+          </select>
+        )}
+        <button type="button" disabled={busy} onClick={() => onShare(workspaceId || undefined)}>
           Share this project
         </button>
       </section>

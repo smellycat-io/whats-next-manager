@@ -4,18 +4,18 @@ import { TaskDirectory } from "./directory";
 import { groupByProject, groupByStatus, hasActiveAgent, NO_PROJECT, sortForList, sortSubtasks, sprintWindowEnd, statusChange } from "./ordering";
 import { timeAgo } from "./time";
 
-const directory = new TaskDirectory(
-  [
+const directory = new TaskDirectory({
+  areas: [
     { id: "pin", name: "PIN", kind: "work", defaultPriorityLevelId: "safety", sharedWorkspaceId: null },
     { id: "personal", name: "Personal", kind: "life", defaultPriorityLevelId: "love", sharedWorkspaceId: null },
   ],
-  [{ id: "maf", name: "MAF engagement", areaIds: ["pin"], isWorkRole: true, marketRateMin: null, marketRateMax: null, shared: false, role: null, settings: null, workspaceId: null }],
-  [
+  projects: [{ id: "maf", name: "MAF engagement", areaIds: ["pin"], isWorkRole: true, marketRateMin: null, marketRateMax: null, shared: false, role: null, settings: null, workspaceId: null }],
+  levels: [
     { id: "safety", name: "Safety", order: 1 },
     { id: "physio", name: "Physiological", order: 0 },
     { id: "love", name: "Love/Belonging", order: 2 },
   ],
-);
+});
 
 function task(id: string, fields: Partial<Task> = {}): Task {
   return {

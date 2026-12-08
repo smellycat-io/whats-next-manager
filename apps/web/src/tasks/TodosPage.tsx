@@ -1,8 +1,9 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { TaskStatus } from "life-dashboard-shared-types";
 import { ProjectPanel } from "../projects/ProjectPanel";
+import { WorkspacePanel } from "../projects/WorkspacePanel";
 import { AddTaskForm } from "./AddTaskForm";
-import { filterTitle, matchesFilter, type TaskFilter } from "./filter";
+import { filterTitle, hashFor, matchesFilter, type TaskFilter } from "./filter";
 import { KanbanBoard } from "./KanbanBoard";
 import { statusChange } from "./ordering";
 import { TaskList } from "./TaskList";
@@ -20,21 +21,29 @@ interface TodosPageProps {
 
 /** The To-Dos tab: add tasks, switch between List and Kanban, open one for its progress. */
 export function TodosPage({ tasksState, filter, currentUserId }: TodosPageProps) {
-  const { tasks, allTasks, directory, loading, error, addTask, updateTask, showProject, refresh } = tasksState;
+  const { tasks, allTasks, directory, loading, error, addTask, updateTask, showProject, showWorkspace, refresh } = tasksState;
   const [view, setView] = useState<View>("kanban");
   const [adding, setAdding] = useState(false);
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
-  // The project being viewed, if the page is narrowed to one.
+  // A settings panel belongs to the page it was opened on.
+  const page = hashFor(filter);
+  useEffect(() => setSettingsOpen(false), [page]);
+  // The project or Workspace being viewed, if the page is narrowed to one.
   const project = filter.kind === "project" ? directory.project(filter.id) : undefined;
-  // A shared Project's page shows all its tasks, by in-project priority with
-  // no one's ladder (COLLABORATION.md); every other view shows the user's own.
-  const shownTasks = project?.shared
-    ? allTasks.filter((task) => matchesFilter(task, filter, directory)).map((task) => ({ ...task, priorityLevelId: null }))
-    : tasks.filter((task) => matchesFilter(task, filter, directory));
+  const workspace = filter.kind === "workspace" ? directory.workspace(filter.id) : undefined;
+  // A shared Project's or Workspace's page shows all its tasks, by
+  // in-project priority with no one's ladder (COLLABORATION.md); every
+  // other view shows the user's own.
+  const shownTasks =
+    project?.shared || workspace
+      ? allTasks.filter((task) => matchesFilter(task, filter, directory)).map((task) => ({ ...task, priorityLevelId: null }))
+      : tasks.filter((task) => matchesFilter(task, filter, directory));
   const selectedTask = allTasks.find((task) => task.id === selectedTaskId) ?? null;
-  const canAdd = project?.role !== "viewer";
+  // A Workspace's tasks are added on one of its Projects' pages.
+  const canAdd = project?.role !== "viewer" && !workspace;
   const projectPanelOpen = settingsOpen && project !== undefined;
+  const workspacePanelOpen = settingsOpen && workspace !== undefined;
 
   const moveTask = (taskId: string, status: TaskStatus) => void updateTask(taskId, statusChange(status));
   // One side panel at a time: opening a task closes the project's settings, and the other way round.
@@ -45,24 +54,25 @@ export function TodosPage({ tasksState, filter, currentUserId }: TodosPageProps)
   const viewProps = { tasks: shownTasks, directory, selectedTaskId, onSelect: selectTask };
 
   return (
-    <div className={`todos${selectedTask || projectPanelOpen ? " with-panel" : ""}`}>
+    <div className={`todos${selectedTask || projectPanelOpen || workspacePanelOpen ? " with-panel" : ""}`}>
       <div className="todos-main">
         <header className="page-header">
           <h1>
             {filterTitle(filter, directory)}
             {project?.shared && <span className="shared-badge">Shared</span>}
+            {workspace && <span className="shared-badge">Workspace</span>}
           </h1>
-          {project && (
+          {(project || workspace) && (
             <button
               type="button"
               className="quiet"
-              aria-expanded={projectPanelOpen}
+              aria-expanded={settingsOpen}
               onClick={() => {
                 setSettingsOpen((open) => !open);
                 setSelectedTaskId(null);
               }}
             >
-              Project settings
+              {workspace ? "Workspace settings" : "Project settings"}
             </button>
           )}
           <div className="view-switch" role="group" aria-label="View">
@@ -108,6 +118,17 @@ export function TodosPage({ tasksState, filter, currentUserId }: TodosPageProps)
           currentUserId={currentUserId}
           onSaved={showProject}
           onMoved={refresh}
+          onClose={() => setSettingsOpen(false)}
+        />
+      )}
+      {workspacePanelOpen && (
+        <WorkspacePanel
+          key={workspace.id}
+          workspace={workspace}
+          directory={directory}
+          currentUserId={currentUserId}
+          onSaved={showWorkspace}
+          onChanged={refresh}
           onClose={() => setSettingsOpen(false)}
         />
       )}
