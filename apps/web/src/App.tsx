@@ -42,7 +42,7 @@ function SignedInApp({ onSignOut }: { onSignOut: () => void }) {
   const tasksState = useTasks();
   const filter = useTaskFilter();
   return (
-    <AppShell directory={tasksState.directory} filter={filter} onSignOut={onSignOut}>
+    <AppShell tasksState={tasksState} filter={filter} onSignOut={onSignOut}>
       <TodosPage tasksState={tasksState} filter={filter} />
     </AppShell>
   );

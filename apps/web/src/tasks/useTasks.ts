@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import type { Task, TaskInput } from "life-dashboard-shared-types";
+import type { Area, AreaInput, Project, ProjectInput, Task, TaskInput } from "life-dashboard-shared-types";
 import { api } from "../api";
 import { messageOf } from "../errors";
 import { TaskDirectory } from "./directory";
@@ -23,6 +23,9 @@ export interface TasksState {
   error: string | null;
   addTask: (task: NewTask, placement: Placement) => Promise<boolean>;
   updateTask: (id: string, fields: TaskInput) => Promise<void>;
+  /** Resolve to what was created, or null when saving failed (shown as `error`). */
+  createArea: (fields: AreaInput) => Promise<Area | null>;
+  createProject: (fields: ProjectInput) => Promise<Project | null>;
 }
 
 /** Tasks plus the Areas, projects and priority levels needed to show them, kept fresh. */
@@ -57,24 +60,62 @@ export function useTasks(): TasksState {
     return () => window.clearInterval(timer);
   }, [loadTasks]);
 
-  /** Creates the placement's new Area and project, if it has them (the Area first, so the project can live in it), and returns where the task goes. */
-  const resolveDestination = useCallback(async ({ area, project }: Placement): Promise<TaskInput> => {
-    let areaId: string | null = null;
-    if (area && "newArea" in area) {
-      const created = await api.createArea(area.newArea);
-      setDirectory((current) => current.withArea(created));
-      areaId = created.id;
-    } else if (area) {
-      areaId = area.areaId;
-    }
-
-    if (project && "newProjectName" in project) {
-      const created = await api.createProject({ name: project.newProjectName, areaIds: areaId ? [areaId] : [] });
-      setDirectory((current) => current.withProject(created));
-      return destinationFor(areaId, { id: created.id, isNew: true });
-    }
-    return destinationFor(areaId, project && { id: project.projectId, isNew: false });
+  // Saves a new Area or project and adds it to the directory; throws on failure.
+  const saveArea = useCallback(async (fields: AreaInput) => {
+    const created = await api.createArea(fields);
+    setDirectory((current) => current.withArea(created));
+    return created;
   }, []);
+
+  const saveProject = useCallback(async (fields: ProjectInput) => {
+    const created = await api.createProject(fields);
+    setDirectory((current) => current.withProject(created));
+    return created;
+  }, []);
+
+  /** Creates the placement's new Area and project, if it has them (the Area first, so the project can live in it), and returns where the task goes. */
+  const resolveDestination = useCallback(
+    async ({ area, project }: Placement): Promise<TaskInput> => {
+      let areaId: string | null = null;
+      if (area && "newArea" in area) areaId = (await saveArea(area.newArea)).id;
+      else if (area) areaId = area.areaId;
+
+      if (project && "newProjectName" in project) {
+        const created = await saveProject({ name: project.newProjectName, areaIds: areaId ? [areaId] : [] });
+        return destinationFor(areaId, { id: created.id, isNew: true });
+      }
+      return destinationFor(areaId, project && { id: project.projectId, isNew: false });
+    },
+    [saveArea, saveProject],
+  );
+
+  const createArea = useCallback(
+    async (fields: AreaInput) => {
+      try {
+        const created = await saveArea(fields);
+        setError(null);
+        return created;
+      } catch (saveError) {
+        setError(`Couldn't add the Area "${fields.name}": ${messageOf(saveError)}`);
+        return null;
+      }
+    },
+    [saveArea],
+  );
+
+  const createProject = useCallback(
+    async (fields: ProjectInput) => {
+      try {
+        const created = await saveProject(fields);
+        setError(null);
+        return created;
+      } catch (saveError) {
+        setError(`Couldn't add the project "${fields.name}": ${messageOf(saveError)}`);
+        return null;
+      }
+    },
+    [saveProject],
+  );
 
   const addTask = useCallback(async (task: NewTask, placement: Placement) => {
     try {
@@ -105,5 +146,5 @@ export function useTasks(): TasksState {
     [loadTasks],
   );
 
-  return { tasks, directory, loading, error, addTask, updateTask };
+  return { tasks, directory, loading, error, addTask, updateTask, createArea, createProject };
 }

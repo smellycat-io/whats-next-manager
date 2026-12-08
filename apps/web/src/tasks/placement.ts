@@ -12,21 +12,26 @@ export const AREA_KIND_LABELS: Record<AreaKind, string> = {
   life: "Life",
 };
 
+/** What a new Area needs, as typed: a name, its kind and its default priority level. */
+export interface NewAreaValues {
+  name: string;
+  kind: AreaKind | "";
+  levelId: string;
+}
+
+export const EMPTY_AREA: NewAreaValues = { name: "", kind: "", levelId: "" };
+
 /** The add-task form's Area and project inputs, as typed. A choice is "" (none), an id, or NEW_CHOICE. */
 export interface PlacementDraft {
   areaChoice: string;
-  newAreaName: string;
-  newAreaKind: AreaKind | "";
-  newAreaLevelId: string;
+  newArea: NewAreaValues;
   projectChoice: string;
   newProjectName: string;
 }
 
 export const EMPTY_DRAFT: PlacementDraft = {
   areaChoice: "",
-  newAreaName: "",
-  newAreaKind: "",
-  newAreaLevelId: "",
+  newArea: EMPTY_AREA,
   projectChoice: "",
   newProjectName: "",
 };
@@ -51,18 +56,25 @@ export interface MissingFields {
   missing: string[];
 }
 
+/** The Area to create from what was typed, or which of its fields are still missing. */
+export function newAreaFrom(values: NewAreaValues): { area: AreaInput } | MissingFields {
+  const name = values.name.trim();
+  const missing: string[] = [];
+  if (!name) missing.push("the new Area's name");
+  if (!values.kind) missing.push("the new Area's kind");
+  if (!values.levelId) missing.push("the new Area's default priority");
+  if (!values.kind || missing.length > 0) return { missing };
+  return { area: { name, kind: values.kind, defaultPriorityLevelId: values.levelId } };
+}
+
 /** The placement the draft describes, or the fields a new Area or project is still missing. */
 export function placementFromDraft(draft: PlacementDraft, locked: string[]): Placement | MissingFields {
   const missing: string[] = [];
   let area: Placement["area"] = null;
   if (locked.length === 0 && draft.areaChoice === NEW_CHOICE) {
-    const name = draft.newAreaName.trim();
-    if (!name) missing.push("the new Area's name");
-    if (!draft.newAreaKind) missing.push("the new Area's kind");
-    if (!draft.newAreaLevelId) missing.push("the new Area's default priority");
-    if (name && draft.newAreaKind && draft.newAreaLevelId) {
-      area = { newArea: { name, kind: draft.newAreaKind, defaultPriorityLevelId: draft.newAreaLevelId } };
-    }
+    const newArea = newAreaFrom(draft.newArea);
+    if ("missing" in newArea) missing.push(...newArea.missing);
+    else area = { newArea: newArea.area };
   } else if (locked.length === 0 && draft.areaChoice) {
     area = { areaId: draft.areaChoice };
   }

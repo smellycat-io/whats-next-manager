@@ -436,7 +436,10 @@ worth its own UI, given how much this app is expected to keep growing.
   views to its tasks (an Area's include those filed through their
   project) and titles the page with its name. The choice lives in the URL
   fragment (`#area/<id>`, `#project/<id>`), so entries are plain links
-  and Back works.
+  and Back works. A "+" beside the Areas and Projects headings opens a
+  small form to add one (an Area takes a name, kind and default priority
+  level; a project takes a name and, optionally, its Area), and the page
+  then shows the new one.
 - **Adding a task** starts from a "+ Add to-do" button that opens the
   form in place; it closes again after a task is added or on Cancel.
   The form (`source: web`) has separate Area and project
