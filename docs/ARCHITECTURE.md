@@ -14,7 +14,7 @@ multi-tenant user pool from the start, not a single-user placeholder;
 infra-as-code choice below accounts for long-term growth).
 
 For the DynamoDB schema and API endpoint list, see `DATA-MODEL.md`. For the
-Journal tab's AI agent design, see `AGENT.md`. For shared Projects and
+Journal tab's AI agent design, see `AGENT.md`. For each Workspace's, Project's and Area's context Drive and AI manager, see `AI-MANAGER.md`. For shared Projects and
 Workspaces, see `COLLABORATION.md`. For time tracking, contracts and
 invoicing, see `CLIENTS-INVOICING.md`. For external agent workers that use
 the API as a task queue, see `AGENT-WORKERS.md`. This doc covers the stack, deploy flow, and
