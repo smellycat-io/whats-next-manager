@@ -1,6 +1,6 @@
-import type { AreaKind } from "life-dashboard-shared-types";
 import type { TaskDirectory } from "./directory";
-import { AREA_KIND_LABELS, NEW_CHOICE, type PlacementDraft } from "./placement";
+import { NewAreaFields } from "./NewAreaFields";
+import { NEW_CHOICE, type PlacementDraft } from "./placement";
 
 interface PlacementPickerProps {
   directory: TaskDirectory;
@@ -52,32 +52,11 @@ export function PlacementPicker({ directory, draft, lockedAreaIds, onChange }: P
 
       {!locked && draft.areaChoice === NEW_CHOICE && (
         <div className="placement-new">
-          <input
-            aria-label="New Area name"
-            placeholder="Area name"
-            value={draft.newAreaName}
-            onChange={(event) => update({ newAreaName: event.target.value })}
+          <NewAreaFields
+            directory={directory}
+            values={draft.newArea}
+            onChange={(newArea) => update({ newArea })}
           />
-          <select aria-label="Kind" value={draft.newAreaKind} onChange={(event) => update({ newAreaKind: event.target.value as AreaKind })}>
-            <option value="" disabled>
-              Kind…
-            </option>
-            {Object.entries(AREA_KIND_LABELS).map(([kind, label]) => (
-              <option key={kind} value={kind}>
-                {label}
-              </option>
-            ))}
-          </select>
-          <select aria-label="Default priority" value={draft.newAreaLevelId} onChange={(event) => update({ newAreaLevelId: event.target.value })}>
-            <option value="" disabled>
-              Default priority…
-            </option>
-            {directory.levelsByUrgency().map((level) => (
-              <option key={level.id} value={level.id}>
-                {level.name}
-              </option>
-            ))}
-          </select>
         </div>
       )}
 

@@ -236,14 +236,57 @@ button.quiet:hover {
   margin-top: 1rem;
 }
 
+.nav-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 0.25rem;
+}
+
 .nav-section h2 {
   font-size: 0.75rem;
   font-weight: 600;
   letter-spacing: 0.04em;
   text-transform: uppercase;
   color: var(--muted);
-  margin: 0 0 0.25rem;
+  margin: 0;
   padding: 0 0.6rem;
+}
+
+button.nav-add {
+  font-size: 1.1rem;
+  line-height: 1;
+  padding: 0.1rem 0.45rem;
+  border-radius: var(--radius);
+}
+
+button.nav-add:hover,
+button.nav-add[aria-expanded="true"] {
+  background: var(--surface);
+}
+
+.nav-new {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  padding: 0.25rem 0.25rem 0.5rem;
+}
+
+.nav-new input,
+.nav-new select {
+  width: 100%;
+  min-width: 0;
+  padding: 0.35rem 0.5rem;
+  font-size: 0.9rem;
+}
+
+.nav-new-actions {
+  display: flex;
+  gap: 0.25rem;
+}
+
+.nav-new-actions button[type="submit"] {
+  padding: 0.35rem 0.8rem;
 }
 
 .nav-empty {
