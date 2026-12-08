@@ -272,7 +272,7 @@ button.nav-add[aria-expanded="true"] {
   padding: 0.25rem 0.25rem 0.5rem;
 }
 
-.nav-new input,
+.nav-new input:not([type="checkbox"]),
 .nav-new select {
   width: 100%;
   min-width: 0;
