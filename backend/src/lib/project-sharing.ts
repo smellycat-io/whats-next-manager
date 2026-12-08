@@ -1,4 +1,4 @@
-import { TableItem, deleteItem, getItem, projectPk, putItem, queryByPk, updateItem, userPk } from "../db/client";
+import { TableItem, deleteItem, getItem, projectPk, putItem, queryByPk, userPk } from "../db/client";
 import { METADATA_SK, sortKeys } from "../db/keys";
 import { conflict, notFound } from "../http/errors";
 import type { Account } from "../auth/account";
@@ -6,10 +6,7 @@ import { listMembers } from "./members";
 import { resolveHighestUrgencyPriorityLevelId } from "./priority-resolution";
 import { projectScope } from "./scopes";
 import { deleteSharedProject, startSharedProject } from "./shared-projects";
-import { taskUpdatesPrefix } from "./tasks";
-
-// A task an agent is in the middle of can't move: its worker would lose it.
-const AGENT_WORKING_STATES = new Set(["claimed", "running"]);
+import { assertNoAgentWorking, deleteAll, personalProjectTasks, unblockFrom, updatesOf } from "./project-tasks";
 
 /** Copies items into partition `pk`, changing what `adjust` says. */
 async function copyInto(pk: string, items: TableItem[], adjust: (item: TableItem) => Record<string, unknown> = () => ({})) {
@@ -20,16 +17,6 @@ async function copyInto(pk: string, items: TableItem[], adjust: (item: TableItem
       return putItem(copy);
     }),
   );
-}
-
-async function deleteAll(items: TableItem[]): Promise<void> {
-  await Promise.all(items.map((item) => deleteItem(item.pk, item.sk)));
-}
-
-/** A task's progress logs, from the partition it's in. */
-async function updatesOf(tasks: TableItem[]): Promise<TableItem[]> {
-  const logs = await Promise.all(tasks.map((task) => queryByPk(task.pk, taskUpdatesPrefix(sortKeys.task.idOf(task)))));
-  return logs.flat();
 }
 
 /**
@@ -45,10 +32,8 @@ export async function shareProject(userId: string, owner: Account, projectId: st
   const project = await getItem(personalPk, sortKeys.project.for(projectId));
   if (!project) throw notFound("Project");
 
-  const allTasks = await queryByPk(personalPk, sortKeys.task.prefix);
-  const tasks = allTasks.filter((task) => task.projectId === projectId);
-  const busy = tasks.find((task) => AGENT_WORKING_STATES.has(task.agentState as string));
-  if (busy) throw conflict(`An agent is working on "${busy.name}"; share the project once it's done`);
+  const { tasks, allTasks } = await personalProjectTasks(personalPk, projectId);
+  assertNoAgentWorking(tasks, "share the project");
 
   const movingIds = new Set(tasks.map((task) => sortKeys.task.idOf(task)));
   const insideProject = (ids: unknown) => ((ids as string[] | undefined) ?? []).filter((id) => movingIds.has(id));
@@ -72,18 +57,7 @@ export async function shareProject(userId: string, owner: Account, projectId: st
   });
 
   // Personal tasks that waited on a moved task can't reach it any more.
-  const now = new Date().toISOString();
-  await Promise.all(
-    allTasks
-      .filter((task) => !movingIds.has(sortKeys.task.idOf(task)))
-      .filter((task) => ((task.blockedByTaskIds as string[] | undefined) ?? []).some((id) => movingIds.has(id)))
-      .map((task) =>
-        updateItem(personalPk, task.sk, {
-          blockedByTaskIds: (task.blockedByTaskIds as string[]).filter((id) => !movingIds.has(id)),
-          updatedAt: now,
-        }),
-      ),
-  );
+  await unblockFrom(personalPk, allTasks, movingIds);
   await deleteAll([...updates, ...tasks]);
   await deleteItem(personalPk, project.sk);
   return shared;

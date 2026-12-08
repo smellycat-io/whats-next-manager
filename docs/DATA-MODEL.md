@@ -141,7 +141,10 @@ Budget tab logic for the phased plan.
   /areas/:id`
 - `GET /projects` / `POST /projects` / `PUT /projects/:id` / `DELETE
   /projects/:id` (also covers what were previously "Simple Lists" — see
-  unification note above)
+  unification note above). Deleting a personal project also deletes its
+  tasks and their progress logs, and other tasks stop waiting on them;
+  it's refused (409) while a contract or time entry points at the
+  project, or an agent is working on one of its tasks.
 - `PUT /projects/:id/work-role` — sets/clears `isWorkRole` and the
   market-rate range on a Project (see `CLIENTS-INVOICING.md`)
 - `GET /clients` / `POST /clients` / `PUT /clients/:id` / `DELETE

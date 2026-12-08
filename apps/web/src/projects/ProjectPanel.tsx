@@ -3,6 +3,8 @@ import type { Project, ProjectUpdate } from "life-dashboard-shared-types";
 import { api } from "../api";
 import { messageOf } from "../errors";
 import type { TaskDirectory } from "../tasks/directory";
+import { hashFor } from "../tasks/filter";
+import { ConfirmButton } from "./ConfirmButton";
 import { InviteLinks } from "./InviteLinks";
 import { PeopleSection } from "./PeopleSection";
 import { ProjectDetails } from "./ProjectDetails";
@@ -43,6 +45,19 @@ export function ProjectPanel({ project, directory, currentUserId, onSaved, onMov
   const save = (fields: ProjectUpdate) => void act(() => api.updateProject(project.id, fields), "Couldn't save", (saved) => onSaved(saved as Project));
   const move = (action: () => Promise<unknown>, failure: string) => void act(action, failure, onMoved);
 
+  async function remove() {
+    setBusy(true);
+    try {
+      await api.deleteProject(project.id);
+      window.location.hash = hashFor({ kind: "all" });
+      await onMoved();
+      onClose();
+    } catch (deleteError) {
+      setError(`Couldn't delete it: ${messageOf(deleteError)}`);
+      setBusy(false);
+    }
+  }
+
   async function leave() {
     if (currentUserId && (await people.remove(currentUserId))) onClose();
   }
@@ -76,6 +91,17 @@ export function ProjectPanel({ project, directory, currentUserId, onSaved, onMov
           <PeopleSection people={people} currentUserId={currentUserId} isOwner={isOwner} scopeKind="project" />
           {isOwner && <InviteLinks people={people} />}
         </>
+      )}
+      {(!project.shared || isOwner) && (
+        <section className="panel-section" aria-label="Deleting">
+          <ConfirmButton disabled={busy} confirmLabel="Delete it and its tasks" onConfirm={() => void remove()}>
+            Delete this project
+          </ConfirmButton>
+          <p className="hint">
+            {project.shared ? "Its tasks go for everyone on it." : "Its tasks go too."} A project with contracts or logged time can't be
+            deleted.
+          </p>
+        </section>
       )}
     </aside>
   );
