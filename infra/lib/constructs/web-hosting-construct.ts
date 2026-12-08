@@ -23,7 +23,7 @@ export interface WebAppConfig {
 
 export interface WebHostingConstructProps {
   config: WebAppConfig;
-  /** Origins the page may call besides its own: the API and Cognito. */
+  /** Origins the page may call besides its own: the API, Cognito and file storage (for uploads). */
   connectOrigins: string[];
 }
 

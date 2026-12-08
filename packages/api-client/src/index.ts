@@ -182,7 +182,7 @@ export class ApiClient {
 
   /** One item; a note comes with its body. */
   getDriveItem(space: DriveSpace, itemId: string): Promise<DriveItem> {
-    return this.request("GET", drivePath(space, itemId));
+    return this.request("GET", drivePath(space, encodeURIComponent(itemId)));
   }
 
   createDriveItem(space: DriveSpace, item: DriveItemInput): Promise<DriveItem> {
@@ -190,12 +190,30 @@ export class ApiClient {
   }
 
   updateDriveItem(space: DriveSpace, itemId: string, update: DriveItemUpdate): Promise<DriveItem> {
-    return this.request("PUT", drivePath(space, itemId), update);
+    return this.request("PUT", drivePath(space, encodeURIComponent(itemId)), update);
+  }
+
+  /** Starts a file upload: its item, and the URL to PUT the file to (with this mimeType as Content-Type). */
+  startDriveUpload(
+    space: DriveSpace,
+    file: { name: string; mimeType: string; size: number; parentId: string | null },
+  ): Promise<{ item: DriveItem; uploadUrl: string }> {
+    return this.request("POST", drivePath(space, "uploads"), file);
+  }
+
+  /** Marks a file ready once its PUT has finished. */
+  finishDriveUpload(space: DriveSpace, itemId: string): Promise<DriveItem> {
+    return this.request("POST", drivePath(space, `${encodeURIComponent(itemId)}/uploaded`));
+  }
+
+  /** A link that opens a ready file for a few minutes. */
+  driveFileUrl(space: DriveSpace, itemId: string): Promise<{ url: string }> {
+    return this.request("GET", drivePath(space, `${encodeURIComponent(itemId)}/download`));
   }
 
   /** A folder goes with everything inside it. */
   deleteDriveItem(space: DriveSpace, itemId: string): Promise<void> {
-    return this.request("DELETE", drivePath(space, itemId));
+    return this.request("DELETE", drivePath(space, encodeURIComponent(itemId)));
   }
 
   previewInvite(token: string): Promise<InvitePreview> {
@@ -253,8 +271,9 @@ function scopePath(scope: PeopleScope, rest: string): string {
   return scope.kind === "project" ? projectPath(scope.id, rest) : workspacePath(scope.id, rest);
 }
 
-function drivePath(space: DriveSpace, itemId?: string): string {
-  return `/${space.kind}s/${encodeURIComponent(space.id)}/drive${itemId ? `/${encodeURIComponent(itemId)}` : ""}`;
+/** A Drive's path, with `rest` (already encoded) after it. */
+function drivePath(space: DriveSpace, rest?: string): string {
+  return `/${space.kind}s/${encodeURIComponent(space.id)}/drive${rest ? `/${rest}` : ""}`;
 }
 
 function tasksPath(sharedProjectId: string | undefined, taskId?: string): string {

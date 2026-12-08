@@ -1,5 +1,5 @@
 import { Construct } from "constructs";
-import { RemovalPolicy, Duration } from "aws-cdk-lib";
+import { RemovalPolicy, Duration, Stack } from "aws-cdk-lib";
 import * as s3 from "aws-cdk-lib/aws-s3";
 import * as kms from "aws-cdk-lib/aws-kms";
 
@@ -15,6 +15,9 @@ export interface StorageConstructProps {
  */
 export class StorageConstruct extends Construct {
   public readonly exportsBucket: s3.Bucket;
+  /** Files uploaded to the Drives (AI-MANAGER.md, Storage). */
+  public readonly filesBucket: s3.Bucket;
+  private readonly filesBucketName: string;
   public readonly tokenEncryptionKey: kms.Key;
 
   constructor(scope: Construct, id: string, props: StorageConstructProps) {
@@ -33,6 +36,21 @@ export class StorageConstruct extends Construct {
       ],
     });
 
+    // Browsers upload and download straight to it through presigned URLs
+    // from the API; allowBrowserUploadsFrom lets them PUT across origins.
+    // Named up front so its origin is a plain string: the web app's CSP
+    // needs it, and its CORS rule needs the web app's origin, so referring
+    // to the bucket's attributes would make a dependency loop.
+    this.filesBucketName = `life-dashboard-files-${props.envName}-${scope.node.addr.slice(0, 8)}`;
+    this.filesBucket = new s3.Bucket(this, "FilesBucket", {
+      bucketName: this.filesBucketName,
+      blockPublicAccess: s3.BlockPublicAccess.BLOCK_ALL,
+      encryption: s3.BucketEncryption.S3_MANAGED,
+      enforceSSL: true,
+      removalPolicy: props.envName === "prod" ? RemovalPolicy.RETAIN : RemovalPolicy.DESTROY,
+      autoDeleteObjects: props.envName !== "prod",
+    });
+
     this.tokenEncryptionKey = new kms.Key(this, "TokenEncryptionKey", {
       alias: `life-dashboard-tokens-${props.envName}`,
       description:
@@ -41,5 +59,21 @@ export class StorageConstruct extends Construct {
       removalPolicy:
         props.envName === "prod" ? RemovalPolicy.RETAIN : RemovalPolicy.DESTROY,
     });
+  }
+
+  /** Lets pages on these origins PUT files to presigned upload URLs. */
+  allowBrowserUploadsFrom(origins: string[]): void {
+    this.filesBucket.addCorsRule({
+      allowedMethods: [s3.HttpMethods.PUT],
+      allowedOrigins: origins,
+      allowedHeaders: ["content-type"],
+      maxAge: 3600,
+    });
+  }
+
+  /** The https:// origin presigned file URLs point at, for the web app's CSP. */
+  get filesOrigin(): string {
+    const stack = Stack.of(this);
+    return `https://${this.filesBucketName}.s3.${stack.region}.${stack.urlSuffix}`;
   }
 }

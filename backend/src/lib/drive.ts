@@ -1,7 +1,8 @@
 import { randomUUID } from "crypto";
 import { TableItem, deleteItem, getItem, putItem, queryByPk, updateItem, userPk } from "../db/client";
 import { SortKey } from "../db/keys";
-import { badRequest, notFound } from "../http/errors";
+import { badRequest, conflict, notFound } from "../http/errors";
+import { deleteFiles, downloadUrl, fileKey, storedSize, uploadUrl } from "../storage/files";
 
 /**
  * A space's Drive of context documents (AI-MANAGER.md): an Area's, a
@@ -13,8 +14,16 @@ export interface Drive {
   items: SortKey;
 }
 
-export const DRIVE_ITEM_KINDS = ["folder", "note"] as const;
+export const DRIVE_ITEM_KINDS = ["folder", "note", "file"] as const;
 export type DriveItemKind = (typeof DRIVE_ITEM_KINDS)[number];
+// Files arrive through uploads (startUpload), not createDriveItem.
+const CREATABLE_KINDS: readonly DriveItemKind[] = ["folder", "note"];
+
+/** The largest file a Drive takes, to start with. */
+export const FILE_MAX_BYTES = 50 * 1024 * 1024;
+
+// Opened in the browser rather than saved. Not SVG or HTML, which can carry scripts.
+const SHOWN_INLINE = /^(image\/(png|jpeg|gif|webp)|application\/pdf|text\/plain)$/;
 
 /** DynamoDB items cap at 400 KB; a note's body stays well under it. */
 export const NOTE_MAX_BYTES = 300_000;
@@ -40,6 +49,7 @@ export function toDriveItem(drive: Drive, item: TableItem, withBody = false) {
     updatedBy: item.updatedBy as string,
     updatedAt: item.updatedAt as string,
     ...(withBody && item.kind === "note" ? { body: (item.body as string | undefined) ?? "" } : {}),
+    ...(item.kind === "file" ? { mimeType: item.mimeType as string, size: item.size as number, uploadState: item.uploadState as "uploading" | "ready" } : {}),
   };
 }
 
@@ -88,12 +98,17 @@ async function assertValidParent(drive: Drive, parentId: string | null, movingId
 }
 
 export async function createDriveItem(drive: Drive, userId: string, fields: DriveItemFields): Promise<TableItem> {
-  if (!DRIVE_ITEM_KINDS.includes(fields.kind as DriveItemKind)) throw badRequest(`kind must be one of: ${DRIVE_ITEM_KINDS.join(", ")}`);
+  if (!CREATABLE_KINDS.includes(fields.kind as DriveItemKind)) throw badRequest(`kind must be one of: ${CREATABLE_KINDS.join(", ")}`);
+  if (fields.kind === "folder" && fields.body !== undefined) throw badRequest("Only notes have a body");
+  assertValidBody(fields.body);
+  return newItem(drive, userId, fields, { body: fields.kind === "note" ? (fields.body ?? "") : undefined });
+}
+
+/** Writes a new item of `fields.kind` under a checked parent, with `extra` attributes. */
+async function newItem(drive: Drive, userId: string, fields: DriveItemFields, extra: Record<string, unknown>): Promise<TableItem> {
   const name = nameFrom(fields.name);
   const parentId = fields.parentId ?? null;
   await assertValidParent(drive, parentId);
-  if (fields.kind === "folder" && fields.body !== undefined) throw badRequest("Only notes have a body");
-  assertValidBody(fields.body);
 
   const now = new Date().toISOString();
   const item: TableItem = {
@@ -103,14 +118,65 @@ export async function createDriveItem(drive: Drive, userId: string, fields: Driv
     kind: fields.kind,
     name,
     parentId: parentId ?? undefined,
-    body: fields.kind === "note" ? (fields.body ?? "") : undefined,
     createdBy: userId,
     createdAt: now,
     updatedBy: userId,
     updatedAt: now,
+    ...extra,
   };
   await putItem(item);
   return item;
+}
+
+export interface UploadFields {
+  name?: string;
+  parentId?: string | null;
+  mimeType?: string;
+  size?: number;
+}
+
+/**
+ * Starts uploading a file: its item, marked uploading, and the URL the
+ * browser PUTs it to. finishUpload marks it ready once S3 has it.
+ */
+export async function startUpload(drive: Drive, userId: string, fields: UploadFields): Promise<{ item: TableItem; uploadUrl: string }> {
+  const { mimeType, size } = fields;
+  if (typeof mimeType !== "string" || !mimeType) throw badRequest("mimeType is required");
+  if (typeof size !== "number" || !Number.isInteger(size) || size < 1) throw badRequest("size must be a whole number of bytes");
+  if (size > FILE_MAX_BYTES) throw badRequest(`A file can be up to ${FILE_MAX_BYTES / 1024 / 1024} MB`);
+
+  const item = await newItem(drive, userId, { ...fields, kind: "file" }, { mimeType, size, uploadState: "uploading" });
+  return { item, uploadUrl: await uploadUrl(fileKey(drive.items.idOf(item)), mimeType) };
+}
+
+/** Marks an uploaded file ready, once S3 has it within the size cap. */
+export async function finishUpload(drive: Drive, itemId: string): Promise<TableItem> {
+  const item = await driveItem(drive, itemId);
+  if (item.kind !== "file") throw badRequest("Only files are uploaded");
+  if (item.uploadState === "ready") return item;
+  const size = await storedSize(fileKey(itemId));
+  if (size === null) throw conflict("The file hasn't arrived yet");
+  if (size > FILE_MAX_BYTES) {
+    await deleteFiles([fileKey(itemId)]);
+    throw badRequest(`A file can be up to ${FILE_MAX_BYTES / 1024 / 1024} MB`);
+  }
+  return (await updateItem(drive.pk, item.sk, { uploadState: "ready", size }))!;
+}
+
+/** A short-lived URL to open a ready file. */
+export async function fileDownloadUrl(drive: Drive, itemId: string): Promise<string> {
+  const item = await driveItem(drive, itemId);
+  if (item.kind !== "file" || item.uploadState !== "ready") throw notFound("File");
+  return downloadUrl(fileKey(itemId), item.name as string, SHOWN_INLINE.test(item.mimeType as string));
+}
+
+/** Deletes the stored files behind any file items among `items` (from one Drive or a whole partition). */
+export async function deleteStoredFiles(items: TableItem[]): Promise<void> {
+  // An item's id ends its sort key in every Drive (ids are UUIDs, without "#").
+  const keys = items
+    .filter((item) => item.type === "DRIVE_ITEM" && item.kind === "file")
+    .map((item) => fileKey(item.sk.slice(item.sk.lastIndexOf("#") + 1)));
+  if (keys.length > 0) await deleteFiles(keys);
 }
 
 /** Renames, moves, or edits a note's body. */
@@ -147,12 +213,15 @@ export async function deleteDriveItem(drive: Drive, itemId: string): Promise<voi
       }
     }
   }
+  await deleteStoredFiles(all.filter((other) => going.has(drive.items.idOf(other))));
   await Promise.all([...going].map((id) => deleteItem(item.pk, drive.items.for(id))));
 }
 
 /** Deletes a whole Drive, when its space goes. */
 export async function deleteDrive(drive: Drive): Promise<void> {
-  await Promise.all((await driveItems(drive)).map((item) => deleteItem(item.pk, item.sk)));
+  const items = await driveItems(drive);
+  await deleteStoredFiles(items);
+  await Promise.all(items.map((item) => deleteItem(item.pk, item.sk)));
 }
 
 /** Moves a whole Drive to another partition, as a project is shared or made personal; ids stay the same. */

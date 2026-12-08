@@ -15,6 +15,7 @@ interface DriveRowProps {
 export function DriveRow({ item, drive, canEdit, onOpen }: DriveRowProps) {
   const [renaming, setRenaming] = useState(false);
   const isFolder = item.kind === "folder";
+  const uploading = item.uploadState === "uploading";
   const targets = canEdit ? moveTargets(drive.items, item) : [];
   const TOP = "top";
 
@@ -26,7 +27,7 @@ export function DriveRow({ item, drive, canEdit, onOpen }: DriveRowProps) {
   return (
     <li className="drive-row">
       <span className="drive-kind" aria-hidden="true">
-        {isFolder ? "▸" : "≡"}
+        {isFolder ? "▸" : item.kind === "note" ? "≡" : "▫"}
       </span>
       {renaming ? (
         <input
@@ -40,10 +41,11 @@ export function DriveRow({ item, drive, canEdit, onOpen }: DriveRowProps) {
           }}
         />
       ) : (
-        <button type="button" className="drive-name" onClick={onOpen}>
+        <button type="button" className="drive-name" disabled={uploading} onClick={onOpen}>
           {item.name}
         </button>
       )}
+      {item.size !== undefined && <span className="hint">{uploading ? "Uploading…" : sizeLabel(item.size)}</span>}
       <span className="hint">{new Date(item.updatedAt).toLocaleDateString()}</span>
       {canEdit && (
         <span className="drive-actions">
@@ -74,4 +76,11 @@ export function DriveRow({ item, drive, canEdit, onOpen }: DriveRowProps) {
       )}
     </li>
   );
+}
+
+/** A file size the way people read it: 820 KB, 3.4 MB. */
+export function sizeLabel(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
+  return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
 }

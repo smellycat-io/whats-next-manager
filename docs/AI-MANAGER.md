@@ -7,8 +7,9 @@ health notes in the Health Area's; a project's designs in that project's.
 The manager answers questions about the space, summarizes, and turns
 notes into tasks, with the space's documents and tasks as its context.
 
-Status: step 1 of the build order is built (folders and notes, in the
-web app as each space's **Documents** view); the rest is designed.
+Status: steps 1 and 2 of the build order are built (folders, notes and
+uploaded files, in the web app as each space's **Documents** view); the
+rest is designed.
 
 ## Spaces
 
@@ -33,8 +34,11 @@ kinds of item.
 - **Folder.** Has a name and a parent folder (none at the root).
 - **Note.** A document written in the app, in Markdown: meeting notes,
   health notes, briefs. Edited in place, with the last editor and time.
-- **File.** An upload — PDF, image, design export, Word or text file —
-  stored privately in S3 (see Storage). Images can be previewed in the app.
+- **File.** An upload of any type up to 50 MB (PDFs, images, design
+  exports, Word files), stored privately in S3 (see Storage). Opening one
+  shows it in a new browser tab when it's a PNG, JPEG, GIF, WebP, PDF or
+  plain text, and downloads it otherwise (SVG and HTML can carry scripts,
+  so they always download).
 - **Google Drive link.** A file or folder in the user's own Google Drive,
   picked with Google's file picker and shown with its name, icon and an
   "Open in Google Drive" link. The manager can read a linked Google Doc,
@@ -47,8 +51,11 @@ the whole note, so when two people edit one at once the last save wins.
 
 ### Text the manager reads
 
-Each note, file and linked Google file gets a **text extract**, made when
-it's added or changed and kept with it: a note's own Markdown, a PDF's
+Built with the manager (step 3), not before: nothing reads extracts until
+then, and Claude reads PDFs and images itself, so extracts may only be
+needed for Ollama. Each note, file and linked Google file gets a **text
+extract**, made when it's first needed and kept with it until the item
+changes: a note's own Markdown, a PDF's
 text, a Word file's text, a Google Doc exported as text, a Sheet as CSV.
 Images get a short description from a vision model (the space's model,
 below). Files with no text (a ZIP, say) are listed by name only. Extracts
@@ -137,11 +144,14 @@ record, and makes every Drive call itself.
 
 ## Storage
 
-- **Files** go to a new private S3 bucket (block public access, SSE,
-  versioning off, lifecycle-deleted with their item). The browser uploads
-  and downloads straight to S3 through short-lived presigned URLs from the
-  API, so files never pass through the Lambda. Key:
-  `<space>/<spaceId>/<itemId>`. Per-file cap 50 MB to start.
+- **Files** go to a private S3 bucket (`FilesBucket`: block public
+  access, SSE-S3, TLS only, versioning off). The browser uploads and
+  downloads straight to S3 through presigned URLs from the API (15 minutes
+  to upload, 5 to open), so files never pass through the Lambda. Key:
+  `drive/<itemId>`; ids are unique, so a file keeps its key when its Drive
+  moves between partitions. An upload is checked once it lands (it must
+  exist and be within 50 MB) before the item is marked ready. Deleting an
+  item, folder or space deletes its files from the bucket.
 - **Notes** live in DynamoDB, up to 300 KB each (DynamoDB items cap at
   400 KB; the API takes JSON bodies up to 1 MB). **Extracts** do too while
   they're small; larger ones go to the bucket, with the item holding its
@@ -158,7 +168,7 @@ Drive.
 
 | PK | SK | type | attributes |
 |---|---|---|---|
-| `USER#<id>` | `DRIVE#<area\|project>:<spaceId>#<itemId>` | `DRIVE_ITEM` | kind (folder/note/file/link), name, parentId (null at the root), createdBy, createdAt, updatedBy, updatedAt; note: body or bodyKey; file: objectKey, mimeType, size; link: googleFileId, googleMimeType, linkedBy, webViewLink; extract or extractKey, extractedAt, extractTruncated |
+| `USER#<id>` | `DRIVE#<area\|project>:<spaceId>#<itemId>` | `DRIVE_ITEM` | kind (folder/note/file/link), name, parentId (null at the root), createdBy, createdAt, updatedBy, updatedAt; note: body or bodyKey; file: mimeType, size, uploadState (uploading/ready); link: googleFileId, googleMimeType, linkedBy, webViewLink; extract or extractKey, extractedAt, extractTruncated |
 | `PROJECT#<id>`, `WORKSPACE#<id>` | `DRIVE#<itemId>` | `DRIVE_ITEM` | as above |
 | space partition | `CHAT#<spaceKey>#<chatId>` | `MANAGER_CHAT` | title, startedBy, visibility (public/private), model, createdAt, lastMessageAt |
 | space partition | `CHAT_MESSAGE#<chatId>#<timestamp>` | `MANAGER_MESSAGE` | role (user/manager), sentBy, text, model, replyState (queued/claimed/done/failed, Ollama only), actionsProposed, actionsTaken, usage |
@@ -184,9 +194,12 @@ Under each space: `/areas/:id`, `/projects/:id`, `/workspaces/:id`.
   parentId? (null = top), body? }`; `DELETE .../drive/:itemId` — a folder
   with everything in it. Viewers read; members and owners change. Built.
 - `POST .../drive/uploads` — `{ name, mimeType, size, parentId }` →
-  presigned PUT URL and the new item; the item becomes ready (and its
-  extract is made) once the upload lands.
-- `GET .../drive/:itemId/download` — presigned GET URL.
+  `{ item, uploadUrl }`: the item, marked uploading, and a presigned PUT
+  URL (send the same `Content-Type`). Then `POST
+  .../drive/:itemId/uploaded` marks it ready, or answers 409 if the file
+  hasn't arrived. Built.
+- `GET .../drive/:itemId/download` — `{ url }`, a presigned GET URL.
+  Viewers too. Built.
 - `GET|POST .../chats`, `PUT .../chats/:chatId` (title, visibility),
   `GET|POST .../chats/:chatId/messages`, `POST
   .../chats/:chatId/messages/:id/confirm` (carry out proposed actions).
@@ -202,8 +215,9 @@ Under each space: `/areas/:id`, `/projects/:id`, `/workspaces/:id`.
 Each of these touches IAM or adds resources, so each will come with its
 `cdk diff` for approval first:
 
-- The Drive S3 bucket, and the API Lambda's read/write on it.
-- An S3 upload trigger (or SQS) for making extracts, and its Lambda.
+- The Drive S3 bucket, and the API Lambda's read, put and delete on it
+  (built), with a CORS rule letting the web app's origins PUT to it and
+  the bucket's origin in the web app's CSP `connect-src`.
 - The Anthropic API key in Secrets Manager, readable by the API Lambda.
 - Google: an OAuth client in a Google Cloud project with the Drive API and
   Picker enabled (set up by Elise in the Google Cloud console), its client
@@ -213,9 +227,8 @@ Each of these touches IAM or adds resources, so each will come with its
 
 1. **Drive:** folders and notes on every space, API and web, with roles.
    No new infrastructure. **Built.**
-2. **Files:** the S3 bucket, uploads and downloads, previews, text
-   extracts.
-3. **Manager on Claude:** chats, public/private, reading tools, proposed
+2. **Files:** the S3 bucket, uploads, opening and downloading. **Built.**
+3. **Manager on Claude:** text extracts, chats, public/private, reading tools, proposed
    actions with confirm, usage logging and caps.
 4. **Manager on Ollama:** the model setting, the worker queue, and the Mac
    worker side in `second-brain` (`second-brain-work`).

@@ -198,7 +198,10 @@ export interface PriorityLevel {
 }
 
 /** What a space's Drive holds so far (AI-MANAGER.md). */
-export type DriveItemKind = "folder" | "note";
+export type DriveItemKind = "folder" | "note" | "file";
+
+/** The largest file a Drive takes; the backend's FILE_MAX_BYTES says the same. */
+export const DRIVE_FILE_MAX_BYTES = 50 * 1024 * 1024;
 
 /** A folder or note in a space's Drive. */
 export interface DriveItem {
@@ -213,9 +216,14 @@ export interface DriveItem {
   updatedAt: string;
   /** A note's Markdown; only when the note is read by itself, not in the Drive's listing. */
   body?: string;
+  /** A file's type, size in bytes, and whether its upload has arrived. */
+  mimeType?: string;
+  size?: number;
+  uploadState?: "uploading" | "ready";
 }
 
-export type DriveItemInput = Pick<DriveItem, "kind" | "name"> & { parentId?: string | null; body?: string };
+/** A folder or note; files come through uploads. */
+export type DriveItemInput = Pick<DriveItem, "name"> & { kind: "folder" | "note" } & { parentId?: string | null; body?: string };
 
 /** Renaming, moving (null is the top) or editing a note. */
 export type DriveItemUpdate = Partial<Pick<DriveItem, "name" | "parentId" | "body">>;

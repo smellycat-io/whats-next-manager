@@ -17,6 +17,7 @@ export interface ApiConstructProps {
   userPool: cognito.UserPool;
   tokenEncryptionKey: kms.Key;
   exportsBucket: s3.Bucket;
+  filesBucket: s3.Bucket;
   /** Browser origins allowed to call the API; allowOrigin adds more. */
   allowedOrigins: string[];
 }
@@ -44,6 +45,7 @@ export class ApiConstruct extends Construct {
         USER_POOL_ID: props.userPool.userPoolId,
         TOKEN_KEY_ID: props.tokenEncryptionKey.keyId,
         EXPORTS_BUCKET_NAME: props.exportsBucket.bucketName,
+        FILES_BUCKET_NAME: props.filesBucket.bucketName,
         // Lazy because the hosted web app's origin is only known after its
         // distribution exists, and that distribution's CSP needs this API's
         // origin (see allowOrigin).
@@ -57,6 +59,11 @@ export class ApiConstruct extends Construct {
     props.table.grantReadWriteData(handler);
     props.tokenEncryptionKey.grantEncryptDecrypt(handler);
     props.exportsBucket.grantReadWrite(handler);
+    // Presigned upload and download URLs act with these permissions; read
+    // includes listing, so checking for a missing upload gets a 404, not a 403.
+    props.filesBucket.grantRead(handler);
+    props.filesBucket.grantPut(handler);
+    props.filesBucket.grantDelete(handler);
 
     const integration = new apigateway.LambdaIntegration(handler);
 

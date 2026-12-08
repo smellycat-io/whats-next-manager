@@ -1,6 +1,6 @@
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import type { DriveSpace } from "life-dashboard-api-client";
-import type { DriveItemKind } from "life-dashboard-shared-types";
+import type { DriveItemInput } from "life-dashboard-shared-types";
 import { childrenOf, pathTo } from "./drive-tree";
 import { DriveRow } from "./DriveRow";
 import { NoteEditor } from "./NoteEditor";
@@ -17,8 +17,9 @@ export function DrivePage({ space, canEdit }: DrivePageProps) {
   const drive = useDrive(space);
   const [folderId, setFolderId] = useState<string | null>(null);
   const [openNoteId, setOpenNoteId] = useState<string | null>(null);
-  const [adding, setAdding] = useState<DriveItemKind | null>(null);
+  const [adding, setAdding] = useState<DriveItemInput["kind"] | null>(null);
   const [newName, setNewName] = useState("");
+  const filePicker = useRef<HTMLInputElement>(null);
 
   if (openNoteId) {
     return <NoteEditor space={space} noteId={openNoteId} drive={drive} canEdit={canEdit} onBack={() => setOpenNoteId(null)} />;
@@ -77,13 +78,27 @@ export function DrivePage({ space, canEdit }: DrivePageProps) {
             <button type="button" className="quiet" onClick={() => setAdding("folder")}>
               + New folder
             </button>
+            <button type="button" className="quiet" onClick={() => filePicker.current?.click()}>
+              Upload files
+            </button>
+            <input
+              ref={filePicker}
+              type="file"
+              multiple
+              hidden
+              onChange={(event) => {
+                const files = [...(event.target.files ?? [])];
+                event.target.value = "";
+                files.forEach((file) => void drive.upload(file, folderId));
+              }}
+            />
           </div>
         ))}
       {drive.error && <p className="status error">{drive.error}</p>}
       {drive.loading ? (
         <p className="empty">Loading…</p>
       ) : shown.length === 0 ? (
-        <p className="empty">{folderId ? "This folder is empty." : "No documents yet. Notes here give the space's AI manager its context."}</p>
+        <p className="empty">{folderId ? "This folder is empty." : "No documents yet. Notes and files here give the space's AI manager its context."}</p>
       ) : (
         <ul className="drive-list">
           {shown.map((item) => (
@@ -92,7 +107,11 @@ export function DrivePage({ space, canEdit }: DrivePageProps) {
               item={item}
               drive={drive}
               canEdit={canEdit}
-              onOpen={() => (item.kind === "folder" ? setFolderId(item.id) : setOpenNoteId(item.id))}
+              onOpen={() => {
+                if (item.kind === "folder") setFolderId(item.id);
+                else if (item.kind === "note") setOpenNoteId(item.id);
+                else void drive.open(item.id);
+              }}
             />
           ))}
         </ul>

@@ -68,6 +68,7 @@ export class LifeDashboardStack extends Stack {
       userPool: auth.userPool,
       tokenEncryptionKey: storage.tokenEncryptionKey,
       exportsBucket: storage.exportsBucket,
+      filesBucket: storage.filesBucket,
       allowedOrigins: ALLOWED_ORIGINS_BY_ENV[props.envName] ?? [],
     });
 
@@ -77,9 +78,10 @@ export class LifeDashboardStack extends Stack {
         userPoolId: auth.userPool.userPoolId,
         webClientId: auth.webClient.userPoolClientId,
       },
-      connectOrigins: [api.origin, `https://cognito-idp.${this.region}.${this.urlSuffix}`],
+      connectOrigins: [api.origin, `https://cognito-idp.${this.region}.${this.urlSuffix}`, storage.filesOrigin],
     });
     api.allowOrigin(web.origin);
+    storage.allowBrowserUploadsFrom([web.origin, ...(ALLOWED_ORIGINS_BY_ENV[props.envName] ?? [])]);
     auth.sendPasswordLinksTo(web.origin);
     auth.requireInvitesToSignUp(database.table);
 
