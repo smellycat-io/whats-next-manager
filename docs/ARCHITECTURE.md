@@ -204,8 +204,8 @@ not needed — no separate entity, no restricted task shape, no
   project*, 1 is highest and 10 lowest. It orders tasks that share a ladder level (as a
   project's tasks usually do) and never lifts a task past a higher
   ladder level, so a project's or Area's place relative to others is
-  untouched. Shown in the apps as "Priority" (P1–P10); the ladder level
-  is shown separately.
+  untouched. Shown in the apps as "Priority" (P1–P10), set with a slider
+  that has P1 at its right end; the ladder level is shown separately.
 - **Sprint deadlines come before importance.** Wherever importance
   orders tasks, a task due within the sprint window (the next 14 days,
   or already overdue) comes first, earliest deadline first. The rest

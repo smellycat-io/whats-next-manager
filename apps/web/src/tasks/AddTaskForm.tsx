@@ -2,7 +2,7 @@ import { useState, type FormEvent } from "react";
 import type { Subtask, Task } from "life-dashboard-shared-types";
 import { BlockerPicker } from "./BlockerPicker";
 import type { TaskDirectory } from "./directory";
-import { ImportanceSelect } from "./ImportanceSelect";
+import { ImportanceSlider } from "./ImportanceSlider";
 import { EMPTY_DRAFT, lockedAreaIds, placementFromDraft, type Placement } from "./placement";
 import { PlacementPicker } from "./PlacementPicker";
 import { SubtaskEditor } from "./SubtaskEditor";
@@ -90,7 +90,7 @@ export function AddTaskForm({ directory, tasks, onAdd }: AddTaskFormProps) {
           Deadline
           <input type="date" value={deadline} onChange={(event) => setDeadline(event.target.value)} />
         </label>
-        <ImportanceSelect label="Priority within its project" value={importance} onChange={setImportance} />
+        <ImportanceSlider label="Priority within its project" value={importance} onChange={setImportance} />
         <BlockerPicker
           candidates={tasks.filter((task) => !task.completed)}
           tasks={tasks}
