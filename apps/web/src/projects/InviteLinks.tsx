@@ -3,7 +3,7 @@ import type { InviteLink, InviteLinkRole } from "life-dashboard-shared-types";
 import { ConfirmButton } from "./ConfirmButton";
 import { joinLinkFor } from "./join-link";
 import { ROLE_LABELS } from "./members";
-import type { ProjectPeople } from "./useProjectPeople";
+import type { People } from "./usePeople";
 
 const LINK_ROLES: InviteLinkRole[] = ["member", "viewer"];
 
@@ -14,7 +14,7 @@ function endOfDay(date: string): string {
 }
 
 /** An owner's invite links: make one, copy it to send, turn it off. */
-export function InviteLinks({ people }: { people: ProjectPeople }) {
+export function InviteLinks({ people }: { people: People }) {
   const [role, setRole] = useState<InviteLinkRole>("member");
   const [expiresOn, setExpiresOn] = useState("");
   const [copiedId, setCopiedId] = useState<string | null>(null);

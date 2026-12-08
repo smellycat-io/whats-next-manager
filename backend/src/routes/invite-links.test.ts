@@ -67,20 +67,20 @@ describe("managing invite links", () => {
 describe("joining through a link", () => {
   it("previews what the link joins before accepting", async () => {
     const response = await request(app).post("/invites/preview").set(as(NEWCOMER)).send({ token: token("live") });
-    expect(response.body).toEqual({ projectName: "MAF launch", role: "member", currentRole: null });
+    expect(response.body).toEqual({ kind: "project", name: "MAF launch", role: "member", currentRole: null });
   });
 
   it("puts the newcomer on the Project with the link's role", async () => {
     const response = await request(app).post("/invites/accept").set(as(NEWCOMER)).send({ token: token("live") });
     expect(response.status).toBe(200);
-    expect(response.body).toMatchObject({ id: PROJECT, name: "MAF launch", shared: true, role: "member" });
+    expect(response.body).toMatchObject({ kind: "project", project: { id: PROJECT, name: "MAF launch", shared: true, role: "member" } });
     expect(find(projectKey, `MEMBER#${NEWCOMER}`)).toMatchObject({ role: "member", email: "newcomer@example.com", joinedVia: "link" });
     expect(find(`USER#${NEWCOMER}`, `PROJECT_MEMBERSHIP#${PROJECT}`)).toBeDefined();
   });
 
   it("leaves someone already on the Project in their role", async () => {
     const response = await request(app).post("/invites/accept").send({ token: token("live") });
-    expect(response.body.role).toBe("owner");
+    expect(response.body.project.role).toBe("owner");
     expect(find(projectKey, `MEMBER#${OWNER}`)?.role).toBe("owner");
   });
 

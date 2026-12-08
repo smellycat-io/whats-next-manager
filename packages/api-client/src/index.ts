@@ -4,6 +4,7 @@ import type {
   InviteLink,
   InviteLinkRole,
   InvitePreview,
+  JoinedByInvite,
   PriorityLevel,
   Project,
   ProjectInput,
@@ -14,6 +15,7 @@ import type {
   TaskInput,
   TaskStatus,
   TaskUpdate,
+  Workspace,
 } from "life-dashboard-shared-types";
 
 /** A non-2xx response, carrying the backend's `{ message }` when it sent one. */
@@ -24,6 +26,12 @@ export class ApiError extends Error {
   ) {
     super(message);
   }
+}
+
+/** A shared Project or a Workspace, for the calls that work the same on both. */
+export interface PeopleScope {
+  kind: "project" | "workspace";
+  id: string;
 }
 
 export interface TaskFilters {
@@ -104,9 +112,9 @@ export class ApiClient {
     return this.request("PUT", projectPath(id), fields);
   }
 
-  /** Moves a personal project into its own space and makes it shared. */
-  shareProject(id: string): Promise<Project> {
-    return this.request("POST", projectPath(id, "/share"));
+  /** Moves a personal project into its own space and makes it shared, in a Workspace if one is given. */
+  shareProject(id: string, workspaceId?: string): Promise<Project> {
+    return this.request("POST", projectPath(id, "/share"), workspaceId ? { workspaceId } : undefined);
   }
 
   /** Makes a shared Project personal again, once its owner is the only one on it. */
@@ -114,37 +122,63 @@ export class ApiClient {
     return this.request("POST", projectPath(id, "/unshare"));
   }
 
-  listMembers(projectId: string): Promise<ProjectMember[]> {
-    return this.request("GET", projectPath(projectId, "/members"));
+  // People and invite links work the same on a shared Project and a
+  // Workspace, so these take which one as a PeopleScope.
+
+  /** On a Project, also lists its Workspace's people (`via: "workspace"`). */
+  listMembers(scope: PeopleScope): Promise<ProjectMember[]> {
+    return this.request("GET", scopePath(scope, "/members"));
   }
 
-  changeMemberRole(projectId: string, userId: string, role: ProjectRole): Promise<ProjectMember> {
-    return this.request("PUT", projectPath(projectId, `/members/${encodeURIComponent(userId)}`), { role });
+  changeMemberRole(scope: PeopleScope, userId: string, role: ProjectRole): Promise<ProjectMember> {
+    return this.request("PUT", scopePath(scope, `/members/${encodeURIComponent(userId)}`), { role });
   }
 
   /** An owner removing someone, or the caller leaving. */
-  removeMember(projectId: string, userId: string): Promise<void> {
-    return this.request("DELETE", projectPath(projectId, `/members/${encodeURIComponent(userId)}`));
+  removeMember(scope: PeopleScope, userId: string): Promise<void> {
+    return this.request("DELETE", scopePath(scope, `/members/${encodeURIComponent(userId)}`));
   }
 
-  listInviteLinks(projectId: string): Promise<InviteLink[]> {
-    return this.request("GET", projectPath(projectId, "/invite-links"));
+  listInviteLinks(scope: PeopleScope): Promise<InviteLink[]> {
+    return this.request("GET", scopePath(scope, "/invite-links"));
   }
 
-  createInviteLink(projectId: string, fields: { role: InviteLinkRole; expiresAt?: string }): Promise<InviteLink> {
-    return this.request("POST", projectPath(projectId, "/invite-links"), fields);
+  createInviteLink(scope: PeopleScope, fields: { role: InviteLinkRole; expiresAt?: string }): Promise<InviteLink> {
+    return this.request("POST", scopePath(scope, "/invite-links"), fields);
   }
 
-  revokeInviteLink(projectId: string, linkId: string): Promise<void> {
-    return this.request("DELETE", projectPath(projectId, `/invite-links/${encodeURIComponent(linkId)}`));
+  revokeInviteLink(scope: PeopleScope, linkId: string): Promise<void> {
+    return this.request("DELETE", scopePath(scope, `/invite-links/${encodeURIComponent(linkId)}`));
+  }
+
+  /** A Workspace's Projects, by name. */
+  listWorkspaceProjects(workspaceId: string): Promise<{ id: string; name: string }[]> {
+    return this.request("GET", workspacePath(workspaceId, "/projects"));
   }
 
   previewInvite(token: string): Promise<InvitePreview> {
     return this.request("POST", "/invites/preview", { token });
   }
 
-  acceptInvite(token: string): Promise<Project> {
+  acceptInvite(token: string): Promise<JoinedByInvite> {
     return this.request("POST", "/invites/accept", { token });
+  }
+
+  listWorkspaces(): Promise<Workspace[]> {
+    return this.request("GET", "/workspaces");
+  }
+
+  createWorkspace(name: string): Promise<Workspace> {
+    return this.request("POST", "/workspaces", { name });
+  }
+
+  renameWorkspace(id: string, name: string): Promise<Workspace> {
+    return this.request("PUT", workspacePath(id), { name });
+  }
+
+  /** Only once it has no Projects. */
+  deleteWorkspace(id: string): Promise<void> {
+    return this.request("DELETE", workspacePath(id));
   }
 
   listPriorityLevels(): Promise<PriorityLevel[]> {
@@ -167,6 +201,14 @@ export class ApiClient {
 
 function projectPath(id: string, rest = ""): string {
   return `/projects/${encodeURIComponent(id)}${rest}`;
+}
+
+function workspacePath(id: string, rest = ""): string {
+  return `/workspaces/${encodeURIComponent(id)}${rest}`;
+}
+
+function scopePath(scope: PeopleScope, rest: string): string {
+  return scope.kind === "project" ? projectPath(scope.id, rest) : workspacePath(scope.id, rest);
 }
 
 function tasksPath(sharedProjectId: string | undefined, taskId?: string): string {

@@ -12,6 +12,7 @@ const project = (id: string, shared: boolean): Project => ({
   shared,
   role: shared ? "member" : null,
   settings: null,
+  workspaceId: null,
 });
 const member = (userId: string, fields: Partial<ProjectMember> = {}): ProjectMember => ({
   userId,
@@ -19,6 +20,7 @@ const member = (userId: string, fields: Partial<ProjectMember> = {}): ProjectMem
   email: `${userId}@example.com`,
   displayName: null,
   joinedAt: null,
+  via: "project",
   ...fields,
 });
 const task = (fields: Partial<Task>) => ({ projectId: null, areaIds: [], assignedToUserId: null, ...fields }) as Task;

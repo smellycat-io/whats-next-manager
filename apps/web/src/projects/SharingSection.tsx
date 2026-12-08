@@ -5,6 +5,8 @@ interface SharingSectionProps {
   project: Project;
   /** Whether anyone besides the user is on the shared Project. */
   othersOnIt: boolean;
+  /** Whether the user is on it directly, rather than only through its Workspace. */
+  onItDirectly: boolean;
   busy: boolean;
   onShare: () => void;
   onLeave: () => void;
@@ -12,7 +14,7 @@ interface SharingSectionProps {
 }
 
 /** Sharing a personal project, and leaving or un-sharing a shared one (COLLABORATION.md). */
-export function SharingSection({ project, othersOnIt, busy, onShare, onLeave, onMakePersonal }: SharingSectionProps) {
+export function SharingSection({ project, othersOnIt, onItDirectly, busy, onShare, onLeave, onMakePersonal }: SharingSectionProps) {
   if (!project.shared) {
     return (
       <section className="panel-section" aria-label="Sharing">
@@ -30,7 +32,9 @@ export function SharingSection({ project, othersOnIt, busy, onShare, onLeave, on
   return (
     <section className="panel-section" aria-label="Sharing">
       <h3>Sharing</h3>
-      {othersOnIt || project.role !== "owner" ? (
+      {!onItDirectly ? (
+        <p className="hint">You reach this project through its Workspace.</p>
+      ) : project.workspaceId || othersOnIt || project.role !== "owner" ? (
         <ConfirmButton disabled={busy} confirmLabel="Leave for good" onConfirm={onLeave}>
           Leave this project
         </ConfirmButton>

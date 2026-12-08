@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import type { InvitePreview, Project } from "life-dashboard-shared-types";
+import type { InvitePreview, JoinedByInvite } from "life-dashboard-shared-types";
 import { ApiError } from "life-dashboard-api-client";
 import { api } from "../api";
 import { messageOf } from "../errors";
@@ -7,11 +7,11 @@ import { ROLE_LABELS } from "./members";
 
 interface JoinPageProps {
   token: string;
-  /** Called with the joined Project, or with nothing when the user goes back without joining. */
-  onDone: (project?: Project) => void;
+  /** Called with what was joined, or with nothing when the user goes back without joining. */
+  onDone: (joined?: JoinedByInvite) => void;
 }
 
-/** What an invite link joins, shown before accepting (COLLABORATION.md, In the apps). */
+/** What an invite link joins, a Project or a Workspace, shown before accepting (COLLABORATION.md, In the apps). */
 export function JoinPage({ token, onDone }: JoinPageProps) {
   const [preview, setPreview] = useState<InvitePreview | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -40,11 +40,12 @@ export function JoinPage({ token, onDone }: JoinPageProps) {
           <p className="empty">Checking the invite…</p>
         ) : preview.currentRole ? (
           <p>
-            You're already on <strong>{preview.projectName}</strong> as {ROLE_LABELS[preview.currentRole].toLowerCase()}.
+            You're already on <strong>{preview.name}</strong> as {ROLE_LABELS[preview.currentRole].toLowerCase()}.
           </p>
         ) : (
           <p>
-            Join <strong>{preview.projectName}</strong> as {ROLE_LABELS[preview.role].toLowerCase()}?
+            Join {preview.kind === "workspace" ? "the Workspace " : ""}
+            <strong>{preview.name}</strong> as {ROLE_LABELS[preview.role].toLowerCase()}?
           </p>
         )}
         <div className="join-actions">

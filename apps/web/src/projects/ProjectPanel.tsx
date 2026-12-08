@@ -8,7 +8,7 @@ import { PeopleSection } from "./PeopleSection";
 import { ProjectDetails } from "./ProjectDetails";
 import { SharedSettings } from "./SharedSettings";
 import { SharingSection } from "./SharingSection";
-import { useProjectPeople } from "./useProjectPeople";
+import { usePeople } from "./usePeople";
 
 interface ProjectPanelProps {
   project: Project;
@@ -23,10 +23,10 @@ interface ProjectPanelProps {
 
 /** A project's settings panel: details for every project, and sharing, settings and people for shared ones. */
 export function ProjectPanel({ project, directory, currentUserId, onSaved, onMoved, onClose }: ProjectPanelProps) {
-  const people = useProjectPeople(project, onMoved);
+  const isOwner = project.role === "owner";
+  const people = usePeople(project.shared ? { kind: "project", id: project.id } : null, isOwner, onMoved);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const isOwner = project.role === "owner";
 
   async function act(action: () => Promise<unknown>, failure: string, after: (result: unknown) => Promise<void> | void) {
     setBusy(true);
@@ -63,6 +63,7 @@ export function ProjectPanel({ project, directory, currentUserId, onSaved, onMov
       <SharingSection
         project={project}
         othersOnIt={people.members.some((member) => member.userId !== currentUserId)}
+        onItDirectly={people.members.length === 0 || people.members.some((member) => member.userId === currentUserId && member.via === "project")}
         busy={busy}
         onShare={() => move(() => api.shareProject(project.id), "Couldn't share it")}
         onLeave={() => void leave()}
@@ -71,7 +72,7 @@ export function ProjectPanel({ project, directory, currentUserId, onSaved, onMov
       {project.shared && project.settings && (
         <>
           <SharedSettings settings={project.settings} members={people.members} editable={isOwner} onSave={save} />
-          <PeopleSection people={people} currentUserId={currentUserId} isOwner={isOwner} />
+          <PeopleSection people={people} currentUserId={currentUserId} isOwner={isOwner} scopeKind="project" />
           {isOwner && <InviteLinks people={people} />}
         </>
       )}

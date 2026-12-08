@@ -2,8 +2,9 @@ import { TableItem, deleteItem, getItem, projectPk, putItem, queryByPk, updateIt
 import { METADATA_SK, sortKeys } from "../db/keys";
 import { conflict, notFound } from "../http/errors";
 import type { Account } from "../auth/account";
-import { listMembers } from "./project-members";
+import { listMembers } from "./members";
 import { resolveHighestUrgencyPriorityLevelId } from "./priority-resolution";
+import { projectScope } from "./scopes";
 import { deleteSharedProject, startSharedProject } from "./shared-projects";
 import { taskUpdatesPrefix } from "./tasks";
 
@@ -39,7 +40,7 @@ async function updatesOf(tasks: TableItem[]): Promise<TableItem[]> {
  * Copies are written before the originals are deleted, so a failed share
  * can be retried: it carries on while the personal project still exists.
  */
-export async function shareProject(userId: string, owner: Account, projectId: string) {
+export async function shareProject(userId: string, owner: Account, projectId: string, workspaceId?: string) {
   const personalPk = userPk(userId);
   const project = await getItem(personalPk, sortKeys.project.for(projectId));
   if (!project) throw notFound("Project");
@@ -62,7 +63,13 @@ export async function shareProject(userId: string, owner: Account, projectId: st
     agentState: task.agentState === "queued" ? undefined : task.agentState,
   }));
   await copyInto(sharedPk, updates);
-  const shared = await startSharedProject(projectId, project.name as string, userId, owner, (project.areaIds as string[] | undefined) ?? []);
+  const shared = await startSharedProject(projectId, {
+    name: project.name as string,
+    ownerId: userId,
+    owner,
+    areaIds: (project.areaIds as string[] | undefined) ?? [],
+    workspaceId,
+  });
 
   // Personal tasks that waited on a moved task can't reach it any more.
   const now = new Date().toISOString();
@@ -84,12 +91,12 @@ export async function shareProject(userId: string, owner: Account, projectId: st
 
 /**
  * Makes a shared Project personal again once its owner is the only one on
- * it (COLLABORATION.md, Moving a Project back). The owner's private Areas
+ * it and it isn't in a Workspace (COLLABORATION.md, Moving a Project back). The owner's private Areas
  * become the project's, its tasks take their ladder level from them, and
  * assignees, settings, invites and links go.
  */
 export async function unshareProject(userId: string, projectId: string): Promise<TableItem> {
-  if ((await listMembers(projectId)).some((member) => member.userId !== userId)) {
+  if ((await listMembers(projectScope(projectId))).some((member) => member.userId !== userId)) {
     throw conflict("Remove everyone else from the Project before making it personal");
   }
   const sharedPk = projectPk(projectId);
@@ -100,6 +107,8 @@ export async function unshareProject(userId: string, projectId: string): Promise
     queryByPk(sharedPk, sortKeys.task.prefix),
   ]);
   if (!metadata) throw notFound("Project");
+  // Its Workspace's people still reach it.
+  if (metadata.workspaceId) throw conflict("A Workspace's Project can't be made personal");
 
   const areaIds = (membership?.areaIds as string[] | undefined) ?? [];
   const priorityLevelId = await resolveHighestUrgencyPriorityLevelId(userId, areaIds);

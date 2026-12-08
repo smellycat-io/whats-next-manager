@@ -103,7 +103,7 @@ export interface Area {
   sharedWorkspaceId: string | null;
 }
 
-/** Roles on a shared Project, lowest first (COLLABORATION.md). */
+/** Roles on a shared Project or Workspace, lowest first (COLLABORATION.md). */
 export const PROJECT_ROLES = ["viewer", "member", "owner"] as const;
 export type ProjectRole = (typeof PROJECT_ROLES)[number];
 
@@ -132,24 +132,36 @@ export interface Project {
   role: ProjectRole | null;
   /** Null on a personal project. */
   settings: SharedProjectSettings | null;
+  /** The Workspace a shared Project is in, if any. */
+  workspaceId: string | null;
+}
+
+/** A named group, such as a company, whose people reach every Project in it (COLLABORATION.md). */
+export interface Workspace {
+  id: string;
+  name: string;
+  /** The caller's role. */
+  role: ProjectRole;
 }
 
 /** The fields a client sends to create an Area. */
 export type AreaInput = Pick<Area, "name" | "kind" | "defaultPriorityLevelId">;
 
 /** The fields a client sends to create a project. */
-export type ProjectInput = Pick<Project, "name" | "areaIds"> & { shared?: boolean };
+export type ProjectInput = Pick<Project, "name" | "areaIds"> & { shared?: boolean; workspaceId?: string };
 
 /** The fields a client may change on a project; settings only on a shared one. */
 export type ProjectUpdate = Partial<Pick<Project, "name" | "areaIds"> & SharedProjectSettings>;
 
-/** Someone on a shared Project. */
+/** Someone on a shared Project or Workspace. */
 export interface ProjectMember {
   userId: string;
   role: ProjectRole;
   email: string | null;
   displayName: string | null;
   joinedAt: string | null;
+  /** On a Project's list: on it directly, or reaching it through its Workspace (managed there). */
+  via: "project" | "workspace";
 }
 
 /** A link never makes someone an owner. */
@@ -168,11 +180,15 @@ export interface InviteLink {
 
 /** What an invite would join, shown before accepting. */
 export interface InvitePreview {
-  projectName: string;
+  kind: "project" | "workspace";
+  name: string;
   role: InviteLinkRole;
-  /** The caller's role if they're already on the Project. */
+  /** The caller's role if they're already on it. */
   currentRole: ProjectRole | null;
 }
+
+/** What accepting an invite joined. */
+export type JoinedByInvite = { kind: "project"; project: Project } | { kind: "workspace"; workspace: Workspace };
 
 /** A rung on the Priority Ladder; lower `order` is more urgent. */
 export interface PriorityLevel {

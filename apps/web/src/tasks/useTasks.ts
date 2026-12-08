@@ -75,7 +75,7 @@ export function useTasks(): TasksState {
     try {
       const [areas, projects, levels] = await Promise.all([api.listAreas(), api.listProjects(), api.listPriorityLevels()]);
       const shared = projects.filter((project) => project.shared).map((project) => project.id);
-      const members = await Promise.all(shared.map((id) => api.listMembers(id)));
+      const members = await Promise.all(shared.map((id) => api.listMembers({ kind: "project", id })));
       sharedProjectIds.current = shared;
       setDirectory(new TaskDirectory(areas, projects, levels, new Map(shared.map((id, index) => [id, members[index]]))));
     } catch (loadError) {
