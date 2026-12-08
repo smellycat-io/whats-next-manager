@@ -375,9 +375,9 @@ verified.
   (each user's token on `SETTINGS.expoPushToken`) once the mobile app
   exists. Never for the actor's own action, and only to the person
   affected.
-- **Shared agent chat.** A shared Project or Workspace gets its own agent
-  conversation every member sees, separate from each person's private
-  Journal chat. It's an agent feature, so it's on the full-life plan.
+- **Shared agent chat.** Designed in `AI-MANAGER.md`: each Project and
+  Workspace gets a Drive and an AI manager, with public chats that can be
+  made private.
 - **Household sharing** (sharing a whole Area): see `ROADMAP.md`.
 
 ## Open questions / not yet decided
