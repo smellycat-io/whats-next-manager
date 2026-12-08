@@ -7,7 +7,8 @@ health notes in the Health Area's; a project's designs in that project's.
 The manager answers questions about the space, summarizes, and turns
 notes into tasks, with the space's documents and tasks as its context.
 
-Status: designed, not built. Build order is at the end.
+Status: step 1 of the build order is built (folders and notes, in the
+web app as each space's **Documents** view); the rest is designed.
 
 ## Spaces
 
@@ -40,8 +41,9 @@ kinds of item.
   Sheet, Slides or PDF through the backend (see Google Drive).
 
 Moving an item changes its parent; deleting a folder deletes what's in it,
-after a confirm that says how many items go. Names don't need to be unique
-(Google Drive's rule), and sorting is folders first, then by name.
+after a two-click confirm. Names don't need to be unique (Google Drive's
+rule), and sorting is folders first, then by name. Saving a note writes
+the whole note, so when two people edit one at once the last save wins.
 
 ### Text the manager reads
 
@@ -140,9 +142,10 @@ record, and makes every Drive call itself.
   and downloads straight to S3 through short-lived presigned URLs from the
   API, so files never pass through the Lambda. Key:
   `<space>/<spaceId>/<itemId>`. Per-file cap 50 MB to start.
-- **Notes and extracts** live in DynamoDB while they're small; anything
-  over ~300 KB goes to the same bucket, with the item holding its key
-  (DynamoDB items cap at 400 KB).
+- **Notes** live in DynamoDB, up to 300 KB each (DynamoDB items cap at
+  400 KB; the API takes JSON bodies up to 1 MB). **Extracts** do too while
+  they're small; larger ones go to the bucket, with the item holding its
+  key.
 - **Chats** live in the space's partition.
 
 ## Data model
@@ -150,30 +153,36 @@ record, and makes every Drive call itself.
 Drive items and chats sit in their space's partition: `USER#<id>` for an
 Area or personal project, `PROJECT#<id>` or `WORKSPACE#<id>` for shared
 ones. In a user's partition the space is part of the key, so one user's
-Areas and projects keep separate Drives.
+Areas and projects keep separate Drives; a shared partition holds just one
+Drive.
 
 | PK | SK | type | attributes |
 |---|---|---|---|
-| space partition | `DRIVE#<spaceKey>#<itemId>` | `DRIVE_ITEM` | kind (folder/note/file/link), name, parentId (null at the root), createdBy, createdAt, updatedBy, updatedAt; note: body or bodyKey; file: objectKey, mimeType, size; link: googleFileId, googleMimeType, linkedBy, webViewLink; extract or extractKey, extractedAt, extractTruncated |
+| `USER#<id>` | `DRIVE#<area\|project>:<spaceId>#<itemId>` | `DRIVE_ITEM` | kind (folder/note/file/link), name, parentId (null at the root), createdBy, createdAt, updatedBy, updatedAt; note: body or bodyKey; file: objectKey, mimeType, size; link: googleFileId, googleMimeType, linkedBy, webViewLink; extract or extractKey, extractedAt, extractTruncated |
+| `PROJECT#<id>`, `WORKSPACE#<id>` | `DRIVE#<itemId>` | `DRIVE_ITEM` | as above |
 | space partition | `CHAT#<spaceKey>#<chatId>` | `MANAGER_CHAT` | title, startedBy, visibility (public/private), model, createdAt, lastMessageAt |
 | space partition | `CHAT_MESSAGE#<chatId>#<timestamp>` | `MANAGER_MESSAGE` | role (user/manager), sentBy, text, model, replyState (queued/claimed/done/failed, Ollama only), actionsProposed, actionsTaken, usage |
 | `USER#<id>` | `GOOGLE_ACCOUNT` | `GOOGLE_ACCOUNT` | refreshToken (KMS-encrypted), email, scopes, connectedAt |
 
-- `spaceKey` is `area:<id>`, `project:<id>` or `workspace:<id>` in a user's
-  partition, and just `project` or `workspace` in a shared one.
+- Chats follow the same pattern: `spaceKey` is `area:<id>` or
+  `project:<id>` in a user's partition, and left out in a shared one.
 - A space's model setting is `managerModel` on its record (`AREA`,
   `PROJECT`, a shared Project's or Workspace's `METADATA`).
-- Deleting a space deletes its Drive items, their S3 objects and its
-  chats. Sharing a personal project moves its Drive and chats with it;
-  making it personal again moves them back (`COLLABORATION.md`).
+- Deleting a space deletes its Drive items (built), their S3 objects and
+  its chats. Sharing a personal project moves its Drive with it, and
+  making it personal again moves it back, keeping item ids (built; chats
+  will follow the same way).
 
 ## API endpoints
 
 Under each space: `/areas/:id`, `/projects/:id`, `/workspaces/:id`.
 
-- `GET .../drive?parentId=` — a folder's items; `POST .../drive` — a
-  folder, note or link; `PUT|DELETE .../drive/:itemId` — rename, move,
-  edit a note, delete.
+- `GET .../drive` — every item, without note bodies (the client builds
+  the tree); `GET .../drive/:itemId` — one item, a note with its `body`;
+  `POST .../drive` — `{ kind, name, parentId?, body? }` (built: folder
+  and note; link comes with step 5); `PUT .../drive/:itemId` — `{ name?,
+  parentId? (null = top), body? }`; `DELETE .../drive/:itemId` — a folder
+  with everything in it. Viewers read; members and owners change. Built.
 - `POST .../drive/uploads` — `{ name, mimeType, size, parentId }` →
   presigned PUT URL and the new item; the item becomes ready (and its
   extract is made) once the upload lands.
@@ -203,7 +212,7 @@ Each of these touches IAM or adds resources, so each will come with its
 ## Build order
 
 1. **Drive:** folders and notes on every space, API and web, with roles.
-   No new infrastructure.
+   No new infrastructure. **Built.**
 2. **Files:** the S3 bucket, uploads and downloads, previews, text
    extracts.
 3. **Manager on Claude:** chats, public/private, reading tools, proposed

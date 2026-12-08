@@ -196,3 +196,26 @@ export interface PriorityLevel {
   name: string;
   order: number;
 }
+
+/** What a space's Drive holds so far (AI-MANAGER.md). */
+export type DriveItemKind = "folder" | "note";
+
+/** A folder or note in a space's Drive. */
+export interface DriveItem {
+  id: string;
+  kind: DriveItemKind;
+  name: string;
+  /** The folder it's in; null at the top. */
+  parentId: string | null;
+  createdBy: string;
+  createdAt: string;
+  updatedBy: string;
+  updatedAt: string;
+  /** A note's Markdown; only when the note is read by itself, not in the Drive's listing. */
+  body?: string;
+}
+
+export type DriveItemInput = Pick<DriveItem, "kind" | "name"> & { parentId?: string | null; body?: string };
+
+/** Renaming, moving (null is the top) or editing a note. */
+export type DriveItemUpdate = Partial<Pick<DriveItem, "name" | "parentId" | "body">>;

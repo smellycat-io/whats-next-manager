@@ -27,9 +27,12 @@ import {
   renameWorkspaceListing,
   toSharedProject,
 } from "../lib/shared-projects";
+import { personalDrive, sharedDrive } from "../lib/drive";
+import { ProjectRole } from "../lib/project-roles";
 import { deletePersonalProject } from "../lib/personal-projects";
 import { shareProject, unshareProject } from "../lib/project-sharing";
 import { projectScope, workspaceScope } from "../lib/scopes";
+import { driveRouter } from "./drive";
 import { inviteLinksRouter } from "./invite-links";
 import { membersRouter } from "./members";
 import { sharedProjectTasksRouter } from "./tasks";
@@ -82,6 +85,17 @@ async function assertCanAddToWorkspace(req: Request, workspaceId: string | undef
   if (workspaceId) await requireRole(req, workspaceScope(workspaceId), "member");
 }
 
+/** A shared Project's Drive for someone on it with `minimum`, or the caller's own project's. */
+async function projectDrive(req: Request, minimum: ProjectRole) {
+  const projectId = (req.params as { projectId: string }).projectId;
+  if (await isSharedProject(req, projectId)) {
+    await requireProjectRole(req, projectId, minimum);
+    return sharedDrive(projectPk(projectId));
+  }
+  if (!(await getItem(userPk(req.userId), sortKeys.project.for(projectId)))) throw notFound("Project");
+  return personalDrive(req.userId, "project", projectId);
+}
+
 export const projectsRouter = Router();
 projectsRouter.use(requireUserId);
 // The :projectId from this route, for the routers mounted under it.
@@ -89,6 +103,7 @@ const scopeOf = (req: Request) => projectScope((req.params as { projectId: strin
 projectsRouter.use("/:projectId/tasks", sharedProjectTasksRouter);
 projectsRouter.use("/:projectId/members", membersRouter(scopeOf));
 projectsRouter.use("/:projectId/invite-links", inviteLinksRouter(scopeOf));
+projectsRouter.use("/:projectId/drive", driveRouter(projectDrive));
 
 projectsRouter.get("/", async (req, res) => {
   const personal = (await queryByPk(userPk(req.userId), sortKeys.project.prefix)).map(toProject);
