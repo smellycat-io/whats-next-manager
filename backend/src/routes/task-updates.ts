@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { randomUUID } from "crypto";
-import { TableItem, getItem, putItem, queryByPk, updateItem, userPk } from "../db/client";
+import { TableItem, getItem, putItem, queryByPk, updateItem } from "../db/client";
 import { sortKeys } from "../db/keys";
 import { badRequest, notFound } from "../http/errors";
 import { assertOneOf, bodyOf } from "../http/request-body";
@@ -8,7 +8,8 @@ import { taskUpdatesPrefix } from "../lib/tasks";
 
 /**
  * A task's progress log (TASK_UPDATE items) — see AGENT-WORKERS.md.
- * Mounted inside tasksRouter, so requireUserId has already run.
+ * Mounted inside the task routes, so the caller is authenticated and
+ * req.taskPk is set.
  */
 export const taskUpdatesRouter = Router();
 
@@ -31,7 +32,7 @@ function toTaskUpdate(item: TableItem) {
 }
 
 taskUpdatesRouter.get("/:id/updates", async (req, res) => {
-  const items = await queryByPk(userPk(req.userId), taskUpdatesPrefix(req.params.id));
+  const items = await queryByPk(req.taskPk, taskUpdatesPrefix(req.params.id));
   res.json(items.map(toTaskUpdate));
 });
 
@@ -40,7 +41,7 @@ taskUpdatesRouter.post("/:id/updates", async (req, res) => {
   if (!kind || !text) throw badRequest("kind and text are required");
   assertOneOf(kind, TASK_UPDATE_KINDS, "kind");
 
-  const pk = userPk(req.userId);
+  const pk = req.taskPk;
   const taskSk = sortKeys.task.for(req.params.id);
   if (!(await getItem(pk, taskSk))) throw notFound("Task");
 
