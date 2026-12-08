@@ -81,6 +81,7 @@ export class LifeDashboardStack extends Stack {
     });
     api.allowOrigin(web.origin);
     auth.sendPasswordLinksTo(web.origin);
+    auth.requireInvitesToSignUp(database.table);
 
     const cicd = new CiCdConstruct(this, "CiCd", {
       envName: props.envName,
