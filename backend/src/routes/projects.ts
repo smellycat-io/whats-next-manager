@@ -15,7 +15,7 @@ import {
   userPk,
 } from "../db/client";
 import { METADATA_SK, sortKeys } from "../db/keys";
-import { badRequest, notFound } from "../http/errors";
+import { badRequest, conflict, forbidden, notFound } from "../http/errors";
 import { bodyOf, pickDefinedFields } from "../http/request-body";
 import { assertAtMostOneWorkArea } from "../lib/areas";
 import {
@@ -27,6 +27,7 @@ import {
   listSharedProjects,
   toSharedProject,
 } from "../lib/shared-projects";
+import { shareProject, unshareProject } from "../lib/project-sharing";
 import { projectInviteLinksRouter } from "./project-invite-links";
 import { projectMembersRouter } from "./project-members";
 import { sharedProjectTasksRouter } from "./tasks";
@@ -153,6 +154,21 @@ projectsRouter.put("/:id/work-role", async (req, res) => {
   const updated = await updateItem(userPk(req.userId), sortKeys.project.for(req.params.id), updates);
   if (!updated) throw notFound("Project");
   res.json(toProject(updated));
+});
+
+// Moves a personal project into its own partition and makes it shared.
+projectsRouter.post("/:id/share", async (req, res) => {
+  if (isDelegated(req)) throw forbidden();
+  // A share that failed partway carries on while the personal copy remains.
+  const personalCopy = await getItem(userPk(req.userId), sortKeys.project.for(req.params.id));
+  if (!personalCopy && (await sharedMembership(req, req.params.id))) throw conflict("The project is already shared");
+  res.json(await shareProject(req.userId, await callerAccount(req), req.params.id));
+});
+
+// Makes a shared Project personal again, once its owner is the only one on it.
+projectsRouter.post("/:id/unshare", async (req, res) => {
+  await requireProjectRole(req, req.params.id, "owner");
+  res.json(toProject(await unshareProject(req.userId, req.params.id)));
 });
 
 projectsRouter.delete("/:id", async (req, res) => {
