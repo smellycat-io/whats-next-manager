@@ -5,6 +5,7 @@ import * as dynamodb from "aws-cdk-lib/aws-dynamodb";
 import * as cognito from "aws-cdk-lib/aws-cognito";
 import * as kms from "aws-cdk-lib/aws-kms";
 import * as s3 from "aws-cdk-lib/aws-s3";
+import * as secretsmanager from "aws-cdk-lib/aws-secretsmanager";
 import { backendFunction } from "./backend-function";
 
 // The OAuth scope Cognito puts on access tokens issued through its user
@@ -50,8 +51,6 @@ export class ApiConstruct extends Construct {
         // distribution exists, and that distribution's CSP needs this API's
         // origin (see allowOrigin).
         CORS_ALLOWED_ORIGINS: Lazy.string({ produce: () => this.allowedOrigins.join(",") }),
-        // Set via a deploy-time secret, never committed:
-        // ANTHROPIC_API_KEY, GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET
       },
     });
 
@@ -64,6 +63,33 @@ export class ApiConstruct extends Construct {
     props.filesBucket.grantRead(handler);
     props.filesBucket.grantPut(handler);
     props.filesBucket.grantDelete(handler);
+
+    // The AI manager (AI-MANAGER.md). The API stores a question and invokes
+    // this function asynchronously to write the reply, so a long answer
+    // never runs into API Gateway's 29-second limit. The key's value is set
+    // by hand, never committed: aws secretsmanager put-secret-value.
+    const anthropicKey = new secretsmanager.Secret(this, "AnthropicApiKey", {
+      secretName: `life-dashboard-anthropic-${props.envName}`,
+      description: "The Claude API key the AI manager uses; set its value by hand.",
+    });
+    const managerReply = backendFunction(this, "ManagerReply", {
+      entry: "manager-reply-lambda.ts",
+      // Under the 5 minutes after which the app shows an unfinished reply as failed.
+      timeout: Duration.minutes(4),
+      // Room for a PDF of up to 20 MB, base64-encoded, in the request.
+      memorySize: 512,
+      environment: {
+        ENV_NAME: props.envName,
+        TABLE_NAME: props.table.tableName,
+        FILES_BUCKET_NAME: props.filesBucket.bucketName,
+        ANTHROPIC_SECRET_ID: anthropicKey.secretName,
+      },
+    });
+    props.table.grantReadWriteData(managerReply);
+    props.filesBucket.grantRead(managerReply);
+    anthropicKey.grantRead(managerReply);
+    managerReply.grantInvoke(handler);
+    handler.addEnvironment("MANAGER_REPLY_FUNCTION_NAME", managerReply.functionName);
 
     const integration = new apigateway.LambdaIntegration(handler);
 

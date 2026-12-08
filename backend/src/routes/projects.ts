@@ -27,11 +27,12 @@ import {
   renameWorkspaceListing,
   toSharedProject,
 } from "../lib/shared-projects";
-import { personalDrive, sharedDrive } from "../lib/drive";
 import { ProjectRole } from "../lib/project-roles";
+import { SpaceAccess, spaceFrom } from "../lib/spaces";
 import { deletePersonalProject } from "../lib/personal-projects";
 import { shareProject, unshareProject } from "../lib/project-sharing";
 import { projectScope, workspaceScope } from "../lib/scopes";
+import { chatsRouter } from "./chats";
 import { driveRouter } from "./drive";
 import { inviteLinksRouter } from "./invite-links";
 import { membersRouter } from "./members";
@@ -85,15 +86,15 @@ async function assertCanAddToWorkspace(req: Request, workspaceId: string | undef
   if (workspaceId) await requireRole(req, workspaceScope(workspaceId), "member");
 }
 
-/** A shared Project's Drive for someone on it with `minimum`, or the caller's own project's. */
-async function projectDrive(req: Request, minimum: ProjectRole) {
+/** A shared Project as a space, for someone on it with `minimum`, or the caller's own project. */
+async function projectSpace(req: Request, minimum: ProjectRole): Promise<SpaceAccess> {
   const projectId = (req.params as { projectId: string }).projectId;
   if (await isSharedProject(req, projectId)) {
-    await requireProjectRole(req, projectId, minimum);
-    return sharedDrive(projectPk(projectId));
+    const role = await requireProjectRole(req, projectId, minimum);
+    return { space: spaceFrom({ kind: "project", id: projectId, ownerId: null }), role };
   }
   if (!(await getItem(userPk(req.userId), sortKeys.project.for(projectId)))) throw notFound("Project");
-  return personalDrive(req.userId, "project", projectId);
+  return { space: spaceFrom({ kind: "project", id: projectId, ownerId: req.userId }), role: "owner" };
 }
 
 export const projectsRouter = Router();
@@ -103,7 +104,8 @@ const scopeOf = (req: Request) => projectScope((req.params as { projectId: strin
 projectsRouter.use("/:projectId/tasks", sharedProjectTasksRouter);
 projectsRouter.use("/:projectId/members", membersRouter(scopeOf));
 projectsRouter.use("/:projectId/invite-links", inviteLinksRouter(scopeOf));
-projectsRouter.use("/:projectId/drive", driveRouter(projectDrive));
+projectsRouter.use("/:projectId/drive", driveRouter(projectSpace));
+projectsRouter.use("/:projectId/chats", chatsRouter(projectSpace));
 
 projectsRouter.get("/", async (req, res) => {
   const personal = (await queryByPk(userPk(req.userId), sortKeys.project.prefix)).map(toProject);

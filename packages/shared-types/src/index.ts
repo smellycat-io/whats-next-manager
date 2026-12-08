@@ -227,3 +227,38 @@ export type DriveItemInput = Pick<DriveItem, "name"> & { kind: "folder" | "note"
 
 /** Renaming, moving (null is the top) or editing a note. */
 export type DriveItemUpdate = Partial<Pick<DriveItem, "name" | "parentId" | "body">>;
+
+/** A conversation with a space's AI manager (AI-MANAGER.md, Chats). */
+export interface ManagerChat {
+  id: string;
+  title: string;
+  startedBy: string;
+  /** Public chats are everyone's on a shared space; a personal space's are always private. */
+  visibility: "public" | "private";
+  createdAt: string;
+  lastMessageAt: string;
+}
+
+/** A task or note the manager suggests, made only once someone confirms it. */
+export interface ManagerProposal {
+  kind: "task" | "note";
+  /** A task: name, description?, deadline?, importance?, assigneeEmail?, projectId?. A note: name, body, folderId?. */
+  fields: Record<string, string | number | undefined>;
+  status: "proposed" | "done";
+  resultId?: string;
+  confirmedBy?: string;
+}
+
+export interface ManagerMessage {
+  id: string;
+  role: "user" | "manager";
+  /** Who asked; null on the manager's replies. */
+  sentBy: string | null;
+  text: string;
+  /** The model that wrote a reply. */
+  model: string | null;
+  /** A reply's progress; null on people's messages. */
+  replyState: "queued" | "working" | "done" | "failed" | null;
+  proposals: ManagerProposal[];
+  createdAt: string;
+}

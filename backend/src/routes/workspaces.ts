@@ -5,9 +5,11 @@ import { isDelegated } from "../auth/delegation";
 import { requireRole } from "../auth/project-access";
 import { badRequest, forbidden } from "../http/errors";
 import { bodyOf } from "../http/request-body";
-import { sharedDrive } from "../lib/drive";
+import { ProjectRole } from "../lib/project-roles";
+import { spaceFrom } from "../lib/spaces";
 import { workspaceScope } from "../lib/scopes";
 import { createWorkspace, deleteWorkspace, listWorkspaceProjects, listWorkspaces, renameWorkspace } from "../lib/workspaces";
+import { chatsRouter } from "./chats";
 import { driveRouter } from "./drive";
 import { inviteLinksRouter } from "./invite-links";
 import { membersRouter } from "./members";
@@ -24,13 +26,13 @@ workspacesRouter.use(requireUserId);
 const scopeOf = (req: Request) => workspaceScope((req.params as { workspaceId: string }).workspaceId);
 workspacesRouter.use("/:workspaceId/members", membersRouter(scopeOf));
 workspacesRouter.use("/:workspaceId/invite-links", inviteLinksRouter(scopeOf));
-workspacesRouter.use(
-  "/:workspaceId/drive",
-  driveRouter(async (req, minimum) => {
-    await requireRole(req, scopeOf(req), minimum);
-    return sharedDrive(scopeOf(req).pk);
-  }),
-);
+/** The Workspace as a space, for someone on it with `minimum`. */
+async function workspaceSpace(req: Request, minimum: ProjectRole) {
+  const role = await requireRole(req, scopeOf(req), minimum);
+  return { space: spaceFrom({ kind: "workspace", id: scopeOf(req).id, ownerId: null }), role };
+}
+workspacesRouter.use("/:workspaceId/drive", driveRouter(workspaceSpace));
+workspacesRouter.use("/:workspaceId/chats", chatsRouter(workspaceSpace));
 
 interface WorkspaceFields {
   name?: string;

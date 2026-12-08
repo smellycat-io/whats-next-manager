@@ -1,8 +1,6 @@
-import { Request, Router } from "express";
+import { Router } from "express";
 import { bodyOf } from "../http/request-body";
-import { ProjectRole } from "../lib/project-roles";
 import {
-  Drive,
   DriveItemFields,
   UploadFields,
   createDriveItem,
@@ -15,16 +13,13 @@ import {
   toDriveItem,
   updateDriveItem,
 } from "../lib/drive";
-
-/**
- * Finds the request's space's Drive, checking the caller has at least
- * `minimum` there; personal spaces are their owner's alone.
- */
-export type DriveOf = (req: Request, minimum: ProjectRole) => Promise<Drive>;
+import { ProjectRole } from "../lib/project-roles";
+import type { SpaceOf } from "../lib/spaces";
 
 /** Viewers read a Drive; members and owners change it (AI-MANAGER.md). */
-export function driveRouter(driveOf: DriveOf): Router {
+export function driveRouter(spaceOf: SpaceOf): Router {
   const router = Router({ mergeParams: true });
+  const driveOf = async (req: Parameters<SpaceOf>[0], minimum: ProjectRole) => (await spaceOf(req, minimum)).space.drive;
 
   // Every item, without note bodies: the client builds the folder tree.
   router.get("/", async (req, res) => {

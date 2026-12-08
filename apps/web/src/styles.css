@@ -984,3 +984,131 @@ button.danger {
   color: var(--muted);
   cursor: default;
 }
+
+/* A space's AI manager (manager/). */
+.manager,
+.chat {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.chat-composer {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.5rem;
+}
+
+.chat-composer textarea {
+  flex: 1;
+  resize: vertical;
+}
+
+.chat-list,
+.chat-messages,
+.chat-proposals {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.chat-list {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.chat-list li + li {
+  border-top: 1px solid var(--border);
+}
+
+.chat-list button {
+  display: flex;
+  width: 100%;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.55rem 0.75rem;
+  text-align: left;
+}
+
+.chat-meta,
+.chat-sender,
+.chat-thinking {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.chat-header {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.chat-header h2 {
+  flex: 1;
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+.chat-private {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.chat-messages {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.chat-message {
+  max-width: 46rem;
+  padding: 0.6rem 0.8rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.chat-message.user {
+  align-self: flex-end;
+}
+
+.chat-message p {
+  margin: 0.25rem 0 0;
+  white-space: pre-wrap;
+}
+
+.chat-message.failed p {
+  color: var(--error);
+}
+
+.chat-proposals {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  margin-top: 0.6rem;
+}
+
+.chat-proposals li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.4rem 0.6rem;
+  border-radius: var(--radius);
+  background: var(--bg);
+}
+
+.chat-proposals pre {
+  flex-basis: 100%;
+  margin: 0;
+  white-space: pre-wrap;
+  font: inherit;
+  color: var(--muted);
+}
+
+.chat-done {
+  color: var(--muted);
+}
