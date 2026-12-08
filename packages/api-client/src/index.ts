@@ -112,6 +112,14 @@ export class ApiClient {
     return this.request("PUT", projectPath(id), fields);
   }
 
+  /**
+   * Deletes a project and its tasks. A shared Project takes its owner; a
+   * personal one is refused while it has contracts or logged time.
+   */
+  deleteProject(id: string): Promise<void> {
+    return this.request("DELETE", projectPath(id));
+  }
+
   /** Moves a personal project into its own space and makes it shared, in a Workspace if one is given. */
   shareProject(id: string, workspaceId?: string): Promise<Project> {
     return this.request("POST", projectPath(id, "/share"), workspaceId ? { workspaceId } : undefined);

@@ -6,7 +6,6 @@ import { isDelegated } from "../auth/delegation";
 import { requireProjectRole, requireRole } from "../auth/project-access";
 import {
   TableItem,
-  deleteItem,
   getItem,
   projectPk,
   putItem,
@@ -28,6 +27,7 @@ import {
   renameWorkspaceListing,
   toSharedProject,
 } from "../lib/shared-projects";
+import { deletePersonalProject } from "../lib/personal-projects";
 import { shareProject, unshareProject } from "../lib/project-sharing";
 import { projectScope, workspaceScope } from "../lib/scopes";
 import { inviteLinksRouter } from "./invite-links";
@@ -196,8 +196,7 @@ projectsRouter.delete("/:id", async (req, res) => {
     await requireProjectRole(req, req.params.id, "owner");
     await deleteSharedProject(req.params.id);
   } else {
-    const deleted = await deleteItem(userPk(req.userId), sortKeys.project.for(req.params.id));
-    if (!deleted) throw notFound("Project");
+    await deletePersonalProject(req.userId, req.params.id);
   }
   res.status(204).send();
 });

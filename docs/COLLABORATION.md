@@ -280,7 +280,7 @@ listed by `GET /projects` says which it is.
   (see Moving a Project back).
 - `PUT /projects/:id` — on a shared Project, `name` and the settings
   take the owner role, and `areaIds` sets the caller's own private tags.
-- `DELETE /projects/:id` — owner.
+- `DELETE /projects/:id` — owner. Deletes the whole Project, tasks included (see Data model).
 - `GET|POST /projects/:projectId/tasks`, `PUT|DELETE
   /projects/:projectId/tasks/:id`, `GET|POST
   /projects/:projectId/tasks/:id/updates` — the personal task routes,
