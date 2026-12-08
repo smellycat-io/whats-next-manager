@@ -33,5 +33,12 @@ export function backendFunction(scope: Construct, id: string, props: BackendFunc
     timeout: props.timeout,
     memorySize: props.memorySize,
     environment: props.environment,
+    bundling: {
+      // The runtime provides the SDK's clients and libs, so they stay out of
+      // the bundle (NodejsFunction's default leaves out all of @aws-sdk/*).
+      // Anything else from @aws-sdk, such as the S3 request presigner, is
+      // bundled rather than trusted to be in the runtime.
+      externalModules: ["@aws-sdk/client-*", "@aws-sdk/lib-*"],
+    },
   });
 }

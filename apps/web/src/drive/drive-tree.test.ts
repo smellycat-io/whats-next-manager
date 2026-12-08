@@ -31,3 +31,10 @@ describe("the Drive's folder tree", () => {
     expect(moveTargets(items, items[4]).map((t) => t.label)).toEqual(["a-folder", "b-folder"]);
   });
 });
+
+describe("sizeLabel", () => {
+  it("reads like a file size", async () => {
+    const { sizeLabel } = await import("./DriveRow");
+    expect([500, 840_000, 3_565_158].map(sizeLabel)).toEqual(["500 B", "820 KB", "3.4 MB"]);
+  });
+});
