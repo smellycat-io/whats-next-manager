@@ -14,8 +14,8 @@ view, not part of a Project.
 Implemented in the API: shared Projects, roles, the access check, the
 Project's task routes, assignment and the backup person, project
 settings, the member list (changing roles, removing people, leaving),
-invite links, and sharing a personal project and moving it back. Not
-yet implemented: everything else here, in the order under
+invite links, sharing a personal project and moving it back, and the
+list of shared tasks that reach each person. Not yet implemented: everything else here, in the order under
 Build order, and any of it in the apps.
 
 ## Concepts
@@ -93,7 +93,7 @@ is, so it never reaches CloudFront logs. The invite id is a random UUID.
   To-Dos under those Areas like any of their own projects, and its tasks
   take a ladder level in their views through the usual
   highest-urgency-Area resolution in `ARCHITECTURE.md`. Without tags, the
-  tasks take the member's default ladder level.
+  tasks have no ladder level and sort after those that do.
 
 ## Which shared tasks reach each person
 
@@ -102,9 +102,9 @@ full-life plan, and their "My tasks" list on either plan) include a
 shared Project's:
 
 - tasks assigned to them, and
-- unassigned tasks that need someone, which by default means an
-  unassigned task due within the sprint window (the next 14 days, or
-  overdue), or with a priority of P3 or higher (P1–P3). These reach every owner and member, so someone picks them up.
+- unassigned tasks that need someone, which by default means an open
+  (not done) unassigned task due within the sprint window (the next 14
+  days, or overdue), or with a priority of P3 or higher (P1–P3). These reach every owner and member, so someone picks them up.
   Viewers don't get them, since they can't take tasks.
 
 Which unassigned tasks count is set per Project in its settings. Every
@@ -262,9 +262,12 @@ listed by `GET /projects` says which it is.
   run against the Project's partition. Same handlers, mounted twice. They
   refuse `priorityLevelId` and `areaIds`, keep every task in its Project,
   and check the assignee. A personal task refuses an assignee.
-- `GET /tasks/mine` — the shared tasks that reach the caller across
-  their Projects (see Which shared tasks reach each person), for "My
-  tasks" and the personal views.
+- `GET /tasks/mine?today=YYYY-MM-DD` — the shared tasks that reach the
+  caller across their Projects (see Which shared tasks reach each
+  person), for "My tasks" and the personal views. `today` is the
+  caller's local date, which sets the sprint window (UTC's when left
+  out). Each task's `priorityLevelId` is the one the caller's private
+  Areas for its Project give it, or null. A delegate gets an empty list.
 - `GET /projects/:id/members`, `POST /projects/:id/members` (add directly:
   `{ email, role }`, 404 when no account has that email), `PUT
   /projects/:id/members/:userId` (`{ role }`), `DELETE

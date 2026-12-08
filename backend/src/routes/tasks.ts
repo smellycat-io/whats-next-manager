@@ -15,6 +15,7 @@ import {
 import { sortKeys } from "../db/keys";
 import { badRequest, notFound } from "../http/errors";
 import { assertIsoDate, assertOneOf, bodyOf, pickDefinedFields } from "../http/request-body";
+import { sharedTasksFor } from "../lib/my-tasks";
 import { assertAtMostOneWorkArea } from "../lib/areas";
 import { resolveHighestUrgencyPriorityLevelId } from "../lib/priority-resolution";
 import { canBeAssigned, projectRole } from "../lib/project-roles";
@@ -139,7 +140,19 @@ taskRoutes.use(taskUpdatesRouter);
  * whose delegated access stops at the user's own data.
  */
 export const tasksRouter = Router();
-tasksRouter.use(requireUserId, usePersonalTasks, taskQueueRouter, taskRoutes);
+tasksRouter.use(requireUserId);
+
+// The shared tasks that reach the caller across their Projects, for "My
+// tasks" and their personal views (COLLABORATION.md). `today` is the
+// caller's local date, which sets the sprint window; it defaults to UTC's.
+tasksRouter.get("/mine", async (req, res) => {
+  const { today } = req.query as { today?: string };
+  assertIsoDate(today, "today");
+  const tasks = isDelegated(req) ? [] : await sharedTasksFor(req.userId, today ?? new Date().toISOString().slice(0, 10));
+  res.json(tasks.map(toTask));
+});
+
+tasksRouter.use(usePersonalTasks, taskQueueRouter, taskRoutes);
 
 /** /projects/:projectId/tasks, mounted inside projectsRouter after requireUserId. */
 export const sharedProjectTasksRouter = Router({ mergeParams: true });

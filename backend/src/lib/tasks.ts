@@ -30,6 +30,21 @@ export type TaskSource = (typeof TASK_SOURCES)[number];
 export const IMPORTANCE_MIN = 1;
 export const IMPORTANCE_MAX = 10;
 
+/**
+ * How far ahead, in days, a deadline counts as due soon: it then outranks
+ * importance, and an unassigned shared task due that soon reaches everyone
+ * (ARCHITECTURE.md, COLLABORATION.md). The web app's ordering uses the same
+ * window.
+ */
+export const SPRINT_WINDOW_DAYS = 14;
+
+/** The last date (`YYYY-MM-DD`) inside the sprint window that starts on `today`. */
+export function sprintWindowEnd(today: string): string {
+  const end = new Date(`${today}T00:00:00Z`);
+  end.setUTCDate(end.getUTCDate() + SPRINT_WINDOW_DAYS);
+  return end.toISOString().slice(0, 10);
+}
+
 /** A subtask works through the task's statuses, minus Unsorted: it's filed wherever its task is. */
 export const SUBTASK_STATUSES = ["Backlog", "To Do", "In Progress", "Done"] as const;
 export type SubtaskStatus = (typeof SUBTASK_STATUSES)[number];

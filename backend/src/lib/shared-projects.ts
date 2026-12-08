@@ -24,7 +24,7 @@ const DEFAULT_SETTINGS: SharedProjectSettings = {
 
 export const SETTINGS_FIELDS = Object.keys(DEFAULT_SETTINGS) as (keyof SharedProjectSettings)[];
 
-function settingsOf(metadata: TableItem): SharedProjectSettings {
+export function settingsOf(metadata: TableItem): SharedProjectSettings {
   return {
     showUnassignedToEveryone: (metadata.showUnassignedToEveryone as boolean | undefined) ?? DEFAULT_SETTINGS.showUnassignedToEveryone,
     unassignedPriorityCutoff: (metadata.unassignedPriorityCutoff as number | undefined) ?? DEFAULT_SETTINGS.unassignedPriorityCutoff,
@@ -77,20 +77,31 @@ export async function createSharedProject(name: string, creatorId: string, creat
   return startSharedProject(randomUUID(), name, creatorId, creator, areaIds);
 }
 
-/** The shared Projects the user is on, as the API returns them. */
-export async function listSharedProjects(userId: string) {
+/** One shared Project as one of its people sees it. */
+export interface SharedProjectView {
+  projectId: string;
+  metadata: TableItem;
+  role: ProjectRole;
+  /** The user's reverse lookup, holding their private Area tags. */
+  membership: TableItem;
+}
+
+/** Every shared Project the user is on, with their role on each. */
+export async function sharedProjectsOf(userId: string): Promise<SharedProjectView[]> {
   const memberships = await queryByPk(userPk(userId), sortKeys.projectMembership.prefix);
-  const projects = await Promise.all(
+  const views = await Promise.all(
     memberships.map(async (membership) => {
       const projectId = sortKeys.projectMembership.idOf(membership);
-      const [metadata, role] = await Promise.all([
-        getItem(projectPk(projectId), METADATA_SK),
-        projectRole(projectId, userId),
-      ]);
-      return metadata && role ? toSharedProject(projectId, metadata, role, membership) : undefined;
+      const [metadata, role] = await Promise.all([getItem(projectPk(projectId), METADATA_SK), projectRole(projectId, userId)]);
+      return metadata && role ? { projectId, metadata, role, membership } : undefined;
     }),
   );
-  return projects.filter((project) => project !== undefined);
+  return views.filter((view) => view !== undefined);
+}
+
+/** The shared Projects the user is on, as the API returns them. */
+export async function listSharedProjects(userId: string) {
+  return (await sharedProjectsOf(userId)).map(({ projectId, metadata, role, membership }) => toSharedProject(projectId, metadata, role, membership));
 }
 
 /** Validates settings changes: booleans, a 1–10 cutoff, and a backup who can take tasks. */
