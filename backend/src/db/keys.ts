@@ -23,6 +23,8 @@ export const sortKeys = {
   client: new SortKey("CLIENT#"),
   contract: new SortKey("CONTRACT#"),
   delegate: new SortKey("DELEGATE#"),
+  // An invite link to a shared Project, in the Project's partition.
+  inviteLink: new SortKey("INVITE_LINK#"),
   // A person on a shared Project, in the Project's partition.
   member: new SortKey("MEMBER#"),
   priorityLevel: new SortKey("PRIORITY_LEVEL#"),

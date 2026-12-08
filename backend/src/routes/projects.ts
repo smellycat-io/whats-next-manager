@@ -2,6 +2,7 @@ import { Request, Router } from "express";
 import { randomUUID } from "crypto";
 import { callerAccount } from "../auth/account";
 import { requireUserId } from "../auth/current-user";
+import { isDelegated } from "../auth/delegation";
 import { requireProjectRole } from "../auth/project-access";
 import {
   TableItem,
@@ -26,6 +27,7 @@ import {
   listSharedProjects,
   toSharedProject,
 } from "../lib/shared-projects";
+import { projectInviteLinksRouter } from "./project-invite-links";
 import { projectMembersRouter } from "./project-members";
 import { sharedProjectTasksRouter } from "./tasks";
 
@@ -65,7 +67,7 @@ function toProject(item: TableItem) {
  * ones). Delegated requests never reach shared Projects.
  */
 async function sharedMembership(req: Request, projectId: string): Promise<TableItem | undefined> {
-  if (req.actorUserId !== req.userId) return undefined;
+  if (isDelegated(req)) return undefined;
   return getItem(userPk(req.userId), sortKeys.projectMembership.for(projectId));
 }
 
@@ -73,11 +75,11 @@ export const projectsRouter = Router();
 projectsRouter.use(requireUserId);
 projectsRouter.use("/:projectId/tasks", sharedProjectTasksRouter);
 projectsRouter.use("/:projectId/members", projectMembersRouter);
+projectsRouter.use("/:projectId/invite-links", projectInviteLinksRouter);
 
 projectsRouter.get("/", async (req, res) => {
   const personal = (await queryByPk(userPk(req.userId), sortKeys.project.prefix)).map(toProject);
-  const isDelegated = req.actorUserId !== req.userId;
-  const shared = isDelegated ? [] : await listSharedProjects(req.userId);
+  const shared = isDelegated(req) ? [] : await listSharedProjects(req.userId);
   res.json([...personal, ...shared]);
 });
 

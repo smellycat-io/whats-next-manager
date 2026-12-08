@@ -1,5 +1,6 @@
 import express, { Express } from "express";
 import { healthRouter } from "./routes/health";
+import { invitesRouter } from "./routes/invites";
 import { priorityLevelsRouter } from "./routes/priority-levels";
 import { areasRouter } from "./routes/areas";
 import { clientsRouter } from "./routes/clients";
@@ -33,6 +34,7 @@ export function createApp(): Express {
   app.use("/priority-levels", priorityLevelsRouter);
   app.use("/areas", areasRouter);
   app.use("/projects", projectsRouter);
+  app.use("/invites", invitesRouter);
   app.use("/tasks", tasksRouter);
   app.use("/clients", clientsRouter);
   app.use("/contracts", contractsRouter);

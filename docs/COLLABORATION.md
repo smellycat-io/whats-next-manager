@@ -13,8 +13,8 @@ view, not part of a Project.
 
 Implemented in the API: shared Projects, roles, the access check, the
 Project's task routes, assignment and the backup person, project
-settings, and the member list (changing roles, removing people,
-leaving). Not yet implemented: everything else here, in the order under
+settings, the member list (changing roles, removing people, leaving),
+and invite links. Not yet implemented: everything else here, in the order under
 Build order, and any of it in the apps.
 
 ## Concepts
@@ -67,6 +67,10 @@ the same `MEMBER` record:
    viewer, never owner). Anyone signed in who opens it joins with that
    role. A link can have an expiry date and can be revoked at any time;
    revoking stops new joins and doesn't remove people who already joined.
+
+Joining never changes the role of someone already on the Project, so a
+member who opens a viewer link stays a member. Only people join: an
+agent acting for someone can't accept an invite.
 
 An invite's token is `<scope>:<scopeId>:<inviteId>` (scope `project` or
 `workspace`), carried in the URL fragment the way the set-password link
@@ -263,9 +267,18 @@ listed by `GET /projects` says which it is.
 - `GET /workspaces`, `POST /workspaces`, `PUT|DELETE /workspaces/:id`,
   and the same `members`, `invites` and `invite-links` routes under
   `/workspaces/:id`. `GET /workspaces/:id/projects`.
-- `GET /invites` — pending email invites for the caller's email.
-- `POST /invites/accept` (`{ token }`, for email invites and links) and
-  `POST /invites/decline` (`{ token }`, email invites).
+- `GET /invites` — pending email invites for the caller's email (not
+  yet implemented).
+- `POST /invites/preview` (`{ token }`) — the Project's name, the role
+  the invite grants, and the caller's current role if they're already on
+  it, so the app can show what's being joined.
+- `POST /invites/accept` (`{ token }`, for email invites and links) —
+  joins and returns the Project. An unknown, malformed or revoked token
+  is 404, so a guess reveals nothing; an expired one is 410.
+- `POST /invites/decline` (`{ token }`, email invites; not yet
+  implemented).
+- Tokens travel in request bodies, not paths, so they stay out of access
+  logs.
 
 Members, invites and links work the same on Projects and Workspaces, so
 one module handles them for both scopes.

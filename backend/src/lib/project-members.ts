@@ -1,6 +1,7 @@
-import { TableItem, deleteItem, getItem, projectPk, queryByPk, updateItem, userPk } from "../db/client";
+import { TableItem, deleteItem, getItem, projectPk, putItem, queryByPk, updateItem, userPk } from "../db/client";
 import { METADATA_SK, sortKeys } from "../db/keys";
 import { conflict, notFound } from "../http/errors";
+import type { Account } from "../auth/account";
 import { ProjectRole } from "./project-roles";
 
 const LAST_OWNER_MESSAGE = "A Project needs at least one owner";
@@ -51,6 +52,33 @@ async function handOffAssignments(projectId: string, userId: string): Promise<vo
       .filter((task) => task.assignedToUserId === userId)
       .map((task) => updateItem(pk, task.sk, { assignedToUserId: backup, updatedAt: now })),
   );
+}
+
+/** How someone came to be on a Project (COLLABORATION.md, Joining). */
+export type JoinedVia = "direct" | "email" | "link";
+
+/**
+ * Puts someone on a Project with `role`, or leaves them as they are if
+ * they're already on it: joining never changes an existing role. Returns
+ * their role either way.
+ */
+export async function joinProject(projectId: string, userId: string, account: Account, role: ProjectRole, joinedVia: JoinedVia): Promise<ProjectRole> {
+  const pk = projectPk(projectId);
+  const existing = await getItem(pk, sortKeys.member.for(userId));
+  if (existing) return existing.role as ProjectRole;
+
+  await putItem({
+    pk,
+    sk: sortKeys.member.for(userId),
+    type: "MEMBER",
+    role,
+    email: account.email,
+    displayName: account.displayName ?? undefined,
+    joinedAt: new Date().toISOString(),
+    joinedVia,
+  });
+  await putItem({ pk: userPk(userId), sk: sortKeys.projectMembership.for(projectId), type: "PROJECT_MEMBERSHIP" });
+  return role;
 }
 
 export async function changeRole(projectId: string, userId: string, role: ProjectRole) {

@@ -1,6 +1,7 @@
 import { Request, Router } from "express";
 import { randomUUID } from "crypto";
 import { requireUserId } from "../auth/current-user";
+import { isDelegated } from "../auth/delegation";
 import { usePersonalTasks, useSharedProjectTasks } from "../auth/task-partition";
 import {
   TableItem,
@@ -160,7 +161,6 @@ taskRoutes.post("/", async (req, res) => {
     ? undefined
     : (body.priorityLevelId ?? (await resolveDefaultPriorityLevelId(req.userId, body)));
   await assertAtMostOneWorkArea(req.userId, body.areaIds ?? []);
-  const isDelegated = req.actorUserId !== req.userId;
   const now = new Date().toISOString();
 
   const item: TableItem = {
@@ -181,7 +181,7 @@ taskRoutes.post("/", async (req, res) => {
     subtasks: normalizeSubtasks(body.subtasks ?? []),
     assignedToUserId: body.assignedToUserId,
     // An agent can't pass its tasks off as the user's own.
-    source: isDelegated ? "agent" : body.source,
+    source: isDelegated(req) ? "agent" : body.source,
     agentState: body.agentState,
     createdAt: now,
     updatedAt: now,
