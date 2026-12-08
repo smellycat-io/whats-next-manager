@@ -19,6 +19,10 @@ export function projectPk(projectId: string): string {
   return `PROJECT#${projectId}`;
 }
 
+export function workspacePk(workspaceId: string): string {
+  return `WORKSPACE#${workspaceId}`;
+}
+
 export function resetTable(seed: TableItem[] = []): void {
   items.clear();
   seed.forEach((item) => items.set(keyOf(item.pk, item.sk), structuredClone(item)));

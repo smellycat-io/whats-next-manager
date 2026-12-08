@@ -1,10 +1,12 @@
 import { randomUUID } from "crypto";
-import { TableItem, deleteItem, getItem, projectPk, putItem, queryByPk, updateItem, userPk } from "../db/client";
+import { TableItem, deleteItem, getItem, projectPk, putItem, queryByPk, updateItem, userPk, workspacePk } from "../db/client";
 import { METADATA_SK, sortKeys } from "../db/keys";
 import { badRequest } from "../http/errors";
 import type { Account } from "../auth/account";
-import { joinProject } from "./project-members";
+import { join } from "./members";
 import { ProjectRole, canBeAssigned, projectRole } from "./project-roles";
+import { projectScope } from "./scopes";
+import { workspaceProjectIds } from "./workspace-projects";
 import { IMPORTANCE_MAX, IMPORTANCE_MIN } from "./tasks";
 
 /** A shared Project's settings (COLLABORATION.md, Project settings). */
@@ -49,32 +51,51 @@ export function toSharedProject(projectId: string, metadata: TableItem, role: Pr
     shared: true,
     role,
     settings: settingsOf(metadata),
+    workspaceId: (metadata.workspaceId as string | undefined) ?? null,
   };
 }
 
+/** Where a new shared Project goes: who owns it, under which of their Areas, and in which Workspace, if any. */
+export interface NewSharedProject {
+  name: string;
+  ownerId: string;
+  owner: Account;
+  areaIds: string[];
+  workspaceId?: string;
+}
+
 /**
- * Starts a shared Project under `projectId`: its METADATA, with `ownerId`
- * as owner and backup person, filed under the owner's own Areas. Used to
- * create one and to share an existing personal project.
+ * Starts a shared Project under `projectId`: its METADATA, with the owner
+ * as owner and backup person, filed under the owner's own Areas, and
+ * listed in its Workspace if it has one. Used to create one and to share
+ * an existing personal project.
  */
-export async function startSharedProject(projectId: string, name: string, ownerId: string, owner: Account, areaIds: string[]) {
+export async function startSharedProject(projectId: string, { name, ownerId, owner, areaIds, workspaceId }: NewSharedProject) {
   const metadata: TableItem = {
     pk: projectPk(projectId),
     sk: METADATA_SK,
     type: "PROJECT",
     name,
+    workspaceId,
     createdBy: ownerId,
     createdAt: new Date().toISOString(),
     backupAssigneeUserId: ownerId,
   };
   await putItem(metadata);
-  await joinProject(projectId, ownerId, owner, "owner", "direct");
+  if (workspaceId) await putItem({ pk: workspacePk(workspaceId), sk: sortKeys.project.for(projectId), type: "WORKSPACE_PROJECT", name });
+  await join(projectScope(projectId), ownerId, owner, "owner", "direct");
   const membership = await updateItem(userPk(ownerId), sortKeys.projectMembership.for(projectId), { areaIds });
   return toSharedProject(projectId, metadata, "owner", membership);
 }
 
-export async function createSharedProject(name: string, creatorId: string, creator: Account, areaIds: string[]) {
-  return startSharedProject(randomUUID(), name, creatorId, creator, areaIds);
+export async function createSharedProject(project: NewSharedProject) {
+  return startSharedProject(randomUUID(), project);
+}
+
+/** Renames a shared Project's listing in its Workspace, to match the Project. */
+export async function renameWorkspaceListing(metadata: TableItem, projectId: string): Promise<void> {
+  const workspaceId = metadata.workspaceId as string | undefined;
+  if (workspaceId) await updateItem(workspacePk(workspaceId), sortKeys.project.for(projectId), { name: metadata.name });
 }
 
 /** One shared Project as one of its people sees it. */
@@ -82,17 +103,30 @@ export interface SharedProjectView {
   projectId: string;
   metadata: TableItem;
   role: ProjectRole;
-  /** The user's reverse lookup, holding their private Area tags. */
-  membership: TableItem;
+  /** The user's reverse lookup, holding their private Area tags; none for someone reaching it only through its Workspace who hasn't filed it. */
+  membership: TableItem | undefined;
 }
 
-/** Every shared Project the user is on, with their role on each. */
+/** The ids of every shared Project the user reaches: those they're on, and those in their Workspaces. */
+async function reachableProjectIds(userId: string): Promise<string[]> {
+  const pk = userPk(userId);
+  const [projectLookups, workspaceLookups] = await Promise.all([
+    queryByPk(pk, sortKeys.projectMembership.prefix),
+    queryByPk(pk, sortKeys.workspaceMembership.prefix),
+  ]);
+  const inWorkspaces = await Promise.all(workspaceLookups.map((lookup) => workspaceProjectIds(sortKeys.workspaceMembership.idOf(lookup))));
+  return [...new Set([...projectLookups.map((lookup) => sortKeys.projectMembership.idOf(lookup)), ...inWorkspaces.flat()])];
+}
+
+/** Every shared Project the user reaches, directly or through a Workspace, with their role on each. */
 export async function sharedProjectsOf(userId: string): Promise<SharedProjectView[]> {
-  const memberships = await queryByPk(userPk(userId), sortKeys.projectMembership.prefix);
   const views = await Promise.all(
-    memberships.map(async (membership) => {
-      const projectId = sortKeys.projectMembership.idOf(membership);
-      const [metadata, role] = await Promise.all([getItem(projectPk(projectId), METADATA_SK), projectRole(projectId, userId)]);
+    (await reachableProjectIds(userId)).map(async (projectId) => {
+      const [metadata, role, membership] = await Promise.all([
+        getItem(projectPk(projectId), METADATA_SK),
+        projectRole(projectId, userId),
+        getItem(userPk(userId), sortKeys.projectMembership.for(projectId)),
+      ]);
       return metadata && role ? { projectId, metadata, role, membership } : undefined;
     }),
   );
@@ -119,10 +153,20 @@ export async function assertValidSettings(projectId: string, settings: Partial<S
   }
 }
 
-/** Deletes a shared Project: its whole partition and every member's reverse lookup. */
+/**
+ * Deletes a shared Project: its whole partition, its Workspace listing,
+ * and the reverse lookup of everyone who reached it (its Workspace's
+ * people may have one holding their private Areas).
+ */
 export async function deleteSharedProject(projectId: string): Promise<void> {
   const items = await queryByPk(projectPk(projectId));
-  const memberIds = items.filter((item) => item.sk.startsWith(sortKeys.member.prefix)).map((item) => sortKeys.member.idOf(item));
-  await Promise.all(memberIds.map((memberId) => deleteItem(userPk(memberId), sortKeys.projectMembership.for(projectId))));
+  const metadata = items.find((item) => item.sk === METADATA_SK);
+  const workspaceId = metadata?.workspaceId as string | undefined;
+  const people = [
+    ...items.filter((item) => item.sk.startsWith(sortKeys.member.prefix)),
+    ...(workspaceId ? await queryByPk(workspacePk(workspaceId), sortKeys.member.prefix) : []),
+  ].map((item) => sortKeys.member.idOf(item));
+  await Promise.all(people.map((userId) => deleteItem(userPk(userId), sortKeys.projectMembership.for(projectId))));
+  if (workspaceId) await deleteItem(workspacePk(workspaceId), sortKeys.project.for(projectId));
   await Promise.all(items.map((item) => deleteItem(item.pk, item.sk)));
 }

@@ -46,6 +46,10 @@ export function projectPk(projectId: string): string {
   return `PROJECT#${projectId}`;
 }
 
+export function workspacePk(workspaceId: string): string {
+  return `WORKSPACE#${workspaceId}`;
+}
+
 export async function getItem(
   pk: string,
   sk: string,

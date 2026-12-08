@@ -43,7 +43,7 @@ export async function sharedTasksFor(userId: string, today: string): Promise<Tab
       const reach: Reach = { userId, role, settings: settingsOf(metadata), windowEnd };
       const tasks = (await queryByPk(projectPk(projectId), sortKeys.task.prefix)).filter((task) => reachesMember(task, reach));
       if (tasks.length === 0) return [];
-      const priorityLevelId = await resolveHighestUrgencyPriorityLevelId(userId, (membership.areaIds as string[] | undefined) ?? []);
+      const priorityLevelId = await resolveHighestUrgencyPriorityLevelId(userId, (membership?.areaIds as string[] | undefined) ?? []);
       return tasks.map((task) => ({ ...task, priorityLevelId }));
     }),
   );

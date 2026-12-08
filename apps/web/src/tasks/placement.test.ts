@@ -4,7 +4,7 @@ import { TaskDirectory } from "./directory";
 import { destinationFields, destinationFor, EMPTY_DRAFT, lockedAreaIds, NEW_CHOICE, placementFromDraft } from "./placement";
 
 function project(id: string, areaIds: string[]): Project {
-  return { id, name: id, areaIds, isWorkRole: false, marketRateMin: null, marketRateMax: null, shared: false, role: null, settings: null };
+  return { id, name: id, areaIds, isWorkRole: false, marketRateMin: null, marketRateMax: null, shared: false, role: null, settings: null, workspaceId: null };
 }
 
 const PROJECTS = [project("maf", ["pin"]), project("garden", [])];

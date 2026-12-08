@@ -1,0 +1,197 @@
+import request from "supertest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { createApp } from "../app";
+import type { TableItem } from "../db/client";
+import { TEST_ACTOR_HEADER, TEST_USER_HEADER, TEST_USER_ID } from "../test-support/fake-auth";
+import { allItems, resetTable } from "../test-support/fake-table";
+
+vi.mock("../auth/current-user", () => import("../test-support/fake-auth"));
+vi.mock("../db/client", () => import("../test-support/fake-table"));
+vi.mock("../auth/account", () => ({
+  callerAccount: async () => ({ email: "someone@example.com", displayName: null }),
+}));
+
+/** Workspaces and their Projects — see COLLABORATION.md. */
+const app = createApp();
+
+const OWNER = TEST_USER_ID;
+const COLLEAGUE = "colleague";
+const READER = "reader";
+const CLIENT = "client-contact";
+const OUTSIDER = "outsider";
+const WS = "pin";
+const PROJECT = "maf";
+const wsKey = `WORKSPACE#${WS}`;
+const projectKey = `PROJECT#${PROJECT}`;
+
+const as = (userId: string) => ({ [TEST_USER_HEADER]: userId });
+const find = (pk: string, sk: string) => allItems().find((item) => item.pk === pk && item.sk === sk);
+const member = (pk: string, userId: string, role: string): TableItem => ({ pk, sk: `MEMBER#${userId}`, type: "MEMBER", role, email: `${userId}@example.com` });
+const lookup = (userId: string, kind: "WORKSPACE" | "PROJECT", id: string): TableItem => ({ pk: `USER#${userId}`, sk: `${kind}_MEMBERSHIP#${id}`, type: `${kind}_MEMBERSHIP` });
+
+/**
+ * PIN: a Workspace with an owner, a member and a viewer. MAF: a Project in
+ * it, which the owner started and which also has a client contact on it
+ * directly from outside PIN.
+ */
+function seed(extra: TableItem[] = []) {
+  resetTable([
+    { pk: wsKey, sk: "METADATA", type: "WORKSPACE", name: "PIN" },
+    member(wsKey, OWNER, "owner"),
+    member(wsKey, COLLEAGUE, "member"),
+    member(wsKey, READER, "viewer"),
+    lookup(OWNER, "WORKSPACE", WS),
+    lookup(COLLEAGUE, "WORKSPACE", WS),
+    lookup(READER, "WORKSPACE", WS),
+    { pk: wsKey, sk: `PROJECT#${PROJECT}`, type: "WORKSPACE_PROJECT", name: "MAF" },
+    { pk: projectKey, sk: "METADATA", type: "PROJECT", name: "MAF", workspaceId: WS, backupAssigneeUserId: OWNER },
+    member(projectKey, OWNER, "owner"),
+    member(projectKey, CLIENT, "member"),
+    lookup(OWNER, "PROJECT", PROJECT),
+    lookup(CLIENT, "PROJECT", PROJECT),
+    ...extra,
+  ]);
+}
+
+beforeEach(() => seed());
+
+describe("Workspaces", () => {
+  it("makes the creator its owner and lists it for them", async () => {
+    resetTable([]);
+    const created = await request(app).post("/workspaces").send({ name: " PIN " });
+    expect(created.status).toBe(201);
+    expect(created.body).toMatchObject({ name: "PIN", role: "owner" });
+    expect((await request(app).get("/workspaces")).body).toEqual([created.body]);
+  });
+
+  it("lists a Workspace's Projects to its people, and to no one else", async () => {
+    expect((await request(app).get(`/workspaces/${WS}/projects`).set(as(READER))).body).toEqual([{ id: PROJECT, name: "MAF" }]);
+    expect((await request(app).get(`/workspaces/${WS}/projects`).set(as(CLIENT))).status).toBe(404);
+  });
+
+  it("lets only owners rename it, and keeps at least one owner", async () => {
+    expect((await request(app).put(`/workspaces/${WS}`).set(as(COLLEAGUE)).send({ name: "x" })).status).toBe(403);
+    expect((await request(app).put(`/workspaces/${WS}`).send({ name: "PIN Co" })).body).toMatchObject({ name: "PIN Co" });
+    const demoted = await request(app).put(`/workspaces/${WS}/members/${OWNER}`).send({ role: "member" });
+    expect(demoted.status).toBe(409);
+    expect(demoted.body.message).toBe("A Workspace needs at least one owner");
+  });
+
+  it("is deleted only once it has no Projects", async () => {
+    const refused = await request(app).delete(`/workspaces/${WS}`);
+    expect(refused.status).toBe(409);
+    expect((await request(app).delete(`/projects/${PROJECT}`)).status).toBe(204);
+    expect(find(wsKey, `PROJECT#${PROJECT}`)).toBeUndefined();
+
+    expect((await request(app).delete(`/workspaces/${WS}`)).status).toBe(204);
+    expect(allItems()).toEqual([]);
+  });
+
+  it("is out of reach for an agent acting for a user", async () => {
+    expect((await request(app).get("/workspaces").set(TEST_ACTOR_HEADER, "agent")).body).toEqual([]);
+    expect((await request(app).get(`/workspaces/${WS}/projects`).set(TEST_ACTOR_HEADER, "agent")).status).toBe(404);
+    expect((await request(app).post("/workspaces").set(TEST_ACTOR_HEADER, "agent").send({ name: "x" })).status).toBe(403);
+  });
+});
+
+describe("Projects in a Workspace", () => {
+  it("can be created by the Workspace's members, not its viewers or outsiders", async () => {
+    const created = await request(app).post("/projects").set(as(COLLEAGUE)).send({ name: "Launch", workspaceId: WS });
+    expect(created.status).toBe(201);
+    expect(created.body).toMatchObject({ name: "Launch", shared: true, role: "owner", workspaceId: WS });
+    expect(find(wsKey, `PROJECT#${created.body.id}`)).toMatchObject({ name: "Launch" });
+
+    expect((await request(app).post("/projects").set(as(READER)).send({ name: "x", workspaceId: WS })).status).toBe(403);
+    expect((await request(app).post("/projects").set(as(OUTSIDER)).send({ name: "x", workspaceId: WS })).status).toBe(404);
+  });
+
+  it("reach every Workspace member with their Workspace role", async () => {
+    const listed = (await request(app).get("/projects").set(as(COLLEAGUE))).body;
+    expect(listed).toEqual([expect.objectContaining({ id: PROJECT, shared: true, role: "member", workspaceId: WS, areaIds: [] })]);
+    expect((await request(app).post(`/projects/${PROJECT}/tasks`).set(as(COLLEAGUE)).send({ name: "Brief" })).status).toBe(201);
+    expect((await request(app).post(`/projects/${PROJECT}/tasks`).set(as(READER)).send({ name: "x" })).status).toBe(403);
+    expect((await request(app).get(`/projects/${PROJECT}/tasks`).set(as(OUTSIDER))).status).toBe(404);
+  });
+
+  it("give someone the higher of their Project and Workspace roles", async () => {
+    // The reader is a Workspace viewer, made a member of the Project itself.
+    seed([member(projectKey, READER, "member"), lookup(READER, "PROJECT", PROJECT)]);
+    expect((await request(app).post(`/projects/${PROJECT}/tasks`).set(as(READER)).send({ name: "x" })).status).toBe(201);
+  });
+
+  it("list their Workspace's people with the Project's own, who can all be assigned", async () => {
+    const people = (await request(app).get(`/projects/${PROJECT}/members`).set(as(CLIENT))).body;
+    expect(people.map((p: { userId: string; via: string }) => [p.userId, p.via])).toEqual([
+      [CLIENT, "project"],
+      [OWNER, "project"],
+      [COLLEAGUE, "workspace"],
+      [READER, "workspace"],
+    ]);
+    const assigned = await request(app).post(`/projects/${PROJECT}/tasks`).set(as(CLIENT)).send({ name: "x", assignedToUserId: COLLEAGUE });
+    expect(assigned.status).toBe(201);
+  });
+
+  it("let a Workspace member file one under their own Areas, and show its tasks in My tasks", async () => {
+    seed([{ pk: projectKey, sk: "TASK#urgent", name: "urgent", projectId: PROJECT, importance: 1 }]);
+    const filed = await request(app).put(`/projects/${PROJECT}`).set(as(COLLEAGUE)).send({ areaIds: ["work"] });
+    expect(filed.body).toMatchObject({ areaIds: ["work"], role: "member" });
+    const mine = await request(app).get("/tasks/mine?today=2026-12-07").set(as(COLLEAGUE));
+    expect(mine.body.map((t: { name: string }) => t.name)).toEqual(["urgent"]);
+  });
+
+  it("keep their Workspace listing's name in step", async () => {
+    await request(app).put(`/projects/${PROJECT}`).send({ name: "MAF 2027" });
+    expect(find(wsKey, `PROJECT#${PROJECT}`)?.name).toBe("MAF 2027");
+  });
+
+  it("can't be made personal", async () => {
+    resetTable(allItems().filter((item) => item.sk !== `MEMBER#${CLIENT}`));
+    const response = await request(app).post(`/projects/${PROJECT}/unshare`);
+    expect(response.status).toBe(409);
+    expect(response.body.message).toBe("A Workspace's Project can't be made personal");
+  });
+});
+
+describe("leaving a Workspace", () => {
+  it("hands off its Projects' tasks and drops the leaver's private Areas for them", async () => {
+    seed([
+      { pk: projectKey, sk: "TASK#theirs", name: "theirs", projectId: PROJECT, assignedToUserId: COLLEAGUE },
+      { ...lookup(COLLEAGUE, "PROJECT", PROJECT), areaIds: ["work"] },
+    ]);
+    expect((await request(app).delete(`/workspaces/${WS}/members/${COLLEAGUE}`).set(as(COLLEAGUE))).status).toBe(204);
+
+    expect(find(projectKey, "TASK#theirs")?.assignedToUserId).toBe(OWNER);
+    expect(find(`USER#${COLLEAGUE}`, `WORKSPACE_MEMBERSHIP#${WS}`)).toBeUndefined();
+    expect(find(`USER#${COLLEAGUE}`, `PROJECT_MEMBERSHIP#${PROJECT}`)).toBeUndefined();
+    expect((await request(app).get(`/projects/${PROJECT}/tasks`).set(as(COLLEAGUE))).status).toBe(404);
+  });
+
+  it("keeps someone who's also on a Project directly on it, with their tasks", async () => {
+    seed([
+      member(projectKey, COLLEAGUE, "member"),
+      lookup(COLLEAGUE, "PROJECT", PROJECT),
+      { pk: projectKey, sk: "TASK#theirs", name: "theirs", projectId: PROJECT, assignedToUserId: COLLEAGUE },
+    ]);
+    await request(app).delete(`/workspaces/${WS}/members/${COLLEAGUE}`).set(as(COLLEAGUE));
+    expect(find(projectKey, "TASK#theirs")?.assignedToUserId).toBe(COLLEAGUE);
+    expect(find(`USER#${COLLEAGUE}`, `PROJECT_MEMBERSHIP#${PROJECT}`)).toBeDefined();
+  });
+});
+
+describe("Workspace invite links", () => {
+  it("join the Workspace with the link's role", async () => {
+    const link = await request(app).post(`/workspaces/${WS}/invite-links`).send({ role: "member" });
+    expect(link.body.token).toBe(`workspace:${WS}:${link.body.id}`);
+
+    const preview = await request(app).post("/invites/preview").set(as(OUTSIDER)).send({ token: link.body.token });
+    expect(preview.body).toEqual({ kind: "workspace", name: "PIN", role: "member", currentRole: null });
+
+    const accepted = await request(app).post("/invites/accept").set(as(OUTSIDER)).send({ token: link.body.token });
+    expect(accepted.body).toEqual({ kind: "workspace", workspace: { id: WS, name: "PIN", role: "member" } });
+    expect((await request(app).get("/projects").set(as(OUTSIDER))).body.map((p: { id: string }) => p.id)).toEqual([PROJECT]);
+  });
+
+  it("are managed by the Workspace's owners only", async () => {
+    expect((await request(app).post(`/workspaces/${WS}/invite-links`).set(as(COLLEAGUE)).send({ role: "member" })).status).toBe(403);
+  });
+});

@@ -7,12 +7,13 @@ import { sortKeys } from "../db/keys";
 import { forbidden } from "../http/errors";
 import { bodyOf } from "../http/request-body";
 import { usableInviteLink } from "../lib/invite-links";
-import { joinProject } from "../lib/project-members";
-import { projectRole } from "../lib/project-roles";
+import { join } from "../lib/members";
+import { roleIn } from "../lib/project-roles";
 import { toSharedProject } from "../lib/shared-projects";
+import { toWorkspace } from "../lib/workspaces";
 
 /**
- * Joining a shared Project through an invite — see COLLABORATION.md,
+ * Joining a shared Project or a Workspace through an invite — see COLLABORATION.md,
  * Joining. Tokens travel in the body rather than the path, so they stay
  * out of access logs. Only people join Projects, never an agent acting
  * for one.
@@ -31,16 +32,24 @@ interface TokenBody {
 invitesRouter.post("/preview", async (req, res) => {
   const link = await usableInviteLink(bodyOf<TokenBody>(req.body).token);
   res.json({
-    projectName: link.project.name,
+    kind: link.scope.kind,
+    name: link.metadata.name,
     role: link.role,
-    currentRole: (await projectRole(link.projectId, req.userId)) ?? null,
+    currentRole: (await roleIn(link.scope, req.userId)) ?? null,
   });
 });
 
+// Answers with what was joined: `{ kind: "project", project }` or `{ kind: "workspace", workspace }`.
 invitesRouter.post("/accept", async (req, res) => {
-  const link = await usableInviteLink(bodyOf<TokenBody>(req.body).token);
-  const role = await joinProject(link.projectId, req.userId, await callerAccount(req), link.role, "link");
+  const { scope, metadata, role: linkRole } = await usableInviteLink(bodyOf<TokenBody>(req.body).token);
+  const role = await join(scope, req.userId, await callerAccount(req), linkRole, "link");
 
-  const membership = await getItem(userPk(req.userId), sortKeys.projectMembership.for(link.projectId));
-  res.json(toSharedProject(link.projectId, link.project, role, membership));
+  if (scope.kind === "workspace") {
+    res.json({ kind: "workspace", workspace: toWorkspace(scope.id, metadata, role) });
+    return;
+  }
+  const membership = await getItem(userPk(req.userId), sortKeys.projectMembership.for(scope.id));
+  // Joining directly never lowers what its Workspace already gives them.
+  const effective = (await roleIn(scope, req.userId)) ?? role;
+  res.json({ kind: "project", project: toSharedProject(scope.id, metadata, effective, membership) });
 });

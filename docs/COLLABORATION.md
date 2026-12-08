@@ -14,15 +14,16 @@ view, not part of a Project.
 Implemented in the API: shared Projects, roles, the access check, the
 Project's task routes, assignment and the backup person, project
 settings, the member list (changing roles, removing people, leaving),
-invite links, sharing a personal project and moving it back, and the
-list of shared tasks that reach each person. In the web app: each
+invite links, sharing a personal project and moving it back, the list
+of shared tasks that reach each person, and Workspaces (their people,
+invite links and Projects, and roles through them). In the web app: each
 project's settings panel (sharing, settings, people, invite links,
 leaving, making it personal again), the join screen, a shared Project's
 own page (all its tasks, assignees, adding tasks there), "My tasks", and
 shared tasks that reach the user in their To-Dos on their own ladder.
-Workspaces and plans aren't in the web app yet, so everyone sees shared
-tasks in To-Dos. Not yet
-implemented: everything else here, in the order under Build order.
+Workspace screens and plans aren't in the web app yet, so everyone sees
+shared tasks in To-Dos. Not yet implemented: everything else here, in
+the order under Build order.
 
 ## Concepts
 
@@ -268,7 +269,8 @@ listed by `GET /projects` says which it is.
   `shared: true`, `role`, `workspaceId`, and the caller's private
   `areaIds`.
 - `POST /projects` — `{ name, areaIds?, shared?, workspaceId? }`.
-  `workspaceId` implies shared (not yet implemented).
+  `workspaceId` implies shared, and takes the member role on the
+  Workspace.
 - `POST /projects/:id/share` — `{ workspaceId? }`, shares a personal
   project (see Sharing an existing project).
 - `POST /projects/:id/unshare` — owner, once no one else can reach it
@@ -292,7 +294,11 @@ listed by `GET /projects` says which it is.
   `{ email, role }`, 404 when no account has that email), `PUT
   /projects/:id/members/:userId` (`{ role }`), `DELETE
   /projects/:id/members/:userId` (an owner removing someone, or anyone
-  leaving).
+  leaving). On a Workspace's Project, the list also has the Workspace's
+  people who aren't on the Project directly, marked `via: "workspace"`
+  (everyone else is `via: "project"`); they're managed on the Workspace.
+  Someone leaving a Workspace drops off its Projects unless they're on
+  one directly, and their tasks there go to each Project's backup person.
 - `GET|POST /projects/:id/invites`, `DELETE /projects/:id/invites/:inviteId`
 - `GET|POST /projects/:id/invite-links`, `DELETE
   /projects/:id/invite-links/:linkId`
@@ -301,11 +307,13 @@ listed by `GET /projects` says which it is.
   `/workspaces/:id`. `GET /workspaces/:id/projects`.
 - `GET /invites` — pending email invites for the caller's email (not
   yet implemented).
-- `POST /invites/preview` (`{ token }`) — the Project's name, the role
-  the invite grants, and the caller's current role if they're already on
-  it, so the app can show what's being joined.
+- `POST /invites/preview` (`{ token }`) — `{ kind, name, role,
+  currentRole }`: whether it's a Project or a Workspace, its name, the
+  role the invite grants, and the caller's current role if they're
+  already on it, so the app can show what's being joined.
 - `POST /invites/accept` (`{ token }`, for email invites and links) —
-  joins and returns the Project. An unknown, malformed or revoked token
+  joins and returns `{ kind: "project", project }` or `{ kind:
+  "workspace", workspace }`. An unknown, malformed or revoked token
   is 404, so a guess reveals nothing; an expired one is 410.
 - `POST /invites/decline` (`{ token }`, email invites; not yet
   implemented).
