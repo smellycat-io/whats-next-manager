@@ -5,7 +5,9 @@ import type {
   DriveItemInput,
   DriveItemUpdate,
   ManagerChat,
+  ManagerEngine,
   ManagerMessage,
+  ManagerSettings,
   InviteLink,
   InviteLinkRole,
   InvitePreview,
@@ -219,6 +221,15 @@ export class ApiClient {
   }
 
   // A space's chats with its AI manager.
+
+  getManagerSettings(space: DriveSpace): Promise<ManagerSettings> {
+    return this.request("GET", spacePath(space, "manager"));
+  }
+
+  /** Owners only; on a shared space, Ollama means the caller's Mac answers everyone. */
+  setManagerEngine(space: DriveSpace, engine: ManagerEngine): Promise<ManagerSettings> {
+    return this.request("PUT", spacePath(space, "manager"), { engine });
+  }
 
   /** The chats the caller can see, most recent first. */
   listChats(space: DriveSpace): Promise<ManagerChat[]> {

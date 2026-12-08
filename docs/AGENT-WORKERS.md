@@ -55,6 +55,7 @@ settings data.
 | `/time-entries` | GET, POST (`actorType` is forced to `agent`) |
 | `/usage/summary`, `/usage/budget` | GET |
 | `/areas`, `/projects`, `/priority-levels`, `/clients`, `/contracts` | GET |
+| `/manager` | POST: the AI manager's Ollama queue (claim, tools, heartbeat, reply; `AI-MANAGER.md`) |
 
 Every write records `req.actorUserId` (`TASK.createdBy`,
 `TASK_UPDATE.actorUserId`), so agent changes are distinguishable from the

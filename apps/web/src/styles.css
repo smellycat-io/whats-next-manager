@@ -1112,3 +1112,7 @@ button.danger {
 .chat-done {
   color: var(--muted);
 }
+
+.manager-model {
+  margin: 0;
+}

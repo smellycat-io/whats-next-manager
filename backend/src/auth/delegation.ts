@@ -25,6 +25,8 @@ const DELEGATE_ALLOWED_METHODS: Readonly<Record<string, readonly string[]>> = {
   "/contracts": ["GET"],
   "/projects": ["GET"],
   "/priority-levels": ["GET"],
+  // The Ollama queue for the AI manager (AI-MANAGER.md).
+  "/manager": ["POST"],
 };
 
 /** Whether an agent's service user is acting for the user, rather than the user themselves. */

@@ -1,6 +1,6 @@
 import { Request } from "express";
 import { projectPk, userPk, workspacePk } from "../db/client";
-import { SortKey } from "../db/keys";
+import { METADATA_SK, SortKey, sortKeys } from "../db/keys";
 import { Drive, deleteDrive, moveDrive, personalDrive, sharedDrive } from "./drive";
 import { deleteChats, moveChats } from "./chats";
 import { ProjectRole } from "./project-roles";
@@ -19,9 +19,11 @@ export interface SpaceRef {
   ownerId: string | null;
 }
 
-/** Where a space's Drive and chats live. */
+/** Where a space's record, Drive and chats live. */
 export interface Space extends SpaceRef {
   pk: string;
+  /** The space's own item: its AREA or PROJECT, or a shared space's METADATA. */
+  recordSk: string;
   drive: Drive;
   chats: SortKey;
 }
@@ -30,10 +32,16 @@ export function spaceFrom(ref: SpaceRef): Space {
   if (ref.ownerId) {
     if (ref.kind === "workspace") throw new Error("A Workspace is never personal");
     // One partition holds the user's every Area and project, so the space is in the key.
-    return { ...ref, pk: userPk(ref.ownerId), drive: personalDrive(ref.ownerId, ref.kind, ref.id), chats: new SortKey(`CHAT#${ref.kind}:${ref.id}#`) };
+    return {
+      ...ref,
+      pk: userPk(ref.ownerId),
+      recordSk: (ref.kind === "area" ? sortKeys.area : sortKeys.project).for(ref.id),
+      drive: personalDrive(ref.ownerId, ref.kind, ref.id),
+      chats: new SortKey(`CHAT#${ref.kind}:${ref.id}#`),
+    };
   }
   const pk = ref.kind === "project" ? projectPk(ref.id) : workspacePk(ref.id);
-  return { ...ref, pk, drive: sharedDrive(pk), chats: new SortKey("CHAT#") };
+  return { ...ref, pk, recordSk: METADATA_SK, drive: sharedDrive(pk), chats: new SortKey("CHAT#") };
 }
 
 /** Just the names, to hand to the reply function. */

@@ -32,7 +32,7 @@ import { SpaceAccess, spaceFrom } from "../lib/spaces";
 import { deletePersonalProject } from "../lib/personal-projects";
 import { shareProject, unshareProject } from "../lib/project-sharing";
 import { projectScope, workspaceScope } from "../lib/scopes";
-import { chatsRouter } from "./chats";
+import { chatsRouter, managerSettingsRouter } from "./chats";
 import { driveRouter } from "./drive";
 import { inviteLinksRouter } from "./invite-links";
 import { membersRouter } from "./members";
@@ -106,6 +106,7 @@ projectsRouter.use("/:projectId/members", membersRouter(scopeOf));
 projectsRouter.use("/:projectId/invite-links", inviteLinksRouter(scopeOf));
 projectsRouter.use("/:projectId/drive", driveRouter(projectSpace));
 projectsRouter.use("/:projectId/chats", chatsRouter(projectSpace));
+projectsRouter.use("/:projectId/manager", managerSettingsRouter(projectSpace));
 
 projectsRouter.get("/", async (req, res) => {
   const personal = (await queryByPk(userPk(req.userId), sortKeys.project.prefix)).map(toProject);

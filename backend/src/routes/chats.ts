@@ -23,8 +23,8 @@ import { createDriveItem } from "../lib/drive";
 import { listProjectPeople } from "../lib/members";
 import { Space, SpaceOf, refOf } from "../lib/spaces";
 import { TaskTarget, createTask } from "../lib/task-create";
-import { MANAGER_MODEL } from "../manager/model";
 import { queueReply } from "../manager/queue";
+import { managerSettings, setManagerEngine } from "../manager/settings";
 
 /** The task a proposal becomes, in the right partition, made by the person confirming it. */
 async function confirmTask(req: Request, space: Space, fields: Record<string, unknown>): Promise<string> {
@@ -67,8 +67,9 @@ export function chatsRouter(spaceOf: SpaceOf): Router {
   // Starts a chat with its first question: { text } → { chat, messages }.
   router.post("/", async (req, res) => {
     const { space } = await spaceOf(req, "member");
-    const { chat, question, reply } = await startChat(space, req.userId, bodyOf<{ text?: unknown }>(req.body).text, MANAGER_MODEL);
-    await queueReply({ space: refOf(space), chatId: space.chats.idOf(chat), replySk: reply.sk });
+    const settings = await managerSettings(space);
+    const { chat, question, reply } = await startChat(space, req.userId, bodyOf<{ text?: unknown }>(req.body).text, settings.engine);
+    await queueReply({ space: refOf(space), chatId: space.chats.idOf(chat), replySk: reply.sk }, reply.messageId as string, settings);
     res.status(201).json({ chat: toChat(space, chat), messages: [toMessage(question), toMessage(reply)] });
   });
 
@@ -92,8 +93,9 @@ export function chatsRouter(spaceOf: SpaceOf): Router {
   // Asks a follow-up: { text } → [question, reply]; the reply fills in as the manager writes it.
   router.post("/:chatId/messages", async (req, res) => {
     const { space } = await spaceOf(req, "member");
-    const { question, reply } = await addQuestion(space, chatId(req), req.userId, bodyOf<{ text?: unknown }>(req.body).text, MANAGER_MODEL);
-    await queueReply({ space: refOf(space), chatId: chatId(req), replySk: reply.sk });
+    const settings = await managerSettings(space);
+    const { question, reply } = await addQuestion(space, chatId(req), req.userId, bodyOf<{ text?: unknown }>(req.body).text, settings.engine);
+    await queueReply({ space: refOf(space), chatId: chatId(req), replySk: reply.sk }, reply.messageId as string, settings);
     res.status(201).json([toMessage(question), toMessage(reply)]);
   });
 
@@ -118,6 +120,25 @@ export function chatsRouter(spaceOf: SpaceOf): Router {
             }),
           );
     res.json(toMessage(await markProposalDone(message, index, resultId, req.userId)));
+  });
+
+  return router;
+}
+
+/** A space's manager settings: everyone on it sees them; owners change them. */
+export function managerSettingsRouter(spaceOf: SpaceOf): Router {
+  const router = Router({ mergeParams: true });
+  router.use((req, _res, next) => next(isDelegated(req) ? forbidden() : undefined));
+
+  router.get("/", async (req, res) => {
+    const { space } = await spaceOf(req, "viewer");
+    res.json(await managerSettings(space));
+  });
+
+  // { engine: "ollama" | "claude" }
+  router.put("/", async (req, res) => {
+    const { space } = await spaceOf(req, "owner");
+    res.json(await setManagerEngine(space, bodyOf<{ engine?: unknown }>(req.body).engine, req.userId));
   });
 
   return router;

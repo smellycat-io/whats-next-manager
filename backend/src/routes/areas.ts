@@ -21,7 +21,7 @@ import {
   kindOf,
 } from "../lib/areas";
 import { SpaceAccess, deleteSpaceContent, spaceFrom } from "../lib/spaces";
-import { chatsRouter } from "./chats";
+import { chatsRouter, managerSettingsRouter } from "./chats";
 import { driveRouter } from "./drive";
 
 interface AreaFields {
@@ -54,6 +54,7 @@ export const areasRouter = Router();
 areasRouter.use(requireUserId);
 areasRouter.use("/:areaId/drive", driveRouter(areaSpace));
 areasRouter.use("/:areaId/chats", chatsRouter(areaSpace));
+areasRouter.use("/:areaId/manager", managerSettingsRouter(areaSpace));
 
 areasRouter.get("/", async (req, res) => {
   // Personal Areas only. Areas shared to this user through household

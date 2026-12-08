@@ -228,6 +228,15 @@ export type DriveItemInput = Pick<DriveItem, "name"> & { kind: "folder" | "note"
 /** Renaming, moving (null is the top) or editing a note. */
 export type DriveItemUpdate = Partial<Pick<DriveItem, "name" | "parentId" | "body">>;
 
+/** Which model answers a space's manager: Ollama on an owner's Mac, or Claude in AWS (AI-MANAGER.md). */
+export type ManagerEngine = "ollama" | "claude";
+
+export interface ManagerSettings {
+  engine: ManagerEngine;
+  /** Whose Mac answers when the engine is Ollama. */
+  answeredBy: string | null;
+}
+
 /** A conversation with a space's AI manager (AI-MANAGER.md, Chats). */
 export interface ManagerChat {
   id: string;
@@ -255,7 +264,8 @@ export interface ManagerMessage {
   /** Who asked; null on the manager's replies. */
   sentBy: string | null;
   text: string;
-  /** The model that wrote a reply. */
+  /** Which engine a reply is for, and the model that wrote it. */
+  engine: ManagerEngine | null;
   model: string | null;
   /** A reply's progress; null on people's messages. */
   replyState: "queued" | "working" | "done" | "failed" | null;

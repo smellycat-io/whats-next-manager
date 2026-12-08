@@ -75,6 +75,8 @@ export interface ToolContext {
   space: Space;
   context: SpaceContext;
   proposals: Proposal[];
+  /** Whether the model reads PDFs itself (Claude does; the local model doesn't yet). */
+  readsPdfs: boolean;
 }
 
 type ToolContent = Anthropic.ToolResultBlockParam["content"];
@@ -127,6 +129,7 @@ async function readDocument(tools: ToolContext, id: string): Promise<ToolContent
     ];
   }
   if (mimeType === "application/pdf") {
+    if (!tools.readsPdfs) return `"${name}" is a PDF, which the local model can't read yet; only its name is known.`;
     if (size > MAX_PDF_BYTES) return `"${name}" is too large a PDF to read (over 20 MB).`;
     const data = Buffer.from(await readFile(fileKey(id))).toString("base64");
     return [

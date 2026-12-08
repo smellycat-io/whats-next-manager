@@ -7,9 +7,10 @@ health notes in the Health Area's; a project's designs in that project's.
 The manager answers questions about the space, summarizes, and turns
 notes into tasks, with the space's documents and tasks as its context.
 
-Status: steps 1 to 3 of the build order are built: folders, notes and
+Status: steps 1 to 4 of the build order are built: folders, notes and
 uploaded files (each space's **Documents** view), and the manager on
-Claude (each space's **Manager** view). The rest is designed.
+Ollama and Claude (each space's **Manager** view). Google Drive links are
+designed.
 
 ## Spaces
 
@@ -99,10 +100,10 @@ One manager per space, used in a chat panel on the space's page.
 
 ### Choosing the model: Claude or Ollama
 
-Each space has a **model** setting, `claude` or `ollama`, chosen by the
-space's owner (for an Area or personal project, the user). New spaces take
-the user's default (`SETTINGS.managerModelDefault`, `claude` unless
-changed).
+Each space has a **model** setting, `ollama` or `claude`, chosen by the
+space's owners (for an Area or personal project, the user), in the Manager
+view. It's `ollama` until changed: free and private, where Claude needs an
+API key and credits. Built.
 
 - **Claude** runs in AWS (built). Asking stores the question and an
   unfinished reply (`replyState: queued`), then invokes the
@@ -114,19 +115,28 @@ changed).
   Anthropic's API. The model is Haiku 5.5, chosen for cost (`AGENT.md`).
   Changing it is one line, `MANAGER_MODEL` in
   `backend/src/manager/model.ts`.
-- **Ollama** runs on the user's Mac through the agent worker
-  (`AGENT-WORKERS.md`). The message is stored with `replyState: queued`;
-  the worker claims it, runs the local model with the same context and
-  tools (calling the API as a delegate), and writes the reply back. Nothing
-  leaves the user's machines, but replies wait for the Mac to be on and
-  are slow (CPU-only inference). The app shows "waiting for your Mac" until
-  a worker claims it.
-- On a shared space, Ollama means the **owner's** Mac answers everyone, so
-  the setting says so. A space can switch models at any time; past
-  messages keep the model that wrote them.
+- **Ollama** runs on a Mac through the agent worker (`second-brain-work`
+  in `second-brain`; `AGENT-WORKERS.md`). The reply is stored with
+  `replyState: queued` and a `MANAGER_QUEUE#<messageId>` entry goes into
+  the answering user's partition. The worker, acting as that user,
+  claims it (`POST /manager/claim`), which returns the instructions, the
+  space's context, the chat so far and the tools in Ollama's shape. It
+  runs the local model with thinking off and a 16K context, calls the
+  tools through `POST /manager/messages/:id/tools`, sends a heartbeat every
+  2 minutes, and posts the answer. Nothing leaves the user's machines, but
+  replies wait for the Mac to be on and are slow (CPU-only inference). The
+  app shows "Waiting for the Mac to pick this up" until it's claimed, for
+  as long as that takes; once claimed, a reply with no heartbeat for 10
+  minutes shows as failed. The local model reads notes, Word and text
+  files, and images (it's a vision model); PDFs only by name for now.
+- On a shared space, Ollama means one owner's Mac answers everyone: the
+  owner who chose Ollama, or until one does, the space's creator while
+  they're an owner (or else any owner). The Manager view says whose Mac.
+  A space can switch models at any time; past messages keep the model
+  that wrote them.
 - Each reply records its token usage on the message (`usage`). Each
-  person gets 50 replies a UTC day across every space; past that the API
-  answers 429. The count is kept on a `MANAGER_USAGE#<date>` item.
+  person gets 50 Claude replies a UTC day across every space; past that
+  the API answers 429. Ollama replies cost nothing and aren't capped. The count is kept on a `MANAGER_USAGE#<date>` item.
   Logging usage as agent time entries (`AGENT-WORKERS.md`) is still to
   come.
 
@@ -201,7 +211,8 @@ Drive.
 | `USER#<id>` | `DRIVE#<area\|project>:<spaceId>#<itemId>` | `DRIVE_ITEM` | kind (folder/note/file/link), name, parentId (null at the root), createdBy, createdAt, updatedBy, updatedAt; note: body or bodyKey; file: mimeType, size, uploadState (uploading/ready); link: googleFileId, googleMimeType, linkedBy, webViewLink; extract or extractKey, extractedAt, extractTruncated |
 | `PROJECT#<id>`, `WORKSPACE#<id>` | `DRIVE#<itemId>` | `DRIVE_ITEM` | as above |
 | space partition | `CHAT#<spaceKey>#<chatId>` | `MANAGER_CHAT` | title, startedBy, visibility (public/private), createdAt, lastMessageAt |
-| space partition | `CHAT_MESSAGE#<chatId>#<timestamp>#<messageId>` | `MANAGER_MESSAGE` | chatId, messageId, role (user/manager), sentBy, text, model, replyState (queued/working/done/failed, on replies), proposals (kind, fields, status, resultId, confirmedBy), usage |
+| space partition | `CHAT_MESSAGE#<chatId>#<timestamp>#<messageId>` | `MANAGER_MESSAGE` | chatId, messageId, role (user/manager), sentBy, text, engine (ollama/claude), model, replyState (queued/working/done/failed, on replies), claimedBy, heartbeatAt, proposals (kind, fields, status, resultId, confirmedBy), usage |
+| `USER#<id>` | `MANAGER_QUEUE#<messageId>` | `MANAGER_QUEUE` | job (space, chatId, replySk), queuedAt: an Ollama reply for this user's Mac |
 | `USER#<id>` | `MANAGER_USAGE#<date>` | `MANAGER_USAGE` | replies (that UTC day's count) |
 | `USER#<id>` | `GOOGLE_ACCOUNT` | `GOOGLE_ACCOUNT` | refreshToken (KMS-encrypted), email, scopes, connectedAt |
 
@@ -209,8 +220,9 @@ Drive.
   `project:<id>` in a user's partition, and left out in a shared one
   (`CHAT#<chatId>`). Message keys don't name the space, since chat ids are
   unique, so they keep their keys when a chat moves.
-- A space's model setting is `managerModel` on its record (`AREA`,
-  `PROJECT`, a shared Project's or Workspace's `METADATA`).
+- A space's model setting is `managerEngine` on its record (`AREA`,
+  `PROJECT`, a shared Project's or Workspace's `METADATA`), with
+  `managerAnsweredBy` on a shared one.
 - Deleting a space deletes its Drive items, their S3 objects and its
   chats. Sharing a personal project moves its Drive and chats with it,
   and making it personal again moves them back, keeping ids. Built.
@@ -241,12 +253,15 @@ Under each space: `/areas/:id`, `/projects/:id`, `/workspaces/:id`.
   .../chats/:chatId/messages/:messageId/confirm` — `{ index }` makes that
   proposal and returns the reply with it marked done (409 if already
   done). Viewers read; members and owners ask and confirm. Built.
-- `PUT .../manager` — `{ model }`.
+- `GET .../manager` — `{ engine, answeredBy }`, to everyone on the space;
+  `PUT .../manager` — `{ engine }`, owners only. Built.
 - `GET /google/connect` + `POST /google/connect` — the OAuth code
   exchange; `DELETE /google/connect` — disconnect.
-- For the Mac worker: `POST /manager/claim`, `POST
-  /manager/messages/:id/reply` — the Ollama queue, delegate-only, like the
-  task queue.
+- For the Mac worker, as a delegate (POST only), each naming its
+  `workerId`: `POST /manager/claim` — the oldest queued reply, or 204;
+  `POST /manager/messages/:id/tools` — `{ name, input }` → `{ content,
+  images, isError }`; `POST /manager/messages/:id/heartbeat`; `POST
+  /manager/messages/:id/reply` — `{ text, model, usage?, failed? }`. Built.
 
 ## Infrastructure (needs sign-off when built)
 
@@ -272,7 +287,7 @@ Each of these touches IAM or adds resources, so each will come with its
    actions with confirm, usage logging and caps. **Built** (usage as time
    entries still to come).
 4. **Manager on Ollama:** the model setting, the worker queue, and the Mac
-   worker side in `second-brain` (`second-brain-work`).
+   worker side in `second-brain` (`second-brain-work`). **Built.**
 5. **Google Drive links:** connecting Google, the picker, reading linked
    files.
 
@@ -283,6 +298,8 @@ Each of these touches IAM or adds resources, so each will come with its
   full-life plan, with a cap on the free plan.
 - Whether the manager should also read the user's Journal entries when
   working in an Area.
-- Whether the Ollama model is chosen per space (general vs coder) or always
-  the general one.
+- Whether the Ollama model is chosen per space (general vs coder); it's
+  always the general one for now.
+- Reading PDFs on Ollama (a text extract, or page images for the vision
+  model).
 - File-type limits beyond PDFs, images, Word and text.
