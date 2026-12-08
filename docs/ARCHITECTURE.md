@@ -539,6 +539,8 @@ worth its own UI, given how much this app is expected to keep growing.
   The second step also moves an account created the old way, with a
   temporary password, onto the link flow. The person can instead use
   "Email me a link" on the sign-in form after the first two steps.
+  Otherwise, people make their own accounts only through an invite link
+  (COLLABORATION.md, Signing up).
 - **S3** — used for exports (PDF/CSV budget or goal snapshots) and for
   hosting the built `apps/web` static bundle behind CloudFront
 

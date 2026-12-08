@@ -65,8 +65,8 @@ the same `MEMBER` record:
    that email, the app offers an email invite instead.
 2. **Email invite.** The owner enters an email and a role, and the
    invitee gets an email with a link. Someone with an account signs in
-   and accepts. Someone without one signs up through the link (self
-   sign-up is open), then accepts. Accepting requires being signed in
+   and accepts. Someone without one signs up through the link (see
+   Signing up), then accepts. Accepting requires being signed in
    with the invited email. A signed-in user also sees pending invites in
    the app. Invites expire after 14 days and can be withdrawn before
    then.
@@ -78,6 +78,20 @@ the same `MEMBER` record:
 Joining never changes the role of someone already on the Project, so a
 member who opens a viewer link stays a member. Only people join: an
 agent acting for someone can't accept an invite.
+
+### Signing up
+
+Only someone holding an invite can make their own account. The user
+pool allows self sign-up, but its pre-sign-up check
+(`backend/src/auth/invite-sign-up.ts`) refuses any sign-up that doesn't
+pass a working invite link's token as `inviteToken` in Cognito's
+`ClientMetadata`. Accounts an admin creates (Inviting a user in
+`ARCHITECTURE.md`) aren't checked. The check only confirms the link
+works; the person joins after signing in, through `/invites/accept`,
+like anyone else. In the web app, an invite link opened while signed out
+offers "create an account": email and password, then the code Cognito
+emails, then the join screen. Email invites will pass their token the
+same way once they exist.
 
 An invite's token is `<scope>:<scopeId>:<inviteId>` (scope `project` or
 `workspace`), carried in the URL fragment the way the set-password link

@@ -3,6 +3,7 @@ import { authSession } from "./api";
 import { passwordLinkFromHash } from "./auth/password-link";
 import { SetPasswordForm } from "./auth/SetPasswordForm";
 import { SignInForm } from "./auth/SignInForm";
+import { SignUpForm } from "./auth/SignUpForm";
 import { useCurrentUserId } from "./auth/useCurrentUserId";
 import { AppShell } from "./layout/AppShell";
 import { joinTokenFromHash } from "./projects/join-link";
@@ -20,6 +21,7 @@ export function App() {
   const [passwordLink, setPasswordLink] = useState(() => passwordLinkFromHash(window.location.hash));
   // Kept across signing in, so an invite opened while signed out still lands.
   const [joinToken, setJoinToken] = useState(() => joinTokenFromHash(window.location.hash));
+  const [signingUp, setSigningUp] = useState(false);
 
   useEffect(() => {
     void authSession.isSignedIn().then(setSignedIn);
@@ -39,7 +41,13 @@ export function App() {
 
   if (passwordLink) return <SetPasswordForm link={passwordLink} onSignedIn={finishPasswordLink} />;
   if (signedIn === null) return null;
-  if (!signedIn) return <SignInForm onSignedIn={() => setSignedIn(true)} />;
+  if (!signedIn) {
+    // Only someone holding an invite link can make an account (COLLABORATION.md, Signing up).
+    if (joinToken && signingUp) {
+      return <SignUpForm inviteToken={joinToken} onSignedIn={() => setSignedIn(true)} onCancel={() => setSigningUp(false)} />;
+    }
+    return <SignInForm onSignedIn={() => setSignedIn(true)} onSignUp={joinToken ? () => setSigningUp(true) : undefined} />;
+  }
   return <SignedInApp onSignOut={signOut} joinToken={joinToken} onJoinDone={() => setJoinToken(null)} />;
 }
 

@@ -2,8 +2,14 @@ import { useState, type FormEvent } from "react";
 import { authSession } from "../api";
 import { messageOf } from "../errors";
 
+interface SignInFormProps {
+  onSignedIn: () => void;
+  /** Offered when the person opened an invite link, who may have no account yet. */
+  onSignUp?: () => void;
+}
+
 /** Email and password sign-in, or a link to set a password; calls onSignedIn once Cognito accepts them. */
-export function SignInForm({ onSignedIn }: { onSignedIn: () => void }) {
+export function SignInForm({ onSignedIn, onSignUp }: SignInFormProps) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -42,6 +48,15 @@ export function SignInForm({ onSignedIn }: { onSignedIn: () => void }) {
     <main className="sign-in">
       <form onSubmit={submit}>
         <h1>What's Next</h1>
+        {onSignUp && (
+          <p className="muted">
+            You were invited to a project. Sign in to join it, or{" "}
+            <button type="button" className="link-button" onClick={onSignUp}>
+              create an account
+            </button>
+            .
+          </p>
+        )}
         <label>
           Email
           <input type="email" autoComplete="username" value={email} onChange={(event) => setEmail(event.target.value)} required />
