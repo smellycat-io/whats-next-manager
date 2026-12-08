@@ -76,6 +76,8 @@ export type TaskInput = Partial<
     | "subtasks"
     | "source"
     | "agentState"
+    /** Shared Projects only. */
+    | "assignedToUserId"
   >
 >;
 

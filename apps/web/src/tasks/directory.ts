@@ -1,12 +1,22 @@
-import type { Area, PriorityLevel, Project, Task } from "life-dashboard-shared-types";
+import type { Area, PriorityLevel, Project, ProjectMember, Task } from "life-dashboard-shared-types";
+import { memberName } from "../projects/members";
 
-/** Looks up the names and ladder positions a task's ids point at, and lists the choices for filing one. */
+/**
+ * Looks up the names and ladder positions a task's ids point at, who is
+ * on each shared Project, and lists the choices for filing a task.
+ */
 export class TaskDirectory {
   private readonly areas: Map<string, Area>;
   private readonly projects: Map<string, Project>;
   private readonly levels: Map<string, PriorityLevel>;
 
-  constructor(areas: Area[], projects: Project[], levels: PriorityLevel[]) {
+  constructor(
+    areas: Area[],
+    projects: Project[],
+    levels: PriorityLevel[],
+    /** Each shared Project's people, by project id. */
+    private readonly members: ReadonlyMap<string, ProjectMember[]> = new Map(),
+  ) {
     this.areas = new Map(areas.map((area) => [area.id, area]));
     this.projects = new Map(projects.map((project) => [project.id, project]));
     this.levels = new Map(levels.map((level) => [level.id, level]));
@@ -18,12 +28,12 @@ export class TaskDirectory {
 
   /** A copy that also knows a just-created Area. */
   withArea(area: Area): TaskDirectory {
-    return new TaskDirectory([...this.areas.values(), area], [...this.projects.values()], [...this.levels.values()]);
+    return new TaskDirectory([...this.areas.values(), area], [...this.projects.values()], [...this.levels.values()], this.members);
   }
 
   /** A copy that also knows a just-created project, or a project's latest version. */
   withProject(project: Project): TaskDirectory {
-    return new TaskDirectory([...this.areas.values()], [...this.projects.values(), project], [...this.levels.values()]);
+    return new TaskDirectory([...this.areas.values()], [...this.projects.values(), project], [...this.levels.values()], this.members);
   }
 
   areasByName(): Area[] {
@@ -32,6 +42,33 @@ export class TaskDirectory {
 
   projectsByName(): Project[] {
     return byName([...this.projects.values()]);
+  }
+
+  /** The projects a personal task can be filed under; a shared Project's tasks are added on its own page. */
+  personalProjectsByName(): Project[] {
+    return this.projectsByName().filter((project) => !project.shared);
+  }
+
+  /** The shared Project a task lives in, if it's in one. */
+  sharedProjectOf(task: Pick<Task, "projectId">): Project | undefined {
+    const project = task.projectId ? this.projects.get(task.projectId) : undefined;
+    return project?.shared ? project : undefined;
+  }
+
+  /** Whether one task can wait on another: both personal, or both in the same shared Project. */
+  canWaitOn(task: Pick<Task, "projectId">, other: Task): boolean {
+    return this.sharedProjectOf(task)?.id === this.sharedProjectOf(other)?.id;
+  }
+
+  membersOf(projectId: string): ProjectMember[] {
+    return this.members.get(projectId) ?? [];
+  }
+
+  /** Who a shared task is assigned to, by name; null when it's unassigned or they've left. */
+  assigneeName(task: Task): string | null {
+    if (!task.assignedToUserId || !task.projectId) return null;
+    const assignee = this.membersOf(task.projectId).find((member) => member.userId === task.assignedToUserId);
+    return assignee ? memberName(assignee) : null;
   }
 
   /** Most urgent first. */

@@ -21,6 +21,7 @@ interface TaskCardProps {
 export function TaskCard({ task, directory, waiting, selected, onSelect, draggable = false }: TaskCardProps) {
   const where = [directory.projectName(task), ...directory.areaNames(task)].filter(Boolean).join(" · ");
   const priority = directory.priorityName(task);
+  const assignee = directory.assigneeName(task);
 
   function startDrag(event: DragEvent) {
     event.dataTransfer.setData(TASK_ID_DRAG_TYPE, task.id);
@@ -50,6 +51,11 @@ export function TaskCard({ task, directory, waiting, selected, onSelect, draggab
           </span>
         )}
         {task.deadline && <span className="badge">Due {task.deadline.slice(0, 10)}</span>}
+        {assignee && (
+          <span className="badge assignee" title="Assigned to">
+            {assignee}
+          </span>
+        )}
         {task.subtasks.length > 0 && (
           <span className="badge">
             {task.subtasks.filter((subtask) => subtask.completed).length}/{task.subtasks.length} subtasks

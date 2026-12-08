@@ -10,10 +10,11 @@ interface NewProjectFormProps {
   onDone: (project?: Project) => void;
 }
 
-/** The sidebar's small form for a new project: a name, and optionally the Area it lives in. */
+/** The sidebar's small form for a new project: a name, optionally the Area it lives in, and whether it's shared. */
 export function NewProjectForm({ directory, onCreate, onDone }: NewProjectFormProps) {
   const [name, setName] = useState("");
   const [areaId, setAreaId] = useState("");
+  const [shared, setShared] = useState(false);
   const [saving, setSaving] = useState(false);
 
   async function submit(event: FormEvent) {
@@ -21,7 +22,7 @@ export function NewProjectForm({ directory, onCreate, onDone }: NewProjectFormPr
     const trimmed = name.trim();
     if (!trimmed) return;
     setSaving(true);
-    const created = await onCreate({ name: trimmed, areaIds: areaId ? [areaId] : [] });
+    const created = await onCreate({ name: trimmed, areaIds: areaId ? [areaId] : [], shared });
     setSaving(false);
     if (created) onDone(created);
   }
@@ -37,6 +38,10 @@ export function NewProjectForm({ directory, onCreate, onDone }: NewProjectFormPr
           </option>
         ))}
       </select>
+      <label className="check">
+        <input type="checkbox" checked={shared} onChange={(event) => setShared(event.target.checked)} />
+        Share with others
+      </label>
       <NewFormActions disabled={saving || !name.trim()} saving={saving} onCancel={() => onDone()} />
     </form>
   );

@@ -56,16 +56,32 @@ export class ApiClient {
     return this.request("GET", `/tasks${queryString(filters)}`);
   }
 
-  createTask(fields: TaskInput & { name: string }): Promise<Task> {
-    return this.request("POST", "/tasks", fields);
+  // Task calls take `sharedProjectId` for a task in a shared Project, which
+  // lives under that Project's own routes; leave it out for personal tasks.
+
+  createTask(fields: TaskInput & { name: string }, sharedProjectId?: string): Promise<Task> {
+    return this.request("POST", tasksPath(sharedProjectId), fields);
   }
 
-  updateTask(id: string, fields: TaskInput): Promise<Task> {
-    return this.request("PUT", `/tasks/${encodeURIComponent(id)}`, fields);
+  updateTask(id: string, fields: TaskInput, sharedProjectId?: string): Promise<Task> {
+    return this.request("PUT", tasksPath(sharedProjectId, id), fields);
   }
 
-  listTaskUpdates(taskId: string): Promise<TaskUpdate[]> {
-    return this.request("GET", `/tasks/${encodeURIComponent(taskId)}/updates`);
+  listTaskUpdates(taskId: string, sharedProjectId?: string): Promise<TaskUpdate[]> {
+    return this.request("GET", `${tasksPath(sharedProjectId, taskId)}/updates`);
+  }
+
+  /** Every task in a shared Project. */
+  listProjectTasks(projectId: string): Promise<Task[]> {
+    return this.request("GET", tasksPath(projectId));
+  }
+
+  /**
+   * The shared tasks that reach the user across their Projects, each on
+   * their own ladder. `today` is their local date, `YYYY-MM-DD`.
+   */
+  listMyTasks(today: string): Promise<Task[]> {
+    return this.request("GET", `/tasks/mine?today=${today}`);
   }
 
   listAreas(): Promise<Area[]> {
@@ -151,6 +167,11 @@ export class ApiClient {
 
 function projectPath(id: string, rest = ""): string {
   return `/projects/${encodeURIComponent(id)}${rest}`;
+}
+
+function tasksPath(sharedProjectId: string | undefined, taskId?: string): string {
+  const tasks = sharedProjectId ? projectPath(sharedProjectId, "/tasks") : "/tasks";
+  return taskId ? `${tasks}/${encodeURIComponent(taskId)}` : tasks;
 }
 
 function queryString(filters: TaskFilters): string {

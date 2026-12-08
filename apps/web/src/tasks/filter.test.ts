@@ -1,14 +1,17 @@
 import { describe, expect, it } from "vitest";
 import type { Task } from "life-dashboard-shared-types";
 import { TaskDirectory } from "./directory";
-import { ALL_TASKS, filterFromHash, filterTitle, hashFor, isSameFilter, matchesFilter } from "./filter";
+import { ALL_TASKS, MY_TASKS, filterFromHash, filterTitle, hashFor, isSameFilter, matchesFilter } from "./filter";
 
 const directory = new TaskDirectory(
   [
     { id: "pin", name: "PIN", kind: "work", defaultPriorityLevelId: "safety", sharedWorkspaceId: null },
     { id: "home", name: "Home", kind: "life", defaultPriorityLevelId: "love", sharedWorkspaceId: null },
   ],
-  [{ id: "maf", name: "MAF engagement", areaIds: ["pin"], isWorkRole: true, marketRateMin: null, marketRateMax: null, shared: false, role: null, settings: null }],
+  [
+    { id: "maf", name: "MAF engagement", areaIds: ["pin"], isWorkRole: true, marketRateMin: null, marketRateMax: null, shared: false, role: null, settings: null },
+    { id: "club", name: "Book club", areaIds: ["home"], isWorkRole: false, marketRateMin: null, marketRateMax: null, shared: true, role: "member", settings: null },
+  ],
   [],
 );
 
@@ -18,6 +21,7 @@ describe("filterFromHash and hashFor", () => {
   it("round-trips Area and project filters, and reads anything else as every task", () => {
     expect(filterFromHash(hashFor({ kind: "area", id: "pin" }))).toEqual({ kind: "area", id: "pin" });
     expect(filterFromHash(hashFor({ kind: "project", id: "a b" }))).toEqual({ kind: "project", id: "a b" });
+    expect(filterFromHash(hashFor(MY_TASKS))).toEqual(MY_TASKS);
     expect(filterFromHash("#todos")).toEqual(ALL_TASKS);
     expect(filterFromHash("#set-password?email=x")).toEqual(ALL_TASKS);
     expect(filterFromHash("")).toEqual(ALL_TASKS);
@@ -25,6 +29,12 @@ describe("filterFromHash and hashFor", () => {
 });
 
 describe("matchesFilter", () => {
+  it("narrows My tasks to tasks in shared Projects", () => {
+    expect(matchesFilter(task({ projectId: "club" }), MY_TASKS, directory)).toBe(true);
+    expect(matchesFilter(task({ projectId: "maf" }), MY_TASKS, directory)).toBe(false);
+    expect(matchesFilter(task({}), MY_TASKS, directory)).toBe(false);
+  });
+
   it("matches an Area's tasks whether tagged directly or through their project", () => {
     const pin = { kind: "area", id: "pin" } as const;
     expect(matchesFilter(task({ areaIds: ["pin"] }), pin, directory)).toBe(true);

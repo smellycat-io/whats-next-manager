@@ -17,7 +17,11 @@ settings, the member list (changing roles, removing people, leaving),
 invite links, sharing a personal project and moving it back, and the
 list of shared tasks that reach each person. In the web app: each
 project's settings panel (sharing, settings, people, invite links,
-leaving, making it personal again) and the join screen. Not yet
+leaving, making it personal again), the join screen, a shared Project's
+own page (all its tasks, assignees, adding tasks there), "My tasks", and
+shared tasks that reach the user in their To-Dos on their own ladder.
+Workspaces and plans aren't in the web app yet, so everyone sees shared
+tasks in To-Dos. Not yet
 implemented: everything else here, in the order under Build order.
 
 ## Concepts

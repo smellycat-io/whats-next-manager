@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react";
 import type { TaskDirectory } from "../tasks/directory";
-import { ALL_TASKS, hashFor, isSameFilter, type TaskFilter } from "../tasks/filter";
+import { ALL_TASKS, MY_TASKS, hashFor, isSameFilter, type TaskFilter } from "../tasks/filter";
 import { NewAreaForm } from "../tasks/NewAreaForm";
 import { NewProjectForm } from "../tasks/NewProjectForm";
 import type { TasksState } from "../tasks/useTasks";
@@ -25,6 +25,7 @@ export function AppShell({ tasksState, filter, onSignOut, children }: AppShellPr
       <nav className="sidebar" aria-label="Main">
         <span className="brand">What's Next</span>
         <NavItem target={ALL_TASKS} current={filter} label="All to-dos" />
+        {directory.projectsByName().some((project) => project.shared) && <NavItem target={MY_TASKS} current={filter} label="My tasks" />}
         <NavSection
           heading="Areas"
           items={directory.areasByName()}
@@ -68,7 +69,7 @@ export function AppShell({ tasksState, filter, onSignOut, children }: AppShellPr
 
 interface NavSectionProps {
   heading: string;
-  items: { id: string; name: string }[];
+  items: { id: string; name: string; shared?: boolean }[];
   kind: "area" | "project";
   current: TaskFilter;
   /** The form for adding one, given a way to close it. */
@@ -97,17 +98,30 @@ function NavSection({ heading, items, kind, current, newForm }: NavSectionProps)
       {items.length === 0 && !adding ? (
         <p className="nav-empty">None yet</p>
       ) : (
-        items.map((item) => <NavItem key={item.id} target={{ kind, id: item.id }} current={current} label={item.name} />)
+        items.map((item) => <NavItem key={item.id} target={{ kind, id: item.id }} current={current} label={item.name} shared={item.shared} />)
       )}
     </section>
   );
 }
 
-function NavItem({ target, current, label }: { target: TaskFilter; current: TaskFilter; label: string }) {
+interface NavItemProps {
+  target: TaskFilter;
+  current: TaskFilter;
+  label: string;
+  /** Marks a shared Project. */
+  shared?: boolean;
+}
+
+function NavItem({ target, current, label, shared = false }: NavItemProps) {
   const active = isSameFilter(target, current);
   return (
     <a className={`nav-item${active ? " active" : ""}`} aria-current={active ? "page" : undefined} href={hashFor(target)}>
       {label}
+      {shared && (
+        <span className="nav-shared" title="Shared" aria-label="shared">
+          ●
+        </span>
+      )}
     </a>
   );
 }

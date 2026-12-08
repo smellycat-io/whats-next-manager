@@ -29,6 +29,16 @@ describe("ApiClient", () => {
     expect(fetchMock.mock.calls[0][0]).toBe("https://api.example.test/stage/tasks?status=To+Do");
   });
 
+  it("sends a shared Project's task calls to that Project's routes", async () => {
+    const shared = clientAnswering(json({ id: "t1" }));
+    await shared.client.updateTask("t1", { importance: 2 }, "p 1");
+    expect(shared.fetchMock.mock.calls[0][0]).toBe("https://api.example.test/stage/projects/p%201/tasks/t1");
+
+    const personal = clientAnswering(json({ id: "t1" }));
+    await personal.client.updateTask("t1", { importance: 2 });
+    expect(personal.fetchMock.mock.calls[0][0]).toBe("https://api.example.test/stage/tasks/t1");
+  });
+
   it("sends a JSON body on writes", async () => {
     const { client, fetchMock } = clientAnswering(json({ id: "t1" }, 201));
     await client.createTask({ name: "Buy milk", source: "web" });
