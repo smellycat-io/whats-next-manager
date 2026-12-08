@@ -5,6 +5,8 @@ import { SetPasswordForm } from "./auth/SetPasswordForm";
 import { SignInForm } from "./auth/SignInForm";
 import { AppShell } from "./layout/AppShell";
 import { TodosPage } from "./tasks/TodosPage";
+import { useTasks } from "./tasks/useTasks";
+import { useTaskFilter } from "./tasks/useTaskFilter";
 
 /** Shows the set-password screen when opened from a password link, sign-in until there's a valid session, then the app. */
 export function App() {
@@ -32,9 +34,16 @@ export function App() {
   if (passwordLink) return <SetPasswordForm link={passwordLink} onSignedIn={finishPasswordLink} />;
   if (signedIn === null) return null;
   if (!signedIn) return <SignInForm onSignedIn={() => setSignedIn(true)} />;
+  return <SignedInApp onSignOut={signOut} />;
+}
+
+/** The app once signed in. Loads tasks here so the sidebar and the page share them. */
+function SignedInApp({ onSignOut }: { onSignOut: () => void }) {
+  const tasksState = useTasks();
+  const filter = useTaskFilter();
   return (
-    <AppShell onSignOut={signOut}>
-      <TodosPage />
+    <AppShell directory={tasksState.directory} filter={filter} onSignOut={onSignOut}>
+      <TodosPage tasksState={tasksState} filter={filter} />
     </AppShell>
   );
 }

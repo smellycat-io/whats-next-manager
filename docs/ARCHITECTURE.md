@@ -431,7 +431,15 @@ worth its own UI, given how much this app is expected to keep growing.
   and to read its progress log (`TASK_UPDATE`s from the
   dispatcher and agent workers — see `AGENT-WORKERS.md`). The other tabs
   come later.
-- **Adding a task** (`source: web`) has separate Area and project
+- **Sidebar** lists "All to-dos", then every Area, then every project,
+  each by name. Choosing an Area or project narrows the List and Kanban
+  views to its tasks (an Area's include those filed through their
+  project) and titles the page with its name. The choice lives in the URL
+  fragment (`#area/<id>`, `#project/<id>`), so entries are plain links
+  and Back works.
+- **Adding a task** starts from a "+ Add to-do" button that opens the
+  form in place; it closes again after a task is added or on Cancel.
+  The form (`source: web`) has separate Area and project
   fields, each "none", an existing one, or a new one created on the spot
   (a new Area takes a name, kind and default priority level; a new
   project takes a name and is created in the chosen Area; until those are
