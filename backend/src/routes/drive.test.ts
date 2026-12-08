@@ -41,10 +41,13 @@ describe("a Drive", () => {
     const note = await add("/areas/health", { kind: "note", name: "Dr. Lee, Dec 3", parentId: folder.id, body: "# Notes\nBlood test due" });
 
     const listed = await request(app).get("/areas/health/drive");
-    expect(listed.body).toEqual([
-      expect.objectContaining({ id: folder.id, kind: "folder", name: "Appointments", parentId: null }),
-      expect.objectContaining({ id: note.id, kind: "note", parentId: folder.id, createdBy: ME }),
-    ].sort((a, b) => (a.id < b.id ? -1 : 1)));
+    expect(listed.body).toHaveLength(2);
+    expect(listed.body).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ id: folder.id, kind: "folder", name: "Appointments", parentId: null }),
+        expect.objectContaining({ id: note.id, kind: "note", parentId: folder.id, createdBy: ME }),
+      ]),
+    );
     expect(listed.body.some((item: { body?: string }) => "body" in item)).toBe(false);
     expect((await request(app).get(`/areas/health/drive/${note.id}`)).body.body).toBe("# Notes\nBlood test due");
   });
