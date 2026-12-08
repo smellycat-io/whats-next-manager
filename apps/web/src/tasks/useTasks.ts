@@ -26,6 +26,10 @@ export interface TasksState {
   /** Resolve to what was created, or null when saving failed (shown as `error`). */
   createArea: (fields: AreaInput) => Promise<Area | null>;
   createProject: (fields: ProjectInput) => Promise<Project | null>;
+  /** Shows a project's saved changes (its name, Areas or settings). */
+  showProject: (project: Project) => void;
+  /** Reloads everything, after a change that moves tasks or projects (sharing, leaving, joining). */
+  refresh: () => Promise<void>;
 }
 
 /** Tasks plus the Areas, projects and priority levels needed to show them, kept fresh. */
@@ -44,21 +48,24 @@ export function useTasks(): TasksState {
     }
   }, []);
 
-  useEffect(() => {
-    async function loadAll() {
-      try {
-        const [areas, projects, levels] = await Promise.all([api.listAreas(), api.listProjects(), api.listPriorityLevels()]);
-        setDirectory(new TaskDirectory(areas, projects, levels));
-      } catch (loadError) {
-        setError(`Couldn't load Areas and projects: ${messageOf(loadError)}`);
-      }
-      await loadTasks();
-      setLoading(false);
+  const refresh = useCallback(async () => {
+    try {
+      const [areas, projects, levels] = await Promise.all([api.listAreas(), api.listProjects(), api.listPriorityLevels()]);
+      setDirectory(new TaskDirectory(areas, projects, levels));
+    } catch (loadError) {
+      setError(`Couldn't load Areas and projects: ${messageOf(loadError)}`);
     }
-    void loadAll();
+    await loadTasks();
+    setLoading(false);
+  }, [loadTasks]);
+
+  useEffect(() => {
+    void refresh();
     const timer = window.setInterval(() => void loadTasks(), REFRESH_SECONDS * 1000);
     return () => window.clearInterval(timer);
-  }, [loadTasks]);
+  }, [refresh, loadTasks]);
+
+  const showProject = useCallback((project: Project) => setDirectory((current) => current.withProject(project)), []);
 
   // Saves a new Area or project and adds it to the directory; throws on failure.
   const saveArea = useCallback(async (fields: AreaInput) => {
@@ -146,5 +153,5 @@ export function useTasks(): TasksState {
     [loadTasks],
   );
 
-  return { tasks, directory, loading, error, addTask, updateTask, createArea, createProject };
+  return { tasks, directory, loading, error, addTask, updateTask, createArea, createProject, showProject, refresh };
 }

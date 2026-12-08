@@ -9,7 +9,7 @@ const directory = new TaskDirectory(
     { id: "pin", name: "PIN", kind: "work", defaultPriorityLevelId: "safety", sharedWorkspaceId: null },
     { id: "personal", name: "Personal", kind: "life", defaultPriorityLevelId: "love", sharedWorkspaceId: null },
   ],
-  [{ id: "maf", name: "MAF engagement", areaIds: ["pin"], isWorkRole: true, marketRateMin: null, marketRateMax: null }],
+  [{ id: "maf", name: "MAF engagement", areaIds: ["pin"], isWorkRole: true, marketRateMin: null, marketRateMax: null, shared: false, role: null, settings: null }],
   [
     { id: "safety", name: "Safety", order: 1 },
     { id: "physio", name: "Physiological", order: 0 },

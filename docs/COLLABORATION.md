@@ -15,8 +15,10 @@ Implemented in the API: shared Projects, roles, the access check, the
 Project's task routes, assignment and the backup person, project
 settings, the member list (changing roles, removing people, leaving),
 invite links, sharing a personal project and moving it back, and the
-list of shared tasks that reach each person. Not yet implemented: everything else here, in the order under
-Build order, and any of it in the apps.
+list of shared tasks that reach each person. In the web app: each
+project's settings panel (sharing, settings, people, invite links,
+leaving, making it personal again) and the join screen. Not yet
+implemented: everything else here, in the order under Build order.
 
 ## Concepts
 
@@ -310,7 +312,9 @@ one module handles them for both scopes.
 - The project screen has a People panel: members and their roles, pending
   invites, invite links, and add/invite controls for owners.
 - An invite or join link opens the app, signs in or signs up, and shows
-  what is being joined before accepting.
+  what is being joined before accepting. In the web app a link is
+  `<app address>#join=<token>`: the token stays in the URL fragment, out
+  of CloudFront's logs, and is kept while the person signs in.
 - The task form on a shared Project has an assignee and no Area or ladder
   fields.
 

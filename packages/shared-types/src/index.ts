@@ -101,20 +101,76 @@ export interface Area {
   sharedWorkspaceId: string | null;
 }
 
+/** Roles on a shared Project, lowest first (COLLABORATION.md). */
+export const PROJECT_ROLES = ["viewer", "member", "owner"] as const;
+export type ProjectRole = (typeof PROJECT_ROLES)[number];
+
+/** A shared Project's settings; its owners change them. */
+export interface SharedProjectSettings {
+  /** Whether unassigned tasks that need someone reach every owner's and member's own views. */
+  showUnassignedToEveryone: boolean;
+  /** Unassigned tasks at this priority (1–10) or higher reach everyone. */
+  unassignedPriorityCutoff: number;
+  /** Unassigned tasks due within the sprint window reach everyone. */
+  includeUnassignedDueSoon: boolean;
+  /** Takes over the tasks of anyone who leaves. */
+  backupAssigneeUserId: string | null;
+}
+
 export interface Project {
   id: string;
   name: string;
+  /** On a shared Project, the caller's own private Areas for it. */
   areaIds: string[];
   isWorkRole: boolean;
   marketRateMin: number | null;
   marketRateMax: number | null;
+  shared: boolean;
+  /** The caller's role; null on a personal project. */
+  role: ProjectRole | null;
+  /** Null on a personal project. */
+  settings: SharedProjectSettings | null;
 }
 
 /** The fields a client sends to create an Area. */
 export type AreaInput = Pick<Area, "name" | "kind" | "defaultPriorityLevelId">;
 
 /** The fields a client sends to create a project. */
-export type ProjectInput = Pick<Project, "name" | "areaIds">;
+export type ProjectInput = Pick<Project, "name" | "areaIds"> & { shared?: boolean };
+
+/** The fields a client may change on a project; settings only on a shared one. */
+export type ProjectUpdate = Partial<Pick<Project, "name" | "areaIds"> & SharedProjectSettings>;
+
+/** Someone on a shared Project. */
+export interface ProjectMember {
+  userId: string;
+  role: ProjectRole;
+  email: string | null;
+  displayName: string | null;
+  joinedAt: string | null;
+}
+
+/** A link never makes someone an owner. */
+export type InviteLinkRole = Exclude<ProjectRole, "owner">;
+
+export interface InviteLink {
+  id: string;
+  /** Goes in the link's URL fragment; see the web app's join screen. */
+  token: string;
+  role: InviteLinkRole;
+  createdBy: string;
+  createdAt: string;
+  expiresAt: string | null;
+  expired: boolean;
+}
+
+/** What an invite would join, shown before accepting. */
+export interface InvitePreview {
+  projectName: string;
+  role: InviteLinkRole;
+  /** The caller's role if they're already on the Project. */
+  currentRole: ProjectRole | null;
+}
 
 /** A rung on the Priority Ladder; lower `order` is more urgent. */
 export interface PriorityLevel {

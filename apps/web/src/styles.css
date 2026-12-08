@@ -328,7 +328,11 @@ button.nav-add[aria-expanded="true"] {
 .page-header {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.page-header .view-switch {
+  margin-left: auto;
 }
 
 .view-switch {
@@ -716,4 +720,149 @@ button.nav-add[aria-expanded="true"] {
   margin: 0.15rem 0 0;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+
+/* Project settings panel and join screen */
+
+.page-header .shared-badge,
+.task-panel h2 .shared-badge {
+  margin-left: 0.5rem;
+}
+
+.shared-badge {
+  display: inline-block;
+  vertical-align: middle;
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  padding: 0.1rem 0.45rem;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--accent-text);
+}
+
+.panel-section {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 1rem 0;
+  border-top: 1px solid var(--border);
+}
+
+.panel-section:first-of-type {
+  border-top: 0;
+}
+
+.panel-section h3 {
+  margin: 0;
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  font-size: 0.9rem;
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+
+.field.inline {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.field legend {
+  padding: 0;
+  margin-bottom: 0.25rem;
+}
+
+.check {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.9rem;
+}
+
+.hint {
+  margin: 0;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.people,
+.invite-links {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.people li,
+.invite-links li {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.9rem;
+}
+
+.people .person,
+.invite-links li > span:first-child {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.invite-links li.expired {
+  opacity: 0.6;
+}
+
+.invite-link-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.confirm {
+  display: inline-flex;
+  gap: 0.25rem;
+}
+
+button.danger {
+  background: var(--error);
+  color: var(--surface);
+}
+
+.join-page {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 1.5rem;
+}
+
+.join-card {
+  max-width: 28rem;
+  width: 100%;
+  padding: 1.5rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.join-actions {
+  display: flex;
+  gap: 0.5rem;
+  margin-top: 1rem;
 }
