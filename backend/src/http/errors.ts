@@ -34,6 +34,10 @@ export function gone(message: string): HttpError {
   return new HttpError(410, message);
 }
 
+export function tooManyRequests(message: string): HttpError {
+  return new HttpError(429, message);
+}
+
 export function notFound(resourceName: string): HttpError {
   return new HttpError(404, `${resourceName} not found`);
 }

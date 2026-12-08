@@ -43,6 +43,13 @@ export async function storedSize(key: string): Promise<number | null> {
   }
 }
 
+/** A stored file's bytes, for the AI manager to read. */
+export async function readFile(key: string): Promise<Uint8Array> {
+  const object = await s3.send(new GetObjectCommand({ Bucket: BUCKET, Key: key }));
+  if (!object.Body) throw new Error(`${key} has no body`);
+  return object.Body.transformToByteArray();
+}
+
 export async function deleteFiles(keys: string[]): Promise<void> {
   for (let start = 0; start < keys.length; start += DELETE_BATCH) {
     const batch = keys.slice(start, start + DELETE_BATCH);

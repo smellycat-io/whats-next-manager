@@ -8,13 +8,17 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.18.0",
     "@aws-sdk/client-cognito-identity-provider": "^3.1186.0",
     "@aws-sdk/client-dynamodb": "^3.600.0",
     "@aws-sdk/client-kms": "^3.600.0",
+    "@aws-sdk/client-lambda": "^3.1186.0",
     "@aws-sdk/client-s3": "^3.1186.0",
+    "@aws-sdk/client-secrets-manager": "^3.1186.0",
     "@aws-sdk/lib-dynamodb": "^3.600.0",
     "@aws-sdk/s3-request-presigner": "^3.1186.0",
     "express": "^5.1.0",
+    "mammoth": "^1.13.1",
     "serverless-http": "^3.2.0"
   },
   "devDependencies": {

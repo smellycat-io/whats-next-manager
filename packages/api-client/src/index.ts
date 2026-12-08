@@ -4,6 +4,8 @@ import type {
   DriveItem,
   DriveItemInput,
   DriveItemUpdate,
+  ManagerChat,
+  ManagerMessage,
   InviteLink,
   InviteLinkRole,
   InvitePreview,
@@ -37,7 +39,7 @@ export interface PeopleScope {
   id: string;
 }
 
-/** A space with a Drive: an Area, a project (personal or shared) or a Workspace (AI-MANAGER.md). */
+/** A space with a Drive and an AI manager: an Area, a project (personal or shared) or a Workspace (AI-MANAGER.md). */
 export interface DriveSpace {
   kind: "area" | "project" | "workspace";
   id: string;
@@ -216,6 +218,40 @@ export class ApiClient {
     return this.request("DELETE", drivePath(space, encodeURIComponent(itemId)));
   }
 
+  // A space's chats with its AI manager.
+
+  /** The chats the caller can see, most recent first. */
+  listChats(space: DriveSpace): Promise<ManagerChat[]> {
+    return this.request("GET", chatsPath(space));
+  }
+
+  /** Starts a chat with its first question; the reply comes back unfinished, to poll for. */
+  startChat(space: DriveSpace, text: string): Promise<{ chat: ManagerChat; messages: ManagerMessage[] }> {
+    return this.request("POST", chatsPath(space), { text });
+  }
+
+  updateChat(space: DriveSpace, chatId: string, update: Partial<Pick<ManagerChat, "title" | "visibility">>): Promise<ManagerChat> {
+    return this.request("PUT", chatsPath(space, encodeURIComponent(chatId)), update);
+  }
+
+  deleteChat(space: DriveSpace, chatId: string): Promise<void> {
+    return this.request("DELETE", chatsPath(space, encodeURIComponent(chatId)));
+  }
+
+  listChatMessages(space: DriveSpace, chatId: string): Promise<ManagerMessage[]> {
+    return this.request("GET", chatsPath(space, `${encodeURIComponent(chatId)}/messages`));
+  }
+
+  /** Asks a follow-up: the question and the unfinished reply. */
+  askManager(space: DriveSpace, chatId: string, text: string): Promise<ManagerMessage[]> {
+    return this.request("POST", chatsPath(space, `${encodeURIComponent(chatId)}/messages`), { text });
+  }
+
+  /** Makes one of a reply's proposals; returns the reply with it marked done. */
+  confirmProposal(space: DriveSpace, chatId: string, messageId: string, index: number): Promise<ManagerMessage> {
+    return this.request("POST", chatsPath(space, `${encodeURIComponent(chatId)}/messages/${encodeURIComponent(messageId)}/confirm`), { index });
+  }
+
   previewInvite(token: string): Promise<InvitePreview> {
     return this.request("POST", "/invites/preview", { token });
   }
@@ -273,7 +309,16 @@ function scopePath(scope: PeopleScope, rest: string): string {
 
 /** A Drive's path, with `rest` (already encoded) after it. */
 function drivePath(space: DriveSpace, rest?: string): string {
-  return `/${space.kind}s/${encodeURIComponent(space.id)}/drive${rest ? `/${rest}` : ""}`;
+  return spacePath(space, "drive", rest);
+}
+
+/** A space's chats' path, with `rest` (already encoded) after it. */
+function chatsPath(space: DriveSpace, rest?: string): string {
+  return spacePath(space, "chats", rest);
+}
+
+function spacePath(space: DriveSpace, section: string, rest?: string): string {
+  return `/${space.kind}s/${encodeURIComponent(space.id)}/${section}${rest ? `/${rest}` : ""}`;
 }
 
 function tasksPath(sharedProjectId: string | undefined, taskId?: string): string {

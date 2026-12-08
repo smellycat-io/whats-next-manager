@@ -5,7 +5,7 @@ import type { Account } from "../auth/account";
 import { listMembers } from "./members";
 import { resolveHighestUrgencyPriorityLevelId } from "./priority-resolution";
 import { projectScope } from "./scopes";
-import { moveDrive, personalDrive, sharedDrive } from "./drive";
+import { moveSpaceContent, spaceFrom } from "./spaces";
 import { deleteSharedProject, startSharedProject } from "./shared-projects";
 import { assertNoAgentWorking, deleteAll, personalProjectTasks, unblockFrom, updatesOf } from "./project-tasks";
 
@@ -22,7 +22,7 @@ async function copyInto(pk: string, items: TableItem[], adjust: (item: TableItem
 
 /**
  * Shares a personal project (COLLABORATION.md, Sharing an existing
- * project): it, its tasks, their progress logs and its Drive move to the Project's
+ * project): it, its tasks, their progress logs, its Drive and its chats move to the Project's
  * own partition under the same id, and the user becomes its owner.
  *
  * Copies are written before the originals are deleted, so a failed share
@@ -49,7 +49,7 @@ export async function shareProject(userId: string, owner: Account, projectId: st
     agentState: task.agentState === "queued" ? undefined : task.agentState,
   }));
   await copyInto(sharedPk, updates);
-  await moveDrive(personalDrive(userId, "project", projectId), sharedDrive(sharedPk));
+  await moveSpaceContent(spaceFrom({ kind: "project", id: projectId, ownerId: userId }), spaceFrom({ kind: "project", id: projectId, ownerId: null }));
   const shared = await startSharedProject(projectId, {
     name: project.name as string,
     ownerId: userId,
@@ -90,7 +90,7 @@ export async function unshareProject(userId: string, projectId: string): Promise
   const priorityLevelId = await resolveHighestUrgencyPriorityLevelId(userId, areaIds);
   await copyInto(personalPk, tasks, () => ({ assignedToUserId: undefined, priorityLevelId, areaIds: [] }));
   await copyInto(personalPk, await updatesOf(tasks));
-  await moveDrive(sharedDrive(sharedPk), personalDrive(userId, "project", projectId));
+  await moveSpaceContent(spaceFrom({ kind: "project", id: projectId, ownerId: null }), spaceFrom({ kind: "project", id: projectId, ownerId: userId }));
 
   const project: TableItem = { pk: personalPk, sk: sortKeys.project.for(projectId), type: "PROJECT", name: metadata.name, areaIds };
   await putItem(project);
