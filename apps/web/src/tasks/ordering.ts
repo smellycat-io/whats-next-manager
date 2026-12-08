@@ -1,4 +1,5 @@
 import { TASK_STATUSES, type AgentState, type Subtask, type Task, type TaskInput, type TaskStatus } from "life-dashboard-shared-types";
+import { localToday } from "./availability";
 import type { TaskDirectory } from "./directory";
 
 export const NO_PROJECT = "No project";
@@ -21,16 +22,29 @@ function byDeadline(a: { deadline: string | null }, b: { deadline: string | null
   return (a.deadline ?? NO_DEADLINE).localeCompare(b.deadline ?? NO_DEADLINE);
 }
 
+/** How far ahead a deadline starts to outrank importance (ARCHITECTURE.md). */
+export const SPRINT_WINDOW_DAYS = 14;
+
+/** The last date inside the sprint window that starts on `today` (`YYYY-MM-DD`). */
+export function sprintWindowEnd(today: string): string {
+  const [year, month, day] = today.split("-").map(Number);
+  return localToday(new Date(year, month - 1, day + SPRINT_WINDOW_DAYS));
+}
+
 /**
- * Priority Ladder position first, so a task's importance never lifts it
- * past another project's or Area's level; then importance, which orders
- * tasks that share a level, such as those in one project; then the nearest
- * deadline, then name.
+ * Priority Ladder position first, so nothing lifts a task past another
+ * project's or Area's level. Within a level, tasks due inside the sprint
+ * window (overdue included) come first, nearest deadline first; the rest
+ * follow by importance, then the nearest deadline, then name.
  */
-export function sortForList(tasks: Task[], directory: TaskDirectory): Task[] {
+export function sortForList(tasks: Task[], directory: TaskDirectory, today: string = localToday()): Task[] {
+  const windowEnd = sprintWindowEnd(today);
+  const isDueSoon = (task: Task) => task.deadline !== null && task.deadline <= windowEnd;
   return [...tasks].sort(
     (a, b) =>
       directory.ladderPosition(a) - directory.ladderPosition(b) ||
+      Number(isDueSoon(b)) - Number(isDueSoon(a)) ||
+      (isDueSoon(a) ? byDeadline(a, b) : 0) ||
       byImportance(a, b) ||
       byDeadline(a, b) ||
       a.name.localeCompare(b.name),

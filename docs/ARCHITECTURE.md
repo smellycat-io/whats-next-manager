@@ -211,8 +211,7 @@ not needed — no separate entity, no restricted task shape, no
   or already overdue) comes first, earliest deadline first. The rest
   follow by importance, then deadline. Like importance, this never lifts
   a task past a higher ladder level. Shared Projects order their tasks
-  the same way, with no ladder (see `COLLABORATION.md`). Not yet
-  implemented: the apps still order by importance, then deadline.
+  the same way, with no ladder (see `COLLABORATION.md`).
 - **Start date and blockers** — a task can have an optional start date
   and a list of other tasks it waits on. Until the start date comes and
   every blocker is done (a deleted blocker no longer counts), the task is

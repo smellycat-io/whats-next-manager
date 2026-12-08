@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Subtask, Task } from "life-dashboard-shared-types";
 import { TaskDirectory } from "./directory";
-import { groupByProject, groupByStatus, hasActiveAgent, NO_PROJECT, sortForList, sortSubtasks, statusChange } from "./ordering";
+import { groupByProject, groupByStatus, hasActiveAgent, NO_PROJECT, sortForList, sortSubtasks, sprintWindowEnd, statusChange } from "./ordering";
 import { timeAgo } from "./time";
 
 const directory = new TaskDirectory(
@@ -56,7 +56,7 @@ describe("sortForList", () => {
       task("safety-sooner", { priorityLevelId: "safety", deadline: "2026-12-01" }),
       task("physio", { priorityLevelId: "physio" }),
     ];
-    expect(sortForList(tasks, directory).map((t) => t.id)).toEqual([
+    expect(sortForList(tasks, directory, "2026-11-01").map((t) => t.id)).toEqual([
       "physio",
       "safety-sooner",
       "safety-later",
@@ -73,7 +73,39 @@ describe("sortForList", () => {
       task("safety-none", { priorityLevelId: "safety", deadline: "2026-12-01" }),
       task("safety-2", { priorityLevelId: "safety", importance: 2, deadline: "2026-12-20" }),
     ];
-    expect(sortForList(tasks, directory).map((t) => t.id)).toEqual(["safety-2", "safety-8", "safety-none", "love-1"]);
+    expect(sortForList(tasks, directory, "2026-11-01").map((t) => t.id)).toEqual(["safety-2", "safety-8", "safety-none", "love-1"]);
+  });
+
+  it("puts tasks due within 14 days, overdue included, ahead of importance, nearest deadline first", () => {
+    const tasks = [
+      task("p1-later", { priorityLevelId: "safety", importance: 1, deadline: "2026-12-22" }),
+      task("p9-day-14", { priorityLevelId: "safety", importance: 9, deadline: "2026-12-21" }),
+      task("p5-overdue", { priorityLevelId: "safety", importance: 5, deadline: "2026-12-01" }),
+      task("p2-undated", { priorityLevelId: "safety", importance: 2 }),
+      task("p8-tomorrow", { priorityLevelId: "safety", importance: 8, deadline: "2026-12-08" }),
+    ];
+    expect(sortForList(tasks, directory, "2026-12-07").map((t) => t.id)).toEqual([
+      "p5-overdue",
+      "p8-tomorrow",
+      "p9-day-14",
+      "p1-later",
+      "p2-undated",
+    ]);
+  });
+
+  it("never lifts a task due soon past a higher ladder level", () => {
+    const tasks = [
+      task("love-due-today", { priorityLevelId: "love", deadline: "2026-12-07" }),
+      task("safety-p10", { priorityLevelId: "safety", importance: 10 }),
+    ];
+    expect(sortForList(tasks, directory, "2026-12-07").map((t) => t.id)).toEqual(["safety-p10", "love-due-today"]);
+  });
+});
+
+describe("sprintWindowEnd", () => {
+  it("is 14 days after today, across a month and year end", () => {
+    expect(sprintWindowEnd("2026-12-07")).toBe("2026-12-21");
+    expect(sprintWindowEnd("2026-12-25")).toBe("2027-01-08");
   });
 });
 
