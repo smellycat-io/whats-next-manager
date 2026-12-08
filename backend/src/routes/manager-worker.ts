@@ -1,0 +1,119 @@
+import type Anthropic from "@anthropic-ai/sdk";
+import { Request, Router } from "express";
+import { requireUserId } from "../auth/current-user";
+import { TableItem, getItem, updateItem } from "../db/client";
+import { badRequest, conflict, notFound } from "../http/errors";
+import { bodyOf } from "../http/request-body";
+import type { Proposal } from "../lib/chats";
+import { spaceFrom } from "../lib/spaces";
+import { INSTRUCTIONS, ReplyJob, conversationFor } from "../manager/conversation";
+import { spaceContext } from "../manager/context";
+import { dequeueReply, messageIdOf, queuedReplies, queuedReply } from "../manager/queue";
+import { MANAGER_TOOLS, runTool } from "../manager/tools";
+
+/**
+ * The Ollama queue for the user's Mac worker (AI-MANAGER.md; second-brain's
+ * `second-brain-work`). The worker claims a reply, runs the local model,
+ * calls the manager's tools through here, and posts the answer. Every call
+ * after the claim names the worker holding it.
+ */
+export const managerWorkerRouter = Router();
+managerWorkerRouter.use(requireUserId);
+
+// What one tool result may carry into the local model's smaller context.
+const MAX_TOOL_RESULT_CHARS = 24_000;
+
+/** The manager's tools in Ollama's (OpenAI-style) shape. */
+const OLLAMA_TOOLS = MANAGER_TOOLS.map((tool) => ({
+  type: "function",
+  function: { name: tool.name, description: tool.description, parameters: tool.input_schema },
+}));
+
+function requireWorkerId(body: unknown): string {
+  const { workerId } = bodyOf<{ workerId?: string }>(body);
+  if (!workerId) throw badRequest("workerId is required");
+  return workerId;
+}
+
+/** The claimed reply a worker is calling about, checking it's still that worker's. */
+async function claimedReply(req: Request): Promise<{ job: ReplyJob; reply: TableItem; messageId: string }> {
+  const workerId = requireWorkerId(req.body);
+  const messageId = req.params.messageId as string;
+  const job = await queuedReply(req.userId, messageId);
+  if (!job) throw notFound("Queued reply");
+  const reply = await getItem(spaceFrom(job.space).pk, job.replySk);
+  if (reply?.replyState !== "working" || reply.claimedBy !== workerId) throw conflict("This reply isn't claimed by this worker");
+  return { job, reply, messageId };
+}
+
+const beat = () => ({ heartbeatAt: new Date().toISOString() });
+
+// Claims the oldest queued reply: 200 with what to send the model, or 204 when there's none.
+managerWorkerRouter.post("/claim", async (req, res) => {
+  const workerId = requireWorkerId(req.body);
+  for (const entry of await queuedReplies(req.userId)) {
+    const job = entry.job as ReplyJob;
+    const pk = spaceFrom(job.space).pk;
+    const reply = await updateItem(pk, job.replySk, { replyState: "working", claimedBy: workerId, ...beat() }, { replyState: "queued" });
+    if (!reply) {
+      // Gone with its chat, or already being written; either way not this queue's any more.
+      if ((await getItem(pk, job.replySk))?.replyState !== "working") await dequeueReply(req.userId, messageIdOf(entry));
+      continue;
+    }
+    const { context, history } = await conversationFor(job, reply);
+    res.json({ messageId: messageIdOf(entry), system: `${INSTRUCTIONS}\n\n${context.text}`, messages: history, tools: OLLAMA_TOOLS });
+    return;
+  }
+  res.status(204).send();
+});
+
+managerWorkerRouter.post("/messages/:messageId/heartbeat", async (req, res) => {
+  const { job } = await claimedReply(req);
+  await updateItem(spaceFrom(job.space).pk, job.replySk, beat());
+  res.status(204).send();
+});
+
+/**
+ * Runs one of the manager's tools: { workerId, name, input } → { content,
+ * images (base64), isError }. Proposals are kept on the reply as they come.
+ */
+managerWorkerRouter.post("/messages/:messageId/tools", async (req, res) => {
+  const { job, reply } = await claimedReply(req);
+  const { name, input } = bodyOf<{ name?: string; input?: unknown }>(req.body);
+  if (!name) throw badRequest("name is required");
+  const space = spaceFrom(job.space);
+  const tools = {
+    space,
+    context: await spaceContext(space, new Date().toISOString().slice(0, 10)),
+    proposals: (reply.proposals as Proposal[] | undefined) ?? [],
+    readsPdfs: false,
+  };
+  const call = { type: "tool_use", id: "local", name, input: input ?? {} } as Anthropic.ToolUseBlock;
+  const result = await runTool(tools, call);
+  await updateItem(space.pk, job.replySk, { proposals: tools.proposals, ...beat() });
+
+  const blocks = typeof result.content === "string" ? [{ type: "text" as const, text: result.content }] : (result.content ?? []);
+  const text = blocks.map((block) => (block.type === "text" ? block.text : "")).join("\n").trim();
+  const images = blocks.flatMap((block) => (block.type === "image" && block.source.type === "base64" ? [block.source.data] : []));
+  res.json({
+    content: text.length > MAX_TOOL_RESULT_CHARS ? `${text.slice(0, MAX_TOOL_RESULT_CHARS)}\n\n(Cut here; the rest is too long to read at once.)` : text,
+    images,
+    isError: result.is_error === true,
+  });
+});
+
+// Finishes the reply: { workerId, text, model, usage?, failed? }.
+managerWorkerRouter.post("/messages/:messageId/reply", async (req, res) => {
+  const { job, messageId } = await claimedReply(req);
+  const { text, model, usage, failed } = bodyOf<{ text?: string; model?: string; usage?: Record<string, number>; failed?: boolean }>(req.body);
+  const answer = typeof text === "string" ? text.trim() : "";
+  if (!answer && !failed) throw badRequest("text is required");
+  await updateItem(spaceFrom(job.space).pk, job.replySk, {
+    replyState: failed ? "failed" : "done",
+    text: failed ? `Your Mac couldn't answer this time${answer ? `: ${answer}` : ""}. Try again.` : answer,
+    model: model ?? null,
+    usage: usage ?? null,
+  });
+  await dequeueReply(req.userId, messageId);
+  res.status(204).send();
+});

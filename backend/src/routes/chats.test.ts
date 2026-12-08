@@ -13,10 +13,10 @@ vi.mock("../db/client", () => import("../test-support/fake-table"));
 vi.mock("../storage/files", () => import("../test-support/fake-files"));
 vi.mock("../manager/claude", () => ({ askClaude: vi.fn() }));
 vi.mock("../auth/account", () => ({ callerAccount: async () => ({ email: "me@example.com", displayName: null }) }));
-// Writes each reply in place, as the reply function would.
-vi.mock("../manager/queue", async () => ({ queueReply: (await import("../manager/reply")).writeReply }));
+// Writes each Claude reply in place, as the reply function would.
+vi.mock("../manager/reply-function", async () => ({ invokeReplyFunction: (await import("../manager/reply")).writeReply }));
 
-/** Chats with a space's AI manager — see AI-MANAGER.md. */
+/** Chats with a space's AI manager on Claude — see AI-MANAGER.md; manager-worker.test.ts covers Ollama. */
 const app = createApp();
 const claude = vi.mocked(askClaude);
 
@@ -43,10 +43,10 @@ beforeEach(() => {
   resetFiles();
   claude.mockReset();
   resetTable([
-    { pk: me, sk: "AREA#health", type: "AREA", name: "Health" },
+    { pk: me, sk: "AREA#health", type: "AREA", name: "Health", managerEngine: "claude" },
     { pk: me, sk: "DRIVE#area:health#lee", type: "DRIVE_ITEM", kind: "note", name: "Dr. Lee", parentId: null, body: "Blood test due in March", createdAt: "2026-12-01T00:00:00Z", updatedAt: "2026-12-01T00:00:00Z" },
     { pk: me, sk: "TASK#walk", type: "TASK", name: "Walk daily", areaIds: ["health"], status: "Backlog" },
-    { pk: "WORKSPACE#pin", sk: "METADATA", type: "WORKSPACE", name: "PIN" },
+    { pk: "WORKSPACE#pin", sk: "METADATA", type: "WORKSPACE", name: "PIN", managerEngine: "claude" },
     { pk: "WORKSPACE#pin", sk: `MEMBER#${ME}`, type: "MEMBER", role: "owner", email: "me@example.com" },
     { pk: "WORKSPACE#pin", sk: "MEMBER#sam", type: "MEMBER", role: "member", email: "sam@example.com" },
     { pk: "WORKSPACE#pin", sk: "MEMBER#reader", type: "MEMBER", role: "viewer", email: "reader@example.com" },
@@ -160,7 +160,7 @@ describe("a chat with the manager", () => {
   });
 
   it("moves with a project as it's shared, staying private", async () => {
-    resetTable([...allItems(), { pk: me, sk: "PROJECT#garden", type: "PROJECT", name: "Garden", areaIds: [] }]);
+    resetTable([...allItems(), { pk: me, sk: "PROJECT#garden", type: "PROJECT", name: "Garden", areaIds: [], managerEngine: "claude" }]);
     claude.mockResolvedValueOnce(says("Hi"));
     const { chat } = await ask("/projects/garden", "Hi");
     await request(app).post("/projects/garden/share").send({}).expect(200);

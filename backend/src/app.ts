@@ -14,6 +14,7 @@ import { usageRouter } from "./routes/usage";
 import { allowedOriginsFromEnv, cors } from "./http/cors";
 import { errorHandler } from "./http/errors";
 import { parseLambdaJsonBody } from "./http/lambda-json-body";
+import { managerWorkerRouter } from "./routes/manager-worker";
 
 /**
  * Builds the Express app. Kept separate from lambda.ts so the app itself
@@ -44,6 +45,7 @@ export function createApp(): Express {
   app.use("/time-entries", timeEntriesRouter);
   app.use("/usage", usageRouter);
   app.use("/settings", settingsRouter);
+  app.use("/manager", managerWorkerRouter);
 
   // Registered last so it catches errors from every router above.
   app.use(errorHandler);

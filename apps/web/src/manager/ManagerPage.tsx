@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import type { DriveSpace } from "life-dashboard-api-client";
-import type { ManagerChat, ManagerMessage } from "life-dashboard-shared-types";
+import type { ManagerChat, ManagerEngine, ManagerMessage, ManagerSettings } from "life-dashboard-shared-types";
 import { api } from "../api";
 import { messageOf } from "../errors";
 import { ChatView } from "./ChatView";
@@ -10,11 +10,15 @@ interface ManagerPageProps {
   /** A shared Project or Workspace: its chats start public, and say who asked. */
   shared: boolean;
   canAsk: boolean;
+  /** The space's owners choose its model. */
+  canChooseModel: boolean;
   currentUserId: string | null;
 }
 
+const ENGINE_LABELS: Record<ManagerEngine, string> = { ollama: "Ollama on a Mac (free, private)", claude: "Claude (needs an API key)" };
+
 /** A space's AI manager: its chats, and a box to start a new one (AI-MANAGER.md). */
-export function ManagerPage({ space, shared, canAsk, currentUserId }: ManagerPageProps) {
+export function ManagerPage({ space, shared, canAsk, canChooseModel, currentUserId }: ManagerPageProps) {
   const { kind, id } = space;
   const [chats, setChats] = useState<ManagerChat[]>([]);
   const [loading, setLoading] = useState(true);
@@ -23,6 +27,7 @@ export function ManagerPage({ space, shared, canAsk, currentUserId }: ManagerPag
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
   const [names, setNames] = useState<Map<string, string>>(new Map());
+  const [settings, setSettings] = useState<ManagerSettings | null>(null);
 
   useEffect(() => {
     let current = true;
@@ -31,6 +36,10 @@ export function ManagerPage({ space, shared, canAsk, currentUserId }: ManagerPag
       .then((loaded) => current && setChats(loaded))
       .catch((loadError) => current && setError(`Couldn't load the chats: ${messageOf(loadError)}`))
       .finally(() => current && setLoading(false));
+    api
+      .getManagerSettings({ kind, id })
+      .then((loaded) => current && setSettings(loaded))
+      .catch(() => undefined);
     if (shared && kind !== "area") {
       api
         .listMembers({ kind, id })
@@ -70,6 +79,14 @@ export function ManagerPage({ space, shared, canAsk, currentUserId }: ManagerPag
     setOpen((current) => current && { ...current, chat: updated });
   }
 
+  async function choose(engine: ManagerEngine) {
+    const updated = await attempt(() => api.setManagerEngine(space, engine), "Couldn't change the model");
+    if (updated) setSettings(updated);
+  }
+
+  /** Who answers, in words: whose Mac for Ollama. */
+  const answeredBy = !settings || settings.engine === "claude" ? null : !shared || settings.answeredBy === currentUserId ? "your Mac" : `${names.get(settings.answeredBy ?? "") ?? "an owner"}'s Mac`;
+
   async function remove(chatId: string) {
     if ((await attempt(() => api.deleteChat(space, chatId), "Couldn't delete the chat")) === null) return;
     setChats((all) => all.filter((chat) => chat.id !== chatId));
@@ -99,6 +116,25 @@ export function ManagerPage({ space, shared, canAsk, currentUserId }: ManagerPag
 
   return (
     <section className="manager" aria-label="AI manager">
+      {settings && (
+        <p className="manager-model">
+          {canChooseModel ? (
+            <label>
+              Model{" "}
+              <select value={settings.engine} onChange={(event) => void choose(event.target.value as ManagerEngine)}>
+                {(Object.keys(ENGINE_LABELS) as ManagerEngine[]).map((engine) => (
+                  <option key={engine} value={engine}>
+                    {ENGINE_LABELS[engine]}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : (
+            <span>Model: {ENGINE_LABELS[settings.engine]}</span>
+          )}
+          {answeredBy && <span className="chat-meta"> Answered by {answeredBy} when it's on and running the worker.</span>}
+        </p>
+      )}
       {canAsk && (
         <form className="chat-composer" onSubmit={(event) => void start(event)}>
           <textarea

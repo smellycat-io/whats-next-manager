@@ -125,7 +125,14 @@ export function TodosPage({ tasksState, filter, currentUserId }: TodosPageProps)
         {showingDocuments ? (
           <DrivePage key={page} space={space} canEdit={canContribute} />
         ) : showingManager ? (
-          <ManagerPage key={page} space={space} shared={Boolean(project?.shared || workspace)} canAsk={canContribute} currentUserId={currentUserId} />
+          <ManagerPage
+            key={page}
+            space={space}
+            shared={Boolean(project?.shared || workspace)}
+            canAsk={canContribute}
+            canChooseModel={project?.shared || workspace ? (project ?? workspace)?.role === "owner" : true}
+            currentUserId={currentUserId}
+          />
         ) : loading ? (
           <p className="empty">Loading…</p>
         ) : view === "list" ? (

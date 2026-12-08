@@ -1,6 +1,7 @@
 import { randomUUID } from "crypto";
 import { TableItem, deleteItem, getItem, putItem, queryByPk, updateItem, userPk } from "../db/client";
 import { badRequest, conflict, notFound, tooManyRequests } from "../http/errors";
+import type { ManagerEngine } from "../manager/settings";
 import type { Space } from "./spaces";
 
 /**
@@ -14,10 +15,12 @@ export type ChatVisibility = "public" | "private";
 /** A manager reply's progress: queued for the model, being written, done, or failed. */
 export type ReplyState = "queued" | "working" | "done" | "failed";
 
-/** How many manager replies one person can ask for in a UTC day (AGENT.md, Rate limiting). */
+/** How many Claude replies one person can ask for in a UTC day (AGENT.md, Rate limiting); Ollama's are free. */
 export const MANAGER_DAILY_REPLIES = 50;
-/** A reply still unfinished after this long has failed (the reply function ran out of time). */
-const REPLY_GIVES_UP_MS = 5 * 60 * 1000;
+/** A Claude reply not started after this long has failed (the reply function never ran). */
+const CLAUDE_START_GIVES_UP_MS = 5 * 60 * 1000;
+/** A reply being written with no sign of life for this long has failed (the function or the Mac stopped). */
+const WORKING_GIVES_UP_MS = 10 * 60 * 1000;
 const TITLE_MAX = 60;
 const MESSAGE_MAX_CHARS = 20_000;
 
@@ -47,16 +50,27 @@ export function toChat(space: Space, item: TableItem) {
   };
 }
 
+/**
+ * Whether an unfinished reply has been given up on. An Ollama reply waits
+ * as long as it takes the Mac to come on; once one is being written, either
+ * engine must keep showing signs of life.
+ */
+function givenUp(item: TableItem): boolean {
+  const since = (time: unknown) => Date.now() - Date.parse(time as string);
+  if (item.replyState === "working") return since(item.heartbeatAt ?? item.createdAt) > WORKING_GIVES_UP_MS;
+  return item.replyState === "queued" && item.engine === "claude" && since(item.createdAt) > CLAUDE_START_GIVES_UP_MS;
+}
+
 export function toMessage(item: TableItem) {
-  const unfinished = item.replyState === "queued" || item.replyState === "working";
-  const givenUp = unfinished && Date.now() - Date.parse(item.createdAt as string) > REPLY_GIVES_UP_MS;
+  const failed = givenUp(item);
   return {
     id: item.messageId as string,
     role: item.role as "user" | "manager",
     sentBy: (item.sentBy as string | undefined) ?? null,
-    text: givenUp ? "The manager ran out of time on this one. Try asking again." : (item.text as string),
+    text: failed ? "The manager ran out of time on this one. Try asking again." : (item.text as string),
+    engine: (item.engine as ManagerEngine | undefined) ?? null,
     model: (item.model as string | undefined) ?? null,
-    replyState: givenUp ? "failed" : ((item.replyState as ReplyState | undefined) ?? null),
+    replyState: failed ? "failed" : ((item.replyState as ReplyState | undefined) ?? null),
     proposals: (item.proposals as Proposal[] | undefined) ?? [],
     createdAt: item.createdAt as string,
   };
@@ -86,7 +100,7 @@ function textFrom(value: unknown): string {
   return text;
 }
 
-/** Counts a manager reply against the user's daily cap, refusing it once the cap is reached. */
+/** Counts a Claude reply against the user's daily cap, refusing it once the cap is reached. */
 async function countReply(userId: string): Promise<void> {
   const sk = `MANAGER_USAGE#${new Date().toISOString().slice(0, 10)}`;
   const usage = await getItem(userPk(userId), sk);
@@ -108,22 +122,22 @@ async function putMessage(space: Space, chatId: string, at: number, fields: Reco
  * Adds the user's message and an unfinished manager reply after it, for
  * the model to write (manager/reply.ts). One reply at a time per chat.
  */
-async function ask(space: Space, chatId: string, userId: string, text: string, model: string) {
+async function ask(space: Space, chatId: string, userId: string, text: string, engine: ManagerEngine) {
   const earlier = await chatMessages(space, chatId);
   const last = earlier.at(-1);
   const state = last ? toMessage(last).replyState : null;
   if (state === "queued" || state === "working") throw conflict("The manager is still answering");
-  await countReply(userId);
+  if (engine === "claude") await countReply(userId);
   // Each message a millisecond on from the last at least, so they sort in the order they were sent.
   const at = Math.max(Date.now(), last ? Date.parse(last.createdAt as string) + 1 : 0);
   const question = await putMessage(space, chatId, at, { role: "user", sentBy: userId, text });
-  const reply = await putMessage(space, chatId, at + 1, { role: "manager", text: "", model, replyState: "queued" });
+  const reply = await putMessage(space, chatId, at + 1, { role: "manager", text: "", engine, replyState: "queued" });
   await updateItem(space.pk, space.chats.for(chatId), { lastMessageAt: reply.createdAt });
   return { question, reply };
 }
 
 /** Starts a chat with its first question; public on a shared space, private on a personal one. */
-export async function startChat(space: Space, userId: string, rawText: unknown, model: string) {
+export async function startChat(space: Space, userId: string, rawText: unknown, engine: ManagerEngine) {
   const text = textFrom(rawText);
   const now = new Date().toISOString();
   const chat: TableItem = {
@@ -137,13 +151,13 @@ export async function startChat(space: Space, userId: string, rawText: unknown, 
     lastMessageAt: now,
   };
   await putItem(chat);
-  const asked = await ask(space, space.chats.idOf(chat), userId, text, model);
+  const asked = await ask(space, space.chats.idOf(chat), userId, text, engine);
   return { chat, ...asked };
 }
 
-export async function addQuestion(space: Space, chatId: string, userId: string, rawText: unknown, model: string) {
+export async function addQuestion(space: Space, chatId: string, userId: string, rawText: unknown, engine: ManagerEngine) {
   await chatFor(space, chatId, userId);
-  return ask(space, chatId, userId, textFrom(rawText), model);
+  return ask(space, chatId, userId, textFrom(rawText), engine);
 }
 
 /** Renames a chat or switches it between public and private; its starter's to change. */

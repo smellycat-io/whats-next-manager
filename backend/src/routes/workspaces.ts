@@ -9,7 +9,7 @@ import { ProjectRole } from "../lib/project-roles";
 import { spaceFrom } from "../lib/spaces";
 import { workspaceScope } from "../lib/scopes";
 import { createWorkspace, deleteWorkspace, listWorkspaceProjects, listWorkspaces, renameWorkspace } from "../lib/workspaces";
-import { chatsRouter } from "./chats";
+import { chatsRouter, managerSettingsRouter } from "./chats";
 import { driveRouter } from "./drive";
 import { inviteLinksRouter } from "./invite-links";
 import { membersRouter } from "./members";
@@ -33,6 +33,7 @@ async function workspaceSpace(req: Request, minimum: ProjectRole) {
 }
 workspacesRouter.use("/:workspaceId/drive", driveRouter(workspaceSpace));
 workspacesRouter.use("/:workspaceId/chats", chatsRouter(workspaceSpace));
+workspacesRouter.use("/:workspaceId/manager", managerSettingsRouter(workspaceSpace));
 
 interface WorkspaceFields {
   name?: string;

@@ -59,7 +59,13 @@ export function ChatView({ space, chat, firstMessages, canAsk, shared, currentUs
         {messages.map((message) => (
           <li key={message.id} className={`chat-message ${message.role}${message.replyState === "failed" ? " failed" : ""}`}>
             <span className="chat-sender">{message.role === "manager" ? "Manager" : message.sentBy === currentUserId ? "You" : nameOf(message.sentBy ?? "")}</span>
-            {message.replyState === "queued" || message.replyState === "working" ? <p className="chat-thinking">Thinking…</p> : <p>{message.text}</p>}
+            {message.replyState === "queued" && message.engine === "ollama" ? (
+              <p className="chat-thinking">Waiting for the Mac to pick this up…</p>
+            ) : message.replyState === "queued" || message.replyState === "working" ? (
+              <p className="chat-thinking">Thinking…</p>
+            ) : (
+              <p>{message.text}</p>
+            )}
             {message.proposals.length > 0 && (
               <ul className="chat-proposals">
                 {message.proposals.map((proposal, index) => (
