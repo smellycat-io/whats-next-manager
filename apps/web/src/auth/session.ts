@@ -75,6 +75,11 @@ export class AuthSession {
     return (await this.currentSession()).getAccessToken().getJwtToken();
   }
 
+  /** The signed-in user's id (their Cognito `sub`), as the API knows them. */
+  async getUserId(): Promise<string> {
+    return (await this.currentSession()).getAccessToken().payload.sub as string;
+  }
+
   private currentSession(): Promise<CognitoUserSession> {
     const user = this.pool.getCurrentUser();
     if (!user) return Promise.reject(new NotSignedInError());

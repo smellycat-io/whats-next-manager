@@ -439,7 +439,9 @@ worth its own UI, given how much this app is expected to keep growing.
   and Back works. A "+" beside the Areas and Projects headings opens a
   small form to add one (an Area takes a name, kind and default priority
   level; a project takes a name and, optionally, its Area), and the page
-  then shows the new one.
+  then shows the new one. A project's page has a "Project settings"
+  button that opens its panel in place of a task's (COLLABORATION.md,
+  In the apps).
 - **Adding a task** starts from a "+ Add to-do" button that opens the
   form in place; it closes again after a task is added or on Cancel.
   The form (`source: web`) has separate Area and project

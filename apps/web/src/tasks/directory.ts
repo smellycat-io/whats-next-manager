@@ -21,7 +21,7 @@ export class TaskDirectory {
     return new TaskDirectory([...this.areas.values(), area], [...this.projects.values()], [...this.levels.values()]);
   }
 
-  /** A copy that also knows a just-created project. */
+  /** A copy that also knows a just-created project, or a project's latest version. */
   withProject(project: Project): TaskDirectory {
     return new TaskDirectory([...this.areas.values()], [...this.projects.values(), project], [...this.levels.values()]);
   }

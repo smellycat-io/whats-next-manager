@@ -3,7 +3,11 @@ import { authSession } from "./api";
 import { passwordLinkFromHash } from "./auth/password-link";
 import { SetPasswordForm } from "./auth/SetPasswordForm";
 import { SignInForm } from "./auth/SignInForm";
+import { useCurrentUserId } from "./auth/useCurrentUserId";
 import { AppShell } from "./layout/AppShell";
+import { joinTokenFromHash } from "./projects/join-link";
+import { JoinPage } from "./projects/JoinPage";
+import { hashFor } from "./tasks/filter";
 import { TodosPage } from "./tasks/TodosPage";
 import { useTasks } from "./tasks/useTasks";
 import { useTaskFilter } from "./tasks/useTaskFilter";
@@ -14,6 +18,8 @@ export function App() {
   // form doesn't flash for someone who's already signed in.
   const [signedIn, setSignedIn] = useState<boolean | null>(null);
   const [passwordLink, setPasswordLink] = useState(() => passwordLinkFromHash(window.location.hash));
+  // Kept across signing in, so an invite opened while signed out still lands.
+  const [joinToken, setJoinToken] = useState(() => joinTokenFromHash(window.location.hash));
 
   useEffect(() => {
     void authSession.isSignedIn().then(setSignedIn);
@@ -34,16 +40,38 @@ export function App() {
   if (passwordLink) return <SetPasswordForm link={passwordLink} onSignedIn={finishPasswordLink} />;
   if (signedIn === null) return null;
   if (!signedIn) return <SignInForm onSignedIn={() => setSignedIn(true)} />;
-  return <SignedInApp onSignOut={signOut} />;
+  return <SignedInApp onSignOut={signOut} joinToken={joinToken} onJoinDone={() => setJoinToken(null)} />;
+}
+
+interface SignedInAppProps {
+  onSignOut: () => void;
+  /** An invite link's token, while its join screen is showing. */
+  joinToken: string | null;
+  onJoinDone: () => void;
 }
 
 /** The app once signed in. Loads tasks here so the sidebar and the page share them. */
-function SignedInApp({ onSignOut }: { onSignOut: () => void }) {
+function SignedInApp({ onSignOut, joinToken, onJoinDone }: SignedInAppProps) {
   const tasksState = useTasks();
   const filter = useTaskFilter();
+  const currentUserId = useCurrentUserId();
+
+  if (joinToken) {
+    return (
+      <JoinPage
+        token={joinToken}
+        onDone={(project) => {
+          onJoinDone();
+          // Leaves the token out of the address bar either way.
+          window.location.hash = hashFor(project ? { kind: "project", id: project.id } : { kind: "all" });
+          if (project) void tasksState.refresh();
+        }}
+      />
+    );
+  }
   return (
     <AppShell tasksState={tasksState} filter={filter} onSignOut={onSignOut}>
-      <TodosPage tasksState={tasksState} filter={filter} />
+      <TodosPage tasksState={tasksState} filter={filter} currentUserId={currentUserId} />
     </AppShell>
   );
 }
