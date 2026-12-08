@@ -1,7 +1,7 @@
-import { Router } from "express";
+import { Request, Router } from "express";
 import { randomUUID } from "crypto";
 import { requireUserId } from "../auth/current-user";
-import { usePersonalTasks } from "../auth/task-partition";
+import { usePersonalTasks, useSharedProjectTasks } from "../auth/task-partition";
 import {
   TableItem,
   deleteItem,
@@ -16,6 +16,7 @@ import { badRequest, notFound } from "../http/errors";
 import { assertIsoDate, assertOneOf, bodyOf, pickDefinedFields } from "../http/request-body";
 import { assertAtMostOneWorkArea } from "../lib/areas";
 import { resolveHighestUrgencyPriorityLevelId } from "../lib/priority-resolution";
+import { canBeAssigned, projectRole } from "../lib/project-roles";
 import {
   AGENT_STATES,
   TASK_SOURCES,
@@ -62,6 +63,30 @@ function assertValidTaskFields(body: Partial<TaskFields>): void {
   if (body.agentState === "claimed") throw badRequest(CLAIM_ONLY_MESSAGE);
 }
 
+const LADDER_FIELDS = ["priorityLevelId", "areaIds"] as const;
+
+/**
+ * Shared Project tasks stay in their Project, carry no ladder fields, and
+ * can be assigned to its owners and members. Personal tasks have no
+ * assignee (COLLABORATION.md).
+ */
+async function assertFitsPartition(req: Request, body: Partial<TaskFields>): Promise<void> {
+  const projectId = req.sharedProjectId;
+  if (!projectId) {
+    if (body.assignedToUserId) throw badRequest("Only tasks in shared Projects can be assigned");
+    return;
+  }
+  if (LADDER_FIELDS.some((field) => body[field] !== undefined)) {
+    throw badRequest("Tasks in a shared Project have no Areas or ladder level");
+  }
+  if (body.projectId !== undefined && body.projectId !== projectId) {
+    throw badRequest("A shared Project's tasks can't move to another project");
+  }
+  if (body.assignedToUserId && !canBeAssigned(await projectRole(projectId, body.assignedToUserId))) {
+    throw badRequest("assignedToUserId must be an owner or member of the Project");
+  }
+}
+
 /**
  * ARCHITECTURE.md's "Default priority resolution": a task's effective
  * Area tags are its own if set, otherwise its project's — then the
@@ -106,12 +131,18 @@ function matchesFilters(item: TableItem, filters: TaskListFilters): boolean {
  * that authenticates the caller and sets the partition.
  */
 const taskRoutes = Router();
-taskRoutes.use(taskQueueRouter);
 taskRoutes.use(taskUpdatesRouter);
 
-/** /tasks: the caller's own tasks. */
+/**
+ * /tasks: the caller's own tasks. Only these are queued for agent workers,
+ * whose delegated access stops at the user's own data.
+ */
 export const tasksRouter = Router();
-tasksRouter.use(requireUserId, usePersonalTasks, taskRoutes);
+tasksRouter.use(requireUserId, usePersonalTasks, taskQueueRouter, taskRoutes);
+
+/** /projects/:projectId/tasks, mounted inside projectsRouter after requireUserId. */
+export const sharedProjectTasksRouter = Router({ mergeParams: true });
+sharedProjectTasksRouter.use(useSharedProjectTasks, taskRoutes);
 
 taskRoutes.get("/", async (req, res) => {
   const filters = req.query as TaskListFilters;
@@ -123,11 +154,12 @@ taskRoutes.post("/", async (req, res) => {
   const body = bodyOf<TaskFields>(req.body);
   if (!body.name) throw badRequest("name is required");
   assertValidTaskFields(body);
+  await assertFitsPartition(req, body);
+  const projectId = req.sharedProjectId ?? body.projectId;
+  const priorityLevelId = req.sharedProjectId
+    ? undefined
+    : (body.priorityLevelId ?? (await resolveDefaultPriorityLevelId(req.userId, body)));
   await assertAtMostOneWorkArea(req.userId, body.areaIds ?? []);
-
-  const priorityLevelId =
-    body.priorityLevelId ??
-    (await resolveDefaultPriorityLevelId(req.userId, body));
   const isDelegated = req.actorUserId !== req.userId;
   const now = new Date().toISOString();
 
@@ -135,7 +167,7 @@ taskRoutes.post("/", async (req, res) => {
     pk: req.taskPk,
     sk: sortKeys.task.for(randomUUID()),
     type: "TASK",
-    projectId: body.projectId,
+    projectId,
     name: body.name,
     description: body.description,
     deadline: body.deadline ?? undefined,
@@ -143,8 +175,8 @@ taskRoutes.post("/", async (req, res) => {
     blockedByTaskIds: await validBlockers(req.taskPk, null, body.blockedByTaskIds ?? []),
     priorityLevelId,
     importance: body.importance ?? undefined,
-    areaIds: body.areaIds ?? [],
-    status: body.status ?? defaultStatusFor(body),
+    areaIds: req.sharedProjectId ? undefined : (body.areaIds ?? []),
+    status: body.status ?? defaultStatusFor({ ...body, projectId }),
     completed: body.completed ?? false,
     subtasks: normalizeSubtasks(body.subtasks ?? []),
     assignedToUserId: body.assignedToUserId,
@@ -162,6 +194,7 @@ taskRoutes.post("/", async (req, res) => {
 taskRoutes.put("/:id", async (req, res) => {
   const body = bodyOf<TaskFields>(req.body);
   assertValidTaskFields(body);
+  await assertFitsPartition(req, body);
   const updates = pickDefinedFields(body, UPDATABLE_FIELDS);
   if (body.subtasks !== undefined) updates.subtasks = normalizeSubtasks(body.subtasks);
   if (body.blockedByTaskIds !== undefined) {

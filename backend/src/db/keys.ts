@@ -2,7 +2,8 @@ import { TableItem } from "./client";
 
 /**
  * One entity type's sort key, `<PREFIX><id>`, under the owner's
- * `USER#<id>` partition (see DATA-MODEL.md).
+ * `USER#<id>` partition or a shared Project's `PROJECT#<id>` one (see
+ * DATA-MODEL.md and COLLABORATION.md).
  */
 export class SortKey {
   constructor(readonly prefix: string) {}
@@ -22,8 +23,12 @@ export const sortKeys = {
   client: new SortKey("CLIENT#"),
   contract: new SortKey("CONTRACT#"),
   delegate: new SortKey("DELEGATE#"),
+  // A person on a shared Project, in the Project's partition.
+  member: new SortKey("MEMBER#"),
   priorityLevel: new SortKey("PRIORITY_LEVEL#"),
   project: new SortKey("PROJECT#"),
+  // The user's reverse lookup of a shared Project they're on, in their partition.
+  projectMembership: new SortKey("PROJECT_MEMBERSHIP#"),
   task: new SortKey("TASK#"),
   // TASK_UPDATE#<taskId>#<timestamp>, so one task's updates share a prefix
   // and sort by time. "TASK_UPDATE#" doesn't begin with "TASK#", so task
@@ -34,3 +39,6 @@ export const sortKeys = {
 
 /** The one SETTINGS item per user has a fixed sort key, not a prefix. */
 export const SETTINGS_SK = "SETTINGS";
+
+/** A shared Project's own record, in its partition. */
+export const METADATA_SK = "METADATA";

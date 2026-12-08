@@ -11,7 +11,11 @@ a Project never needs the paid full-life plan, so the Priority Ladder and
 each person's Areas stay out of anything shared: the ladder is a personal
 view, not part of a Project.
 
-Implemented: none of this yet. See Build order below.
+Implemented in the API: shared Projects, roles, the access check, the
+Project's task routes, assignment and the backup person, project
+settings, and the member list (changing roles, removing people,
+leaving). Not yet implemented: everything else here, in the order under
+Build order, and any of it in the apps.
 
 ## Concepts
 
@@ -176,11 +180,15 @@ shared-Project request:
 
 Routes state the lowest role they need (viewer to read, member to write
 tasks, owner to manage people) and call the check through one shared
-middleware, the way `requireUserId` works for personal data. Workspace
+function, `requireProjectRole` in `backend/src/auth/project-access.ts`.
+A viewer asking to write gets 403; they already know the Project exists. Workspace
 routes use the same check against the Workspace alone.
 
 Agent workers' delegated access (`AGENT-WORKERS.md`) stays limited to the
-owner's personal partition; shared Projects aren't reachable through it.
+owner's personal partition; shared Projects aren't reachable through it,
+and `GET /projects` lists only personal projects to a delegate. Shared
+tasks can't be claimed: the claim and heartbeat routes exist only under
+`/tasks`.
 
 ## Data model
 
@@ -210,7 +218,9 @@ stored once, on `MEMBER`.
   nothing deletes it on a schedule.
 - Revoking a link deletes its `INVITE_LINK` record.
 - `MEMBER.email` and `displayName` are copied from the account when the
-  person joins, so a member list is one query.
+  person joins, so a member list is one query. The API reads them from
+  Cognito's `GetUser` with the person's own access token, which needs no
+  IAM permission (access tokens carry no email claim).
 - Deleting a Project deletes its whole partition, every member's
   `PROJECT_MEMBERSHIP`, and its `WORKSPACE_PROJECT` if any. A Workspace
   can only be deleted once it has no Projects.
@@ -225,7 +235,7 @@ listed by `GET /projects` says which it is.
   `shared: true`, `role`, `workspaceId`, and the caller's private
   `areaIds`.
 - `POST /projects` — `{ name, areaIds?, shared?, workspaceId? }`.
-  `workspaceId` implies shared.
+  `workspaceId` implies shared (not yet implemented).
 - `POST /projects/:id/share` — `{ workspaceId? }`, shares a personal
   project (see Sharing an existing project).
 - `POST /projects/:id/unshare` — owner, once no one else can reach it
@@ -236,7 +246,9 @@ listed by `GET /projects` says which it is.
 - `GET|POST /projects/:projectId/tasks`, `PUT|DELETE
   /projects/:projectId/tasks/:id`, `GET|POST
   /projects/:projectId/tasks/:id/updates` — the personal task routes,
-  run against the Project's partition. Same handlers, mounted twice.
+  run against the Project's partition. Same handlers, mounted twice. They
+  refuse `priorityLevelId` and `areaIds`, keep every task in its Project,
+  and check the assignee. A personal task refuses an assignee.
 - `GET /tasks/mine` — the shared tasks that reach the caller across
   their Projects (see Which shared tasks reach each person), for "My
   tasks" and the personal views.

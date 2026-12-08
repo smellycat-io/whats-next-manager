@@ -41,6 +41,11 @@ export function userPk(userId: string): string {
   return `USER#${userId}`;
 }
 
+/** A shared Project's own partition (see COLLABORATION.md). */
+export function projectPk(projectId: string): string {
+  return `PROJECT#${projectId}`;
+}
+
 export async function getItem(
   pk: string,
   sk: string,
