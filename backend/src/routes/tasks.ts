@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { randomUUID } from "crypto";
 import { requireUserId } from "../auth/current-user";
+import { usePersonalTasks } from "../auth/task-partition";
 import {
   TableItem,
   deleteItem,
@@ -100,18 +101,25 @@ function matchesFilters(item: TableItem, filters: TaskListFilters): boolean {
   );
 }
 
-export const tasksRouter = Router();
-tasksRouter.use(requireUserId);
-tasksRouter.use(taskQueueRouter);
-tasksRouter.use(taskUpdatesRouter);
+/**
+ * The task handlers, run against `req.taskPk`. Mounted behind middleware
+ * that authenticates the caller and sets the partition.
+ */
+const taskRoutes = Router();
+taskRoutes.use(taskQueueRouter);
+taskRoutes.use(taskUpdatesRouter);
 
-tasksRouter.get("/", async (req, res) => {
+/** /tasks: the caller's own tasks. */
+export const tasksRouter = Router();
+tasksRouter.use(requireUserId, usePersonalTasks, taskRoutes);
+
+taskRoutes.get("/", async (req, res) => {
   const filters = req.query as TaskListFilters;
-  const items = await queryByPk(userPk(req.userId), sortKeys.task.prefix);
+  const items = await queryByPk(req.taskPk, sortKeys.task.prefix);
   res.json(items.filter((item) => matchesFilters(item, filters)).map(toTask));
 });
 
-tasksRouter.post("/", async (req, res) => {
+taskRoutes.post("/", async (req, res) => {
   const body = bodyOf<TaskFields>(req.body);
   if (!body.name) throw badRequest("name is required");
   assertValidTaskFields(body);
@@ -124,7 +132,7 @@ tasksRouter.post("/", async (req, res) => {
   const now = new Date().toISOString();
 
   const item: TableItem = {
-    pk: userPk(req.userId),
+    pk: req.taskPk,
     sk: sortKeys.task.for(randomUUID()),
     type: "TASK",
     projectId: body.projectId,
@@ -132,7 +140,7 @@ tasksRouter.post("/", async (req, res) => {
     description: body.description,
     deadline: body.deadline ?? undefined,
     startDate: body.startDate ?? undefined,
-    blockedByTaskIds: await validBlockers(req.userId, null, body.blockedByTaskIds ?? []),
+    blockedByTaskIds: await validBlockers(req.taskPk, null, body.blockedByTaskIds ?? []),
     priorityLevelId,
     importance: body.importance ?? undefined,
     areaIds: body.areaIds ?? [],
@@ -151,13 +159,13 @@ tasksRouter.post("/", async (req, res) => {
   res.status(201).json(toTask(item));
 });
 
-tasksRouter.put("/:id", async (req, res) => {
+taskRoutes.put("/:id", async (req, res) => {
   const body = bodyOf<TaskFields>(req.body);
   assertValidTaskFields(body);
   const updates = pickDefinedFields(body, UPDATABLE_FIELDS);
   if (body.subtasks !== undefined) updates.subtasks = normalizeSubtasks(body.subtasks);
   if (body.blockedByTaskIds !== undefined) {
-    updates.blockedByTaskIds = await validBlockers(req.userId, req.params.id, body.blockedByTaskIds);
+    updates.blockedByTaskIds = await validBlockers(req.taskPk, req.params.id, body.blockedByTaskIds);
   }
   if (updates.areaIds) await assertAtMostOneWorkArea(req.userId, updates.areaIds as string[]);
 
@@ -167,15 +175,15 @@ tasksRouter.put("/:id", async (req, res) => {
   }
   updates.updatedAt = new Date().toISOString();
 
-  const updated = await updateItem(userPk(req.userId), sortKeys.task.for(req.params.id), updates);
+  const updated = await updateItem(req.taskPk, sortKeys.task.for(req.params.id), updates);
   if (!updated) throw notFound("Task");
   res.json(toTask(updated));
 });
 
 // Deletes the task's progress log with it, so no TASK_UPDATE items are
 // left behind for a task that no longer exists.
-tasksRouter.delete("/:id", async (req, res) => {
-  const pk = userPk(req.userId);
+taskRoutes.delete("/:id", async (req, res) => {
+  const pk = req.taskPk;
   const deleted = await deleteItem(pk, sortKeys.task.for(req.params.id));
   if (!deleted) throw notFound("Task");
 

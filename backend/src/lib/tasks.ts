@@ -1,5 +1,5 @@
 import { randomUUID } from "crypto";
-import { TableItem, getItem, queryByPk, userPk } from "../db/client";
+import { TableItem, getItem, queryByPk } from "../db/client";
 import { sortKeys } from "../db/keys";
 import { badRequest } from "../http/errors";
 import { assertIntegerInRange, assertIsoDate, assertOneOf } from "../http/request-body";
@@ -105,12 +105,12 @@ export function normalizeSubtasks(value: unknown): Subtask[] {
 }
 
 /**
- * Checks a task's blockers and returns them without repeats: the user's
- * other tasks, none of which already waits on this one, directly or
- * through others, since then neither could ever start. `taskId` is null
- * for a new task, which nothing can wait on yet.
+ * Checks a task's blockers and returns them without repeats: other tasks
+ * in the same partition (`pk`), none of which already waits on this one,
+ * directly or through others, since then neither could ever start.
+ * `taskId` is null for a new task, which nothing can wait on yet.
  */
-export async function validBlockers(userId: string, taskId: string | null, value: unknown): Promise<string[]> {
+export async function validBlockers(pk: string, taskId: string | null, value: unknown): Promise<string[]> {
   if (!Array.isArray(value) || value.some((id) => typeof id !== "string")) {
     throw badRequest("blockedByTaskIds must be a list of task ids");
   }
@@ -118,7 +118,7 @@ export async function validBlockers(userId: string, taskId: string | null, value
   if (ids.length === 0) return ids;
   if (taskId && ids.includes(taskId)) throw badRequest("A task can't be blocked by itself");
 
-  const items = await queryByPk(userPk(userId), sortKeys.task.prefix);
+  const items = await queryByPk(pk, sortKeys.task.prefix);
   const blockersOf = new Map(items.map((item) => [sortKeys.task.idOf(item), blockerIdsOf(item)]));
   const unknown = ids.find((id) => !blockersOf.has(id));
   if (unknown) throw badRequest(`blockedByTaskIds has no task ${unknown}`);
