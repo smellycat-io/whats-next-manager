@@ -14,7 +14,8 @@ view, not part of a Project.
 Implemented in the API: shared Projects, roles, the access check, the
 Project's task routes, assignment and the backup person, project
 settings, the member list (changing roles, removing people, leaving),
-and invite links. Not yet implemented: everything else here, in the order under
+invite links, and sharing a personal project and moving it back. Not
+yet implemented: everything else here, in the order under
 Build order, and any of it in the apps.
 
 ## Concepts
@@ -152,6 +153,14 @@ Along the way:
   can only wait on tasks in the same Project.
 - Time entries stay in the owner's partition, still pointing at the same
   project id (ids are unique across partitions).
+- Personal tasks outside the project that waited on one of its tasks stop
+  waiting on it.
+- Queued agent work is dropped, since agents can't claim shared tasks.
+  While an agent is working on one of the project's tasks (claimed or
+  running), sharing waits and the API answers 409.
+
+The copies are written before the originals are deleted, so a share that
+fails partway can be retried and carries on.
 
 ## Moving a Project back
 

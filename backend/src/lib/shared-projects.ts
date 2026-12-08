@@ -1,8 +1,9 @@
 import { randomUUID } from "crypto";
-import { TableItem, deleteItem, getItem, projectPk, putItem, queryByPk, userPk } from "../db/client";
+import { TableItem, deleteItem, getItem, projectPk, putItem, queryByPk, updateItem, userPk } from "../db/client";
 import { METADATA_SK, sortKeys } from "../db/keys";
 import { badRequest } from "../http/errors";
 import type { Account } from "../auth/account";
+import { joinProject } from "./project-members";
 import { ProjectRole, canBeAssigned, projectRole } from "./project-roles";
 import { IMPORTANCE_MAX, IMPORTANCE_MIN } from "./tasks";
 
@@ -52,41 +53,28 @@ export function toSharedProject(projectId: string, metadata: TableItem, role: Pr
 }
 
 /**
- * Creates a shared Project with the creator as its owner and backup
- * person, and files it under their own Areas.
+ * Starts a shared Project under `projectId`: its METADATA, with `ownerId`
+ * as owner and backup person, filed under the owner's own Areas. Used to
+ * create one and to share an existing personal project.
  */
-export async function createSharedProject(name: string, creatorId: string, creator: Account, areaIds: string[]) {
-  const projectId = randomUUID();
-  const pk = projectPk(projectId);
-  const now = new Date().toISOString();
+export async function startSharedProject(projectId: string, name: string, ownerId: string, owner: Account, areaIds: string[]) {
   const metadata: TableItem = {
-    pk,
+    pk: projectPk(projectId),
     sk: METADATA_SK,
     type: "PROJECT",
     name,
-    createdBy: creatorId,
-    createdAt: now,
-    backupAssigneeUserId: creatorId,
-  };
-  const membership: TableItem = {
-    pk: userPk(creatorId),
-    sk: sortKeys.projectMembership.for(projectId),
-    type: "PROJECT_MEMBERSHIP",
-    areaIds,
+    createdBy: ownerId,
+    createdAt: new Date().toISOString(),
+    backupAssigneeUserId: ownerId,
   };
   await putItem(metadata);
-  await putItem({
-    pk,
-    sk: sortKeys.member.for(creatorId),
-    type: "MEMBER",
-    role: "owner",
-    email: creator.email,
-    displayName: creator.displayName ?? undefined,
-    joinedAt: now,
-    joinedVia: "direct",
-  });
-  await putItem(membership);
+  await joinProject(projectId, ownerId, owner, "owner", "direct");
+  const membership = await updateItem(userPk(ownerId), sortKeys.projectMembership.for(projectId), { areaIds });
   return toSharedProject(projectId, metadata, "owner", membership);
+}
+
+export async function createSharedProject(name: string, creatorId: string, creator: Account, areaIds: string[]) {
+  return startSharedProject(randomUUID(), name, creatorId, creator, areaIds);
 }
 
 /** The shared Projects the user is on, as the API returns them. */
