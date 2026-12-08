@@ -272,7 +272,7 @@ button.nav-add[aria-expanded="true"] {
   padding: 0.25rem 0.25rem 0.5rem;
 }
 
-.nav-new input,
+.nav-new input:not([type="checkbox"]),
 .nav-new select {
   width: 100%;
   min-width: 0;
@@ -865,4 +865,22 @@ button.danger {
   display: flex;
   gap: 0.5rem;
   margin-top: 1rem;
+}
+
+.nav-shared {
+  margin-left: 0.4rem;
+  font-size: 0.55rem;
+  vertical-align: middle;
+  color: var(--accent);
+}
+
+.task-fields {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+
+.badge.assignee {
+  font-weight: 600;
 }

@@ -15,8 +15,12 @@ export interface ProjectPeople {
   revokeLink: (linkId: string) => Promise<void>;
 }
 
-/** A shared Project's people and invite links, and the changes its panel can make to them. */
-export function useProjectPeople(project: Project): ProjectPeople {
+/**
+ * A shared Project's people and invite links, and the changes its panel
+ * can make to them. `onPeopleChanged` runs after a role change or a
+ * removal, which can hand tasks to the backup person.
+ */
+export function useProjectPeople(project: Project, onPeopleChanged: () => Promise<void>): ProjectPeople {
   const [members, setMembers] = useState<ProjectMember[]>([]);
   const [links, setLinks] = useState<InviteLink[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -60,8 +64,14 @@ export function useProjectPeople(project: Project): ProjectPeople {
     members,
     links,
     error,
-    changeRole: async (userId, role) => void (await run(() => api.changeMemberRole(project.id, userId, role), "Couldn't change the role")),
-    remove: (userId) => run(() => api.removeMember(project.id, userId), "Couldn't take them off the project"),
+    changeRole: async (userId, role) => {
+      if (await run(() => api.changeMemberRole(project.id, userId, role), "Couldn't change the role")) await onPeopleChanged();
+    },
+    remove: async (userId) => {
+      const removed = await run(() => api.removeMember(project.id, userId), "Couldn't take them off the project");
+      if (removed) await onPeopleChanged();
+      return removed;
+    },
     createLink: async (role, expiresAt) => void (await run(() => api.createInviteLink(project.id, { role, expiresAt }), "Couldn't make the link")),
     revokeLink: async (linkId) => void (await run(() => api.revokeInviteLink(project.id, linkId), "Couldn't turn off the link")),
   };

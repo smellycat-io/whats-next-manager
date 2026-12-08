@@ -1,6 +1,6 @@
 import type { ProjectMember, ProjectUpdate, SharedProjectSettings } from "life-dashboard-shared-types";
 import { IMPORTANCE_MAX, IMPORTANCE_MIN } from "life-dashboard-shared-types";
-import { memberName } from "./members";
+import { AssigneePicker } from "./AssigneePicker";
 
 const CUTOFFS = Array.from({ length: IMPORTANCE_MAX - IMPORTANCE_MIN + 1 }, (_, index) => IMPORTANCE_MIN + index);
 
@@ -14,7 +14,6 @@ interface SharedSettingsProps {
 
 /** Which unassigned tasks reach everyone, and who takes over when someone leaves (COLLABORATION.md). */
 export function SharedSettings({ settings, members, editable, onSave }: SharedSettingsProps) {
-  const canTakeTasks = members.filter((member) => member.role !== "viewer");
   return (
     <section className="panel-section" aria-label="Settings">
       <h3>Settings</h3>
@@ -52,18 +51,13 @@ export function SharedSettings({ settings, members, editable, onSave }: SharedSe
       </label>
       <label className="field inline">
         Backup person
-        <select
+        <AssigneePicker
+          label="Backup person"
+          members={members}
           disabled={!editable}
-          value={settings.backupAssigneeUserId ?? ""}
-          onChange={(event) => onSave({ backupAssigneeUserId: event.target.value || null })}
-        >
-          <option value="">No one</option>
-          {canTakeTasks.map((member) => (
-            <option key={member.userId} value={member.userId}>
-              {memberName(member)}
-            </option>
-          ))}
-        </select>
+          value={settings.backupAssigneeUserId}
+          onChange={(backupAssigneeUserId) => onSave({ backupAssigneeUserId })}
+        />
       </label>
       <p className="hint">The backup person gets the tasks of anyone who leaves.</p>
     </section>

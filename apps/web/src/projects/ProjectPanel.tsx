@@ -16,14 +16,14 @@ interface ProjectPanelProps {
   currentUserId: string | null;
   /** Shows a saved change to this project. */
   onSaved: (project: Project) => void;
-  /** Reloads everything after its tasks moved, or the user left it. */
+  /** Reloads everything after its tasks or people changed, or the user left it. */
   onMoved: () => Promise<void>;
   onClose: () => void;
 }
 
 /** A project's settings panel: details for every project, and sharing, settings and people for shared ones. */
 export function ProjectPanel({ project, directory, currentUserId, onSaved, onMoved, onClose }: ProjectPanelProps) {
-  const people = useProjectPeople(project);
+  const people = useProjectPeople(project, onMoved);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const isOwner = project.role === "owner";
@@ -44,10 +44,7 @@ export function ProjectPanel({ project, directory, currentUserId, onSaved, onMov
   const move = (action: () => Promise<unknown>, failure: string) => void act(action, failure, onMoved);
 
   async function leave() {
-    if (currentUserId && (await people.remove(currentUserId))) {
-      await onMoved();
-      onClose();
-    }
+    if (currentUserId && (await people.remove(currentUserId))) onClose();
   }
 
   return (

@@ -10,3 +10,8 @@ export const ROLE_LABELS: Record<ProjectRole, string> = {
 export function memberName(member: ProjectMember): string {
   return member.displayName || member.email || "Someone";
 }
+
+/** Owners and members can be assigned tasks; viewers can't. */
+export function canBeAssigned(member: ProjectMember): boolean {
+  return member.role !== "viewer";
+}

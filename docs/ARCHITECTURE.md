@@ -441,7 +441,8 @@ worth its own UI, given how much this app is expected to keep growing.
   level; a project takes a name and, optionally, its Area), and the page
   then shows the new one. A project's page has a "Project settings"
   button that opens its panel in place of a task's (COLLABORATION.md,
-  In the apps).
+  In the apps). "My tasks" sits under "All to-dos" once the user is on a
+  shared Project, and shared Projects carry a dot in the sidebar.
 - **Adding a task** starts from a "+ Add to-do" button that opens the
   form in place; it closes again after a task is added or on Cancel.
   The form (`source: web`) has separate Area and project

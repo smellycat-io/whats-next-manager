@@ -1,4 +1,5 @@
 import { TASK_STATUSES, type Task, type TaskInput, type TaskStatus } from "life-dashboard-shared-types";
+import { AssigneePicker } from "../projects/AssigneePicker";
 import { AgentBadge } from "./AgentBadge";
 import { BlockerPicker } from "./BlockerPicker";
 import type { TaskDirectory } from "./directory";
@@ -10,7 +11,7 @@ import { useTaskUpdates } from "./useTaskUpdates";
 
 interface TaskPanelProps {
   task: Task;
-  /** Every task, for choosing what this one waits on. */
+  /** Every task the user can see, for choosing what this one waits on. */
   tasks: Task[];
   directory: TaskDirectory;
   onMove: (taskId: string, status: TaskStatus) => void;
@@ -20,8 +21,11 @@ interface TaskPanelProps {
 
 /** A task's details, editable, and its progress log from the dispatcher and agents. */
 export function TaskPanel({ task, tasks, directory, onMove, onUpdate, onClose }: TaskPanelProps) {
-  const { updates, error } = useTaskUpdates(task.id, hasActiveAgent(task));
+  const sharedProject = directory.sharedProjectOf(task);
+  const { updates, error } = useTaskUpdates(task.id, hasActiveAgent(task), sharedProject?.id);
   const where = [directory.projectName(task), ...directory.areaNames(task)].filter(Boolean).join(" · ") || "Not sorted yet";
+  // A viewer sees a shared Project's tasks but can't change them.
+  const readOnly = sharedProject?.role === "viewer";
 
   return (
     <aside className="task-panel" aria-label="Task details">
@@ -32,7 +36,9 @@ export function TaskPanel({ task, tasks, directory, onMove, onUpdate, onClose }:
         </button>
       </header>
       {task.description && <p className="description">{task.description}</p>}
+      {readOnly && <p className="hint">You can see this project's tasks but not change them.</p>}
 
+      <fieldset className="task-fields" disabled={readOnly}>
       <dl className="facts">
         <dt>Status</dt>
         <dd>
@@ -44,6 +50,19 @@ export function TaskPanel({ task, tasks, directory, onMove, onUpdate, onClose }:
         </dd>
         <dt>Filed under</dt>
         <dd>{where}</dd>
+        {sharedProject && (
+          <>
+            <dt>Assigned to</dt>
+            <dd>
+              <AssigneePicker
+                label="Assigned to"
+                members={directory.membersOf(sharedProject.id)}
+                value={task.assignedToUserId}
+                onChange={(assignedToUserId) => onUpdate(task.id, { assignedToUserId })}
+              />
+            </dd>
+          </>
+        )}
         {directory.priorityName(task) && (
           <>
             <dt>Ladder level</dt>
@@ -70,7 +89,7 @@ export function TaskPanel({ task, tasks, directory, onMove, onUpdate, onClose }:
         <dt>Waits on</dt>
         <dd>
           <BlockerPicker
-            candidates={tasks.filter((other) => !other.completed && other.id !== task.id)}
+            candidates={tasks.filter((other) => !other.completed && other.id !== task.id && directory.canWaitOn(task, other))}
             tasks={tasks}
             value={task.blockedByTaskIds}
             onChange={(blockedByTaskIds) => onUpdate(task.id, { blockedByTaskIds })}
@@ -99,6 +118,7 @@ export function TaskPanel({ task, tasks, directory, onMove, onUpdate, onClose }:
 
       <h3>Subtasks</h3>
       <SubtaskEditor subtasks={task.subtasks} onChange={(subtasks) => onUpdate(task.id, { subtasks })} />
+      </fieldset>
 
       <h3>Progress</h3>
       {error && <p className="status error">{error}</p>}

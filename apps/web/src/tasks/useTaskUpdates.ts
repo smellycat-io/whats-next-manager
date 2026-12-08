@@ -7,8 +7,8 @@ import { messageOf } from "../errors";
 // waiting on it.
 const ACTIVE_REFRESH_SECONDS = 10;
 
-/** A task's progress log, re-read while an agent is still on it. */
-export function useTaskUpdates(taskId: string, agentActive: boolean) {
+/** A task's progress log, re-read while an agent is still on it. Pass `sharedProjectId` for a task in a shared Project. */
+export function useTaskUpdates(taskId: string, agentActive: boolean, sharedProjectId?: string) {
   const [updates, setUpdates] = useState<TaskUpdate[]>([]);
   const [error, setError] = useState<string | null>(null);
 
@@ -16,7 +16,7 @@ export function useTaskUpdates(taskId: string, agentActive: boolean) {
     let cancelled = false;
     async function load() {
       try {
-        const loaded = await api.listTaskUpdates(taskId);
+        const loaded = await api.listTaskUpdates(taskId, sharedProjectId);
         if (!cancelled) {
           setUpdates(loaded);
           setError(null);
@@ -31,7 +31,7 @@ export function useTaskUpdates(taskId: string, agentActive: boolean) {
       cancelled = true;
       window.clearInterval(timer);
     };
-  }, [taskId, agentActive]);
+  }, [taskId, agentActive, sharedProjectId]);
 
   return { updates, error };
 }

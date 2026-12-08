@@ -41,7 +41,7 @@ export function PlacementPicker({ directory, draft, lockedAreaIds, onChange }: P
         Project
         <select value={draft.projectChoice} onChange={(event) => update({ projectChoice: event.target.value })}>
           <option value="">No project</option>
-          {directory.projectsByName().map((project) => (
+          {directory.personalProjectsByName().map((project) => (
             <option key={project.id} value={project.id}>
               {project.name}
             </option>

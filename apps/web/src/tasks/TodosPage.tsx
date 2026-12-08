@@ -20,15 +20,20 @@ interface TodosPageProps {
 
 /** The To-Dos tab: add tasks, switch between List and Kanban, open one for its progress. */
 export function TodosPage({ tasksState, filter, currentUserId }: TodosPageProps) {
-  const { tasks, directory, loading, error, addTask, updateTask, showProject, refresh } = tasksState;
+  const { tasks, allTasks, directory, loading, error, addTask, updateTask, showProject, refresh } = tasksState;
   const [view, setView] = useState<View>("kanban");
   const [adding, setAdding] = useState(false);
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const selectedTask = tasks.find((task) => task.id === selectedTaskId) ?? null;
-  const shownTasks = tasks.filter((task) => matchesFilter(task, filter, directory));
   // The project being viewed, if the page is narrowed to one.
   const project = filter.kind === "project" ? directory.project(filter.id) : undefined;
+  // A shared Project's page shows all its tasks, by in-project priority with
+  // no one's ladder (COLLABORATION.md); every other view shows the user's own.
+  const shownTasks = project?.shared
+    ? allTasks.filter((task) => matchesFilter(task, filter, directory)).map((task) => ({ ...task, priorityLevelId: null }))
+    : tasks.filter((task) => matchesFilter(task, filter, directory));
+  const selectedTask = allTasks.find((task) => task.id === selectedTaskId) ?? null;
+  const canAdd = project?.role !== "viewer";
   const projectPanelOpen = settingsOpen && project !== undefined;
 
   const moveTask = (taskId: string, status: TaskStatus) => void updateTask(taskId, statusChange(status));
@@ -69,10 +74,11 @@ export function TodosPage({ tasksState, filter, currentUserId }: TodosPageProps)
             </button>
           </div>
         </header>
-        {adding ? (
+        {!canAdd ? null : adding ? (
           <AddTaskForm
             directory={directory}
-            tasks={tasks}
+            tasks={allTasks}
+            sharedProject={project?.shared ? project : undefined}
             onAdd={async (task, placement) => {
               const added = await addTask(task, placement);
               if (added) setAdding(false);
@@ -108,7 +114,7 @@ export function TodosPage({ tasksState, filter, currentUserId }: TodosPageProps)
       {selectedTask && (
         <TaskPanel
           task={selectedTask}
-          tasks={tasks}
+          tasks={allTasks}
           directory={directory}
           onMove={moveTask}
           onUpdate={(taskId, fields) => void updateTask(taskId, fields)}

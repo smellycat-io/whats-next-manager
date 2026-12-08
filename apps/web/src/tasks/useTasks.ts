@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Area, AreaInput, Project, ProjectInput, Task, TaskInput } from "life-dashboard-shared-types";
 import { api } from "../api";
 import { messageOf } from "../errors";
+import { localToday } from "./availability";
 import { TaskDirectory } from "./directory";
 import { destinationFields, destinationFor, type Placement } from "./placement";
 
@@ -12,16 +13,25 @@ const REFRESH_SECONDS = 30;
 /** What the add-task form sends, besides where the task goes. */
 export type NewTask = Pick<
   TaskInput,
-  "description" | "deadline" | "startDate" | "blockedByTaskIds" | "importance" | "subtasks"
+  "description" | "deadline" | "startDate" | "blockedByTaskIds" | "importance" | "subtasks" | "assignedToUserId"
 > & { name: string };
 
+/** Where a new task goes: a personal placement, or a shared Project. */
+export type NewTaskDestination = Placement | { sharedProjectId: string };
+
 export interface TasksState {
+  /**
+   * The user's own view: their personal tasks plus the shared tasks that
+   * reach them (COLLABORATION.md), each shared one on their own ladder.
+   */
   tasks: Task[];
+  /** Every task the user can see: personal ones and every task in their shared Projects. */
+  allTasks: Task[];
   directory: TaskDirectory;
   loading: boolean;
   /** The last failed load or save, shown to the user; cleared on the next success. */
   error: string | null;
-  addTask: (task: NewTask, placement: Placement) => Promise<boolean>;
+  addTask: (task: NewTask, destination: NewTaskDestination) => Promise<boolean>;
   updateTask: (id: string, fields: TaskInput) => Promise<void>;
   /** Resolve to what was created, or null when saving failed (shown as `error`). */
   createArea: (fields: AreaInput) => Promise<Area | null>;
@@ -34,14 +44,27 @@ export interface TasksState {
 
 /** Tasks plus the Areas, projects and priority levels needed to show them, kept fresh. */
 export function useTasks(): TasksState {
-  const [tasks, setTasks] = useState<Task[]>([]);
+  const [personalTasks, setPersonalTasks] = useState<Task[]>([]);
+  const [sharedTasks, setSharedTasks] = useState<Task[]>([]);
+  const [reachingIds, setReachingIds] = useState<ReadonlySet<string>>(new Set());
   const [directory, setDirectory] = useState(TaskDirectory.empty);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  // The shared Projects whose tasks to load, kept for the timed refresh.
+  const sharedProjectIds = useRef<string[]>([]);
 
   const loadTasks = useCallback(async () => {
     try {
-      setTasks(await api.listTasks());
+      const [personal, mine, perProject] = await Promise.all([
+        api.listTasks(),
+        api.listMyTasks(localToday()),
+        Promise.all(sharedProjectIds.current.map((id) => api.listProjectTasks(id))),
+      ]);
+      // A shared task's ladder level is the user's own, which only "My tasks" carries.
+      const levels = new Map(mine.map((task) => [task.id, task.priorityLevelId]));
+      setPersonalTasks(personal);
+      setSharedTasks(perProject.flat().map((task) => ({ ...task, priorityLevelId: levels.get(task.id) ?? null })));
+      setReachingIds(new Set(levels.keys()));
       setError(null);
     } catch (loadError) {
       setError(`Couldn't load tasks: ${messageOf(loadError)}`);
@@ -51,7 +74,10 @@ export function useTasks(): TasksState {
   const refresh = useCallback(async () => {
     try {
       const [areas, projects, levels] = await Promise.all([api.listAreas(), api.listProjects(), api.listPriorityLevels()]);
-      setDirectory(new TaskDirectory(areas, projects, levels));
+      const shared = projects.filter((project) => project.shared).map((project) => project.id);
+      const members = await Promise.all(shared.map((id) => api.listMembers(id)));
+      sharedProjectIds.current = shared;
+      setDirectory(new TaskDirectory(areas, projects, levels, new Map(shared.map((id, index) => [id, members[index]]))));
     } catch (loadError) {
       setError(`Couldn't load Areas and projects: ${messageOf(loadError)}`);
     }
@@ -74,11 +100,16 @@ export function useTasks(): TasksState {
     return created;
   }, []);
 
-  const saveProject = useCallback(async (fields: ProjectInput) => {
-    const created = await api.createProject(fields);
-    setDirectory((current) => current.withProject(created));
-    return created;
-  }, []);
+  const saveProject = useCallback(
+    async (fields: ProjectInput) => {
+      const created = await api.createProject(fields);
+      setDirectory((current) => current.withProject(created));
+      // A shared Project also brings its people and its own tasks to load.
+      if (created.shared) await refresh();
+      return created;
+    },
+    [refresh],
+  );
 
   /** Creates the placement's new Area and project, if it has them (the Area first, so the project can live in it), and returns where the task goes. */
   const resolveDestination = useCallback(
@@ -124,34 +155,58 @@ export function useTasks(): TasksState {
     [saveProject],
   );
 
-  const addTask = useCallback(async (task: NewTask, placement: Placement) => {
-    try {
-      const destination = await resolveDestination(placement);
-      const created = await api.createTask({ ...task, source: "web", ...destinationFields(destination, task.name) });
-      setTasks((current) => [...current, created]);
-      setError(null);
-      return true;
-    } catch (saveError) {
-      setError(`Couldn't add "${task.name}": ${messageOf(saveError)}`);
-      return false;
-    }
-  }, [resolveDestination]);
+  const addTask = useCallback(
+    async (task: NewTask, destination: NewTaskDestination) => {
+      try {
+        if ("sharedProjectId" in destination) {
+          await api.createTask({ ...task, source: "web" }, destination.sharedProjectId);
+          // Reloaded, since whether it reaches the user is the API's to say.
+          await loadTasks();
+        } else {
+          const fields = destinationFields(await resolveDestination(destination), task.name);
+          const created = await api.createTask({ ...task, source: "web", ...fields });
+          setPersonalTasks((current) => [...current, created]);
+        }
+        setError(null);
+        return true;
+      } catch (saveError) {
+        setError(`Couldn't add "${task.name}": ${messageOf(saveError)}`);
+        return false;
+      }
+    },
+    [resolveDestination, loadTasks],
+  );
 
   const updateTask = useCallback(
     async (id: string, fields: TaskInput) => {
+      const patch = (task: Task) => (task.id === id ? { ...task, ...fields } : task);
+      const shared = sharedTasks.find((task) => task.id === id);
       // Shown right away; a failed save puts the server's copy back.
-      setTasks((current) => current.map((task) => (task.id === id ? { ...task, ...fields } : task)));
+      setPersonalTasks((current) => current.map(patch));
+      setSharedTasks((current) => current.map(patch));
       try {
-        const saved = await api.updateTask(id, fields);
-        setTasks((current) => current.map((task) => (task.id === id ? saved : task)));
+        if (shared?.projectId) {
+          await api.updateTask(id, fields, shared.projectId);
+          // An assignment or a new priority can change who the task reaches.
+          await loadTasks();
+        } else {
+          const saved = await api.updateTask(id, fields);
+          setPersonalTasks((current) => current.map((task) => (task.id === id ? saved : task)));
+        }
         setError(null);
       } catch (saveError) {
         setError(`Couldn't save the change: ${messageOf(saveError)}`);
         await loadTasks();
       }
     },
-    [loadTasks],
+    [sharedTasks, loadTasks],
   );
 
-  return { tasks, directory, loading, error, addTask, updateTask, createArea, createProject, showProject, refresh };
+  const tasks = useMemo(
+    () => [...personalTasks, ...sharedTasks.filter((task) => reachingIds.has(task.id))],
+    [personalTasks, sharedTasks, reachingIds],
+  );
+  const allTasks = useMemo(() => [...personalTasks, ...sharedTasks], [personalTasks, sharedTasks]);
+
+  return { tasks, allTasks, directory, loading, error, addTask, updateTask, createArea, createProject, showProject, refresh };
 }
