@@ -1,0 +1,107 @@
+import { useState } from "react";
+import type { Workspace } from "life-dashboard-shared-types";
+import { api } from "../api";
+import { messageOf } from "../errors";
+import type { TaskDirectory } from "../tasks/directory";
+import { hashFor } from "../tasks/filter";
+import { ConfirmButton } from "./ConfirmButton";
+import { InviteLinks } from "./InviteLinks";
+import { NameField } from "./NameField";
+import { PeopleSection } from "./PeopleSection";
+import { usePeople } from "./usePeople";
+
+interface WorkspacePanelProps {
+  workspace: Workspace;
+  directory: TaskDirectory;
+  currentUserId: string | null;
+  /** Shows a saved rename. */
+  onSaved: (workspace: Workspace) => void;
+  /** Reloads everything after people changed, or the user left or deleted it. */
+  onChanged: () => Promise<void>;
+  onClose: () => void;
+}
+
+/**
+ * A Workspace's settings panel (COLLABORATION.md): its name, Projects,
+ * people and invite links, and leaving or deleting it. Its people reach
+ * every Project in it with their Workspace role.
+ */
+export function WorkspacePanel({ workspace, directory, currentUserId, onSaved, onChanged, onClose }: WorkspacePanelProps) {
+  const isOwner = workspace.role === "owner";
+  const people = usePeople({ kind: "workspace", id: workspace.id }, isOwner, onChanged);
+  const [error, setError] = useState<string | null>(null);
+  const projects = directory.projectsInWorkspace(workspace.id);
+
+  async function act(action: () => Promise<unknown>, failure: string): Promise<boolean> {
+    try {
+      await action();
+      setError(null);
+      return true;
+    } catch (actionError) {
+      setError(`${failure}: ${messageOf(actionError)}`);
+      return false;
+    }
+  }
+
+  async function rename(name: string) {
+    await act(async () => onSaved(await api.renameWorkspace(workspace.id, name)), "Couldn't rename it");
+  }
+
+  /** Leaving or deleting ends on the user's own to-dos, since the Workspace is gone from their view. */
+  async function goAway(action: () => Promise<unknown>, failure: string) {
+    if (await act(action, failure)) {
+      window.location.hash = hashFor({ kind: "all" });
+      await onChanged();
+      onClose();
+    }
+  }
+
+  return (
+    <aside className="task-panel project-panel" aria-label="Workspace settings">
+      <header>
+        <h2>
+          {workspace.name}
+          <span className="shared-badge">Workspace</span>
+        </h2>
+        <button type="button" className="quiet" onClick={onClose} aria-label="Close">
+          ×
+        </button>
+      </header>
+      {(error || people.error) && <p className="status error">{error ?? people.error}</p>}
+      <section className="panel-section" aria-label="Details">
+        <NameField name={workspace.name} onSave={(name) => void rename(name)} disabled={!isOwner} disabledReason="Only the Workspace's owners can rename it" />
+        <p className="hint">Everyone in a Workspace reaches all its Projects with their Workspace role.</p>
+      </section>
+      <section className="panel-section" aria-label="Projects">
+        <h3>Projects</h3>
+        {projects.length === 0 && <p className="hint">None yet. Add one with the + beside Projects, and choose this Workspace.</p>}
+        <ul className="invite-links">
+          {projects.map((project) => (
+            <li key={project.id}>
+              <a href={hashFor({ kind: "project", id: project.id })}>{project.name}</a>
+            </li>
+          ))}
+        </ul>
+      </section>
+      <PeopleSection people={people} currentUserId={currentUserId} isOwner={isOwner} scopeKind="workspace" />
+      {isOwner && <InviteLinks people={people} />}
+      <section className="panel-section" aria-label="Leaving">
+        {currentUserId && (
+          <ConfirmButton confirmLabel="Leave for good" onConfirm={() => void goAway(() => api.removeMember({ kind: "workspace", id: workspace.id }, currentUserId), "Couldn't leave")}>
+            Leave this Workspace
+          </ConfirmButton>
+        )}
+        {isOwner && (
+          <ConfirmButton
+            disabled={projects.length > 0}
+            confirmLabel="Delete for good"
+            onConfirm={() => void goAway(() => api.deleteWorkspace(workspace.id), "Couldn't delete it")}
+          >
+            Delete this Workspace
+          </ConfirmButton>
+        )}
+        {isOwner && projects.length > 0 && <p className="hint">A Workspace can be deleted once it has no Projects.</p>}
+      </section>
+    </aside>
+  );
+}

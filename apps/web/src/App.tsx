@@ -70,9 +70,14 @@ function SignedInApp({ onSignOut, joinToken, onJoinDone }: SignedInAppProps) {
         token={joinToken}
         onDone={(joined) => {
           onJoinDone();
-          // Leaves the token out of the address bar either way. A joined
-          // Workspace's Projects show up in the sidebar.
-          window.location.hash = hashFor(joined?.kind === "project" ? { kind: "project", id: joined.project.id } : { kind: "all" });
+          // Leaves the token out of the address bar either way, opening what was joined.
+          window.location.hash = hashFor(
+            !joined
+              ? { kind: "all" }
+              : joined.kind === "project"
+                ? { kind: "project", id: joined.project.id }
+                : { kind: "workspace", id: joined.workspace.id },
+          );
           if (joined) void tasksState.refresh();
         }}
       />

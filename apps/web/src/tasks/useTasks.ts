@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { Area, AreaInput, Project, ProjectInput, Task, TaskInput } from "life-dashboard-shared-types";
+import type { Area, AreaInput, Project, ProjectInput, Task, TaskInput, Workspace } from "life-dashboard-shared-types";
 import { api } from "../api";
 import { messageOf } from "../errors";
 import { localToday } from "./availability";
@@ -36,8 +36,11 @@ export interface TasksState {
   /** Resolve to what was created, or null when saving failed (shown as `error`). */
   createArea: (fields: AreaInput) => Promise<Area | null>;
   createProject: (fields: ProjectInput) => Promise<Project | null>;
+  createWorkspace: (name: string) => Promise<Workspace | null>;
   /** Shows a project's saved changes (its name, Areas or settings). */
   showProject: (project: Project) => void;
+  /** Shows a Workspace's saved changes (its name). */
+  showWorkspace: (workspace: Workspace) => void;
   /** Reloads everything, after a change that moves tasks or projects (sharing, leaving, joining). */
   refresh: () => Promise<void>;
 }
@@ -73,11 +76,17 @@ export function useTasks(): TasksState {
 
   const refresh = useCallback(async () => {
     try {
-      const [areas, projects, levels] = await Promise.all([api.listAreas(), api.listProjects(), api.listPriorityLevels()]);
+      const [areas, projects, levels, workspaces] = await Promise.all([
+        api.listAreas(),
+        api.listProjects(),
+        api.listPriorityLevels(),
+        api.listWorkspaces(),
+      ]);
       const shared = projects.filter((project) => project.shared).map((project) => project.id);
       const members = await Promise.all(shared.map((id) => api.listMembers({ kind: "project", id })));
       sharedProjectIds.current = shared;
-      setDirectory(new TaskDirectory(areas, projects, levels, new Map(shared.map((id, index) => [id, members[index]]))));
+      const membersByProject = new Map(shared.map((id, index) => [id, members[index]]));
+      setDirectory(new TaskDirectory({ areas, projects, levels, members: membersByProject, workspaces }));
     } catch (loadError) {
       setError(`Couldn't load Areas and projects: ${messageOf(loadError)}`);
     }
@@ -92,6 +101,7 @@ export function useTasks(): TasksState {
   }, [refresh, loadTasks]);
 
   const showProject = useCallback((project: Project) => setDirectory((current) => current.withProject(project)), []);
+  const showWorkspace = useCallback((workspace: Workspace) => setDirectory((current) => current.withWorkspace(workspace)), []);
 
   // Saves a new Area or project and adds it to the directory; throws on failure.
   const saveArea = useCallback(async (fields: AreaInput) => {
@@ -155,6 +165,18 @@ export function useTasks(): TasksState {
     [saveProject],
   );
 
+  const createWorkspace = useCallback(async (name: string) => {
+    try {
+      const created = await api.createWorkspace(name);
+      setDirectory((current) => current.withWorkspace(created));
+      setError(null);
+      return created;
+    } catch (saveError) {
+      setError(`Couldn't add the Workspace "${name}": ${messageOf(saveError)}`);
+      return null;
+    }
+  }, []);
+
   const addTask = useCallback(
     async (task: NewTask, destination: NewTaskDestination) => {
       try {
@@ -208,5 +230,19 @@ export function useTasks(): TasksState {
   );
   const allTasks = useMemo(() => [...personalTasks, ...sharedTasks], [personalTasks, sharedTasks]);
 
-  return { tasks, allTasks, directory, loading, error, addTask, updateTask, createArea, createProject, showProject, refresh };
+  return {
+    tasks,
+    allTasks,
+    directory,
+    loading,
+    error,
+    addTask,
+    updateTask,
+    createArea,
+    createProject,
+    createWorkspace,
+    showProject,
+    showWorkspace,
+    refresh,
+  };
 }

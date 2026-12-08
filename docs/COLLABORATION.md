@@ -20,9 +20,12 @@ invite links and Projects, and roles through them). In the web app: each
 project's settings panel (sharing, settings, people, invite links,
 leaving, making it personal again), the join screen, a shared Project's
 own page (all its tasks, assignees, adding tasks there), "My tasks", and
-shared tasks that reach the user in their To-Dos on their own ladder.
-Workspace screens and plans aren't in the web app yet, so everyone sees
-shared tasks in To-Dos. Not yet implemented: everything else here, in
+shared tasks that reach the user in their To-Dos on their own ladder,
+and Workspaces: a sidebar section with each Workspace's Projects nested
+under it, a Workspace page (its Projects' tasks) with a settings panel
+(name, Projects, people, invite links, leaving, deleting), and choosing a
+Workspace when adding or sharing a project. Plans aren't in the web app
+yet, so everyone sees shared tasks in To-Dos. Not yet implemented: everything else here, in
 the order under Build order.
 
 ## Concepts

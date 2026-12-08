@@ -25,12 +25,10 @@ const member = (userId: string, fields: Partial<ProjectMember> = {}): ProjectMem
 });
 const task = (fields: Partial<Task>) => ({ projectId: null, areaIds: [], assignedToUserId: null, ...fields }) as Task;
 
-const directory = new TaskDirectory(
-  [],
-  [project("own", false), project("club", true), project("band", true)],
-  [],
-  new Map([["club", [member("ana", { displayName: "Ana" }), member("bo")]]]),
-);
+const directory = new TaskDirectory({
+  projects: [project("own", false), project("club", true), project("band", true)],
+  members: new Map([["club", [member("ana", { displayName: "Ana" }), member("bo")]]]),
+});
 
 describe("TaskDirectory and shared Projects", () => {
   it("offers only personal projects for filing a personal task", () => {

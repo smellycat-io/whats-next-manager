@@ -65,7 +65,8 @@ export function ProjectPanel({ project, directory, currentUserId, onSaved, onMov
         othersOnIt={people.members.some((member) => member.userId !== currentUserId)}
         onItDirectly={people.members.length === 0 || people.members.some((member) => member.userId === currentUserId && member.via === "project")}
         busy={busy}
-        onShare={() => move(() => api.shareProject(project.id), "Couldn't share it")}
+        workspaces={directory.workspacesToAddTo()}
+        onShare={(workspaceId) => move(() => api.shareProject(project.id, workspaceId), "Couldn't share it")}
         onLeave={() => void leave()}
         onMakePersonal={() => move(() => api.unshareProject(project.id), "Couldn't make it personal")}
       />

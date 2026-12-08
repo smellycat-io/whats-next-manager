@@ -10,11 +10,17 @@ interface NewProjectFormProps {
   onDone: (project?: Project) => void;
 }
 
-/** The sidebar's small form for a new project: a name, optionally the Area it lives in, and whether it's shared. */
+/**
+ * The sidebar's small form for a new project: a name, optionally the Area
+ * it lives in, and whether it's shared, either on its own or in one of the
+ * user's Workspaces (which shares it with the Workspace).
+ */
 export function NewProjectForm({ directory, onCreate, onDone }: NewProjectFormProps) {
   const [name, setName] = useState("");
   const [areaId, setAreaId] = useState("");
   const [shared, setShared] = useState(false);
+  const [workspaceId, setWorkspaceId] = useState("");
+  const workspaces = directory.workspacesToAddTo();
   const [saving, setSaving] = useState(false);
 
   async function submit(event: FormEvent) {
@@ -22,7 +28,7 @@ export function NewProjectForm({ directory, onCreate, onDone }: NewProjectFormPr
     const trimmed = name.trim();
     if (!trimmed) return;
     setSaving(true);
-    const created = await onCreate({ name: trimmed, areaIds: areaId ? [areaId] : [], shared });
+    const created = await onCreate({ name: trimmed, areaIds: areaId ? [areaId] : [], shared, workspaceId: workspaceId || undefined });
     setSaving(false);
     if (created) onDone(created);
   }
@@ -38,10 +44,22 @@ export function NewProjectForm({ directory, onCreate, onDone }: NewProjectFormPr
           </option>
         ))}
       </select>
-      <label className="check">
-        <input type="checkbox" checked={shared} onChange={(event) => setShared(event.target.checked)} />
-        Share with others
-      </label>
+      {workspaces.length > 0 && (
+        <select aria-label="Workspace" value={workspaceId} onChange={(event) => setWorkspaceId(event.target.value)}>
+          <option value="">No Workspace</option>
+          {workspaces.map((workspace) => (
+            <option key={workspace.id} value={workspace.id}>
+              In {workspace.name}
+            </option>
+          ))}
+        </select>
+      )}
+      {!workspaceId && (
+        <label className="check">
+          <input type="checkbox" checked={shared} onChange={(event) => setShared(event.target.checked)} />
+          Share with others
+        </label>
+      )}
       <NewFormActions disabled={saving || !name.trim()} saving={saving} onCancel={() => onDone()} />
     </form>
   );

@@ -443,6 +443,8 @@ worth its own UI, given how much this app is expected to keep growing.
   button that opens its panel in place of a task's (COLLABORATION.md,
   In the apps). "My tasks" sits under "All to-dos" once the user is on a
   shared Project, and shared Projects carry a dot in the sidebar.
+  Workspaces get their own sidebar section, each with its Projects
+  nested under it; the Projects section lists the rest.
 - **Adding a task** starts from a "+ Add to-do" button that opens the
   form in place; it closes again after a task is added or on Cancel.
   The form (`source: web`) has separate Area and project

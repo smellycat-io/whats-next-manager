@@ -1,39 +1,84 @@
-import type { Area, PriorityLevel, Project, ProjectMember, Task } from "life-dashboard-shared-types";
+import type { Area, PriorityLevel, Project, ProjectMember, Task, Workspace } from "life-dashboard-shared-types";
 import { memberName } from "../projects/members";
+
+/** What a TaskDirectory knows; leave out what a caller doesn't need. */
+export interface DirectoryContents {
+  areas?: Area[];
+  projects?: Project[];
+  levels?: PriorityLevel[];
+  /** Each shared Project's people, by project id. */
+  members?: ReadonlyMap<string, ProjectMember[]>;
+  workspaces?: Workspace[];
+}
 
 /**
  * Looks up the names and ladder positions a task's ids point at, who is
- * on each shared Project, and lists the choices for filing a task.
+ * on each shared Project, the user's Workspaces, and lists the choices for
+ * filing a task.
  */
 export class TaskDirectory {
   private readonly areas: Map<string, Area>;
   private readonly projects: Map<string, Project>;
   private readonly levels: Map<string, PriorityLevel>;
+  private readonly members: ReadonlyMap<string, ProjectMember[]>;
+  private readonly workspaces: Map<string, Workspace>;
 
-  constructor(
-    areas: Area[],
-    projects: Project[],
-    levels: PriorityLevel[],
-    /** Each shared Project's people, by project id. */
-    private readonly members: ReadonlyMap<string, ProjectMember[]> = new Map(),
-  ) {
+  constructor({ areas = [], projects = [], levels = [], members = new Map(), workspaces = [] }: DirectoryContents) {
     this.areas = new Map(areas.map((area) => [area.id, area]));
     this.projects = new Map(projects.map((project) => [project.id, project]));
     this.levels = new Map(levels.map((level) => [level.id, level]));
+    this.members = members;
+    this.workspaces = new Map(workspaces.map((workspace) => [workspace.id, workspace]));
   }
 
   static empty(): TaskDirectory {
-    return new TaskDirectory([], [], []);
+    return new TaskDirectory({});
+  }
+
+  private contents(): Required<DirectoryContents> {
+    return {
+      areas: [...this.areas.values()],
+      projects: [...this.projects.values()],
+      levels: [...this.levels.values()],
+      members: this.members,
+      workspaces: [...this.workspaces.values()],
+    };
   }
 
   /** A copy that also knows a just-created Area. */
   withArea(area: Area): TaskDirectory {
-    return new TaskDirectory([...this.areas.values(), area], [...this.projects.values()], [...this.levels.values()], this.members);
+    const contents = this.contents();
+    return new TaskDirectory({ ...contents, areas: [...contents.areas, area] });
   }
 
   /** A copy that also knows a just-created project, or a project's latest version. */
   withProject(project: Project): TaskDirectory {
-    return new TaskDirectory([...this.areas.values()], [...this.projects.values(), project], [...this.levels.values()], this.members);
+    const contents = this.contents();
+    return new TaskDirectory({ ...contents, projects: [...contents.projects, project] });
+  }
+
+  /** A copy that also knows a just-created Workspace, or a Workspace's latest version. */
+  withWorkspace(workspace: Workspace): TaskDirectory {
+    const contents = this.contents();
+    return new TaskDirectory({ ...contents, workspaces: [...contents.workspaces, workspace] });
+  }
+
+  workspacesByName(): Workspace[] {
+    return byName([...this.workspaces.values()]);
+  }
+
+  /** The Workspaces the user can add Projects to: those they're a member or owner of. */
+  workspacesToAddTo(): Workspace[] {
+    return this.workspacesByName().filter((workspace) => workspace.role !== "viewer");
+  }
+
+  workspace(id: string): Workspace | undefined {
+    return this.workspaces.get(id);
+  }
+
+  /** The shared Projects in a Workspace, by name. */
+  projectsInWorkspace(workspaceId: string): Project[] {
+    return this.projectsByName().filter((project) => project.workspaceId === workspaceId);
   }
 
   areasByName(): Area[] {
