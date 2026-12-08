@@ -229,6 +229,30 @@ button.quiet:hover {
   font-weight: 600;
 }
 
+.nav-section {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  margin-top: 1rem;
+}
+
+.nav-section h2 {
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin: 0 0 0.25rem;
+  padding: 0 0.6rem;
+}
+
+.nav-empty {
+  margin: 0;
+  padding: 0.25rem 0.6rem;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
 .sign-out {
   margin-top: auto;
   text-align: left;
@@ -295,9 +319,27 @@ button.quiet:hover {
   resize: vertical;
 }
 
-.add-task button {
+.add-task-actions {
   grid-column: 2;
   grid-row: 1;
+  display: flex;
+  gap: 0.25rem;
+  align-items: start;
+}
+
+.add-task-toggle {
+  align-self: flex-start;
+  background: none;
+  border: 1px dashed var(--border);
+  border-radius: var(--radius);
+  color: var(--muted);
+  padding: 0.5rem 0.9rem;
+  cursor: pointer;
+}
+
+.add-task-toggle:hover {
+  color: var(--text);
+  border-color: var(--muted);
 }
 
 .placement {

@@ -14,6 +14,7 @@ interface AddTaskFormProps {
   tasks: Task[];
   /** Resolves true once the task is saved, so the form can clear. */
   onAdd: (task: NewTask, placement: Placement) => Promise<boolean>;
+  onCancel: () => void;
 }
 
 /** "a", "a and b", "a, b and c". */
@@ -22,7 +23,7 @@ function listOf(items: string[]): string {
 }
 
 /** Adds a task to Unsorted, where the dispatcher picks it up, or straight to an Area or project. */
-export function AddTaskForm({ directory, tasks, onAdd }: AddTaskFormProps) {
+export function AddTaskForm({ directory, tasks, onAdd, onCancel }: AddTaskFormProps) {
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [deadline, setDeadline] = useState("");
@@ -68,6 +69,7 @@ export function AddTaskForm({ directory, tasks, onAdd }: AddTaskFormProps) {
   return (
     <form className="add-task" onSubmit={submit}>
       <input
+        autoFocus
         aria-label="New task"
         placeholder="Add a task… (end with #agent to hand it to an agent)"
         value={name}
@@ -99,9 +101,14 @@ export function AddTaskForm({ directory, tasks, onAdd }: AddTaskFormProps) {
         />
       </div>
       <SubtaskEditor subtasks={subtasks} onChange={setSubtasks} />
-      <button type="submit" disabled={saving || !name.trim() || !placement}>
-        {saving ? "Adding…" : "Add"}
-      </button>
+      <div className="add-task-actions">
+        <button type="submit" disabled={saving || !name.trim() || !placement}>
+          {saving ? "Adding…" : "Add"}
+        </button>
+        <button type="button" className="quiet" onClick={onCancel}>
+          Cancel
+        </button>
+      </div>
       {"missing" in result && (
         <p className="add-task-missing" role="status">
           To add this task, fill in {listOf(result.missing)}.

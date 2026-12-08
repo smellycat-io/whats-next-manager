@@ -43,10 +43,22 @@ export class TaskDirectory {
     return (task.projectId && this.projects.get(task.projectId)?.name) || null;
   }
 
+  area(id: string): Area | undefined {
+    return this.areas.get(id);
+  }
+
+  project(id: string): Project | undefined {
+    return this.projects.get(id);
+  }
+
   /** The task's own Area tags if it has any, otherwise its project's. */
+  effectiveAreaIds(task: Task): string[] {
+    if (task.areaIds.length > 0) return task.areaIds;
+    return (task.projectId && this.projects.get(task.projectId)?.areaIds) || [];
+  }
+
   areaNames(task: Task): string[] {
-    const project = task.projectId ? this.projects.get(task.projectId) : undefined;
-    return this.areaNamesFor(task.areaIds.length > 0 ? task.areaIds : (project?.areaIds ?? []));
+    return this.areaNamesFor(this.effectiveAreaIds(task));
   }
 
   /** Names of the Areas these ids point at, skipping any unknown. */
