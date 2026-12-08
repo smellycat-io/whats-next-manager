@@ -5,8 +5,10 @@ import { isDelegated } from "../auth/delegation";
 import { requireRole } from "../auth/project-access";
 import { badRequest, forbidden } from "../http/errors";
 import { bodyOf } from "../http/request-body";
+import { sharedDrive } from "../lib/drive";
 import { workspaceScope } from "../lib/scopes";
 import { createWorkspace, deleteWorkspace, listWorkspaceProjects, listWorkspaces, renameWorkspace } from "../lib/workspaces";
+import { driveRouter } from "./drive";
 import { inviteLinksRouter } from "./invite-links";
 import { membersRouter } from "./members";
 
@@ -22,6 +24,13 @@ workspacesRouter.use(requireUserId);
 const scopeOf = (req: Request) => workspaceScope((req.params as { workspaceId: string }).workspaceId);
 workspacesRouter.use("/:workspaceId/members", membersRouter(scopeOf));
 workspacesRouter.use("/:workspaceId/invite-links", inviteLinksRouter(scopeOf));
+workspacesRouter.use(
+  "/:workspaceId/drive",
+  driveRouter(async (req, minimum) => {
+    await requireRole(req, scopeOf(req), minimum);
+    return sharedDrive(scopeOf(req).pk);
+  }),
+);
 
 interface WorkspaceFields {
   name?: string;

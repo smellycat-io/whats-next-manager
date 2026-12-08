@@ -1,6 +1,9 @@
 import type {
   Area,
   AreaInput,
+  DriveItem,
+  DriveItemInput,
+  DriveItemUpdate,
   InviteLink,
   InviteLinkRole,
   InvitePreview,
@@ -31,6 +34,12 @@ export class ApiError extends Error {
 /** A shared Project or a Workspace, for the calls that work the same on both. */
 export interface PeopleScope {
   kind: "project" | "workspace";
+  id: string;
+}
+
+/** A space with a Drive: an Area, a project (personal or shared) or a Workspace (AI-MANAGER.md). */
+export interface DriveSpace {
+  kind: "area" | "project" | "workspace";
   id: string;
 }
 
@@ -164,6 +173,31 @@ export class ApiClient {
     return this.request("GET", workspacePath(workspaceId, "/projects"));
   }
 
+  // A space's Drive.
+
+  /** Every folder and note, without note bodies. */
+  listDrive(space: DriveSpace): Promise<DriveItem[]> {
+    return this.request("GET", drivePath(space));
+  }
+
+  /** One item; a note comes with its body. */
+  getDriveItem(space: DriveSpace, itemId: string): Promise<DriveItem> {
+    return this.request("GET", drivePath(space, itemId));
+  }
+
+  createDriveItem(space: DriveSpace, item: DriveItemInput): Promise<DriveItem> {
+    return this.request("POST", drivePath(space), item);
+  }
+
+  updateDriveItem(space: DriveSpace, itemId: string, update: DriveItemUpdate): Promise<DriveItem> {
+    return this.request("PUT", drivePath(space, itemId), update);
+  }
+
+  /** A folder goes with everything inside it. */
+  deleteDriveItem(space: DriveSpace, itemId: string): Promise<void> {
+    return this.request("DELETE", drivePath(space, itemId));
+  }
+
   previewInvite(token: string): Promise<InvitePreview> {
     return this.request("POST", "/invites/preview", { token });
   }
@@ -217,6 +251,10 @@ function workspacePath(id: string, rest = ""): string {
 
 function scopePath(scope: PeopleScope, rest: string): string {
   return scope.kind === "project" ? projectPath(scope.id, rest) : workspacePath(scope.id, rest);
+}
+
+function drivePath(space: DriveSpace, itemId?: string): string {
+  return `/${space.kind}s/${encodeURIComponent(space.id)}/drive${itemId ? `/${encodeURIComponent(itemId)}` : ""}`;
 }
 
 function tasksPath(sharedProjectId: string | undefined, taskId?: string): string {

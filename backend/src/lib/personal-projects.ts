@@ -1,10 +1,11 @@
-import { getItem, queryByPk, userPk } from "../db/client";
+import { deleteItem, getItem, queryByPk, userPk } from "../db/client";
 import { sortKeys } from "../db/keys";
 import { conflict, notFound } from "../http/errors";
+import { deleteDrive, personalDrive } from "./drive";
 import { assertNoAgentWorking, deleteAll, personalProjectTasks, unblockFrom, updatesOf } from "./project-tasks";
 
 /**
- * Deletes a personal project with its tasks and their progress logs;
+ * Deletes a personal project with its tasks, their progress logs and its Drive;
  * other tasks that waited on one stop waiting. Refused while it has
  * contracts or logged time, so billing records never point at nothing
  * (CLIENTS-INVOICING.md), and while an agent is working on one of its
@@ -24,5 +25,7 @@ export async function deletePersonalProject(userId: string, projectId: string): 
   const { tasks, allTasks } = await personalProjectTasks(pk, projectId);
   assertNoAgentWorking(tasks, "delete the project");
   await unblockFrom(pk, allTasks, new Set(tasks.map((task) => sortKeys.task.idOf(task))));
-  await deleteAll([...(await updatesOf(tasks)), ...tasks, project]);
+  await deleteAll([...(await updatesOf(tasks)), ...tasks]);
+  await deleteDrive(personalDrive(userId, "project", projectId));
+  await deleteItem(pk, project.sk);
 }

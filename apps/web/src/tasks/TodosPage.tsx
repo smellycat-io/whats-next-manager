@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
+import type { DriveSpace } from "life-dashboard-api-client";
 import type { TaskStatus } from "life-dashboard-shared-types";
+import { DrivePage } from "../drive/DrivePage";
 import { ProjectPanel } from "../projects/ProjectPanel";
 import { WorkspacePanel } from "../projects/WorkspacePanel";
 import { AddTaskForm } from "./AddTaskForm";
@@ -10,7 +12,7 @@ import { TaskList } from "./TaskList";
 import { TaskPanel } from "./TaskPanel";
 import type { TasksState } from "./useTasks";
 
-type View = "list" | "kanban";
+type View = "list" | "kanban" | "documents";
 
 interface TodosPageProps {
   tasksState: TasksState;
@@ -29,6 +31,9 @@ export function TodosPage({ tasksState, filter, currentUserId }: TodosPageProps)
   // A settings panel belongs to the page it was opened on.
   const page = hashFor(filter);
   useEffect(() => setSettingsOpen(false), [page]);
+  // Only a space's page has Documents; leaving one goes back to its tasks.
+  const space: DriveSpace | null = filter.kind === "area" || filter.kind === "project" || filter.kind === "workspace" ? { kind: filter.kind, id: filter.id } : null;
+  useEffect(() => setView((current) => (current === "documents" && !space ? "kanban" : current)), [page]);
   // The project or Workspace being viewed, if the page is narrowed to one.
   const project = filter.kind === "project" ? directory.project(filter.id) : undefined;
   const workspace = filter.kind === "workspace" ? directory.workspace(filter.id) : undefined;
@@ -42,6 +47,8 @@ export function TodosPage({ tasksState, filter, currentUserId }: TodosPageProps)
   const selectedTask = allTasks.find((task) => task.id === selectedTaskId) ?? null;
   // A Workspace's tasks are added on one of its Projects' pages.
   const canAdd = project?.role !== "viewer" && !workspace;
+  const canEditDocuments = project?.role !== "viewer" && workspace?.role !== "viewer";
+  const showingDocuments = view === "documents" && space !== null;
   const projectPanelOpen = settingsOpen && project !== undefined;
   const workspacePanelOpen = settingsOpen && workspace !== undefined;
 
@@ -82,9 +89,14 @@ export function TodosPage({ tasksState, filter, currentUserId }: TodosPageProps)
             <button type="button" aria-pressed={view === "kanban"} onClick={() => setView("kanban")}>
               Kanban
             </button>
+            {space && (
+              <button type="button" aria-pressed={view === "documents"} onClick={() => setView("documents")}>
+                Documents
+              </button>
+            )}
           </div>
         </header>
-        {!canAdd ? null : adding ? (
+        {showingDocuments ? null : !canAdd ? null : adding ? (
           <AddTaskForm
             directory={directory}
             tasks={allTasks}
@@ -102,7 +114,9 @@ export function TodosPage({ tasksState, filter, currentUserId }: TodosPageProps)
           </button>
         )}
         {error && <p className="status error">{error}</p>}
-        {loading ? (
+        {showingDocuments ? (
+          <DrivePage key={page} space={space} canEdit={canEditDocuments} />
+        ) : loading ? (
           <p className="empty">Loading…</p>
         ) : view === "list" ? (
           <TaskList {...viewProps} />

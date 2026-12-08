@@ -28,7 +28,8 @@ export function createApp(): Express {
 
   // First, so preflight requests are answered before any route or body parsing.
   app.use(cors(allowedOriginsFromEnv()));
-  app.use(express.json());
+  // Room for a Drive note at its cap (lib/drive.ts).
+  app.use(express.json({ limit: "1mb" }));
   app.use(parseLambdaJsonBody);
 
   app.use("/health", healthRouter);

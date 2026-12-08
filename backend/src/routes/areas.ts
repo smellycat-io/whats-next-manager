@@ -1,9 +1,10 @@
-import { Router } from "express";
+import { Request, Router } from "express";
 import { randomUUID } from "crypto";
 import { requireUserId } from "../auth/current-user";
 import {
   TableItem,
   deleteItem,
+  getItem,
   putItem,
   queryByPk,
   updateItem,
@@ -19,6 +20,8 @@ import {
   assertCanBecomeWorkArea,
   kindOf,
 } from "../lib/areas";
+import { deleteDrive, personalDrive } from "../lib/drive";
+import { driveRouter } from "./drive";
 
 interface AreaFields {
   name: string;
@@ -39,8 +42,16 @@ function toArea(item: TableItem) {
   };
 }
 
+/** The Area's Drive, once the Area is found among the caller's own. */
+async function areaDrive(req: Request) {
+  const areaId = (req.params as { areaId: string }).areaId;
+  if (!(await getItem(userPk(req.userId), sortKeys.area.for(areaId)))) throw notFound("Area");
+  return personalDrive(req.userId, "area", areaId);
+}
+
 export const areasRouter = Router();
 areasRouter.use(requireUserId);
+areasRouter.use("/:areaId/drive", driveRouter(areaDrive));
 
 areasRouter.get("/", async (req, res) => {
   // Personal Areas only. Areas shared to this user through household
@@ -96,5 +107,6 @@ areasRouter.put("/:id/share", async (req, res) => {
 areasRouter.delete("/:id", async (req, res) => {
   const deleted = await deleteItem(userPk(req.userId), sortKeys.area.for(req.params.id));
   if (!deleted) throw notFound("Area");
+  await deleteDrive(personalDrive(req.userId, "area", req.params.id));
   res.status(204).send();
 });
