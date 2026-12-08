@@ -1,5 +1,6 @@
 import { Request } from "express";
 import { forbidden, notFound } from "../http/errors";
+import { isDelegated } from "./delegation";
 import { ProjectRole, hasRole, projectRole } from "../lib/project-roles";
 
 /**
@@ -12,7 +13,7 @@ import { ProjectRole, hasRole, projectRole } from "../lib/project-roles";
  *   reaches only the owner's personal data (AGENT-WORKERS.md).
  */
 export async function requireProjectRole(req: Request, projectId: string, minimum: ProjectRole): Promise<ProjectRole> {
-  if (req.actorUserId !== req.userId) throw notFound("Project");
+  if (isDelegated(req)) throw notFound("Project");
   const role = await projectRole(projectId, req.userId);
   if (!role) throw notFound("Project");
   if (!hasRole(role, minimum)) throw forbidden();

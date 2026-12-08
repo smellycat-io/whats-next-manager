@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { randomUUID } from "crypto";
 import { requireUserId } from "../auth/current-user";
+import { isDelegated } from "../auth/delegation";
 import {
   TableItem,
   deleteItem,
@@ -116,7 +117,7 @@ timeEntriesRouter.post("/", async (req, res) => {
   await assertWorkTargetsExist(req.userId, projectId, body.taskId);
 
   // A delegate's entries are always agent runs.
-  const actorType = req.actorUserId !== req.userId ? "agent" : (body.actorType ?? "human");
+  const actorType = isDelegated(req) ? "agent" : (body.actorType ?? "human");
   const now = new Date().toISOString();
 
   const item: TableItem = {
