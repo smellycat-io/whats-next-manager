@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { authSession } from "../api";
 import { messageOf } from "../errors";
+import { SetPasswordForm } from "./SetPasswordForm";
 
 interface SignInFormProps {
   onSignedIn: () => void;
@@ -15,13 +16,19 @@ export function SignInForm({ onSignedIn, onSignUp }: SignInFormProps) {
   const [error, setError] = useState<string | null>(null);
   const [signingIn, setSigningIn] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  const [setNewPassword, setSetNewPassword] = useState<((password: string) => Promise<void>) | null>(null);
 
   async function submit(event: FormEvent) {
     event.preventDefault();
     setSigningIn(true);
     setError(null);
     try {
-      await authSession.signIn(email.trim(), password);
+      const result = await authSession.signIn(email.trim(), password);
+      if (result.kind === "newPasswordRequired") {
+        // A function in state has to be wrapped, or React calls it as an updater.
+        setSetNewPassword(() => result.setNewPassword);
+        return;
+      }
       onSignedIn();
     } catch (signInError) {
       setError(messageOf(signInError));
@@ -42,6 +49,17 @@ export function SignInForm({ onSignedIn, onSignUp }: SignInFormProps) {
     } catch (sendError) {
       setError(messageOf(sendError));
     }
+  }
+
+  if (setNewPassword) {
+    return (
+      <SetPasswordForm
+        email={email.trim()}
+        intro="That was a temporary password. Choose your own to finish signing in."
+        save={setNewPassword}
+        onSignedIn={onSignedIn}
+      />
+    );
   }
 
   return (

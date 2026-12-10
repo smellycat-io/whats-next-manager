@@ -39,7 +39,20 @@ export function App() {
     setSignedIn(true);
   }
 
-  if (passwordLink) return <SetPasswordForm link={passwordLink} onSignedIn={finishPasswordLink} />;
+  if (passwordLink) {
+    const { email, code } = passwordLink;
+    return (
+      <SetPasswordForm
+        email={email}
+        save={async (password) => {
+          await authSession.setPassword(email, code, password);
+          await authSession.signIn(email, password);
+        }}
+        onSignedIn={finishPasswordLink}
+        sendNewLink={() => authSession.sendPasswordLink(email)}
+      />
+    );
+  }
   if (signedIn === null) return null;
   if (!signedIn) {
     // Only someone holding an invite link can make an account (COLLABORATION.md, Signing up).

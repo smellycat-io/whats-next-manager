@@ -1,10 +1,19 @@
 import { useState, type FormEvent } from "react";
-import { authSession } from "../api";
 import { messageOf } from "../errors";
-import type { PasswordLink } from "./password-link";
 
-/** Opened from a set-password link: choose a password, then sign straight in. */
-export function SetPasswordForm({ link, onSignedIn }: { link: PasswordLink; onSignedIn: () => void }) {
+interface SetPasswordFormProps {
+  email: string;
+  /** A line above the form, saying why a password is needed. */
+  intro?: string;
+  /** Sets the password and signs in. */
+  save: (password: string) => Promise<void>;
+  onSignedIn: () => void;
+  /** Offered after a failure, when a fresh set-password link might help. */
+  sendNewLink?: () => Promise<void>;
+}
+
+/** Choose a password, then sign straight in: from a set-password link, or after signing in with a temporary password. */
+export function SetPasswordForm({ email, intro, save, onSignedIn, sendNewLink }: SetPasswordFormProps) {
   const [password, setPassword] = useState("");
   const [repeated, setRepeated] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -20,8 +29,7 @@ export function SetPasswordForm({ link, onSignedIn }: { link: PasswordLink; onSi
     setSaving(true);
     setError(null);
     try {
-      await authSession.setPassword(link.email, link.code, password);
-      await authSession.signIn(link.email, password);
+      await save(password);
       onSignedIn();
     } catch (saveError) {
       setError(messageOf(saveError));
@@ -29,11 +37,11 @@ export function SetPasswordForm({ link, onSignedIn }: { link: PasswordLink; onSi
     }
   }
 
-  async function sendNewLink() {
+  async function requestNewLink(send: () => Promise<void>) {
     setError(null);
     try {
-      await authSession.sendPasswordLink(link.email);
-      setNotice(`A new link is on its way to ${link.email}.`);
+      await send();
+      setNotice(`A new link is on its way to ${email}.`);
     } catch (sendError) {
       setError(messageOf(sendError));
     }
@@ -43,7 +51,8 @@ export function SetPasswordForm({ link, onSignedIn }: { link: PasswordLink; onSi
     <main className="sign-in">
       <form onSubmit={submit}>
         <h1>Set your password</h1>
-        <p className="muted">{link.email}</p>
+        <p className="muted">{email}</p>
+        {intro && <p className="muted">{intro}</p>}
         <label>
           New password
           <input
@@ -68,9 +77,11 @@ export function SetPasswordForm({ link, onSignedIn }: { link: PasswordLink; onSi
         {error && (
           <p className="status error">
             {error}{" "}
-            <button type="button" className="link-button" onClick={() => void sendNewLink()}>
-              Email me a new link
-            </button>
+            {sendNewLink && (
+              <button type="button" className="link-button" onClick={() => void requestNewLink(sendNewLink)}>
+                Email me a new link
+              </button>
+            )}
           </p>
         )}
         {notice && <p className="status">{notice}</p>}

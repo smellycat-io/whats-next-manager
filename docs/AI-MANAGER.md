@@ -163,8 +163,9 @@ before the next is taken.
 
 ## Google Drive
 
-Linking needs the user to connect their Google account once (Settings →
-Google). It uses the same backend-proxied token handling as Google
+Linking needs the user to connect a Google account once (Settings →
+Google). A person can connect several (ROADMAP.md, Several emails, one
+account), and the picker asks which to link from. It uses the same backend-proxied token handling as Google
 Calendar (`ARCHITECTURE.md`, Google Calendar token handling): the backend
 exchanges the code, keeps the refresh token KMS-encrypted on the user's
 record, and makes every Drive call itself.
@@ -173,7 +174,8 @@ record, and makes every Drive call itself.
   the files and folders the user picks, not their whole Drive. Broader
   read scopes (`drive.readonly`) are "restricted" and need Google's paid
   security assessment, so they're out.
-- A linked item is read with its **linker's** token. On a shared space,
+- A linked item is read with the token of the **connected account it was
+  linked from**. On a shared space,
   everyone sees the link and its extract; opening it in Google Drive uses
   each person's own Google permissions.
 - Linked items are re-read when the manager opens them if Google reports a
@@ -210,13 +212,13 @@ Drive.
 
 | PK | SK | type | attributes |
 |---|---|---|---|
-| `USER#<id>` | `DRIVE#<area\|project>:<spaceId>#<itemId>` | `DRIVE_ITEM` | kind (folder/note/file/link), name, parentId (null at the root), createdBy, createdAt, updatedBy, updatedAt; note: body or bodyKey; file: mimeType, size, uploadState (uploading/ready); link: googleFileId, googleMimeType, linkedBy, webViewLink; extract or extractKey, extractedAt, extractTruncated |
+| `USER#<id>` | `DRIVE#<area\|project>:<spaceId>#<itemId>` | `DRIVE_ITEM` | kind (folder/note/file/link), name, parentId (null at the root), createdBy, createdAt, updatedBy, updatedAt; note: body or bodyKey; file: mimeType, size, uploadState (uploading/ready); link: googleFileId, googleMimeType, linkedBy, googleAccount (the address it was linked from), webViewLink; extract or extractKey, extractedAt, extractTruncated |
 | `PROJECT#<id>`, `WORKSPACE#<id>` | `DRIVE#<itemId>` | `DRIVE_ITEM` | as above |
 | space partition | `CHAT#<spaceKey>#<chatId>` | `MANAGER_CHAT` | title, startedBy, visibility (public/private), createdAt, lastMessageAt |
 | space partition | `CHAT_MESSAGE#<chatId>#<timestamp>#<messageId>` | `MANAGER_MESSAGE` | chatId, messageId, role (user/manager), sentBy, text, engine (ollama/claude), model, replyState (queued/working/done/failed, on replies), claimedBy, heartbeatAt, proposals (kind, fields, status, resultId, confirmedBy), usage |
 | `USER#<id>` | `MANAGER_QUEUE#<messageId>` | `MANAGER_QUEUE` | job (space, chatId, replySk), queuedAt: an Ollama reply for this user's Mac |
 | `USER#<id>` | `MANAGER_USAGE#<date>` | `MANAGER_USAGE` | replies (that UTC day's count) |
-| `USER#<id>` | `GOOGLE_ACCOUNT` | `GOOGLE_ACCOUNT` | refreshToken (KMS-encrypted), email, scopes, connectedAt |
+| `USER#<id>` | `GOOGLE_ACCOUNT#<address>` | `GOOGLE_ACCOUNT` | refreshToken (KMS-encrypted), scopes, connectedAt; one per connected Google account |
 
 - Chats follow the same pattern: `spaceKey` is `area:<id>` or
   `project:<id>` in a user's partition, and left out in a shared one
