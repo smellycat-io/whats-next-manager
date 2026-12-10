@@ -2,8 +2,10 @@ import Anthropic from "@anthropic-ai/sdk";
 import { GetSecretValueCommand, SecretsManagerClient } from "@aws-sdk/client-secrets-manager";
 
 /**
- * The Claude API client, with its key read once from Secrets Manager
- * (ANTHROPIC_SECRET_ID). Tests swap this module for a fake.
+ * The Claude API client, with its key read from Secrets Manager
+ * (ANTHROPIC_SECRET_ID) once per warm function, and again after Claude
+ * rejects it, so a rotated key takes effect on the next reply. Tests swap
+ * this module for a fake.
  */
 const secrets = new SecretsManagerClient({});
 let client: Promise<Anthropic> | undefined;
@@ -19,5 +21,10 @@ export async function askClaude(params: Anthropic.MessageCreateParamsNonStreamin
     client = undefined;
     throw error;
   });
-  return (await client).messages.create(params);
+  try {
+    return await (await client).messages.create(params);
+  } catch (error) {
+    if (error instanceof Anthropic.AuthenticationError) client = undefined;
+    throw error;
+  }
 }
