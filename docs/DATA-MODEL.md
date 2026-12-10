@@ -8,8 +8,8 @@ though this app's infrastructure is entirely separate (own AWS account/stack
 For the *behavior* built on top of these entities (Daily tab slotting,
 priority inheritance, view switching, etc.), see `ARCHITECTURE.md` — this
 doc is schema and API only. For the Journal tab agent's design, see
-`AGENT.md`. For team collaboration and shared Areas, see
-`WORKSPACES.md`. For time tracking, contracts and invoicing, see
+`AGENT.md`. For shared Projects and Workspaces, see
+`COLLABORATION.md`. For time tracking, contracts and invoicing, see
 `CLIENTS-INVOICING.md`. For external agent workers (delegated access, the
 task queue, token budgets), see `AGENT-WORKERS.md`.
 
@@ -21,30 +21,33 @@ task queue, token budgets), see `AGENT-WORKERS.md`.
 | `USER#<id>` | `GOAL#<goalId>` | `GOAL` | name, cadence, count, goalType (tally/target), target (optional — required for target-type goals), areaIds (array — many-to-many, same as Projects/Tasks), priorityLevelId (optional override — defaults from areaIds using the same resolution logic as Tasks) |
 | `USER#<id>` | `JOURNAL#<timestamp>` | `JOURNAL_ENTRY` | text, date |
 | `USER#<id>` | `SCHEDULE#<day>` | `SCHEDULE_OVERRIDE` | blocks (only if the schedule becomes editable in-app) |
-| `USER#<id>` | `TASK#<taskId>` | `TASK` | projectId (optional — omitted for standalone tasks), name, description, deadline, priorityLevelId, areaIds (optional array — overrides project's tags when set), status (Unsorted/Backlog/To Do/In Progress/Done), completed, subtasks (array of `{id, name, completed}`), linkedCalendarEventId (optional — set once a deadline or time-slot triggers calendar sync), assignedToUserId (optional — see `WORKSPACES.md`), source (phone/web/agent), createdAt, updatedAt, createdBy, agentState, agentClaimedBy, agentClaimedAt, agentHeartbeatAt (agent fields optional — see `AGENT-WORKERS.md`) |
+| `USER#<id>` | `TASK#<taskId>` | `TASK` | projectId (optional — omitted for standalone tasks), name, description, deadline (`YYYY-MM-DD`), startDate (optional `YYYY-MM-DD` — the task can't start before it), blockedByTaskIds (optional array of the user's other task ids that must be done before it can start; no task may wait on itself, directly or through others; a deleted blocker no longer holds it up), priorityLevelId, importance (optional 1–10, 1 first — orders the task within its project, never across ladder levels), areaIds (optional array — overrides project's tags when set), status (Unsorted/Backlog/To Do/In Progress/Done), completed, subtasks (array of `{id, name, status (Backlog/To Do/In Progress/Done), completed (= status is Done), importance (optional 1–10, orders it within the task), deadline (optional `YYYY-MM-DD`)}`), linkedCalendarEventId (optional — set once a deadline or time-slot triggers calendar sync), assignedToUserId (optional — shared Projects only, see `COLLABORATION.md`), source (phone/web/agent), createdAt, updatedAt, createdBy, agentState, agentClaimedBy, agentClaimedAt, agentHeartbeatAt (agent fields optional — see `AGENT-WORKERS.md`) |
 | `USER#<id>` | `TASK_UPDATE#<taskId>#<timestamp>` | `TASK_UPDATE` | kind (progress/result/error), text, actorUserId — see `AGENT-WORKERS.md` |
 | `USER#<id>` | `PRIORITY_LEVEL#<levelId>` | `PRIORITY_LEVEL` | name, order |
-| `USER#<id>` | `AREA#<areaId>` | `AREA` | name, kind (life/work/project), defaultPriorityLevelId, sharedWorkspaceId (optional — see `WORKSPACES.md`) |
+| `USER#<id>` | `AREA#<areaId>` | `AREA` | name, kind (life/work/project), defaultPriorityLevelId, sharedWorkspaceId (optional — reserved for household sharing, see `ROADMAP.md`; nothing reads it yet) |
 | `USER#<id>` | `PROJECT#<projectId>` | `PROJECT` | areaIds (array — many-to-many, at most one Work Area), name, isWorkRole (optional boolean), marketRateMin, marketRateMax (reference range, only meaningful when isWorkRole is true) — billing terms live on `CONTRACT`, see `CLIENTS-INVOICING.md` |
-| `USER#<id>` | `CLIENT#<clientId>` | `CLIENT` | name, contactName, contactEmail, billingAddress (optional), sharedWorkspaceId (optional, same mechanism as Area), notes, archived — see `CLIENTS-INVOICING.md` |
+| `USER#<id>` | `CLIENT#<clientId>` | `CLIENT` | name, contactName, contactEmail, billingAddress (optional), sharedWorkspaceId (optional, not yet implemented — see `CLIENTS-INVOICING.md`), notes, archived — see `CLIENTS-INVOICING.md` |
 | `USER#<id>` | `CONTRACT#<contractId>` | `CONTRACT` | name (optional), issuerAreaId (optional — absent when the user is the issuer), clientId, projectIds (array), billingMode (invoiced/tracking), payUnit (hourly/flat/per-project), rate, flatRatePeriod (monthly/one-time), tokenBilling (passthrough/included), tokenMarkup, startDate, endDate, archived — see `CLIENTS-INVOICING.md` |
 | `USER#<id>` | `TIME_ENTRY#<entryId>` | `TIME_ENTRY` | projectId, taskId (optional), createdBy, createdAt, actorType (human/agent), date, hours, billable (boolean), contractSnapshots (array), invoicedContractIds (array), notes; agent entries add provider, model, costType (paid/local), agentRunId, inputTokens, outputTokens, cacheReadTokens, cacheWriteTokens, costUsd, costBasis (api-equivalent/actual) — see `CLIENTS-INVOICING.md` |
 | `USER#<id>` | `INVOICE#<invoiceId>` | `INVOICE` | issuerAreaId (optional), clientId, contractIds (array), invoiceNumber (sequential per issuer), dateRangeStart, dateRangeEnd, timeEntryIds (array), totalAmount (computed), status (draft/sent/paid), createdAt, sentAt, paidAt, dueDate, notes, pdfS3Key — see `CLIENTS-INVOICING.md` |
 | `USER#<id>` | `FOCUS_BLOCK#<blockId>` | `FOCUS_BLOCK` | day, startTime, endTime, areaIds (array — many-to-many, same shape as Project/Task/Goal; a task's effective Area tags are matched against this for slotting) |
-| `USER#<id>` | `SETTINGS` | `SETTINGS` | autoSlotTasks (boolean), agentAutoExecute (boolean — when false [default], the Journal agent confirms actions before writing; see `AGENT.md`), agentMessagesToday (counter, resets daily — enforces the agent's rate-limit safety net, see `AGENT.md`), expoPushToken (optional — see `WORKSPACES.md`), tokenBudgets (array), budgetReservePercent (see `AGENT-WORKERS.md`) |
+| `USER#<id>` | `SETTINGS` | `SETTINGS` | autoSlotTasks (boolean), agentAutoExecute (boolean — when false [default], the Journal agent confirms actions before writing; see `AGENT.md`), agentMessagesToday (counter, resets daily — enforces the agent's rate-limit safety net, see `AGENT.md`), expoPushToken (optional — see `COLLABORATION.md`), tokenBudgets (array), budgetReservePercent (see `AGENT-WORKERS.md`) |
 | `USER#<id>` | `DELEGATE#<serviceSub>` | `DELEGATE` | label, createdAt — grants a service user access to this user's data, see `AGENT-WORKERS.md` |
 | `USER#<id>` | `TRANSACTION#<txnId>` | `TRANSACTION` | date, description, amount, merchantName, categoryId — currently manually entered; `plaidTransactionId` reserved for future Plaid phase |
 | `USER#<id>` | `CATEGORY#<categoryId>` | `CATEGORY` | name, budgetCardId (which card this category rolls up into), plaidCategoryMap (array — unused until Plaid phase) |
 | `USER#<id>` | `AGENT_MESSAGE#<timestamp>` | `AGENT_MESSAGE` | role (user/assistant), text, actionsTaken (array — tasks/projects/budget-cards/goals created or edited by this message, for an audit trail) |
 | `USER#<id>` | `GOOGLE_ACCOUNT` | `GOOGLE_ACCOUNT` | googleEmail, refreshTokenEncrypted (KMS-encrypted, single shared account-level CMK — see notes), calendarId, connectedAt |
-| `WORKSPACE#<workspaceId>` | `METADATA` | `WORKSPACE` | name, memberUserIds (array), createdBy, createdAt — see `WORKSPACES.md` |
-| `USER#<id>` | `WORKSPACE#<workspaceId>` | `WORKSPACE_MEMBERSHIP` | reverse-lookup only, no attributes beyond the keys — see `WORKSPACES.md` |
-| `WORKSPACE#<workspaceId>` | `AGENT_MESSAGE#<timestamp>` | `WORKSPACE_AGENT_MESSAGE` | role (user/assistant), text, actionsTaken (array) — shared chat log, see `WORKSPACES.md` |
+| `USER#<id>` | `PROJECT_MEMBERSHIP#<projectId>` / `WORKSPACE_MEMBERSHIP#<workspaceId>` | `PROJECT_MEMBERSHIP` / `WORKSPACE_MEMBERSHIP` | reverse lookups of what the user belongs to — see `COLLABORATION.md` |
 
-**New GSI:** `GSI1` — partition key `sharedWorkspaceId`, sort key
-`type#id`. Sparse (only present on items that are actually shared). Lets
-the backend query everything shared to a workspace in one call, regardless
-of which user's partition owns each item. See `WORKSPACES.md`.
+Shared Projects and Workspaces live in their own `PROJECT#<id>` and
+`WORKSPACE#<id>` partitions (metadata, members, invites, and a shared
+Project's tasks), with an `INVITEE#<email>` lookup for pending invites.
+Their full schema is in `COLLABORATION.md`.
+
+**GSI:** `GSI1-sharedWorkspace` — partition key `sharedWorkspaceId`, sort
+key `sk`. Sparse: only items with `sharedWorkspaceId` set appear. Built
+for sharing whole Areas, which is now household sharing in `ROADMAP.md`;
+nothing queries it yet.
 
 **Deferred — not yet built:** `PLAID_ITEM` (institutionName, accountNames,
 accessTokenRef, lastSyncedAt). Plaid's Transactions product is a recurring
@@ -60,6 +63,12 @@ Budget tab logic for the phased plan.
   initially; `SCHEDULE_OVERRIDE` items are only needed once in-app editing
   is built.
 - `TASK.projectId` is optional — a task can stand alone with no project.
+- `TASK.subtasks` is replaced as a whole on every write. The API assigns
+  an id to any subtask sent without one, defaults its status to `To Do`,
+  and sets `completed` from the status. Subtasks have no Areas, project
+  or ladder level of their own; they're filed wherever their task is.
+  Subtasks saved before they had a status read as `Done` if completed,
+  otherwise `To Do`.
 - `AREA.kind` decides billing: `work` Areas are billable through
   contracts; `project` and `life` Areas are tracked as the user's own cost.
   A project or task may have at most one Work Area among its effective
@@ -132,7 +141,10 @@ Budget tab logic for the phased plan.
   /areas/:id`
 - `GET /projects` / `POST /projects` / `PUT /projects/:id` / `DELETE
   /projects/:id` (also covers what were previously "Simple Lists" — see
-  unification note above)
+  unification note above). Deleting a personal project also deletes its
+  tasks and their progress logs, and other tasks stop waiting on them;
+  it's refused (409) while a contract or time entry points at the
+  project, or an agent is working on one of its tasks.
 - `PUT /projects/:id/work-role` — sets/clears `isWorkRole` and the
   market-rate range on a Project (see `CLIENTS-INVOICING.md`)
 - `GET /clients` / `POST /clients` / `PUT /clients/:id` / `DELETE
@@ -176,15 +188,11 @@ Budget tab logic for the phased plan.
   relevant CRUD endpoints above, including Google Calendar events, returns
   the reply plus any actions taken
 - `GET /agent/messages` — chat history
-- `GET /workspaces` / `POST /workspaces` / `PUT /workspaces/:id` /
-  `DELETE /workspaces/:id`
-- `POST /workspaces/:id/members` / `DELETE /workspaces/:id/members/:userId`
-- `PUT /areas/:id/share` — sets or clears `sharedWorkspaceId`
-- `POST /workspace-agent/:workspaceId/chat` / `GET
-  /workspace-agent/:workspaceId/messages`
+- `PUT /areas/:id/share` — sets or clears `sharedWorkspaceId` (household
+  sharing, see `ROADMAP.md`)
+- Shared Projects, Workspaces, members, invites and invite links: see
+  `COLLABORATION.md`
 - `POST /settings/push-token` — registers a user's Expo push token
-
-Full detail on all of the above: see `WORKSPACES.md`.
 
 **Deferred — not yet built:** `POST /plaid/link-token`, `POST
 /plaid/exchange`. Added when the Plaid phase begins (see `ARCHITECTURE.md`).
@@ -192,5 +200,5 @@ Full detail on all of the above: see `WORKSPACES.md`.
 ## Open questions / not yet decided
 
 (none remaining specific to this doc — see `ARCHITECTURE.md` and
-`AGENT.md` for outstanding design questions, and `WORKSPACES.md` for
+`AGENT.md` for outstanding design questions, and `COLLABORATION.md` for
 collaboration-specific open questions)

@@ -5,6 +5,7 @@ import { AuthConstruct } from "./constructs/auth-construct";
 import { StorageConstruct } from "./constructs/storage-construct";
 import { ApiConstruct } from "./constructs/api-construct";
 import { CiCdConstruct } from "./constructs/cicd-construct";
+import { WebHostingConstruct } from "./constructs/web-hosting-construct";
 
 const GITHUB_ORG = "smellycat-io";
 const GITHUB_REPO = "whats-next-manager";
@@ -26,13 +27,22 @@ const TRUSTED_BRANCH_BY_ENV: Record<string, string> = {
   prod: "main",
 };
 
+// Browser origins allowed to call each env's API besides the hosted web
+// app's, which is added below (see CORS in ARCHITECTURE.md). Stage also
+// allows the Vite dev server, so apps/web can run locally against it.
+const WEB_DEV_ORIGIN = "http://localhost:5173";
+const ALLOWED_ORIGINS_BY_ENV: Record<string, string[]> = {
+  stage: [WEB_DEV_ORIGIN],
+  prod: [],
+};
+
 export interface LifeDashboardStackProps extends StackProps {
   envName: string;
 }
 
 /**
- * Composes the five constructs into one deployable stack. Each construct
- * owns one concern (database, auth, storage, API, CI/CD trust) per
+ * Composes the six constructs into one deployable stack. Each construct
+ * owns one concern (database, auth, storage, API, web hosting, CI/CD trust) per
  * CLAUDE.md's single-responsibility rule — this file just wires them
  * together.
  */
@@ -58,7 +68,22 @@ export class LifeDashboardStack extends Stack {
       userPool: auth.userPool,
       tokenEncryptionKey: storage.tokenEncryptionKey,
       exportsBucket: storage.exportsBucket,
+      filesBucket: storage.filesBucket,
+      allowedOrigins: ALLOWED_ORIGINS_BY_ENV[props.envName] ?? [],
     });
+
+    const web = new WebHostingConstruct(this, "Web", {
+      config: {
+        apiUrl: api.api.url,
+        userPoolId: auth.userPool.userPoolId,
+        webClientId: auth.webClient.userPoolClientId,
+      },
+      connectOrigins: [api.origin, `https://cognito-idp.${this.region}.${this.urlSuffix}`, storage.filesOrigin],
+    });
+    api.allowOrigin(web.origin);
+    storage.allowBrowserUploadsFrom([web.origin, ...(ALLOWED_ORIGINS_BY_ENV[props.envName] ?? [])]);
+    auth.sendPasswordLinksTo(web.origin);
+    auth.requireInvitesToSignUp(database.table);
 
     const cicd = new CiCdConstruct(this, "CiCd", {
       envName: props.envName,
@@ -78,9 +103,13 @@ export class LifeDashboardStack extends Stack {
     new CfnOutput(this, "MobileClientId", {
       value: auth.mobileClient.userPoolClientId,
     });
+    new CfnOutput(this, "WebClientId", {
+      value: auth.webClient.userPoolClientId,
+    });
     new CfnOutput(this, "AgentClientId", {
       value: auth.agentClient.userPoolClientId,
     });
+    new CfnOutput(this, "WebUrl", { value: web.origin });
     new CfnOutput(this, "TableName", { value: database.table.tableName });
     new CfnOutput(this, "GitHubActionsRoleArn", {
       value: cicd.deployRole.roleArn,

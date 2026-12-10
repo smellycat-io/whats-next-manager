@@ -41,6 +41,15 @@ export function userPk(userId: string): string {
   return `USER#${userId}`;
 }
 
+/** A shared Project's own partition (see COLLABORATION.md). */
+export function projectPk(projectId: string): string {
+  return `PROJECT#${projectId}`;
+}
+
+export function workspacePk(workspaceId: string): string {
+  return `WORKSPACE#${workspaceId}`;
+}
+
 export async function getItem(
   pk: string,
   sk: string,
@@ -91,7 +100,7 @@ export async function updateItem(
 
     // null means "clear this attribute" — a plain SET to null would leave
     // a NULL-type value in place, which (unlike a genuinely absent
-    // attribute) breaks sparse GSIs like GSI1 (see WORKSPACES.md), so an
+    // attribute) breaks sparse GSIs like GSI1 (see DATA-MODEL.md), so an
     // explicit REMOVE is needed instead.
     if (updates[key] === null) {
       removeClauses.push(nameToken);

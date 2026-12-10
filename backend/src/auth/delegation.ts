@@ -1,3 +1,4 @@
+import { Request } from "express";
 import { getItem, userPk } from "../db/client";
 import { sortKeys } from "../db/keys";
 
@@ -24,7 +25,14 @@ const DELEGATE_ALLOWED_METHODS: Readonly<Record<string, readonly string[]>> = {
   "/contracts": ["GET"],
   "/projects": ["GET"],
   "/priority-levels": ["GET"],
+  // The Ollama queue for the AI manager (AI-MANAGER.md).
+  "/manager": ["POST"],
 };
+
+/** Whether an agent's service user is acting for the user, rather than the user themselves. */
+export function isDelegated(req: Request): boolean {
+  return req.actorUserId !== req.userId;
+}
 
 export function isAllowedForDelegate(method: string, routerPath: string): boolean {
   return DELEGATE_ALLOWED_METHODS[routerPath]?.includes(method) ?? false;

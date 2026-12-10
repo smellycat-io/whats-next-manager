@@ -1,4 +1,356 @@
-// Scaffolding only — no functions yet. Will hold typed functions for
-// every backend endpoint in DATA-MODEL.md, shared by apps/mobile and
-// apps/web.
-export {};
+import type {
+  Area,
+  AreaInput,
+  DriveItem,
+  DriveItemInput,
+  DriveItemUpdate,
+  ManagerChat,
+  ManagerEngine,
+  ManagerMessage,
+  ManagerSettings,
+  InviteLink,
+  InviteLinkRole,
+  InvitePreview,
+  JoinedByInvite,
+  PriorityLevel,
+  Project,
+  ProjectInput,
+  ProjectMember,
+  ProjectRole,
+  ProjectUpdate,
+  Task,
+  TaskInput,
+  TaskStatus,
+  TaskUpdate,
+  Workspace,
+} from "life-dashboard-shared-types";
+
+/** A non-2xx response, carrying the backend's `{ message }` when it sent one. */
+export class ApiError extends Error {
+  constructor(
+    readonly status: number,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+/** A shared Project or a Workspace, for the calls that work the same on both. */
+export interface PeopleScope {
+  kind: "project" | "workspace";
+  id: string;
+}
+
+/** A space with a Drive and an AI manager: an Area, a project (personal or shared) or a Workspace (AI-MANAGER.md). */
+export interface DriveSpace {
+  kind: "area" | "project" | "workspace";
+  id: string;
+}
+
+export interface TaskFilters {
+  status?: TaskStatus;
+  updatedSince?: string;
+}
+
+export interface ApiClientOptions {
+  /** The env's API URL, e.g. the stack's `ApiUrl` output. */
+  baseUrl: string;
+  /** A current Cognito access token; the caller's auth layer refreshes it. */
+  getAccessToken: () => Promise<string>;
+  fetch?: typeof fetch;
+}
+
+/** Typed calls to the What's Next API, one method per endpoint a client uses. */
+export class ApiClient {
+  private readonly baseUrl: string;
+  private readonly getAccessToken: () => Promise<string>;
+  private readonly fetchImpl: typeof fetch;
+
+  constructor(options: ApiClientOptions) {
+    this.baseUrl = options.baseUrl.replace(/\/+$/, "");
+    this.getAccessToken = options.getAccessToken;
+    // Bound so a bare `fetch` keeps its window receiver in the browser.
+    this.fetchImpl = options.fetch ?? fetch.bind(globalThis);
+  }
+
+  listTasks(filters: TaskFilters = {}): Promise<Task[]> {
+    return this.request("GET", `/tasks${queryString(filters)}`);
+  }
+
+  // Task calls take `sharedProjectId` for a task in a shared Project, which
+  // lives under that Project's own routes; leave it out for personal tasks.
+
+  createTask(fields: TaskInput & { name: string }, sharedProjectId?: string): Promise<Task> {
+    return this.request("POST", tasksPath(sharedProjectId), fields);
+  }
+
+  updateTask(id: string, fields: TaskInput, sharedProjectId?: string): Promise<Task> {
+    return this.request("PUT", tasksPath(sharedProjectId, id), fields);
+  }
+
+  listTaskUpdates(taskId: string, sharedProjectId?: string): Promise<TaskUpdate[]> {
+    return this.request("GET", `${tasksPath(sharedProjectId, taskId)}/updates`);
+  }
+
+  /** Every task in a shared Project. */
+  listProjectTasks(projectId: string): Promise<Task[]> {
+    return this.request("GET", tasksPath(projectId));
+  }
+
+  /**
+   * The shared tasks that reach the user across their Projects, each on
+   * their own ladder. `today` is their local date, `YYYY-MM-DD`.
+   */
+  listMyTasks(today: string): Promise<Task[]> {
+    return this.request("GET", `/tasks/mine?today=${today}`);
+  }
+
+  listAreas(): Promise<Area[]> {
+    return this.request("GET", "/areas");
+  }
+
+  createArea(fields: AreaInput): Promise<Area> {
+    return this.request("POST", "/areas", fields);
+  }
+
+  listProjects(): Promise<Project[]> {
+    return this.request("GET", "/projects");
+  }
+
+  createProject(fields: ProjectInput): Promise<Project> {
+    return this.request("POST", "/projects", fields);
+  }
+
+  updateProject(id: string, fields: ProjectUpdate): Promise<Project> {
+    return this.request("PUT", projectPath(id), fields);
+  }
+
+  /**
+   * Deletes a project and its tasks. A shared Project takes its owner; a
+   * personal one is refused while it has contracts or logged time.
+   */
+  deleteProject(id: string): Promise<void> {
+    return this.request("DELETE", projectPath(id));
+  }
+
+  /** Moves a personal project into its own space and makes it shared, in a Workspace if one is given. */
+  shareProject(id: string, workspaceId?: string): Promise<Project> {
+    return this.request("POST", projectPath(id, "/share"), workspaceId ? { workspaceId } : undefined);
+  }
+
+  /** Makes a shared Project personal again, once its owner is the only one on it. */
+  unshareProject(id: string): Promise<Project> {
+    return this.request("POST", projectPath(id, "/unshare"));
+  }
+
+  // People and invite links work the same on a shared Project and a
+  // Workspace, so these take which one as a PeopleScope.
+
+  /** On a Project, also lists its Workspace's people (`via: "workspace"`). */
+  listMembers(scope: PeopleScope): Promise<ProjectMember[]> {
+    return this.request("GET", scopePath(scope, "/members"));
+  }
+
+  changeMemberRole(scope: PeopleScope, userId: string, role: ProjectRole): Promise<ProjectMember> {
+    return this.request("PUT", scopePath(scope, `/members/${encodeURIComponent(userId)}`), { role });
+  }
+
+  /** An owner removing someone, or the caller leaving. */
+  removeMember(scope: PeopleScope, userId: string): Promise<void> {
+    return this.request("DELETE", scopePath(scope, `/members/${encodeURIComponent(userId)}`));
+  }
+
+  listInviteLinks(scope: PeopleScope): Promise<InviteLink[]> {
+    return this.request("GET", scopePath(scope, "/invite-links"));
+  }
+
+  createInviteLink(scope: PeopleScope, fields: { role: InviteLinkRole; expiresAt?: string }): Promise<InviteLink> {
+    return this.request("POST", scopePath(scope, "/invite-links"), fields);
+  }
+
+  revokeInviteLink(scope: PeopleScope, linkId: string): Promise<void> {
+    return this.request("DELETE", scopePath(scope, `/invite-links/${encodeURIComponent(linkId)}`));
+  }
+
+  /** A Workspace's Projects, by name. */
+  listWorkspaceProjects(workspaceId: string): Promise<{ id: string; name: string }[]> {
+    return this.request("GET", workspacePath(workspaceId, "/projects"));
+  }
+
+  // A space's Drive.
+
+  /** Every folder and note, without note bodies. */
+  listDrive(space: DriveSpace): Promise<DriveItem[]> {
+    return this.request("GET", drivePath(space));
+  }
+
+  /** One item; a note comes with its body. */
+  getDriveItem(space: DriveSpace, itemId: string): Promise<DriveItem> {
+    return this.request("GET", drivePath(space, encodeURIComponent(itemId)));
+  }
+
+  createDriveItem(space: DriveSpace, item: DriveItemInput): Promise<DriveItem> {
+    return this.request("POST", drivePath(space), item);
+  }
+
+  updateDriveItem(space: DriveSpace, itemId: string, update: DriveItemUpdate): Promise<DriveItem> {
+    return this.request("PUT", drivePath(space, encodeURIComponent(itemId)), update);
+  }
+
+  /** Starts a file upload: its item, and the URL to PUT the file to (with this mimeType as Content-Type). */
+  startDriveUpload(
+    space: DriveSpace,
+    file: { name: string; mimeType: string; size: number; parentId: string | null },
+  ): Promise<{ item: DriveItem; uploadUrl: string }> {
+    return this.request("POST", drivePath(space, "uploads"), file);
+  }
+
+  /** Marks a file ready once its PUT has finished. */
+  finishDriveUpload(space: DriveSpace, itemId: string): Promise<DriveItem> {
+    return this.request("POST", drivePath(space, `${encodeURIComponent(itemId)}/uploaded`));
+  }
+
+  /** A link that opens a ready file for a few minutes. */
+  driveFileUrl(space: DriveSpace, itemId: string): Promise<{ url: string }> {
+    return this.request("GET", drivePath(space, `${encodeURIComponent(itemId)}/download`));
+  }
+
+  /** A folder goes with everything inside it. */
+  deleteDriveItem(space: DriveSpace, itemId: string): Promise<void> {
+    return this.request("DELETE", drivePath(space, encodeURIComponent(itemId)));
+  }
+
+  // A space's chats with its AI manager.
+
+  getManagerSettings(space: DriveSpace): Promise<ManagerSettings> {
+    return this.request("GET", spacePath(space, "manager"));
+  }
+
+  /** Owners only; on a shared space, Ollama means the caller's Mac answers everyone. */
+  setManagerEngine(space: DriveSpace, engine: ManagerEngine): Promise<ManagerSettings> {
+    return this.request("PUT", spacePath(space, "manager"), { engine });
+  }
+
+  /** The chats the caller can see, most recent first. */
+  listChats(space: DriveSpace): Promise<ManagerChat[]> {
+    return this.request("GET", chatsPath(space));
+  }
+
+  /** Starts a chat with its first question; the reply comes back unfinished, to poll for. */
+  startChat(space: DriveSpace, text: string): Promise<{ chat: ManagerChat; messages: ManagerMessage[] }> {
+    return this.request("POST", chatsPath(space), { text });
+  }
+
+  updateChat(space: DriveSpace, chatId: string, update: Partial<Pick<ManagerChat, "title" | "visibility">>): Promise<ManagerChat> {
+    return this.request("PUT", chatsPath(space, encodeURIComponent(chatId)), update);
+  }
+
+  deleteChat(space: DriveSpace, chatId: string): Promise<void> {
+    return this.request("DELETE", chatsPath(space, encodeURIComponent(chatId)));
+  }
+
+  listChatMessages(space: DriveSpace, chatId: string): Promise<ManagerMessage[]> {
+    return this.request("GET", chatsPath(space, `${encodeURIComponent(chatId)}/messages`));
+  }
+
+  /** Asks a follow-up: the question and the unfinished reply. */
+  askManager(space: DriveSpace, chatId: string, text: string): Promise<ManagerMessage[]> {
+    return this.request("POST", chatsPath(space, `${encodeURIComponent(chatId)}/messages`), { text });
+  }
+
+  /** Makes one of a reply's proposals; returns the reply with it marked done. */
+  confirmProposal(space: DriveSpace, chatId: string, messageId: string, index: number): Promise<ManagerMessage> {
+    return this.request("POST", chatsPath(space, `${encodeURIComponent(chatId)}/messages/${encodeURIComponent(messageId)}/confirm`), { index });
+  }
+
+  previewInvite(token: string): Promise<InvitePreview> {
+    return this.request("POST", "/invites/preview", { token });
+  }
+
+  acceptInvite(token: string): Promise<JoinedByInvite> {
+    return this.request("POST", "/invites/accept", { token });
+  }
+
+  listWorkspaces(): Promise<Workspace[]> {
+    return this.request("GET", "/workspaces");
+  }
+
+  createWorkspace(name: string): Promise<Workspace> {
+    return this.request("POST", "/workspaces", { name });
+  }
+
+  renameWorkspace(id: string, name: string): Promise<Workspace> {
+    return this.request("PUT", workspacePath(id), { name });
+  }
+
+  /** Only once it has no Projects. */
+  deleteWorkspace(id: string): Promise<void> {
+    return this.request("DELETE", workspacePath(id));
+  }
+
+  listPriorityLevels(): Promise<PriorityLevel[]> {
+    return this.request("GET", "/priority-levels");
+  }
+
+  private async request<T>(method: string, path: string, body?: unknown): Promise<T> {
+    const headers: Record<string, string> = { Authorization: `Bearer ${await this.getAccessToken()}` };
+    if (body !== undefined) headers["Content-Type"] = "application/json";
+
+    const response = await this.fetchImpl(`${this.baseUrl}${path}`, {
+      method,
+      headers,
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+    if (!response.ok) throw new ApiError(response.status, await errorMessageOf(response));
+    return (response.status === 204 ? undefined : await response.json()) as T;
+  }
+}
+
+function projectPath(id: string, rest = ""): string {
+  return `/projects/${encodeURIComponent(id)}${rest}`;
+}
+
+function workspacePath(id: string, rest = ""): string {
+  return `/workspaces/${encodeURIComponent(id)}${rest}`;
+}
+
+function scopePath(scope: PeopleScope, rest: string): string {
+  return scope.kind === "project" ? projectPath(scope.id, rest) : workspacePath(scope.id, rest);
+}
+
+/** A Drive's path, with `rest` (already encoded) after it. */
+function drivePath(space: DriveSpace, rest?: string): string {
+  return spacePath(space, "drive", rest);
+}
+
+/** A space's chats' path, with `rest` (already encoded) after it. */
+function chatsPath(space: DriveSpace, rest?: string): string {
+  return spacePath(space, "chats", rest);
+}
+
+function spacePath(space: DriveSpace, section: string, rest?: string): string {
+  return `/${space.kind}s/${encodeURIComponent(space.id)}/${section}${rest ? `/${rest}` : ""}`;
+}
+
+function tasksPath(sharedProjectId: string | undefined, taskId?: string): string {
+  const tasks = sharedProjectId ? projectPath(sharedProjectId, "/tasks") : "/tasks";
+  return taskId ? `${tasks}/${encodeURIComponent(taskId)}` : tasks;
+}
+
+function queryString(filters: TaskFilters): string {
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(filters)) {
+    if (value) params.set(key, value);
+  }
+  const query = params.toString();
+  return query ? `?${query}` : "";
+}
+
+async function errorMessageOf(response: Response): Promise<string> {
+  const text = await response.text();
+  try {
+    return (JSON.parse(text) as { message?: string }).message ?? text;
+  } catch {
+    return text || response.statusText;
+  }
+}

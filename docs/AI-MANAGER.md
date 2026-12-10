@@ -1,0 +1,307 @@
+# Context Drive & AI Manager
+
+Every **space** — a Workspace, a Project (personal or shared) or a life
+Area — gets a **Drive** of context documents and an **AI manager** that
+reads them. Meeting notes for PIN live in the PIN Workspace's Drive;
+health notes in the Health Area's; a project's designs in that project's.
+The manager answers questions about the space, summarizes, and turns
+notes into tasks, with the space's documents and tasks as its context.
+
+Status: steps 1 to 4 of the build order are built: folders, notes and
+uploaded files (each space's **Documents** view), and the manager on
+Ollama and Claude (each space's **Manager** view). Google Drive links are
+designed.
+
+## Spaces
+
+| Space | Drive belongs to | Who can see it |
+|---|---|---|
+| Area | the user | only them (Areas are personal; household sharing is in `ROADMAP.md`) |
+| Personal project | the user | only them |
+| Shared Project | the Project | everyone on it, directly or through its Workspace |
+| Workspace | the Workspace | everyone on it |
+
+Roles follow `COLLABORATION.md`: viewers read documents and chats; members
+add, edit, move and delete documents and use the manager; owners also
+change the space's manager settings. A Workspace's manager sees the
+Workspace's own Drive and its Projects' tasks (not yet their Drives); a
+Project's manager sees only the Project's. Agents acting for the user
+(delegated access) can't use the manager, since it spends money.
+
+## The Drive
+
+Shaped like Google Drive: folders that hold folders and items, with four
+kinds of item.
+
+- **Folder.** Has a name and a parent folder (none at the root).
+- **Note.** A document written in the app, in Markdown: meeting notes,
+  health notes, briefs. Edited in place, with the last editor and time.
+- **File.** An upload of any type up to 50 MB (PDFs, images, design
+  exports, Word files), stored privately in S3 (see Storage). Opening one
+  shows it in a new browser tab when it's a PNG, JPEG, GIF, WebP, PDF or
+  plain text, and downloads it otherwise (SVG and HTML can carry scripts,
+  so they always download).
+- **Google Drive link.** A file or folder in the user's own Google Drive,
+  picked with Google's file picker and shown with its name, icon and an
+  "Open in Google Drive" link. The manager can read a linked Google Doc,
+  Sheet, Slides or PDF through the backend (see Google Drive).
+
+Moving an item changes its parent; deleting a folder deletes what's in it,
+after a two-click confirm. Names don't need to be unique (Google Drive's
+rule), and sorting is folders first, then by name. Saving a note writes
+the whole note, so when two people edit one at once the last save wins.
+
+### What the manager reads
+
+- **Notes:** their Markdown.
+- **PDFs (up to 20 MB) and PNG, JPEG, GIF and WebP images (up to 5 MB):**
+  sent to Claude as they are; Claude reads them itself.
+- **Word files (.docx):** their text, pulled out with mammoth the first
+  time the manager opens one and kept on the item as `extract`, cut to
+  300 KB and marked `extractTruncated` if longer. `search_documents` also
+  matches extracts.
+- **Text files** (text/*, JSON, XML, CSV): their text, up to 200,000
+  characters.
+- **Anything else** (a ZIP, say): its name only.
+
+Still designed, for later steps: extracts of PDFs and image descriptions
+for Ollama (step 4), and Google Docs as text and Sheets as CSV (step 5).
+
+## The AI manager
+
+One manager per space, used in a chat panel on the space's page.
+
+- **Reads:** the space's Drive (titles of everything, plus the extracts it
+  opens), its tasks and their progress logs, and for a Workspace its
+  Projects'. It doesn't get every document on every message: it gets the
+  Drive's outline (folder tree, names, dates) and reads documents through
+  a `read_document` tool when they're relevant, so a big Drive doesn't
+  mean a big bill. A `search_documents` tool matches words in names and
+  extracts.
+- **Does:** answers questions ("what did we agree with MAF last week?"),
+  summarizes, and proposes changes — new tasks from a meeting note's action
+  items, deadlines, assignees on a shared Project, a new note. Proposals
+  follow `AGENT.md`'s confirm-before-acting rule: it shows the change and
+  writes nothing until confirmed, unless the user has turned on
+  `agentAutoExecute` (not built yet). On a shared Project, only someone
+  who could make the change themselves (a member or owner) can confirm it.
+  The manager proposes with two tools: `propose_task` (name, description,
+  deadline, importance; an assignee on a shared space; the Project, on a
+  Workspace) and `propose_note` (name, Markdown body, folder). Bad input
+  goes back to the model as a tool error to fix. Each proposal is
+  confirmed on its own: a task goes into an Area tagged with it, into the
+  personal project, or into the shared Project; a note into the Drive.
+- **Writes through the same endpoints as the app,** as the person
+  confirming, so roles and the audit trail apply unchanged
+  (`actionsTaken`, as in `AGENT.md`).
+- **Relation to the Journal agent:** the same engine. The Journal agent is
+  the manager of the user's whole life (every Area, no single space); a
+  space's manager is that engine scoped to one space's context.
+
+### Choosing the model: Claude or Ollama
+
+Each space has a **model** setting, `claude` or `ollama`, chosen by the
+space's owners (for an Area or personal project, the user), in the Manager
+view. It's `claude` until changed, the commercial default: it answers
+anyone, any time, in seconds, at about a tenth of a cent a typical reply on
+Haiku. `ollama` is for an owner who wants a space kept on their own Mac.
+Built.
+
+- **Claude** runs in AWS (built). Asking stores the question and an
+  unfinished reply (`replyState: queued`), then invokes the
+  `ManagerReply` Lambda asynchronously, so a long answer never meets API
+  Gateway's 29-second limit. That Lambda runs the model with its tools,
+  up to 8 rounds of tool calls, and writes the reply. The app checks
+  every 2 seconds until the reply is done. A reply still unfinished after
+  5 minutes shows as failed. The documents it reads are sent to
+  Anthropic's API. The model is Haiku 5.5, chosen for cost (`AGENT.md`).
+  Changing it is one line, `MANAGER_MODEL` in
+  `backend/src/manager/model.ts`.
+- **Ollama** runs on a Mac through the agent worker (`second-brain-work`
+  in `second-brain`; `AGENT-WORKERS.md`). The reply is stored with
+  `replyState: queued` and a `MANAGER_QUEUE#<messageId>` entry goes into
+  the answering user's partition. The worker, acting as that user,
+  claims it (`POST /manager/claim`), which returns the instructions, the
+  space's context, the chat so far and the tools in Ollama's shape. It
+  runs the local model with thinking off and a 16K context, calls the
+  tools through `POST /manager/messages/:id/tools`, sends a heartbeat every
+  2 minutes, and posts the answer. Nothing leaves the user's machines, but
+  replies wait for the Mac to be on and are slow (CPU-only inference). The
+  app shows "Waiting for the Mac to pick this up" until it's claimed, for
+  as long as that takes; once claimed, a reply with no heartbeat for 10
+  minutes shows as failed. The local model reads notes, Word and text
+  files, and images (it's a vision model); PDFs only by name for now.
+- On a shared space, Ollama means one owner's Mac answers everyone: the
+  owner who chose Ollama (or, for a space set some other way, the space's
+  creator while they're an owner, or else any owner). The Manager view says whose Mac.
+  A space can switch models at any time; past messages keep the model
+  that wrote them.
+- Each reply records its token usage on the message (`usage`). Each
+  person gets 50 Claude replies a UTC day across every space; past that
+  the API answers 429. Ollama replies cost nothing and aren't capped. The count is kept on a `MANAGER_USAGE#<date>` item.
+  Logging usage as agent time entries (`AGENT-WORKERS.md`) is still to
+  come.
+
+### Chats
+
+A space can have many chats (conversations), each titled from its first
+message (its first 60 characters). One question waits for its reply
+before the next is taken.
+
+- On a **shared** space a new chat is **public**: everyone on the space can
+  read it and add to it. Its starter can switch it to **private** (only
+  they see it) and back. On an Area or personal project every chat is
+  private, and there's no toggle.
+- Each message records who sent it, so a public chat reads like a thread;
+  on a shared space the manager sees each question as `<email>: <text>`.
+- Only the starter can rename, make private or public, or delete a chat.
+- A chat moves with its project when the project is shared or made
+  personal again. A private chat stays private when shared; in a personal
+  space every chat is private.
+- A private chat's messages are never shown to anyone else or given to the
+  manager in anyone else's chats.
+
+## Google Drive
+
+Linking needs the user to connect their Google account once (Settings →
+Google). It uses the same backend-proxied token handling as Google
+Calendar (`ARCHITECTURE.md`, Google Calendar token handling): the backend
+exchanges the code, keeps the refresh token KMS-encrypted on the user's
+record, and makes every Drive call itself.
+
+- **Scope: `drive.file`**, with Google's file picker. The app can open only
+  the files and folders the user picks, not their whole Drive. Broader
+  read scopes (`drive.readonly`) are "restricted" and need Google's paid
+  security assessment, so they're out.
+- A linked item is read with its **linker's** token. On a shared space,
+  everyone sees the link and its extract; opening it in Google Drive uses
+  each person's own Google permissions.
+- Linked items are re-read when the manager opens them if Google reports a
+  newer version, so extracts don't go stale.
+
+## Storage
+
+- **Files** go to a private S3 bucket (`FilesBucket`: block public
+  access, SSE-S3, TLS only, versioning off). The browser uploads and
+  downloads straight to S3 through presigned URLs from the API (15 minutes
+  to upload, 5 to open), so files never pass through the Lambda. Key:
+  `drive/<itemId>`; ids are unique, so a file keeps its key when its Drive
+  moves between partitions. An upload is checked once it lands (it must
+  exist and be within 50 MB) before the item is marked ready. Deleting an
+  item, folder or space deletes its files from the bucket.
+- **Notes** live in DynamoDB, up to 300 KB each (DynamoDB items cap at
+  400 KB; the API takes JSON bodies up to 1 MB). **Extracts** do too while
+  they're small; larger ones go to the bucket, with the item holding its
+  key.
+- **Chats** live in the space's partition.
+- **The Claude API key** lives in Secrets Manager
+  (`life-dashboard-anthropic-<env>`), readable only by the
+  `ManagerReply` Lambda. Its value is set by hand:
+  `aws secretsmanager put-secret-value --secret-id
+  life-dashboard-anthropic-<env> --secret-string <key>`.
+
+## Data model
+
+Drive items and chats sit in their space's partition: `USER#<id>` for an
+Area or personal project, `PROJECT#<id>` or `WORKSPACE#<id>` for shared
+ones. In a user's partition the space is part of the key, so one user's
+Areas and projects keep separate Drives; a shared partition holds just one
+Drive.
+
+| PK | SK | type | attributes |
+|---|---|---|---|
+| `USER#<id>` | `DRIVE#<area\|project>:<spaceId>#<itemId>` | `DRIVE_ITEM` | kind (folder/note/file/link), name, parentId (null at the root), createdBy, createdAt, updatedBy, updatedAt; note: body or bodyKey; file: mimeType, size, uploadState (uploading/ready); link: googleFileId, googleMimeType, linkedBy, webViewLink; extract or extractKey, extractedAt, extractTruncated |
+| `PROJECT#<id>`, `WORKSPACE#<id>` | `DRIVE#<itemId>` | `DRIVE_ITEM` | as above |
+| space partition | `CHAT#<spaceKey>#<chatId>` | `MANAGER_CHAT` | title, startedBy, visibility (public/private), createdAt, lastMessageAt |
+| space partition | `CHAT_MESSAGE#<chatId>#<timestamp>#<messageId>` | `MANAGER_MESSAGE` | chatId, messageId, role (user/manager), sentBy, text, engine (ollama/claude), model, replyState (queued/working/done/failed, on replies), claimedBy, heartbeatAt, proposals (kind, fields, status, resultId, confirmedBy), usage |
+| `USER#<id>` | `MANAGER_QUEUE#<messageId>` | `MANAGER_QUEUE` | job (space, chatId, replySk), queuedAt: an Ollama reply for this user's Mac |
+| `USER#<id>` | `MANAGER_USAGE#<date>` | `MANAGER_USAGE` | replies (that UTC day's count) |
+| `USER#<id>` | `GOOGLE_ACCOUNT` | `GOOGLE_ACCOUNT` | refreshToken (KMS-encrypted), email, scopes, connectedAt |
+
+- Chats follow the same pattern: `spaceKey` is `area:<id>` or
+  `project:<id>` in a user's partition, and left out in a shared one
+  (`CHAT#<chatId>`). Message keys don't name the space, since chat ids are
+  unique, so they keep their keys when a chat moves.
+- A space's model setting is `managerEngine` on its record (`AREA`,
+  `PROJECT`, a shared Project's or Workspace's `METADATA`), with
+  `managerAnsweredBy` on a shared one.
+- Deleting a space deletes its Drive items, their S3 objects and its
+  chats. Sharing a personal project moves its Drive and chats with it,
+  and making it personal again moves them back, keeping ids. Built.
+
+## API endpoints
+
+Under each space: `/areas/:id`, `/projects/:id`, `/workspaces/:id`.
+
+- `GET .../drive` — every item, without note bodies (the client builds
+  the tree); `GET .../drive/:itemId` — one item, a note with its `body`;
+  `POST .../drive` — `{ kind, name, parentId?, body? }` (built: folder
+  and note; link comes with step 5); `PUT .../drive/:itemId` — `{ name?,
+  parentId? (null = top), body? }`; `DELETE .../drive/:itemId` — a folder
+  with everything in it. Viewers read; members and owners change. Built.
+- `POST .../drive/uploads` — `{ name, mimeType, size, parentId }` →
+  `{ item, uploadUrl }`: the item, marked uploading, and a presigned PUT
+  URL (send the same `Content-Type`). Then `POST
+  .../drive/:itemId/uploaded` marks it ready, or answers 409 if the file
+  hasn't arrived. Built.
+- `GET .../drive/:itemId/download` — `{ url }`, a presigned GET URL.
+  Viewers too. Built.
+- `GET .../chats` — the chats the caller can see, latest first. `POST
+  .../chats` — `{ text }` → `{ chat, messages }`, the question and the
+  unfinished reply. `PUT .../chats/:chatId` — `{ title?, visibility? }`;
+  `DELETE .../chats/:chatId`. `GET .../chats/:chatId/messages`; `POST
+  .../chats/:chatId/messages` — `{ text }` → the question and the
+  unfinished reply (409 while a reply is unfinished). `POST
+  .../chats/:chatId/messages/:messageId/confirm` — `{ index }` makes that
+  proposal and returns the reply with it marked done (409 if already
+  done). Viewers read; members and owners ask and confirm. Built.
+- `GET .../manager` — `{ engine, answeredBy }`, to everyone on the space;
+  `PUT .../manager` — `{ engine }`, owners only. Built.
+- `GET /google/connect` + `POST /google/connect` — the OAuth code
+  exchange; `DELETE /google/connect` — disconnect.
+- For the Mac worker, as a delegate (POST only), each naming its
+  `workerId`: `POST /manager/claim` — the oldest queued reply, or 204;
+  `POST /manager/messages/:id/tools` — `{ name, input }` → `{ content,
+  images, isError }`; `POST /manager/messages/:id/heartbeat`; `POST
+  /manager/messages/:id/reply` — `{ text, model, usage?, failed? }`. Built.
+
+## Infrastructure (needs sign-off when built)
+
+Each of these touches IAM or adds resources, so each will come with its
+`cdk diff` for approval first:
+
+- The Drive S3 bucket, and the API Lambda's read, put and delete on it
+  (built), with a CORS rule letting the web app's origins PUT to it and
+  the bucket's origin in the web app's CSP `connect-src`.
+- The Anthropic API key in Secrets Manager, and the `ManagerReply`
+  Lambda that reads it (table read/write, files bucket read), which the
+  API Lambda may invoke.
+- Google: an OAuth client in a Google Cloud project with the Drive API and
+  Picker enabled (set up by Elise in the Google Cloud console), its client
+  secret in Secrets Manager.
+
+## Build order
+
+1. **Drive:** folders and notes on every space, API and web, with roles.
+   No new infrastructure. **Built.**
+2. **Files:** the S3 bucket, uploads, opening and downloading. **Built.**
+3. **Manager on Claude:** text extracts, chats, public/private, reading tools, proposed
+   actions with confirm, usage logging and caps. **Built** (usage as time
+   entries still to come).
+4. **Manager on Ollama:** the model setting, the worker queue, and the Mac
+   worker side in `second-brain` (`second-brain-work`). **Built.**
+5. **Google Drive links:** connecting Google, the picker, reading linked
+   files.
+
+## Open questions / not yet decided
+
+- Which plan the manager belongs to. Drive on a shared Project is
+  collaboration (free); the manager uses paid models, so probably the
+  full-life plan, with a cap on the free plan.
+- Whether the manager should also read the user's Journal entries when
+  working in an Area.
+- Whether the Ollama model is chosen per space (general vs coder); it's
+  always the general one for now.
+- Reading PDFs on Ollama (a text extract, or page images for the vision
+  model).
+- File-type limits beyond PDFs, images, Word and text.

@@ -41,7 +41,7 @@ function verifiedCognitoSub(req: Request): string | undefined {
 /**
  * Sets `req.userId` and `req.actorUserId` for the authenticated caller,
  * or rejects the request. Every resource router mounts this first (per
- * WORKSPACES.md's call for a single shared auth utility).
+ * COLLABORATION.md's call for a single shared auth utility).
  *
  * - No verified claims → 401. API Gateway already rejects unauthenticated
  *   requests on these routes; this is the backstop for any path that

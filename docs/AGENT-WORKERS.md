@@ -55,6 +55,7 @@ settings data.
 | `/time-entries` | GET, POST (`actorType` is forced to `agent`) |
 | `/usage/summary`, `/usage/budget` | GET |
 | `/areas`, `/projects`, `/priority-levels`, `/clients`, `/contracts` | GET |
+| `/manager` | POST: the AI manager's Ollama queue (claim, tools, heartbeat, reply; `AI-MANAGER.md`) |
 
 Every write records `req.actorUserId` (`TASK.createdBy`,
 `TASK_UPDATE.actorUserId`), so agent changes are distinguishable from the
@@ -76,13 +77,19 @@ phone / web / email ─► Unsorted ─► dispatcher sorts ─► To Do / Backl
   `Unsorted`, whatever its `source` (phone, web, and later email — see
   `ROADMAP.md`). Tasks created by a delegate always get `source: agent`.
   The dispatcher sets `areaIds` and `projectId`, moves the status to `To Do`
-  or `Backlog`, and sets `agentState: queued` when the task is agent work.
+  or `Backlog`, and sets `agentState: queued` when the task is agent work
+  (its text has `#agent`). A task the web app files straight to a project
+  or Area skips `Unsorted`, so the web app queues `#agent` work itself.
 - **`agentState`** is separate from `status`, so the user's Kanban stays
   meaningful to a human. Absent means not agent work.
 - **Claiming.** `POST /tasks/:id/claim` with `{ workerId }` succeeds only
   if the task is still `queued` (a conditional write), so two workers
   can't take the same task. It sets `agentClaimedBy`, `agentClaimedAt`
   and `agentHeartbeatAt`; a task that's no longer queued returns 409.
+  So does a task that's still waiting: its `startDate` is after today
+  (UTC, since no time zone is stored) or a task in its
+  `blockedByTaskIds` isn't done. The worker skips it and tries again on
+  a later pass.
   `claimed` can only be set this way, never through a create or update.
 - **Heartbeats.** A running worker calls `POST /tasks/:id/heartbeat`
   periodically, with the same `workerId`; a heartbeat from any other

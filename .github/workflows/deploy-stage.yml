@@ -39,6 +39,19 @@ jobs:
         working-directory: backend
         run: npm run typecheck && npm test
 
+      # The npm workspaces (packages/*, apps/*) aren't deployed by cdk, but a
+      # failing type-check or test in them still stops the deploy.
+      - name: Install workspace dependencies
+        run: npm ci
+
+      - name: Type-check and test the shared packages and web app
+        run: npm run typecheck --workspaces --if-present && npm test --workspaces --if-present
+
+      # The stack uploads apps/web/dist to the site bucket, so it must be
+      # built before cdk synthesizes (WebHostingConstruct).
+      - name: Build the web app
+        run: npm run build --workspace=apps/web
+
       - name: Install infra dependencies
         working-directory: infra
         run: npm ci

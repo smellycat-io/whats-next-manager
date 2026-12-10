@@ -1,13 +1,12 @@
 import { Construct } from "constructs";
-import { Duration } from "aws-cdk-lib";
-import * as lambda from "aws-cdk-lib/aws-lambda-nodejs";
-import { Runtime } from "aws-cdk-lib/aws-lambda";
+import { Duration, Lazy, Stack } from "aws-cdk-lib";
 import * as apigateway from "aws-cdk-lib/aws-apigateway";
 import * as dynamodb from "aws-cdk-lib/aws-dynamodb";
 import * as cognito from "aws-cdk-lib/aws-cognito";
 import * as kms from "aws-cdk-lib/aws-kms";
 import * as s3 from "aws-cdk-lib/aws-s3";
-import * as path from "path";
+import * as secretsmanager from "aws-cdk-lib/aws-secretsmanager";
+import { backendFunction } from "./backend-function";
 
 // The OAuth scope Cognito puts on access tokens issued through its user
 // APIs (SRP sign-in), as opposed to hosted-UI custom scopes.
@@ -19,6 +18,9 @@ export interface ApiConstructProps {
   userPool: cognito.UserPool;
   tokenEncryptionKey: kms.Key;
   exportsBucket: s3.Bucket;
+  filesBucket: s3.Bucket;
+  /** Browser origins allowed to call the API; allowOrigin adds more. */
+  allowedOrigins: string[];
 }
 
 /**
@@ -28,26 +30,14 @@ export interface ApiConstructProps {
  */
 export class ApiConstruct extends Construct {
   public readonly api: apigateway.RestApi;
+  private readonly allowedOrigins: string[];
 
   constructor(scope: Construct, id: string, props: ApiConstructProps) {
     super(scope, id);
+    this.allowedOrigins = [...props.allowedOrigins];
 
-    // backend/ is a sibling npm project, not a subdirectory of infra/ — its
-    // own package-lock.json must be passed explicitly. Left to auto-discovery,
-    // NodejsFunction resolves the lock file (and project root) from wherever
-    // `cdk` is invoked rather than from `entry`, which would find infra/'s
-    // lock file instead and reject backend/'s entry as outside that root.
-    const backendRoot = path.join(__dirname, "../../../backend");
-
-    const handler = new lambda.NodejsFunction(this, "ApiHandler", {
-      entry: path.join(backendRoot, "src/lambda.ts"),
-      depsLockFilePath: path.join(backendRoot, "package-lock.json"),
-      projectRoot: backendRoot,
-      handler: "handler",
-      // NodejsFunction still defaults to the long-deprecated Node 16 runtime
-      // when this isn't set explicitly (true as of aws-cdk-lib 2.269.0) —
-      // pin a current, actively-supported LTS instead.
-      runtime: Runtime.NODEJS_22_X,
+    const handler = backendFunction(this, "ApiHandler", {
+      entry: "lambda.ts",
       timeout: Duration.seconds(15),
       memorySize: 256,
       environment: {
@@ -56,8 +46,11 @@ export class ApiConstruct extends Construct {
         USER_POOL_ID: props.userPool.userPoolId,
         TOKEN_KEY_ID: props.tokenEncryptionKey.keyId,
         EXPORTS_BUCKET_NAME: props.exportsBucket.bucketName,
-        // Set via a deploy-time secret, never committed:
-        // ANTHROPIC_API_KEY, GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET
+        FILES_BUCKET_NAME: props.filesBucket.bucketName,
+        // Lazy because the hosted web app's origin is only known after its
+        // distribution exists, and that distribution's CSP needs this API's
+        // origin (see allowOrigin).
+        CORS_ALLOWED_ORIGINS: Lazy.string({ produce: () => this.allowedOrigins.join(",") }),
       },
     });
 
@@ -65,6 +58,38 @@ export class ApiConstruct extends Construct {
     props.table.grantReadWriteData(handler);
     props.tokenEncryptionKey.grantEncryptDecrypt(handler);
     props.exportsBucket.grantReadWrite(handler);
+    // Presigned upload and download URLs act with these permissions; read
+    // includes listing, so checking for a missing upload gets a 404, not a 403.
+    props.filesBucket.grantRead(handler);
+    props.filesBucket.grantPut(handler);
+    props.filesBucket.grantDelete(handler);
+
+    // The AI manager (AI-MANAGER.md). The API stores a question and invokes
+    // this function asynchronously to write the reply, so a long answer
+    // never runs into API Gateway's 29-second limit. The key's value is set
+    // by hand, never committed: aws secretsmanager put-secret-value.
+    const anthropicKey = new secretsmanager.Secret(this, "AnthropicApiKey", {
+      secretName: `life-dashboard-anthropic-${props.envName}`,
+      description: "The Claude API key the AI manager uses; set its value by hand.",
+    });
+    const managerReply = backendFunction(this, "ManagerReply", {
+      entry: "manager-reply-lambda.ts",
+      // Under the 5 minutes after which the app shows an unfinished reply as failed.
+      timeout: Duration.minutes(4),
+      // Room for a PDF of up to 20 MB, base64-encoded, in the request.
+      memorySize: 512,
+      environment: {
+        ENV_NAME: props.envName,
+        TABLE_NAME: props.table.tableName,
+        FILES_BUCKET_NAME: props.filesBucket.bucketName,
+        ANTHROPIC_SECRET_ID: anthropicKey.secretName,
+      },
+    });
+    props.table.grantReadWriteData(managerReply);
+    props.filesBucket.grantRead(managerReply);
+    anthropicKey.grantRead(managerReply);
+    managerReply.grantInvoke(handler);
+    handler.addEnvironment("MANAGER_REPLY_FUNCTION_NAME", managerReply.functionName);
 
     const integration = new apigateway.LambdaIntegration(handler);
 
@@ -124,5 +149,36 @@ export class ApiConstruct extends Construct {
     const healthProxy = health.addProxy({ anyMethod: false });
     requireTokenForAnyMethod(healthProxy);
     allowUnauthenticatedPreflight(healthProxy);
+
+    // A request the authorizer rejects (401, 403) never reaches the Lambda,
+    // so its CORS middleware can't label the response, and the browser
+    // would hide the real status from the web app behind a CORS error.
+    // Gateway responses can't check an allowlist, so they echo the
+    // request's Origin. That's safe here: they carry only an error message,
+    // and the API uses bearer tokens, not cookies, so no credentials ride
+    // along with a cross-origin request.
+    const corsHeaders = {
+      "Access-Control-Allow-Origin": "method.request.header.Origin",
+      Vary: "'Origin'",
+    };
+    this.api.addGatewayResponse("Default4xxCors", {
+      type: apigateway.ResponseType.DEFAULT_4XX,
+      responseHeaders: corsHeaders,
+    });
+    this.api.addGatewayResponse("Default5xxCors", {
+      type: apigateway.ResponseType.DEFAULT_5XX,
+      responseHeaders: corsHeaders,
+    });
+  }
+
+  /** Lets a browser origin created after this construct call the API. */
+  allowOrigin(origin: string): void {
+    this.allowedOrigins.push(origin);
+  }
+
+  /** The API's https:// origin, without the stage path. */
+  get origin(): string {
+    const stack = Stack.of(this);
+    return `https://${this.api.restApiId}.execute-api.${stack.region}.${stack.urlSuffix}`;
   }
 }

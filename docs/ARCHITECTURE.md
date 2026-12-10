@@ -7,18 +7,37 @@ PIN or any other project.
 **Product context:** intended for eventual App Store release to multiple
 users, with more complex features added over time — not just a personal
 single-user tool. This includes real team collaboration (see
-`WORKSPACES.md`): a personal-use core plus shared Workspaces for
-multi-person collaboration, freemium (core features free, AI agent paid).
+`COLLABORATION.md`): shared Projects and company Workspaces, free, with
+the full-life features as a paid plan (see Plans below).
 This shapes decisions elsewhere in this doc (e.g., Cognito is a real
 multi-tenant user pool from the start, not a single-user placeholder;
 infra-as-code choice below accounts for long-term growth).
 
 For the DynamoDB schema and API endpoint list, see `DATA-MODEL.md`. For the
-Journal tab's AI agent design, see `AGENT.md`. For team collaboration and
-shared Areas, see `WORKSPACES.md`. For time tracking, contracts and
+Journal tab's AI agent design, see `AGENT.md`. For each Workspace's, Project's and Area's context Drive and AI manager, see `AI-MANAGER.md`. For shared Projects and
+Workspaces, see `COLLABORATION.md`. For time tracking, contracts and
 invoicing, see `CLIENTS-INVOICING.md`. For external agent workers that use
 the API as a task queue, see `AGENT-WORKERS.md`. This doc covers the stack, deploy flow, and
 each tab's behavioral design.
+
+## Plans
+
+Two plans, so someone can use the app only to work on Projects with
+others:
+
+- **Projects (free).** Create, share and join Projects and Workspaces,
+  invite people, assign tasks, and work in each Project's List and Kanban
+  views, ordered by each task's 1–10 priority. No Priority Ladder, Areas
+  or life tabs.
+- **Full life (paid add-on).** Everything in Projects, plus the Priority
+  Ladder and Areas, Daily, Calendar, Budget, Goals, Journal and the
+  agent, Clients & Invoicing, and agent workers. Shared Projects show up
+  here too, placed on the ladder by the user's own private Area tags (see
+  `COLLABORATION.md`).
+
+Inviting someone never costs them anything: an invitee joins on the free
+plan, whatever plan the inviter is on. Not yet implemented: the plan
+itself and billing. Until they exist every account has every feature.
 
 ## Navigation (bottom tabs)
 
@@ -181,7 +200,30 @@ not needed — no separate entity, no restricted task shape, no
   (e.g., Family→Love/Belonging + Security→Safety resolves to Safety, since
   that's higher on the ladder). Always manually overridable per task,
   regardless of inheritance.
-- **Subtask** — nested under a task.
+- **Importance (1–10)** — a task's optional priority *within its
+  project*, 1 is highest and 10 lowest. It orders tasks that share a ladder level (as a
+  project's tasks usually do) and never lifts a task past a higher
+  ladder level, so a project's or Area's place relative to others is
+  untouched. Shown in the apps as "Priority" (P1–P10), set with a slider
+  that has P1 at its right end; the ladder level is shown separately.
+- **Sprint deadlines come before importance.** Wherever importance
+  orders tasks, a task due within the sprint window (the next 14 days,
+  or already overdue) comes first, earliest deadline first. The rest
+  follow by importance, then deadline. Like importance, this never lifts
+  a task past a higher ladder level. Shared Projects order their tasks
+  the same way, with no ladder (see `COLLABORATION.md`).
+- **Start date and blockers** — a task can have an optional start date
+  and a list of other tasks it waits on. Until the start date comes and
+  every blocker is done (a deleted blocker no longer counts), the task is
+  *waiting*: the apps dim it and say what it waits on, and agent workers
+  can't claim it. Waiting doesn't change its sort order or status. The
+  API refuses a blocker that already waits on the task, directly or
+  through other tasks, since neither could then start.
+- **Subtask** — nested under a task, and works like a small to-do: a
+  name, its own status (`Backlog / To Do / In Progress / Done`, no
+  `Unsorted`), its own optional deadline, and its own optional 1–10
+  importance, which orders it among its task's subtasks only. It has no
+  Areas or project of its own.
 
 **Priority Ladder screen** — a dedicated screen, separate from the task
 views themselves:
@@ -206,8 +248,8 @@ Three interchangeable views over the same underlying task data — since
 Simple Lists are now just lightweight Projects (see above), all view
 switching applies uniformly to every list/project, quick or structured:
 
-- **List** — sorted by Priority Ladder position, then deadline, grouped by
-  project. Standalone tasks (no project) group under an implicit "No
+- **List** — sorted by Priority Ladder position, then sprint deadlines
+  and importance as described above, grouped by project. Standalone tasks (no project) group under an implicit "No
   Project" bucket within their tagged Area, or across all Areas
   if untagged.
 - **Kanban** — status-based columns (`Unsorted / Backlog / To Do / In
@@ -338,6 +380,12 @@ UIs — this keeps the data layer DRY (matching `CLAUDE.md`) while letting
 mobile and web be genuinely independent UI codebases, each free to use
 whatever navigation/layout pattern fits its platform.
 
+Both packages ship TypeScript source (`main` points at `src/index.ts`)
+rather than a compiled `dist/`: each app's bundler (Vite, later Metro)
+compiles them along with the app, so there's no build step to keep in
+sync. `api-client` takes a `getAccessToken` function, so each app keeps
+its own sign-in and token storage.
+
 ## Client — Mobile (`apps/mobile`)
 
 - **Expo (React Native + TypeScript)** — single codebase for iOS/Android
@@ -361,22 +409,100 @@ worth its own UI, given how much this app is expected to keep growing.
   (Next.js) needed, since this is an authenticated app with no public
   pages requiring SEO. A static bundle keeps hosting simple.
 - **Hosting: S3 + CloudFront** — the same static-hosting pattern already
-  used on other projects, not a new pattern to learn
+  used on other projects, not a new pattern to learn. A private bucket,
+  read by CloudFront through origin access control
+  (`web-hosting-construct.ts`). CI builds `apps/web` before `cdk deploy`,
+  and the stack uploads `dist/`: content-hashed files under `assets/` are
+  cached for a year, `index.html` and `config.json` are revalidated on
+  every load.
+- **Runtime config:** the app reads its API URL, user pool id and web
+  client id from `/config.json` at startup, which the stack writes from
+  its own outputs on deploy. One build works against any environment, and
+  a missing or broken config shows an error rather than a blank page. The
+  dev server serves `apps/web/config.local.json` at that path.
 - Uses the same `shared-types` and `api-client` packages as mobile — the
   UI layer is separate, the data layer isn't
 - Navigation/layout is desktop-appropriate from the start (not a
   responsive reflow of the mobile tab bar) — sidebar or top nav instead of
   bottom tabs, wider multi-column layouts where it helps (e.g., Kanban)
+- **First release: To-Dos plus agent progress**, not parity with mobile.
+  Sign in, add a task, browse tasks in the List and Kanban views, and
+  open a task to change its status, start date, deadline, 1–10 priority, the tasks it waits on, and subtasks
+  and to read its progress log (`TASK_UPDATE`s from the
+  dispatcher and agent workers — see `AGENT-WORKERS.md`). The other tabs
+  come later.
+- **Sidebar** lists "All to-dos", then every Area, then every project,
+  each by name. Choosing an Area or project narrows the List and Kanban
+  views to its tasks (an Area's include those filed through their
+  project) and titles the page with its name. The choice lives in the URL
+  fragment (`#area/<id>`, `#project/<id>`), so entries are plain links
+  and Back works. A "+" beside the Areas and Projects headings opens a
+  small form to add one (an Area takes a name, kind and default priority
+  level; a project takes a name and, optionally, its Area), and the page
+  then shows the new one. A project's page has a "Project settings"
+  button that opens its panel in place of a task's (COLLABORATION.md,
+  In the apps). "My tasks" sits under "All to-dos" once the user is on a
+  shared Project, and shared Projects carry a dot in the sidebar.
+  Workspaces get their own sidebar section, each with its Projects
+  nested under it; the Projects section lists the rest.
+- **Adding a task** starts from a "+ Add to-do" button that opens the
+  form in place; it closes again after a task is added or on Cancel.
+  The form (`source: web`) has separate Area and project
+  fields, each "none", an existing one, or a new one created on the spot
+  (a new Area takes a name, kind and default priority level; a new
+  project takes a name and is created in the chosen Area; until those are
+  filled in, Add stays disabled and the form says which are missing). Neither means
+  `Unsorted`, for the dispatcher to sort. Choosing an existing project
+  that already has an Area shows that Area in the Area field, greyed out,
+  until a different project is chosen: the task belongs where its
+  project does. An existing project with no Area plus a chosen Area tags
+  the task itself with that Area. The form also takes an optional
+  start date, deadline, 1–10 priority, tasks it waits on, and subtasks. A filed task takes the API's
+  default status (`Backlog`) and default ladder level. If its name has `#agent`, the
+  web app sets `agentState: queued` itself, since the dispatcher only
+  sees `Unsorted` tasks.
+- **Sign-in** is the app's own email/password form using SRP against the
+  web app client, the same flow as mobile. No Cognito Hosted UI, so no
+  Cognito domain.
+- **Setting a password is by emailed link**, for new and forgotten
+  passwords alike; nobody is sent a temporary password. "Email me a
+  link" on the sign-in form starts Cognito's forgot-password flow, and a
+  CustomMessage trigger (`backend/src/auth/password-link.ts`) turns its
+  code email into a link to
+  `<web app>/#set-password?email=…&code=…`. The email and code ride in the
+  fragment, so they never reach CloudFront. That screen sets the password
+  and signs straight in. The link works for one hour; an expired one
+  offers to send another. Every other Cognito email keeps its default
+  text.
+- **Token storage: localStorage**, so a session survives reloads for the
+  refresh token's 30 days. The cost is that any script running on the page
+  could read the tokens, so CloudFront serves a strict
+  Content-Security-Policy to keep injected scripts from running:
+  `default-src 'none'`, scripts, styles and images only from the app's own
+  origin, network calls only to itself, the API's origin and Cognito, and
+  no framing, `<base>` or form posts. It also sends HSTS, `nosniff`,
+  `X-Frame-Options: DENY` and `Referrer-Policy: no-referrer`. The bundle
+  loads no third-party scripts.
+- **Domain:** the CloudFront distribution's default domain until a custom
+  domain is chosen.
 
 ## Backend
 
 - **API Gateway + Lambda** — Express app via `serverless-http`, same pattern
   used on other projects for familiarity, but its own separate deployment
-- **CORS on API Gateway** — required once the browser client exists.
-  Mobile apps aren't subject to browser same-origin policy, but `apps/web`
-  is — this is a real infra change to `api-construct.ts`, not just a
-  client-side concern. Not yet implemented; `OPTIONS` requests are
-  already unauthenticated so preflight can be handled when it is added.
+- **CORS** — required for the browser client; mobile apps aren't subject
+  to the same-origin policy. Handled in two places: the Express app
+  answers preflight (`OPTIONS` is unauthenticated and reaches the Lambda)
+  and adds CORS headers to its responses, and API Gateway's own error
+  responses (a 401 from the authorizer never reaches the Lambda) carry
+  the same headers. Allowed origins are an allowlist per environment
+  (`ALLOWED_ORIGINS_BY_ENV` in the stack, passed to the Lambda as
+  `CORS_ALLOWED_ORIGINS`): `http://localhost:5173` on stage for local
+  development, plus each environment's web app CloudFront domain, which
+  the stack adds itself.
+  Gateway responses can't check that allowlist, so they echo the request's
+  `Origin`; they carry only an error message, and the API uses bearer
+  tokens rather than cookies.
 - **Request authentication** — API Gateway's Cognito user pool authorizer
   verifies a Cognito **access token** (`Authorization` header, scope
   `aws.cognito.signin.user.admin`) on every method except `GET /health`
@@ -393,14 +519,32 @@ worth its own UI, given how much this app is expected to keep growing.
 - **DynamoDB** — single-table design (full schema in `DATA-MODEL.md`)
 - **Cognito** — own user pool, separate from any other project's auth,
   structured for real multi-tenant/team use from the start (see
-  `WORKSPACES.md`). **One app client per platform** — mobile, web, and
+  `COLLABORATION.md`). **One app client per platform** — mobile, web, and
   agent workers — so each one's access can be audited/revoked
-  independently. Mobile and web are public clients with no secret; the
-  agent client is confidential, with a secret, since workers run on
-  machines the user controls (see `AGENT-WORKERS.md`). The mobile and
-  agent clients exist in `auth-construct.ts`; web is added with
-  `apps/web`.
-- **S3** — used for exports (PDF/CSV budget or goal snapshots) and for
+  independently. Mobile and web are public clients with no secret, using
+  SRP; the agent client is confidential, with a secret, since workers run
+  on machines the user controls (see `AGENT-WORKERS.md`). The mobile and
+  agent and web clients are in `auth-construct.ts`.
+- **Inviting a user** — an admin creates the account with no email, gives
+  it a random password nobody knows (Cognito only sends reset links to
+  confirmed accounts, not ones still holding a temporary password), then
+  sends the set-password link. Values come from the stack outputs:
+
+  ```
+  aws cognito-idp admin-create-user --user-pool-id $USER_POOL_ID --username $EMAIL \
+    --user-attributes Name=email,Value=$EMAIL Name=email_verified,Value=true --message-action SUPPRESS
+  aws cognito-idp admin-set-user-password --user-pool-id $USER_POOL_ID --username $EMAIL \
+    --permanent --password "$(openssl rand -base64 30)Aa1"
+  aws cognito-idp forgot-password --client-id $WEB_CLIENT_ID --username $EMAIL
+  ```
+
+  The second step also moves an account created the old way, with a
+  temporary password, onto the link flow. The person can instead use
+  "Email me a link" on the sign-in form after the first two steps.
+  Otherwise, people make their own accounts only through an invite link
+  (COLLABORATION.md, Signing up).
+- **S3** — a private files bucket for Drive uploads, which browsers reach only
+  through presigned URLs (`AI-MANAGER.md`, Storage). Also used for exports (PDF/CSV budget or goal snapshots) and for
   hosting the built `apps/web` static bundle behind CloudFront
 
 ## Deploy & repo flow
@@ -469,11 +613,9 @@ worth its own UI, given how much this app is expected to keep growing.
   institutions need support first
 - Merchant-based auto-recategorization: exact matching rule (merchant name
   string match vs. Plaid merchant ID) not yet decided
-- Domain/DNS for the hosted web app — not yet chosen
-- Web token storage: Cognito tokens in the browser via localStorage vs.
-  httpOnly cookies — a real security tradeoff not yet decided
-- Whether `apps/web` needs full feature parity with mobile before first
-  release, or can ship a smaller subset first
+- Custom domain/DNS for the hosted web app — not yet chosen
+- Whether the web app moves its tokens to httpOnly cookies (through new
+  backend auth endpoints) once it has more than one user
 
 See also `DATA-MODEL.md` for schema-level open questions and `AGENT.md`
 for the Journal agent's open questions.

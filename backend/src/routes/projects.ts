@@ -1,22 +1,49 @@
-import { Router } from "express";
+import { Request, Router } from "express";
 import { randomUUID } from "crypto";
+import { callerAccount } from "../auth/account";
 import { requireUserId } from "../auth/current-user";
+import { isDelegated } from "../auth/delegation";
+import { requireProjectRole, requireRole } from "../auth/project-access";
 import {
   TableItem,
-  deleteItem,
+  getItem,
+  projectPk,
   putItem,
   queryByPk,
   updateItem,
   userPk,
 } from "../db/client";
-import { sortKeys } from "../db/keys";
-import { badRequest, notFound } from "../http/errors";
+import { METADATA_SK, sortKeys } from "../db/keys";
+import { badRequest, conflict, forbidden, notFound } from "../http/errors";
 import { bodyOf, pickDefinedFields } from "../http/request-body";
 import { assertAtMostOneWorkArea } from "../lib/areas";
+import {
+  SETTINGS_FIELDS,
+  SharedProjectSettings,
+  assertValidSettings,
+  createSharedProject,
+  deleteSharedProject,
+  listSharedProjects,
+  renameWorkspaceListing,
+  toSharedProject,
+} from "../lib/shared-projects";
+import { ProjectRole } from "../lib/project-roles";
+import { SpaceAccess, spaceFrom } from "../lib/spaces";
+import { deletePersonalProject } from "../lib/personal-projects";
+import { shareProject, unshareProject } from "../lib/project-sharing";
+import { projectScope, workspaceScope } from "../lib/scopes";
+import { chatsRouter, managerSettingsRouter } from "./chats";
+import { driveRouter } from "./drive";
+import { inviteLinksRouter } from "./invite-links";
+import { membersRouter } from "./members";
+import { sharedProjectTasksRouter } from "./tasks";
 
-interface ProjectFields {
+interface ProjectFields extends Partial<SharedProjectSettings> {
   name?: string;
   areaIds?: string[];
+  shared?: boolean;
+  /** Puts a new or newly shared Project in this Workspace; implies shared. */
+  workspaceId?: string;
 }
 
 interface WorkRoleFields {
@@ -37,48 +64,115 @@ function toProject(item: TableItem) {
     isWorkRole: item.isWorkRole ?? false,
     marketRateMin: item.marketRateMin ?? null,
     marketRateMax: item.marketRateMax ?? null,
+    shared: false,
+    role: null,
+    settings: null,
+    workspaceId: null,
   };
+}
+
+/**
+ * Whether the id is a shared Project rather than one of the caller's
+ * personal ones. Delegated requests never reach shared Projects. Whether
+ * the caller may use it is requireProjectRole's to say.
+ */
+async function isSharedProject(req: Request, projectId: string): Promise<boolean> {
+  if (isDelegated(req)) return false;
+  return (await getItem(projectPk(projectId), METADATA_SK)) !== undefined;
+}
+
+/** Checks the caller can add Projects to a Workspace: its members and owners can. */
+async function assertCanAddToWorkspace(req: Request, workspaceId: string | undefined): Promise<void> {
+  if (workspaceId) await requireRole(req, workspaceScope(workspaceId), "member");
+}
+
+/** A shared Project as a space, for someone on it with `minimum`, or the caller's own project. */
+async function projectSpace(req: Request, minimum: ProjectRole): Promise<SpaceAccess> {
+  const projectId = (req.params as { projectId: string }).projectId;
+  if (await isSharedProject(req, projectId)) {
+    const role = await requireProjectRole(req, projectId, minimum);
+    return { space: spaceFrom({ kind: "project", id: projectId, ownerId: null }), role };
+  }
+  if (!(await getItem(userPk(req.userId), sortKeys.project.for(projectId)))) throw notFound("Project");
+  return { space: spaceFrom({ kind: "project", id: projectId, ownerId: req.userId }), role: "owner" };
 }
 
 export const projectsRouter = Router();
 projectsRouter.use(requireUserId);
+// The :projectId from this route, for the routers mounted under it.
+const scopeOf = (req: Request) => projectScope((req.params as { projectId: string }).projectId);
+projectsRouter.use("/:projectId/tasks", sharedProjectTasksRouter);
+projectsRouter.use("/:projectId/members", membersRouter(scopeOf));
+projectsRouter.use("/:projectId/invite-links", inviteLinksRouter(scopeOf));
+projectsRouter.use("/:projectId/drive", driveRouter(projectSpace));
+projectsRouter.use("/:projectId/chats", chatsRouter(projectSpace));
+projectsRouter.use("/:projectId/manager", managerSettingsRouter(projectSpace));
 
 projectsRouter.get("/", async (req, res) => {
-  const items = await queryByPk(userPk(req.userId), sortKeys.project.prefix);
-  res.json(items.map(toProject));
+  const personal = (await queryByPk(userPk(req.userId), sortKeys.project.prefix)).map(toProject);
+  const shared = isDelegated(req) ? [] : await listSharedProjects(req.userId);
+  res.json([...personal, ...shared]);
 });
 
 projectsRouter.post("/", async (req, res) => {
-  const { name, areaIds } = bodyOf<ProjectFields>(req.body);
+  const { name, areaIds = [], shared, workspaceId } = bodyOf<ProjectFields>(req.body);
   if (!name) throw badRequest("name is required");
-  await assertAtMostOneWorkArea(req.userId, areaIds ?? []);
+  await assertAtMostOneWorkArea(req.userId, areaIds);
 
+  if (shared || workspaceId) {
+    if (isDelegated(req)) throw forbidden();
+    await assertCanAddToWorkspace(req, workspaceId);
+    const owner = await callerAccount(req);
+    res.status(201).json(await createSharedProject({ name, ownerId: req.userId, owner, areaIds, workspaceId }));
+    return;
+  }
   const item: TableItem = {
     pk: userPk(req.userId),
     sk: sortKeys.project.for(randomUUID()),
     type: "PROJECT",
     name,
-    areaIds: areaIds ?? [],
+    areaIds,
   };
   await putItem(item);
   res.status(201).json(toProject(item));
 });
 
 projectsRouter.put("/:id", async (req, res) => {
-  const updates = pickDefinedFields(bodyOf<ProjectFields>(req.body), [
-    "name",
-    "areaIds",
-  ]);
-  if (updates.areaIds) await assertAtMostOneWorkArea(req.userId, updates.areaIds as string[]);
-  const updated = await updateItem(userPk(req.userId), sortKeys.project.for(req.params.id), updates);
-  if (!updated) throw notFound("Project");
-  res.json(toProject(updated));
+  const body = bodyOf<ProjectFields>(req.body);
+  if (body.areaIds) await assertAtMostOneWorkArea(req.userId, body.areaIds);
+
+  if (!(await isSharedProject(req, req.params.id))) {
+    const updates = pickDefinedFields(body, ["name", "areaIds"]);
+    const updated = await updateItem(userPk(req.userId), sortKeys.project.for(req.params.id), updates);
+    if (!updated) throw notFound("Project");
+    res.json(toProject(updated));
+    return;
+  }
+
+  // On a shared Project, the name and settings are the owners' to change;
+  // anyone can file it under their own Areas.
+  const projectId = req.params.id;
+  const projectUpdates = pickDefinedFields(body, ["name", ...SETTINGS_FIELDS]);
+  const changesProject = Object.keys(projectUpdates).length > 0;
+  const role = await requireProjectRole(req, projectId, changesProject ? "owner" : "viewer");
+  await assertValidSettings(projectId, projectUpdates);
+
+  const metadata = await updateItem(projectPk(projectId), METADATA_SK, projectUpdates);
+  if (!metadata) throw notFound("Project");
+  if (projectUpdates.name) await renameWorkspaceListing(metadata, projectId);
+
+  // The caller's lookup holds only their private Areas, so it's simply
+  // written; someone reaching the Project through its Workspace may not
+  // have one yet.
+  const lookupSk = sortKeys.projectMembership.for(projectId);
+  if (body.areaIds) await putItem({ pk: userPk(req.userId), sk: lookupSk, type: "PROJECT_MEMBERSHIP", areaIds: body.areaIds });
+  res.json(toSharedProject(projectId, metadata, role, await getItem(userPk(req.userId), lookupSk)));
 });
 
 // Sets or clears work-role status and the market-rate range — see
 // CLIENTS-INVOICING.md. Turning isWorkRole off clears the range entirely
 // (REMOVE, not just zeroed) rather than leaving stale numbers behind on a
-// Project that's no longer a work role.
+// Project that's no longer a work role. Personal projects only.
 projectsRouter.put("/:id/work-role", async (req, res) => {
   const body = bodyOf<WorkRoleFields>(req.body);
   const updates: Record<string, unknown> =
@@ -98,8 +192,29 @@ projectsRouter.put("/:id/work-role", async (req, res) => {
   res.json(toProject(updated));
 });
 
+// Moves a personal project into its own partition and makes it shared.
+projectsRouter.post("/:id/share", async (req, res) => {
+  if (isDelegated(req)) throw forbidden();
+  const { workspaceId } = bodyOf<ProjectFields>(req.body ?? {});
+  // A share that failed partway carries on while the personal copy remains.
+  const personalCopy = await getItem(userPk(req.userId), sortKeys.project.for(req.params.id));
+  if (!personalCopy && (await isSharedProject(req, req.params.id))) throw conflict("The project is already shared");
+  await assertCanAddToWorkspace(req, workspaceId);
+  res.json(await shareProject(req.userId, await callerAccount(req), req.params.id, workspaceId));
+});
+
+// Makes a shared Project personal again, once its owner is the only one on it.
+projectsRouter.post("/:id/unshare", async (req, res) => {
+  await requireProjectRole(req, req.params.id, "owner");
+  res.json(toProject(await unshareProject(req.userId, req.params.id)));
+});
+
 projectsRouter.delete("/:id", async (req, res) => {
-  const deleted = await deleteItem(userPk(req.userId), sortKeys.project.for(req.params.id));
-  if (!deleted) throw notFound("Project");
+  if (await isSharedProject(req, req.params.id)) {
+    await requireProjectRole(req, req.params.id, "owner");
+    await deleteSharedProject(req.params.id);
+  } else {
+    await deletePersonalProject(req.userId, req.params.id);
+  }
   res.status(204).send();
 });

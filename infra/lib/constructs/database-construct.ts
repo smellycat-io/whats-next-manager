@@ -32,8 +32,8 @@ export class DatabaseConstruct extends Construct {
       },
     });
 
-    // Sparse GSI for shared Workspaces (see WORKSPACES.md / DATA-MODEL.md):
-    // only items with sharedWorkspaceId set (a shared Life Area and
+    // Sparse GSI for sharing whole Areas (household sharing, see ROADMAP.md
+    // and DATA-MODEL.md): only items with sharedWorkspaceId set (a shared Area and
     // everything tagged under it) appear here, regardless of which user's
     // partition owns them. Sort key reuses the base table's `sk` attribute,
     // whose values already follow the `TYPE#id` shape the docs describe.

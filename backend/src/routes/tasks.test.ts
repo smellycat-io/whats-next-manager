@@ -63,6 +63,62 @@ describe("POST /tasks", () => {
   });
 });
 
+describe("task details", () => {
+  it("stores importance, a deadline and subtasks, filling in each subtask's id and status", async () => {
+    vi.mocked(getItem).mockResolvedValue(undefined);
+    const response = await request(app)
+      .post("/tasks")
+      .send({
+        name: "Plan the launch",
+        projectId: "p1",
+        importance: 8,
+        deadline: "2026-12-15",
+        subtasks: [{ name: " Book venue ", importance: 10 }, { name: "Send invites", status: "Done", deadline: "2026-12-10" }],
+      });
+    expect(response.status).toBe(201);
+    expect(response.body).toMatchObject({ importance: 8, deadline: "2026-12-15" });
+    const [venue, invites] = response.body.subtasks;
+    expect(venue).toMatchObject({ name: "Book venue", status: "To Do", completed: false, importance: 10, deadline: null });
+    expect(venue.id).toEqual(expect.any(String));
+    expect(invites).toMatchObject({ status: "Done", completed: true, importance: null, deadline: "2026-12-10" });
+  });
+
+  it("keeps a subtask's id and makes completed follow its status on update", async () => {
+    const response = await request(app)
+      .put("/tasks/t1")
+      .send({ subtasks: [{ id: "s1", name: "Book venue", status: "In Progress", completed: true }] });
+    expect(response.body.subtasks).toEqual([
+      { id: "s1", name: "Book venue", status: "In Progress", completed: false, importance: null, deadline: null },
+    ]);
+  });
+
+  it("clears importance and the deadline with null", async () => {
+    await request(app).put("/tasks/t1").send({ importance: null, deadline: null });
+    expect(vi.mocked(updateItem).mock.calls[0][2]).toMatchObject({ importance: null, deadline: null });
+  });
+
+  it.each([
+    [{ importance: 11 }, "importance must be a whole number from 1 to 10"],
+    [{ importance: 2.5 }, "importance must be a whole number from 1 to 10"],
+    [{ deadline: "next week" }, "deadline must be a date in YYYY-MM-DD form"],
+    [{ subtasks: [{ name: "" }] }, "subtasks[0].name is required"],
+    [{ subtasks: [{ name: "a", status: "Unsorted" }] }, "subtasks[0].status must be one of: Backlog, To Do, In Progress, Done"],
+    [{ subtasks: [{ name: "a", importance: 0 }] }, "subtasks[0].importance must be a whole number from 1 to 10"],
+  ])("rejects %j", async (fields, message) => {
+    const response = await request(app).put("/tasks/t1").send(fields);
+    expect(response.status).toBe(400);
+    expect(response.body.message).toBe(message);
+  });
+
+  it("reads subtasks saved before they had a status from their checkbox", async () => {
+    vi.mocked(queryByPk).mockResolvedValue([
+      task("t1", { subtasks: [{ id: "s1", name: "a", completed: true }, { id: "s2", name: "b", completed: false }] }),
+    ]);
+    const response = await request(app).get("/tasks");
+    expect(response.body[0].subtasks.map((subtask: { status: string }) => subtask.status)).toEqual(["Done", "To Do"]);
+  });
+});
+
 describe("GET /tasks", () => {
   it("filters by agentState and updatedSince", async () => {
     vi.mocked(queryByPk).mockResolvedValue([
@@ -72,6 +128,52 @@ describe("GET /tasks", () => {
     ]);
     const response = await request(app).get("/tasks?agentState=queued&updatedSince=2026-11-10T00:00:00.000Z");
     expect(response.body.map((t: { id: string }) => t.id)).toEqual(["new"]);
+  });
+});
+
+describe("start dates and blockers", () => {
+  it("stores a start date and the blocking tasks, without repeats", async () => {
+    vi.mocked(getItem).mockResolvedValue(undefined);
+    vi.mocked(queryByPk).mockResolvedValue([task("b1"), task("b2")]);
+    const response = await request(app)
+      .post("/tasks")
+      .send({ name: "Paint", startDate: "2026-12-20", blockedByTaskIds: ["b1", "b2", "b1"] });
+    expect(response.status).toBe(201);
+    expect(response.body).toMatchObject({ startDate: "2026-12-20", blockedByTaskIds: ["b1", "b2"] });
+  });
+
+  it.each([
+    [{ startDate: "next week" }, "startDate must be a date in YYYY-MM-DD form"],
+    [{ blockedByTaskIds: "b1" }, "blockedByTaskIds must be a list of task ids"],
+    [{ blockedByTaskIds: ["nope"] }, "blockedByTaskIds has no task nope"],
+  ])("rejects %j", async (fields, message) => {
+    vi.mocked(queryByPk).mockResolvedValue([task("b1")]);
+    const response = await request(app).post("/tasks").send({ name: "x", ...fields });
+    expect(response.status).toBe(400);
+    expect(response.body.message).toBe(message);
+  });
+
+  it("won't let a task block itself", async () => {
+    const response = await request(app).put("/tasks/t1").send({ blockedByTaskIds: ["t1"] });
+    expect(response.body.message).toBe("A task can't be blocked by itself");
+  });
+
+  it("won't let tasks wait on each other, even through another task", async () => {
+    // b1 waits on b2, which waits on t1: t1 can't then wait on b1.
+    vi.mocked(queryByPk).mockResolvedValue([
+      task("t1"),
+      task("b1", { blockedByTaskIds: ["b2"] }),
+      task("b2", { blockedByTaskIds: ["t1"] }),
+    ]);
+    const response = await request(app).put("/tasks/t1").send({ blockedByTaskIds: ["b1"] });
+    expect(response.status).toBe(400);
+    expect(response.body.message).toBe("That blocker already waits on this task, so neither could start");
+    expect(updateItem).not.toHaveBeenCalled();
+  });
+
+  it("clears blockers and the start date", async () => {
+    await request(app).put("/tasks/t1").send({ blockedByTaskIds: [], startDate: null });
+    expect(vi.mocked(updateItem).mock.calls[0][2]).toMatchObject({ blockedByTaskIds: [], startDate: null });
   });
 });
 
@@ -94,6 +196,7 @@ describe("PUT /tasks/:id", () => {
 
 describe("POST /tasks/:id/claim", () => {
   it("claims a queued task for the worker", async () => {
+    vi.mocked(getItem).mockResolvedValue(task("t1", { agentState: "queued" }));
     const response = await request(app).post("/tasks/t1/claim").send({ workerId: "mac" });
     expect(response.status).toBe(200);
     expect(vi.mocked(updateItem).mock.calls[0][3]).toEqual({ agentState: "queued" });
@@ -109,10 +212,32 @@ describe("POST /tasks/:id/claim", () => {
   });
 
   it("returns 404 when the task doesn't exist", async () => {
-    vi.mocked(updateItem).mockResolvedValue(undefined);
     vi.mocked(getItem).mockResolvedValue(undefined);
     const response = await request(app).post("/tasks/missing/claim").send({ workerId: "mac" });
     expect(response.status).toBe(404);
+  });
+
+  it("won't claim a task before its start date", async () => {
+    vi.mocked(getItem).mockResolvedValue(task("t1", { agentState: "queued", startDate: "2999-01-01" }));
+    const response = await request(app).post("/tasks/t1/claim").send({ workerId: "mac" });
+    expect(response.status).toBe(409);
+    expect(response.body.message).toBe("Task can't start until 2999-01-01");
+    expect(updateItem).not.toHaveBeenCalled();
+  });
+
+  it("won't claim a task until its blockers are done, ignoring deleted ones", async () => {
+    const items: Record<string, TableItem | undefined> = {
+      "TASK#t1": task("t1", { agentState: "queued", startDate: "2000-01-01", blockedByTaskIds: ["gone", "b1"] }),
+      "TASK#b1": task("Book the venue", { completed: false }),
+    };
+    vi.mocked(getItem).mockImplementation(async (_pk, sk) => items[sk]);
+    const blocked = await request(app).post("/tasks/t1/claim").send({ workerId: "mac" });
+    expect(blocked.status).toBe(409);
+    expect(blocked.body.message).toBe('Task is waiting on "Book the venue"');
+
+    items["TASK#b1"] = task("Book the venue", { completed: true });
+    const claimed = await request(app).post("/tasks/t1/claim").send({ workerId: "mac" });
+    expect(claimed.status).toBe(200);
   });
 
   it("requires a workerId", async () => {

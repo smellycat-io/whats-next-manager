@@ -1,0 +1,394 @@
+# Collaboration: Shared Projects & Workspaces
+
+People work together on **Projects**. A Project can be shared directly
+with anyone, and a company can group its shared Projects under a
+**Workspace** so its whole team reaches them. Example: PIN is a Workspace
+for everyone at PIN, and MAF is a Project in it, shared as well with
+people outside PIN who work on MAF only.
+
+Collaboration is free (see Plans in `ARCHITECTURE.md`). Someone invited to
+a Project never needs the paid full-life plan, so the Priority Ladder and
+each person's Areas stay out of anything shared: the ladder is a personal
+view, not part of a Project.
+
+Implemented in the API: shared Projects, roles, the access check, the
+Project's task routes, assignment and the backup person, project
+settings, the member list (changing roles, removing people, leaving),
+invite links, sharing a personal project and moving it back, the list
+of shared tasks that reach each person, and Workspaces (their people,
+invite links and Projects, and roles through them). In the web app: each
+project's settings panel (sharing, settings, people, invite links,
+leaving, making it personal again), the join screen, a shared Project's
+own page (all its tasks, assignees, adding tasks there), "My tasks", and
+shared tasks that reach the user in their To-Dos on their own ladder,
+and Workspaces: a sidebar section with each Workspace's Projects nested
+under it, a Workspace page (its Projects' tasks) with a settings panel
+(name, Projects, people, invite links, leaving, deleting), and choosing a
+Workspace when adding or sharing a project. Plans aren't in the web app
+yet, so everyone sees shared tasks in To-Dos. Not yet implemented: everything else here, in
+the order under Build order.
+
+## Concepts
+
+- **Shared Project.** The same `PROJECT` and `TASK` entities as a
+  personal project, stored in the Project's own partition instead of one
+  user's, so no one member owns the data. Every member sees the same
+  tasks. A personal project becomes shared when its owner shares it (see
+  Sharing an existing project).
+- **Workspace.** A named group, such as a company. Its members reach
+  every Project in it with their Workspace role. A Project belongs to at
+  most one Workspace and can still have its own members from outside it.
+- **Member.** A person with a role on a Project or a Workspace.
+
+## Roles
+
+Three roles, the same on Projects and Workspaces:
+
+| Role | Can |
+|---|---|
+| Owner | Everything a member can, plus invite and remove people, change roles, create and revoke invite links, rename and delete the Project or Workspace |
+| Member | Create, edit, complete and delete tasks, assign tasks, post task updates |
+| Viewer | Read the Project and its tasks. Can't be assigned tasks |
+
+- A person's role on a Project is the higher of their Project role and
+  their role on the Project's Workspace. A Workspace owner is an owner of
+  every Project in it.
+- A Project or Workspace always has at least one owner: the last owner
+  can't leave, be removed or be demoted.
+- Any member can leave on their own.
+- Creating a Project in a Workspace takes the member role on that
+  Workspace.
+
+## Joining
+
+The way in is chosen by the Project or Workspace owner. All three create
+the same `MEMBER` record:
+
+1. **Add directly.** The owner enters the email of someone who already
+   has an account, and they're a member right away. If no account has
+   that email, the app offers an email invite instead.
+2. **Email invite.** The owner enters an email and a role, and the
+   invitee gets an email with a link. Someone with an account signs in
+   and accepts. Someone without one signs up through the link (see
+   Signing up), then accepts. Accepting requires being signed in
+   with the invited email. A signed-in user also sees pending invites in
+   the app. Invites expire after 14 days and can be withdrawn before
+   then.
+3. **Invite link.** The owner creates a link with a role (member or
+   viewer, never owner). Anyone signed in who opens it joins with that
+   role. A link can have an expiry date and can be revoked at any time;
+   revoking stops new joins and doesn't remove people who already joined.
+
+Joining never changes the role of someone already on the Project, so a
+member who opens a viewer link stays a member. Only people join: an
+agent acting for someone can't accept an invite.
+
+### Signing up
+
+Only someone holding an invite can make their own account. The user
+pool allows self sign-up, but its pre-sign-up check
+(`backend/src/auth/invite-sign-up.ts`) refuses any sign-up that doesn't
+pass a working invite link's token as `inviteToken` in Cognito's
+`ClientMetadata`. Accounts an admin creates (Inviting a user in
+`ARCHITECTURE.md`) aren't checked. The check only confirms the link
+works; the person joins after signing in, through `/invites/accept`,
+like anyone else. In the web app, an invite link opened while signed out
+offers "create an account": email and password, then the code Cognito
+emails, then the join screen. Email invites will pass their token the
+same way once they exist.
+
+An invite's token is `<scope>:<scopeId>:<inviteId>` (scope `project` or
+`workspace`), carried in the URL fragment the way the set-password link
+is, so it never reaches CloudFront logs. The invite id is a random UUID.
+
+## Priority in shared Projects
+
+- **Inside a shared Project, the 1–10 priority decides the order until a
+  task's deadline enters the sprint window, a rolling 14 days from today
+  (overdue counts). From then on it comes first, earliest deadline
+  first. The rest sort by their 1–10 priority (importance, P1 first),
+  then deadline, then creation time.** This is the same ordering
+  personal tasks use below their ladder level (see `ARCHITECTURE.md`).
+  Nothing about the ladder is stored on a shared task: no
+  `priorityLevelId` and no `areaIds`.
+- **On the full-life plan**, each member can file a shared Project into
+  their own Areas. Those tags are private to that member (stored on their
+  `PROJECT_MEMBERSHIP` record). The Project then appears in that member's
+  To-Dos under those Areas like any of their own projects, and its tasks
+  take a ladder level in their views through the usual
+  highest-urgency-Area resolution in `ARCHITECTURE.md`. Without tags, the
+  tasks have no ladder level and sort after those that do.
+
+## Which shared tasks reach each person
+
+A member's own task views (their personal Daily and To-Dos on the
+full-life plan, and their "My tasks" list on either plan) include a
+shared Project's:
+
+- tasks assigned to them, and
+- unassigned tasks that need someone, which by default means an open
+  (not done) unassigned task due within the sprint window (the next 14
+  days, or overdue), or with a priority of P3 or higher (P1–P3). These reach every owner and member, so someone picks them up.
+  Viewers don't get them, since they can't take tasks.
+
+Which unassigned tasks count is set per Project in its settings. Every
+other task stays in the Project's own view.
+
+## Project settings
+
+Every project has a settings panel. On a personal project it holds the
+name, its Areas, and sharing. A shared Project adds these, which its
+owners change and everyone can see:
+
+| Setting | Default | What it does |
+|---|---|---|
+| Show unassigned tasks to everyone | on | Whether unassigned tasks reach members' own views at all |
+| Priority cutoff | P3 | Unassigned tasks at this priority or higher reach everyone |
+| Include unassigned tasks due soon | on | Unassigned tasks due within the sprint window reach everyone |
+| Backup person | the person who shared or created the Project | Gets the tasks of anyone who leaves (see Task assignment) |
+
+Each member's private Areas for the Project live in the same panel, under
+their own name, and only they see them.
+
+## Task assignment
+
+- `TASK.assignedToUserId` is optional and names an owner or member of the
+  Project (directly or through its Workspace). Viewers can't be assigned.
+- Any owner or member can assign or unassign any task.
+- When someone loses access to a Project, the tasks assigned to them
+  there move to the Project's backup person. If there's no backup, or
+  the backup is the one leaving, they're unassigned. The backup must be
+  an owner or member; if the backup loses access, the setting is cleared
+  and the owners see that it needs a new one.
+- Personal (unshared) tasks have no assignee.
+
+## Sharing an existing project
+
+Sharing a personal project moves it into its own partition: the project
+item, its tasks and their `TASK_UPDATE`s are written to the new
+partition, then removed from the owner's. The owner becomes its owner.
+Along the way:
+
+- The project's `areaIds` become the owner's private tags on their
+  `PROJECT_MEMBERSHIP`.
+- Each task drops `priorityLevelId` and `areaIds`, and keeps its
+  importance.
+- A blocker on a task outside the project is dropped, since a shared task
+  can only wait on tasks in the same Project.
+- Time entries stay in the owner's partition, still pointing at the same
+  project id (ids are unique across partitions).
+- Personal tasks outside the project that waited on one of its tasks stop
+  waiting on it.
+- Queued agent work is dropped, since agents can't claim shared tasks.
+  While an agent is working on one of the project's tasks (claimed or
+  running), sharing waits and the API answers 409.
+
+The copies are written before the originals are deleted, so a share that
+fails partway can be retried and carries on.
+
+## Moving a Project back
+
+Once the owner is the only person left on a shared Project, they can
+make it personal again. The reverse of sharing:
+
+- Only possible when no one else can reach it: no other members, and not
+  in a Workspace. Pending invites and invite links are deleted.
+- The Project and its tasks move back to the owner's partition, and the
+  owner's private Areas become the project's `areaIds`.
+- Each task's ladder level comes from those Areas again, through the
+  usual resolution, so the Project sits where it did in the owner's
+  personal list while it was shared.
+- Assignees are cleared, since personal tasks have none.
+- The Project's settings that only matter when shared are dropped.
+
+On the free plan there are no Areas or ladder, so a moved-back Project
+simply becomes one of the user's own projects.
+
+## Access control
+
+One check, `projectRole(userId, projectId)`, decides access for every
+shared-Project request:
+
+1. Read the caller's `MEMBER` record in the Project's partition.
+2. If the Project belongs to a Workspace, read their `MEMBER` record
+   there too.
+3. The higher role wins. Neither means no access: the API answers 404,
+   so a Project's existence isn't revealed.
+
+Routes state the lowest role they need (viewer to read, member to write
+tasks, owner to manage people) and call the check through one shared
+function, `requireProjectRole` in `backend/src/auth/project-access.ts`.
+A viewer asking to write gets 403; they already know the Project exists. Workspace
+routes use the same check against the Workspace alone.
+
+Agent workers' delegated access (`AGENT-WORKERS.md`) stays limited to the
+owner's personal partition; shared Projects aren't reachable through it,
+and `GET /projects` lists only personal projects to a delegate. Shared
+tasks can't be claimed: the claim and heartbeat routes exist only under
+`/tasks`.
+
+## Data model
+
+Shared Projects and Workspaces each get their own partition. The member
+list and role live in that partition, and each user keeps a reverse
+lookup in their own partition to list what they belong to. The role is
+stored once, on `MEMBER`.
+
+| PK | SK | type | attributes |
+|---|---|---|---|
+| `PROJECT#<projectId>` | `METADATA` | `PROJECT` | name, workspaceId (optional), createdBy, createdAt, showUnassignedToEveryone, unassignedPriorityCutoff (1–10), includeUnassignedDueSoon, backupAssigneeUserId (optional) |
+| `PROJECT#<projectId>` | `MEMBER#<userId>` | `MEMBER` | role (owner/member/viewer), email, displayName, joinedAt, joinedVia (direct/email/link) |
+| `PROJECT#<projectId>` | `INVITE#<inviteId>` | `INVITE` | email, role, invitedBy, createdAt, expiresAt |
+| `PROJECT#<projectId>` | `INVITE_LINK#<linkId>` | `INVITE_LINK` | role (member/viewer), createdBy, createdAt, expiresAt (optional) |
+| `PROJECT#<projectId>` | `TASK#<taskId>` | `TASK` | the personal `TASK` shape in `DATA-MODEL.md`, minus priorityLevelId and areaIds, plus assignedToUserId |
+| `PROJECT#<projectId>` | `TASK_UPDATE#<taskId>#<timestamp>` | `TASK_UPDATE` | same as personal |
+| `WORKSPACE#<workspaceId>` | `METADATA` | `WORKSPACE` | name, createdBy, createdAt |
+| `WORKSPACE#<workspaceId>` | `MEMBER#<userId>` | `MEMBER` | same as on a Project |
+| `WORKSPACE#<workspaceId>` | `INVITE#<inviteId>` / `INVITE_LINK#<linkId>` | `INVITE` / `INVITE_LINK` | same as on a Project |
+| `WORKSPACE#<workspaceId>` | `PROJECT#<projectId>` | `WORKSPACE_PROJECT` | name — lists a Workspace's Projects in one query |
+| `USER#<id>` | `PROJECT_MEMBERSHIP#<projectId>` | `PROJECT_MEMBERSHIP` | areaIds (optional — the member's private filing, full-life plan only) |
+| `USER#<id>` | `WORKSPACE_MEMBERSHIP#<workspaceId>` | `WORKSPACE_MEMBERSHIP` | none beyond the keys |
+| `INVITEE#<email>` | `INVITE#<scope>#<scopeId>#<inviteId>` | `INVITEE_INVITE` | reverse lookup so a signed-in user can list invites sent to their email; removed with the invite |
+
+- `INVITE.email` and `INVITEE#<email>` use the address lowercased.
+- An expired invite or link is refused when used and listed as expired;
+  nothing deletes it on a schedule.
+- Revoking a link deletes its `INVITE_LINK` record.
+- `MEMBER.email` and `displayName` are copied from the account when the
+  person joins, so a member list is one query. The API reads them from
+  Cognito's `GetUser` with the person's own access token, which needs no
+  IAM permission (access tokens carry no email claim).
+- Deleting a Project deletes its whole partition, every member's
+  `PROJECT_MEMBERSHIP`, and its `WORKSPACE_PROJECT` if any. A Workspace
+  can only be deleted once it has no Projects.
+
+## API endpoints
+
+Shared and personal Projects share the `/projects` routes. A Project
+listed by `GET /projects` says which it is.
+
+- `GET /projects` — personal Projects plus every shared one the caller
+  reaches, directly or through a Workspace. Each shared one adds
+  `shared: true`, `role`, `workspaceId`, and the caller's private
+  `areaIds`.
+- `POST /projects` — `{ name, areaIds?, shared?, workspaceId? }`.
+  `workspaceId` implies shared, and takes the member role on the
+  Workspace.
+- `POST /projects/:id/share` — `{ workspaceId? }`, shares a personal
+  project (see Sharing an existing project).
+- `POST /projects/:id/unshare` — owner, once no one else can reach it
+  (see Moving a Project back).
+- `PUT /projects/:id` — on a shared Project, `name` and the settings
+  take the owner role, and `areaIds` sets the caller's own private tags.
+- `DELETE /projects/:id` — owner. Deletes the whole Project, tasks included (see Data model).
+- `GET|POST /projects/:projectId/tasks`, `PUT|DELETE
+  /projects/:projectId/tasks/:id`, `GET|POST
+  /projects/:projectId/tasks/:id/updates` — the personal task routes,
+  run against the Project's partition. Same handlers, mounted twice. They
+  refuse `priorityLevelId` and `areaIds`, keep every task in its Project,
+  and check the assignee. A personal task refuses an assignee.
+- `GET /tasks/mine?today=YYYY-MM-DD` — the shared tasks that reach the
+  caller across their Projects (see Which shared tasks reach each
+  person), for "My tasks" and the personal views. `today` is the
+  caller's local date, which sets the sprint window (UTC's when left
+  out). Each task's `priorityLevelId` is the one the caller's private
+  Areas for its Project give it, or null. A delegate gets an empty list.
+- `GET /projects/:id/members`, `POST /projects/:id/members` (add directly:
+  `{ email, role }`, 404 when no account has that email), `PUT
+  /projects/:id/members/:userId` (`{ role }`), `DELETE
+  /projects/:id/members/:userId` (an owner removing someone, or anyone
+  leaving). On a Workspace's Project, the list also has the Workspace's
+  people who aren't on the Project directly, marked `via: "workspace"`
+  (everyone else is `via: "project"`); they're managed on the Workspace.
+  Someone leaving a Workspace drops off its Projects unless they're on
+  one directly, and their tasks there go to each Project's backup person.
+- `GET|POST /projects/:id/invites`, `DELETE /projects/:id/invites/:inviteId`
+- `GET|POST /projects/:id/invite-links`, `DELETE
+  /projects/:id/invite-links/:linkId`
+- `GET /workspaces`, `POST /workspaces`, `PUT|DELETE /workspaces/:id`,
+  and the same `members`, `invites` and `invite-links` routes under
+  `/workspaces/:id`. `GET /workspaces/:id/projects`.
+- `GET /invites` — pending email invites for the caller's email (not
+  yet implemented).
+- `POST /invites/preview` (`{ token }`) — `{ kind, name, role,
+  currentRole }`: whether it's a Project or a Workspace, its name, the
+  role the invite grants, and the caller's current role if they're
+  already on it, so the app can show what's being joined.
+- `POST /invites/accept` (`{ token }`, for email invites and links) —
+  joins and returns `{ kind: "project", project }` or `{ kind:
+  "workspace", workspace }`. An unknown, malformed or revoked token
+  is 404, so a guess reveals nothing; an expired one is 410.
+- `POST /invites/decline` (`{ token }`, email invites; not yet
+  implemented).
+- Tokens travel in request bodies, not paths, so they stay out of access
+  logs.
+
+Members, invites and links work the same on Projects and Workspaces, so
+one module handles them for both scopes.
+
+## In the apps
+
+- The project list groups shared Projects by Workspace, then those shared
+  directly, then personal ones.
+- A shared Project's List and Kanban views sort as described in Priority
+  in shared Projects. Each task shows its assignee, and an "Assigned to
+  me" filter narrows the view.
+- "My tasks" lists the shared tasks that reach the user across all their
+  Projects, sorted the same way. It's the main task view on the free
+  plan; on the full-life plan those tasks also appear in Daily and
+  To-Dos.
+- Every project has a Settings panel (see Project settings).
+- The project screen has a People panel: members and their roles, pending
+  invites, invite links, and add/invite controls for owners.
+- An invite or join link opens the app, signs in or signs up, and shows
+  what is being joined before accepting. In the web app a link is
+  `<app address>#join=<token>`: the token stays in the URL fragment, out
+  of CloudFront's logs, and is kept while the person signs in.
+- The task form on a shared Project has an assignee and no Area or ladder
+  fields.
+
+## Email
+
+Invites and "you were added" notices are sent through Amazon SES from the
+API. Finding an account by email for "add directly" uses Cognito's
+`ListUsers`. Both are new permissions for the API Lambda, and SES needs
+production access before it can email addresses that haven't been
+verified.
+
+## Build order
+
+1. Shared Projects: partitions, roles, the access check, project task
+   routes, assignment and the backup person, project settings, sharing
+   and moving back, the sprint-deadline ordering, and invite links.
+   Web app: Settings and People panels, link joining, assignee, "My
+   tasks".
+2. Workspaces: the same people tools on a Workspace, and Workspace
+   Projects.
+3. Email invites and adding directly: SES, Cognito lookup, the invite
+   inbox.
+4. Plans: the projects-only mode of the apps (see Plans in
+   `ARCHITECTURE.md`).
+
+## Not yet designed in detail
+
+- **Push notifications** for assignment and new tasks, through Expo
+  (each user's token on `SETTINGS.expoPushToken`) once the mobile app
+  exists. Never for the actor's own action, and only to the person
+  affected.
+- **Shared agent chat.** Designed in `AI-MANAGER.md`: each Project and
+  Workspace gets a Drive and an AI manager, with public chats that can be
+  made private.
+- **Household sharing** (sharing a whole Area): see `ROADMAP.md`.
+
+## Open questions / not yet decided
+
+- Whether Workspaces are free like Projects, or part of a paid team plan.
+- Whether a Workspace's Clients and Contracts are shared through the
+  Workspace (`CLIENTS-INVOICING.md`), and who can log billable time
+  against a shared Project.
+- Whether agent workers should be able to work on shared Project tasks,
+  and whose token budget pays for it.
+- How the agent's confirm-before-acting behavior (`AGENT.md`) works on
+  shared data: whose confirmation counts.
+- Whether owners can move a Project into or out of a Workspace after it's
+  created.
