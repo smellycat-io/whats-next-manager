@@ -15,6 +15,47 @@ Four horizons, in rough build order:
 
 ## 1. Core additions
 
+### Several emails, one account
+
+One person, one account, however many email addresses they use: a
+personal Gmail, a work address, a client-facing one. Asked for by Elise
+(2026-12-10) to connect all her email to one account for Drive and email
+monitoring, and so losing access to one inbox doesn't lock her out.
+
+- Priority: high. Build the Google part before AI-MANAGER.md step 5
+  (Google Drive links), so the Google connection is multi-account from the
+  start rather than reworked later.
+- **Added emails.** An account has one primary email (Cognito's `email`,
+  where sign-in and password-reset mail goes) and any number of added
+  ones, each verified by a code sent to it. The primary can be switched to
+  any verified address, which is the way back in when an inbox is lost.
+- **Invites follow you.** An invite to any of a person's verified
+  addresses reaches their one account; the invite-only sign-up check
+  (`InviteSignUpCheck`) and joining both match on every address.
+- **Connected Google accounts.** Several Google accounts can be connected,
+  each with its own refresh token and scopes (Calendar, Drive's
+  `drive.file`, later Gmail). A Drive link records which connected account
+  it came from and is read with that account's token. This changes the
+  one `GOOGLE_ACCOUNT` item per user in `DATA-MODEL.md` to one per
+  connected address.
+- **Email monitoring.** What's Next Email's unified inbox (below) reads
+  every connected account; Gmail first, other providers later.
+- **Signing in with an added address** comes last: Cognito keeps one email
+  per user, so it would mean "Sign in with Google" linked to the account
+  (Cognito's `AdminLinkProviderForUser`) or a one-time code to any
+  verified address (a custom auth challenge). Not needed for the rest.
+
+Likely schema:
+
+| PK | SK | type | attributes |
+|---|---|---|---|
+| `USER#<id>` | `EMAIL#<address>` | `USER_EMAIL` | verified, verifiedAt, primary |
+| `EMAIL#<address>` | `OWNER` | `EMAIL_OWNER` | userId: keeps an address on one account only, and finds the account an invite is for |
+| `USER#<id>` | `GOOGLE_ACCOUNT#<address>` | `GOOGLE_ACCOUNT` | refreshTokenEncrypted, scopes, connectedAt |
+
+Depends on sending email (SES) for verification codes, which email
+invites need too.
+
 ### Voice assistant (mobile)
 
 Talk to the agent on the phone about tasks: ask what's next or what's due,
@@ -146,7 +187,8 @@ into action.
 
 Design notes:
 
-- Gmail first. The backend already holds a Google refresh token per user
+- Gmail first, across every connected Google account (Several emails,
+  one account, above). The backend already holds a Google refresh token
   for Calendar (`GOOGLE_ACCOUNT`); Gmail access is an added scope on the
   same connection. Other providers (Outlook, IMAP) come after.
 - Sorting, coupon extraction, and task proposals are agent work, so they
