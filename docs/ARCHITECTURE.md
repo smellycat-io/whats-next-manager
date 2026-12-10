@@ -540,7 +540,12 @@ worth its own UI, given how much this app is expected to keep growing.
 
   The second step also moves an account created the old way, with a
   temporary password, onto the link flow. The person can instead use
-  "Email me a link" on the sign-in form after the first two steps.
+  "Email me a link" on the sign-in form after the first two steps. An
+  account that still has a temporary password (from Cognito's own invite
+  email, or `admin-create-user --message-action RESEND`) can also just sign
+  in with it: the sign-in form then asks for a new password and signs them
+  in. "Email me a link" doesn't work for such an account, since Cognito
+  sends reset codes only to confirmed accounts.
   Otherwise, people make their own accounts only through an invite link
   (COLLABORATION.md, Signing up).
 - **S3** — a private files bucket for Drive uploads, which browsers reach only
