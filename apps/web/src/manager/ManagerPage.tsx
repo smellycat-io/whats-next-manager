@@ -15,7 +15,7 @@ interface ManagerPageProps {
   currentUserId: string | null;
 }
 
-const ENGINE_LABELS: Record<ManagerEngine, string> = { ollama: "Ollama on a Mac (free, private)", claude: "Claude (needs an API key)" };
+const ENGINE_LABELS: Record<ManagerEngine, string> = { claude: "Claude", ollama: "Ollama on a Mac (private, slower)" };
 
 /** A space's AI manager: its chats, and a box to start a new one (AI-MANAGER.md). */
 export function ManagerPage({ space, shared, canAsk, canChooseModel, currentUserId }: ManagerPageProps) {

@@ -100,10 +100,12 @@ One manager per space, used in a chat panel on the space's page.
 
 ### Choosing the model: Claude or Ollama
 
-Each space has a **model** setting, `ollama` or `claude`, chosen by the
+Each space has a **model** setting, `claude` or `ollama`, chosen by the
 space's owners (for an Area or personal project, the user), in the Manager
-view. It's `ollama` until changed: free and private, where Claude needs an
-API key and credits. Built.
+view. It's `claude` until changed, the commercial default: it answers
+anyone, any time, in seconds, at about a tenth of a cent a typical reply on
+Haiku. `ollama` is for an owner who wants a space kept on their own Mac.
+Built.
 
 - **Claude** runs in AWS (built). Asking stores the question and an
   unfinished reply (`replyState: queued`), then invokes the
@@ -130,8 +132,8 @@ API key and credits. Built.
   minutes shows as failed. The local model reads notes, Word and text
   files, and images (it's a vision model); PDFs only by name for now.
 - On a shared space, Ollama means one owner's Mac answers everyone: the
-  owner who chose Ollama, or until one does, the space's creator while
-  they're an owner (or else any owner). The Manager view says whose Mac.
+  owner who chose Ollama (or, for a space set some other way, the space's
+  creator while they're an owner, or else any owner). The Manager view says whose Mac.
   A space can switch models at any time; past messages keep the model
   that wrote them.
 - Each reply records its token usage on the message (`usage`). Each

@@ -43,10 +43,10 @@ beforeEach(() => {
   resetFiles();
   claude.mockReset();
   resetTable([
-    { pk: me, sk: "AREA#health", type: "AREA", name: "Health", managerEngine: "claude" },
+    { pk: me, sk: "AREA#health", type: "AREA", name: "Health" },
     { pk: me, sk: "DRIVE#area:health#lee", type: "DRIVE_ITEM", kind: "note", name: "Dr. Lee", parentId: null, body: "Blood test due in March", createdAt: "2026-12-01T00:00:00Z", updatedAt: "2026-12-01T00:00:00Z" },
     { pk: me, sk: "TASK#walk", type: "TASK", name: "Walk daily", areaIds: ["health"], status: "Backlog" },
-    { pk: "WORKSPACE#pin", sk: "METADATA", type: "WORKSPACE", name: "PIN", managerEngine: "claude" },
+    { pk: "WORKSPACE#pin", sk: "METADATA", type: "WORKSPACE", name: "PIN" },
     { pk: "WORKSPACE#pin", sk: `MEMBER#${ME}`, type: "MEMBER", role: "owner", email: "me@example.com" },
     { pk: "WORKSPACE#pin", sk: "MEMBER#sam", type: "MEMBER", role: "member", email: "sam@example.com" },
     { pk: "WORKSPACE#pin", sk: "MEMBER#reader", type: "MEMBER", role: "viewer", email: "reader@example.com" },
@@ -160,7 +160,7 @@ describe("a chat with the manager", () => {
   });
 
   it("moves with a project as it's shared, staying private", async () => {
-    resetTable([...allItems(), { pk: me, sk: "PROJECT#garden", type: "PROJECT", name: "Garden", areaIds: [], managerEngine: "claude" }]);
+    resetTable([...allItems(), { pk: me, sk: "PROJECT#garden", type: "PROJECT", name: "Garden", areaIds: [] }]);
     claude.mockResolvedValueOnce(says("Hi"));
     const { chat } = await ask("/projects/garden", "Hi");
     await request(app).post("/projects/garden/share").send({}).expect(200);
