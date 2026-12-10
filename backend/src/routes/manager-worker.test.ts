@@ -26,7 +26,7 @@ beforeEach(() => {
   resetFiles();
   vi.mocked(askClaude).mockReset();
   resetTable([
-    { pk: me, sk: "AREA#health", type: "AREA", name: "Health" },
+    { pk: me, sk: "AREA#health", type: "AREA", name: "Health", managerEngine: "ollama" },
     { pk: me, sk: "DRIVE#area:health#lee", type: "DRIVE_ITEM", kind: "note", name: "Dr. Lee", parentId: null, body: "Blood test due in March", createdAt: "2026-12-01T00:00:00Z", updatedAt: "2026-12-01T00:00:00Z" },
     { pk: me, sk: "DRIVE#area:health#scan", type: "DRIVE_ITEM", kind: "file", name: "Results.pdf", parentId: null, mimeType: "application/pdf", size: 10, uploadState: "ready", createdAt: "2026-12-01T00:00:00Z" },
     { pk: "WORKSPACE#pin", sk: "METADATA", type: "WORKSPACE", name: "PIN", createdBy: ME },
@@ -120,8 +120,8 @@ describe("the manager on Ollama", () => {
 });
 
 describe("a shared space's model", () => {
-  it("is Ollama on its creator's Mac until an owner chooses", async () => {
-    expect((await request(app).get("/workspaces/pin/manager").set(as("kim"))).body).toEqual({ engine: "ollama", answeredBy: ME });
+  it("is Claude until an owner chooses Ollama, which their Mac then answers", async () => {
+    expect((await request(app).get("/workspaces/pin/manager").set(as("kim"))).body).toEqual({ engine: "claude", answeredBy: ME });
     expect((await request(app).put("/workspaces/pin/manager").set(as("kim")).send({ engine: "claude" })).status).toBe(403);
     expect((await request(app).put("/workspaces/pin/manager").set(as("sam")).send({ engine: "ollama" })).body).toEqual({ engine: "ollama", answeredBy: "sam" });
 
@@ -129,8 +129,7 @@ describe("a shared space's model", () => {
     expect(allItems().find((item) => item.sk === `MANAGER_QUEUE#${messages[1].id}`)?.pk).toBe("USER#sam");
   });
 
-  it("can be Claude, sent to the reply function", async () => {
-    await request(app).put("/workspaces/pin/manager").send({ engine: "claude" }).expect(200);
+  it("sends Claude replies to the reply function", async () => {
     expect((await request(app).put("/workspaces/pin/manager").send({ engine: "gpt" })).status).toBe(400);
     const { messages } = await ask("/workspaces/pin", "Hi");
     expect(messages[1].engine).toBe("claude");

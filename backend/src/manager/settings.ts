@@ -8,9 +8,9 @@ import type { Space } from "../lib/spaces";
  * model): Ollama on its owner's Mac, through the agent worker, or Claude in AWS.
  */
 export type ManagerEngine = "ollama" | "claude";
-export const MANAGER_ENGINES: readonly ManagerEngine[] = ["ollama", "claude"];
-/** Free and private; Claude needs an API key and credits. */
-export const DEFAULT_ENGINE: ManagerEngine = "ollama";
+export const MANAGER_ENGINES: readonly ManagerEngine[] = ["claude", "ollama"];
+/** Answers anyone, any time, in seconds; Ollama is for an owner who wants a space kept on their own Mac. */
+export const DEFAULT_ENGINE: ManagerEngine = "claude";
 
 export interface ManagerSettings {
   engine: ManagerEngine;
