@@ -85,17 +85,13 @@ agent acting for someone can't accept an invite.
 
 ### Signing up
 
-Only someone holding an invite can make their own account. The user
-pool allows self sign-up, but its pre-sign-up check
-(`backend/src/auth/invite-sign-up.ts`) refuses any sign-up that doesn't
-pass a working invite link's token as `inviteToken` in Cognito's
-`ClientMetadata`. Accounts an admin creates (Inviting a user in
-`ARCHITECTURE.md`) aren't checked. The check only confirms the link
-works; the person joins after signing in, through `/invites/accept`,
-like anyone else. In the web app, an invite link opened while signed out
-offers "create an account": email and password, then the code Cognito
-emails, then the join screen. Email invites will pass their token the
-same way once they exist.
+Anyone can make an account (decided 2026-12-11; until then sign-up
+needed an invite). The sign-in form's "New here? Create an account"
+takes an email and password; Cognito then emails a verify-account link
+(ARCHITECTURE.md, Sign-in), which opens the app, confirms the account and
+goes on to sign-in. An invite link opened while signed out keeps its
+token through all of this, so the person joins through
+`/invites/accept` once signed in, like anyone else.
 
 An invite's token is `<scope>:<scopeId>:<inviteId>` (scope `project` or
 `workspace`), carried in the URL fragment the way the set-password link
