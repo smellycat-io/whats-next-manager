@@ -162,7 +162,7 @@ button.quiet:hover {
   padding: 1rem;
 }
 
-.sign-in form {
+.sign-in > * {
   width: min(22rem, 100%);
   display: grid;
   gap: 0.9rem;

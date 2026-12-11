@@ -3,24 +3,21 @@ import { authSession } from "../api";
 import { messageOf } from "../errors";
 
 interface SignUpFormProps {
-  /** The invite link's token; signing up is only allowed with one. */
-  inviteToken: string;
-  onSignedIn: () => void;
+  /** Opened from an invite link, whose join screen follows signing in. */
+  invited: boolean;
   /** Back to signing in with an existing account. */
   onCancel: () => void;
 }
 
 /**
- * Creates an account for someone who opened an invite link: email and
- * password, then the code Cognito emails, then they're signed in and the
- * join screen takes over.
+ * Anyone can make an account: email and password, then the verify link
+ * Cognito emails, which opens the app and confirms the account.
  */
-export function SignUpForm({ inviteToken, onSignedIn, onCancel }: SignUpFormProps) {
+export function SignUpForm({ invited, onCancel }: SignUpFormProps) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [code, setCode] = useState("");
-  // Once the account exists, the form asks for the emailed code.
-  const [awaitingCode, setAwaitingCode] = useState(false);
+  // Once the account exists, the form says to open the emailed link.
+  const [created, setCreated] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -42,70 +39,64 @@ export function SignUpForm({ inviteToken, onSignedIn, onCancel }: SignUpFormProp
   const submit = (event: FormEvent) => {
     event.preventDefault();
     void run(async () => {
-      if (!awaitingCode) {
-        await authSession.signUp(address, password, inviteToken);
-        setAwaitingCode(true);
-        return;
-      }
-      await authSession.confirmSignUp(address, code.trim());
-      await authSession.signIn(address, password);
-      onSignedIn();
+      await authSession.signUp(address, password);
+      setCreated(true);
     });
   };
 
   const resend = () =>
     void run(async () => {
       await authSession.resendSignUpCode(address);
-      setNotice(`Sent a new code to ${address}.`);
+      setNotice(`Sent a new link to ${address}.`);
     });
+
+  if (created) {
+    return (
+      <main className="sign-in">
+        <div>
+          <h1>Check your email</h1>
+          <p className="muted">We sent a link to {address}. Open it to verify your account, then sign in.</p>
+          {error && <p className="status error">{error}</p>}
+          {notice && <p className="status">{notice}</p>}
+          <button type="button" className="link-button" disabled={busy} onClick={resend}>
+            Send a new link
+          </button>
+          <button type="button" className="link-button" onClick={onCancel}>
+            Back to sign in
+          </button>
+        </div>
+      </main>
+    );
+  }
 
   return (
     <main className="sign-in">
       <form onSubmit={submit}>
         <h1>Create your account</h1>
-        {awaitingCode ? (
-          <>
-            <p className="muted">We emailed a code to {address}. Enter it to finish.</p>
-            <label>
-              Code
-              <input autoFocus inputMode="numeric" autoComplete="one-time-code" value={code} onChange={(event) => setCode(event.target.value)} required />
-            </label>
-          </>
-        ) : (
-          <>
-            <p className="muted">You were invited to a project. Make an account to join it.</p>
-            <label>
-              Email
-              <input type="email" autoComplete="username" value={email} onChange={(event) => setEmail(event.target.value)} required />
-            </label>
-            <label>
-              Password
-              <input
-                type="password"
-                autoComplete="new-password"
-                minLength={8}
-                value={password}
-                onChange={(event) => setPassword(event.target.value)}
-                required
-              />
-            </label>
-            <p className="muted">At least 8 characters, with upper and lower case letters and a number.</p>
-          </>
-        )}
+        {invited && <p className="muted">You were invited to a project. Make an account to join it.</p>}
+        <label>
+          Email
+          <input type="email" autoComplete="username" value={email} onChange={(event) => setEmail(event.target.value)} required />
+        </label>
+        <label>
+          Password
+          <input
+            type="password"
+            autoComplete="new-password"
+            minLength={8}
+            value={password}
+            onChange={(event) => setPassword(event.target.value)}
+            required
+          />
+        </label>
+        <p className="muted">At least 8 characters, with upper and lower case letters and a number.</p>
         {error && <p className="status error">{error}</p>}
-        {notice && <p className="status">{notice}</p>}
         <button type="submit" disabled={busy}>
-          {busy ? "One moment…" : awaitingCode ? "Finish" : "Create account"}
+          {busy ? "One moment…" : "Create account"}
         </button>
-        {awaitingCode ? (
-          <button type="button" className="link-button" disabled={busy} onClick={resend}>
-            Send a new code
-          </button>
-        ) : (
-          <button type="button" className="link-button" onClick={onCancel}>
-            I already have an account
-          </button>
-        )}
+        <button type="button" className="link-button" onClick={onCancel}>
+          I already have an account
+        </button>
       </form>
     </main>
   );

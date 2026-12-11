@@ -464,16 +464,20 @@ worth its own UI, given how much this app is expected to keep growing.
 - **Sign-in** is the app's own email/password form using SRP against the
   web app client, the same flow as mobile. No Cognito Hosted UI, so no
   Cognito domain.
-- **Setting a password is by emailed link**, for new and forgotten
-  passwords alike; nobody is sent a temporary password. "Email me a
-  link" on the sign-in form starts Cognito's forgot-password flow, and a
-  CustomMessage trigger (`backend/src/auth/password-link.ts`) turns its
-  code email into a link to
-  `<web app>/#set-password?email=…&code=…`. The email and code ride in the
-  fragment, so they never reach CloudFront. That screen sets the password
-  and signs straight in. The link works for one hour; an expired one
-  offers to send another. Every other Cognito email keeps its default
-  text.
+- **Emailed links, not codes.** A CustomMessage trigger
+  (`backend/src/auth/email-links.ts`) turns Cognito's code emails into
+  links into the web app; the email and code ride in the fragment, so
+  they never reach CloudFront. Every other Cognito email keeps its
+  default text.
+  - **Set a password:** "Forgot your password? Email me a link" starts
+    Cognito's forgot-password flow, whose email becomes a link to
+    `<web app>/#set-password?email=…&code=…`. That screen sets the
+    password and signs straight in. The link works for one hour; an
+    expired one offers to send another.
+  - **Verify an account:** signing up (and "send a new link") emails a
+    link to `<web app>/#verify?email=…&code=…`. That screen confirms the
+    account and opens sign-in with the email filled in. The link works
+    for 24 hours. Signing in before verifying offers a new link.
 - **Token storage: localStorage**, so a session survives reloads for the
   refresh token's 30 days. The cost is that any script running on the page
   could read the tokens, so CloudFront serves a strict
@@ -546,8 +550,8 @@ worth its own UI, given how much this app is expected to keep growing.
   in with it: the sign-in form then asks for a new password and signs them
   in. "Email me a link" doesn't work for such an account, since Cognito
   sends reset codes only to confirmed accounts.
-  Otherwise, people make their own accounts only through an invite link
-  (COLLABORATION.md, Signing up).
+  Otherwise, people make their own accounts (COLLABORATION.md, Signing
+  up).
 - **S3** — a private files bucket for Drive uploads, which browsers reach only
   through presigned URLs (`AI-MANAGER.md`, Storage). Also used for exports (PDF/CSV budget or goal snapshots) and for
   hosting the built `apps/web` static bundle behind CloudFront
