@@ -45,20 +45,17 @@ export class AuthSession {
   }
 
   /**
-   * Creates an account. Only allowed with a working invite link's token,
-   * which the pool's pre-sign-up check reads (backend/src/auth/invite-sign-up.ts).
-   * Cognito then emails a code that confirmSignUp takes.
+   * Creates an account. Cognito then emails a verify link
+   * (backend/src/auth/email-links.ts) whose code confirmSignUp takes.
    */
-  signUp(email: string, password: string, inviteToken: string): Promise<void> {
+  signUp(email: string, password: string): Promise<void> {
     const attributes = [new CognitoUserAttribute({ Name: "email", Value: email })];
     return new Promise((resolve, reject) => {
-      this.pool.signUp(email, password, attributes, [], (error) => (error ? reject(withoutTriggerPrefix(error)) : resolve()), {
-        inviteToken,
-      });
+      this.pool.signUp(email, password, attributes, [], (error) => (error ? reject(error) : resolve()));
     });
   }
 
-  /** Confirms a new account with the code Cognito emailed. */
+  /** Confirms a new account with the code from its verify link. */
   confirmSignUp(email: string, code: string): Promise<void> {
     const user = new CognitoUser({ Username: email, Pool: this.pool });
     return new Promise((resolve, reject) => {
@@ -66,7 +63,7 @@ export class AuthSession {
     });
   }
 
-  /** Emails a new sign-up code. */
+  /** Emails a new verify link. */
   resendSignUpCode(email: string): Promise<void> {
     const user = new CognitoUser({ Username: email, Pool: this.pool });
     return new Promise((resolve, reject) => {
@@ -74,7 +71,7 @@ export class AuthSession {
     });
   }
 
-  /** Has Cognito email a link that sets a new password (see backend/src/auth/password-link.ts). */
+  /** Has Cognito email a link that sets a new password (see backend/src/auth/email-links.ts). */
   sendPasswordLink(email: string): Promise<void> {
     const user = new CognitoUser({ Username: email, Pool: this.pool });
     return new Promise((resolve, reject) => {
@@ -130,12 +127,4 @@ export class AuthSession {
       });
     });
   }
-}
-
-// Cognito reports a refusal from a Lambda trigger as "PreSignUp failed with
-// error <message>."; the person only needs the message.
-const TRIGGER_PREFIX = /^PreSignUp failed with error\s*/;
-
-function withoutTriggerPrefix(error: Error): Error {
-  return TRIGGER_PREFIX.test(error.message) ? new Error(error.message.replace(TRIGGER_PREFIX, "")) : error;
 }

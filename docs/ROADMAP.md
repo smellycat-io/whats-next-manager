@@ -30,8 +30,8 @@ monitoring, and so losing access to one inbox doesn't lock her out.
   ones, each verified by a code sent to it. The primary can be switched to
   any verified address, which is the way back in when an inbox is lost.
 - **Invites follow you.** An invite to any of a person's verified
-  addresses reaches their one account; the invite-only sign-up check
-  (`InviteSignUpCheck`) and joining both match on every address.
+  addresses reaches their one account; joining matches on every
+  address.
 - **Connected Google accounts.** Several Google accounts can be connected,
   each with its own refresh token and scopes (Calendar, Drive's
   `drive.file`, later Gmail). A Drive link records which connected account

@@ -1,8 +1,6 @@
 import { Construct } from "constructs";
 import { RemovalPolicy, Duration } from "aws-cdk-lib";
 import * as cognito from "aws-cdk-lib/aws-cognito";
-import type * as dynamodb from "aws-cdk-lib/aws-dynamodb";
-import * as iam from "aws-cdk-lib/aws-iam";
 import { backendFunction } from "./backend-function";
 
 export interface AuthConstructProps {
@@ -73,35 +71,19 @@ export class AuthConstruct extends Construct {
   }
 
   /**
-   * Makes Cognito's forgot-password email a link into the web app at
-   * webOrigin instead of a bare code (backend/src/auth/password-link.ts).
+   * Makes Cognito's forgot-password and sign-up emails links into the web
+   * app at webOrigin instead of bare codes (backend/src/auth/email-links.ts).
    * Called once the web app's origin exists; the pool doesn't depend on
-   * the distribution any other way, so this adds no cycle.
+   * the distribution any other way, so this adds no cycle. The construct id
+   * predates the sign-up link and is kept so the function isn't replaced.
    */
-  sendPasswordLinksTo(webOrigin: string): void {
+  sendEmailLinksTo(webOrigin: string): void {
     const trigger = backendFunction(this, "PasswordLinkMessage", {
-      entry: "password-link-lambda.ts",
+      entry: "email-links-lambda.ts",
       timeout: Duration.seconds(5),
       memorySize: 128,
       environment: { WEB_ORIGIN: webOrigin },
     });
     this.userPool.addTrigger(cognito.UserPoolOperation.CUSTOM_MESSAGE, trigger);
-  }
-
-  /**
-   * Self sign-up stays on so invitees can make an account, but only with a
-   * working invite link (backend/src/auth/invite-sign-up.ts, COLLABORATION.md
-   * Signing up). The check only reads single items (an invite link and its
-   * Project), so it's granted GetItem and nothing else.
-   */
-  requireInvitesToSignUp(table: dynamodb.ITable): void {
-    const trigger = backendFunction(this, "InviteSignUpCheck", {
-      entry: "invite-sign-up-lambda.ts",
-      timeout: Duration.seconds(5),
-      memorySize: 128,
-      environment: { TABLE_NAME: table.tableName },
-    });
-    trigger.addToRolePolicy(new iam.PolicyStatement({ actions: ["dynamodb:GetItem"], resources: [table.tableArn] }));
-    this.userPool.addTrigger(cognito.UserPoolOperation.PRE_SIGN_UP, trigger);
   }
 }

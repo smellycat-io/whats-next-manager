@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
 import { authSession } from "./api";
-import { passwordLinkFromHash } from "./auth/password-link";
+import { emailLinkFromHash } from "./auth/email-link";
 import { SetPasswordForm } from "./auth/SetPasswordForm";
 import { SignInForm } from "./auth/SignInForm";
 import { SignUpForm } from "./auth/SignUpForm";
+import { VerifyAccount } from "./auth/VerifyAccount";
 import { useCurrentUserId } from "./auth/useCurrentUserId";
 import { AppShell } from "./layout/AppShell";
 import { joinTokenFromHash } from "./projects/join-link";
@@ -13,12 +14,18 @@ import { TodosPage } from "./tasks/TodosPage";
 import { useTasks } from "./tasks/useTasks";
 import { useTaskFilter } from "./tasks/useTaskFilter";
 
-/** Shows the set-password screen when opened from a password link, sign-in until there's a valid session, then the app. */
+/**
+ * Shows the screen an emailed link opens (set a password, verify an
+ * account), sign-in or sign-up until there's a valid session, then the app.
+ */
 export function App() {
   // null while the stored session is still being checked, so the sign-in
   // form doesn't flash for someone who's already signed in.
   const [signedIn, setSignedIn] = useState<boolean | null>(null);
-  const [passwordLink, setPasswordLink] = useState(() => passwordLinkFromHash(window.location.hash));
+  const [passwordLink, setPasswordLink] = useState(() => emailLinkFromHash(window.location.hash, "set-password"));
+  const [verifyLink, setVerifyLink] = useState(() => emailLinkFromHash(window.location.hash, "verify"));
+  // The account just verified, to fill in on the sign-in form.
+  const [verifiedEmail, setVerifiedEmail] = useState<string | null>(null);
   // Kept across signing in, so an invite opened while signed out still lands.
   const [joinToken, setJoinToken] = useState(() => joinTokenFromHash(window.location.hash));
   const [signingUp, setSigningUp] = useState(false);
@@ -32,11 +39,19 @@ export function App() {
     setSignedIn(false);
   }
 
+  // Drops an emailed link's email and code from the address bar and history.
+  const clearLinkFromAddress = () => window.history.replaceState(null, "", window.location.pathname);
+
   function finishPasswordLink() {
-    // Drops the email and code from the address bar and history.
-    window.history.replaceState(null, "", window.location.pathname);
+    clearLinkFromAddress();
     setPasswordLink(null);
     setSignedIn(true);
+  }
+
+  function leaveVerifyLink(verified: boolean) {
+    clearLinkFromAddress();
+    if (verified) setVerifiedEmail(verifyLink?.email ?? null);
+    setVerifyLink(null);
   }
 
   if (passwordLink) {
@@ -53,13 +68,19 @@ export function App() {
       />
     );
   }
+  if (verifyLink) return <VerifyAccount link={verifyLink} onVerified={() => leaveVerifyLink(true)} onCancel={() => leaveVerifyLink(false)} />;
   if (signedIn === null) return null;
   if (!signedIn) {
-    // Only someone holding an invite link can make an account (COLLABORATION.md, Signing up).
-    if (joinToken && signingUp) {
-      return <SignUpForm inviteToken={joinToken} onSignedIn={() => setSignedIn(true)} onCancel={() => setSigningUp(false)} />;
-    }
-    return <SignInForm onSignedIn={() => setSignedIn(true)} onSignUp={joinToken ? () => setSigningUp(true) : undefined} />;
+    if (signingUp) return <SignUpForm invited={joinToken !== null} onCancel={() => setSigningUp(false)} />;
+    return (
+      <SignInForm
+        onSignedIn={() => setSignedIn(true)}
+        onSignUp={() => setSigningUp(true)}
+        invited={joinToken !== null}
+        initialEmail={verifiedEmail ?? undefined}
+        initialNotice={verifiedEmail ? "Your account is verified. Sign in to start." : undefined}
+      />
+    );
   }
   return <SignedInApp onSignOut={signOut} joinToken={joinToken} onJoinDone={() => setJoinToken(null)} />;
 }
