@@ -415,6 +415,15 @@ worth its own UI, given how much this app is expected to keep growing.
   and the stack uploads `dist/`: content-hashed files under `assets/` are
   cached for a year, `index.html` and `config.json` are revalidated on
   every load.
+- **Custom domain:** prod is served at **whatsnext.locker** (primary) and
+  www.whatsnext.locker, as well as its CloudFront address; stage has only
+  its CloudFront address (`DOMAIN_BY_ENV` in `life-dashboard-stack.ts`).
+  DNS stays at Namecheap: an ALIAS record for `@` and a CNAME for `www`
+  point at the distribution. The ACM certificate (us-east-1) was requested
+  by hand and validated with CNAMEs at Namecheap, since CDK can only
+  validate certificates through Route 53; the stack imports it by ARN.
+  Every name the site is served at is allowed by the API's CORS and the
+  files bucket's upload rule, and emailed links use the primary name.
 - **Runtime config:** the app reads its API URL, user pool id and web
   client id from `/config.json` at startup, which the stack writes from
   its own outputs on deploy. One build works against any environment, and
@@ -620,7 +629,6 @@ worth its own UI, given how much this app is expected to keep growing.
   institutions need support first
 - Merchant-based auto-recategorization: exact matching rule (merchant name
   string match vs. Plaid merchant ID) not yet decided
-- Custom domain/DNS for the hosted web app — not yet chosen
 - Whether the web app moves its tokens to httpOnly cookies (through new
   backend auth endpoints) once it has more than one user
 
