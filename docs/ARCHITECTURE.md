@@ -542,14 +542,12 @@ worth its own UI, given how much this app is expected to keep growing.
   aws cognito-idp forgot-password --client-id $WEB_CLIENT_ID --username $EMAIL
   ```
 
-  The second step also moves an account created the old way, with a
-  temporary password, onto the link flow. The person can instead use
-  "Email me a link" on the sign-in form after the first two steps. An
-  account that still has a temporary password (from Cognito's own invite
-  email, or `admin-create-user --message-action RESEND`) can also just sign
-  in with it: the sign-in form then asks for a new password and signs them
-  in. "Email me a link" doesn't work for such an account, since Cognito
-  sends reset codes only to confirmed accounts.
+  Never give an account a temporary password (`admin-create-user`
+  without `--message-action SUPPRESS`, or with `RESEND`): Cognito won't
+  send a set-password link to such an account, and the app has no
+  temporary-password screen. The second step also fixes an account left
+  in that state. The person can instead use "Forgot your password? Email
+  me a link" on the sign-in form after the first two steps.
   Otherwise, people make their own accounts (COLLABORATION.md, Signing
   up).
 - **S3** — a private files bucket for Drive uploads, which browsers reach only

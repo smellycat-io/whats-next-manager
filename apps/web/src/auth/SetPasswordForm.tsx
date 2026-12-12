@@ -3,8 +3,6 @@ import { messageOf } from "../errors";
 
 interface SetPasswordFormProps {
   email: string;
-  /** A line above the form, saying why a password is needed. */
-  intro?: string;
   /** Sets the password and signs in. */
   save: (password: string) => Promise<void>;
   onSignedIn: () => void;
@@ -12,8 +10,8 @@ interface SetPasswordFormProps {
   sendNewLink?: () => Promise<void>;
 }
 
-/** Choose a password, then sign straight in: from a set-password link, or after signing in with a temporary password. */
-export function SetPasswordForm({ email, intro, save, onSignedIn, sendNewLink }: SetPasswordFormProps) {
+/** Opened from a set-password link: choose a password, then sign straight in. */
+export function SetPasswordForm({ email, save, onSignedIn, sendNewLink }: SetPasswordFormProps) {
   const [password, setPassword] = useState("");
   const [repeated, setRepeated] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -52,7 +50,6 @@ export function SetPasswordForm({ email, intro, save, onSignedIn, sendNewLink }:
       <form onSubmit={submit}>
         <h1>Set your password</h1>
         <p className="muted">{email}</p>
-        {intro && <p className="muted">{intro}</p>}
         <label>
           New password
           <input
