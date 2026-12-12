@@ -1,8 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { authSession } from "../api";
 import { messageOf } from "../errors";
-import { hasTemporaryPassword, isUnconfirmed } from "./cognito-errors";
-import { SetPasswordForm } from "./SetPasswordForm";
+import { isUnconfirmed } from "./cognito-errors";
 
 interface SignInFormProps {
   onSignedIn: () => void;
@@ -23,7 +22,6 @@ export function SignInForm({ onSignedIn, onSignUp, invited, initialEmail = "", i
   const [unverified, setUnverified] = useState(false);
   const [signingIn, setSigningIn] = useState(false);
   const [notice, setNotice] = useState<string | null>(initialNotice ?? null);
-  const [setNewPassword, setSetNewPassword] = useState<((password: string) => Promise<void>) | null>(null);
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -31,12 +29,7 @@ export function SignInForm({ onSignedIn, onSignUp, invited, initialEmail = "", i
     setError(null);
     setUnverified(false);
     try {
-      const result = await authSession.signIn(email.trim(), password);
-      if (result.kind === "newPasswordRequired") {
-        // A function in state has to be wrapped, or React calls it as an updater.
-        setSetNewPassword(() => result.setNewPassword);
-        return;
-      }
+      await authSession.signIn(email.trim(), password);
       onSignedIn();
     } catch (signInError) {
       setUnverified(isUnconfirmed(signInError));
@@ -68,23 +61,8 @@ export function SignInForm({ onSignedIn, onSignUp, invited, initialEmail = "", i
       await authSession.sendPasswordLink(address);
       setNotice(`Check ${address} for a link to set your password.`);
     } catch (sendError) {
-      setError(
-        hasTemporaryPassword(sendError)
-          ? "Your account still has the temporary password from your invite email. Sign in with it to choose your own."
-          : messageOf(sendError),
-      );
+      setError(messageOf(sendError));
     }
-  }
-
-  if (setNewPassword) {
-    return (
-      <SetPasswordForm
-        email={email.trim()}
-        intro="That was a temporary password. Choose your own to finish signing in."
-        save={setNewPassword}
-        onSignedIn={onSignedIn}
-      />
-    );
   }
 
   return (

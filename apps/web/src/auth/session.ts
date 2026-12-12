@@ -1,13 +1,6 @@
 import { AuthenticationDetails, CognitoUser, CognitoUserAttribute, CognitoUserPool, CognitoUserSession } from "amazon-cognito-identity-js";
 import type { AppConfig } from "../config";
 
-/**
- * What signing in needs next: nothing, or for an account still holding a
- * temporary password (one an admin created, or a resent invite), a password
- * of the person's own, which signs them in once set.
- */
-export type SignInResult = { kind: "signedIn" } | { kind: "newPasswordRequired"; setNewPassword: (password: string) => Promise<void> };
-
 export class NotSignedInError extends Error {
   constructor() {
     super("Not signed in");
@@ -27,19 +20,16 @@ export class AuthSession {
     this.pool = new CognitoUserPool({ UserPoolId: config.userPoolId, ClientId: config.webClientId });
   }
 
-  signIn(email: string, password: string): Promise<SignInResult> {
+  signIn(email: string, password: string): Promise<void> {
     const user = new CognitoUser({ Username: email, Pool: this.pool });
     const details = new AuthenticationDetails({ Username: email, Password: password });
-    // The new password has to be set on the same CognitoUser that started the sign-in.
-    const setNewPassword = (newPassword: string) =>
-      new Promise<void>((resolve, reject) => {
-        user.completeNewPasswordChallenge(newPassword, {}, { onSuccess: () => resolve(), onFailure: (error: Error) => reject(error) });
-      });
     return new Promise((resolve, reject) => {
       user.authenticateUser(details, {
-        onSuccess: () => resolve({ kind: "signedIn" }),
+        onSuccess: () => resolve(),
         onFailure: (error: Error) => reject(error),
-        newPasswordRequired: () => resolve({ kind: "newPasswordRequired", setNewPassword }),
+        // Accounts are never given temporary passwords (ARCHITECTURE.md,
+        // Inviting a user), so only a mistake in setting one up lands here.
+        newPasswordRequired: () => reject(new Error("This account wasn't set up right. Ask for a set-password link.")),
       });
     });
   }
