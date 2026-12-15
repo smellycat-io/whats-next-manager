@@ -26,7 +26,7 @@ const member = (userId: string, fields: Partial<ProjectMember> = {}): ProjectMem
 const task = (fields: Partial<Task>) => ({ projectId: null, areaIds: [], assignedToUserId: null, ...fields }) as Task;
 
 const directory = new TaskDirectory({
-  projects: [project("own", false), project("club", true), project("band", true)],
+  projects: [project("own", false), project("club", true), project("band", true), { ...project("gig", true), role: "viewer" }],
   members: new Map([["club", [member("ana", { displayName: "Ana" }), member("bo")]]]),
 });
 
@@ -40,6 +40,13 @@ describe("TaskDirectory and shared Projects", () => {
     expect(directory.canWaitOn(task({ projectId: "club" }), task({ projectId: "club" }))).toBe(true);
     expect(directory.canWaitOn(task({ projectId: "club" }), task({ projectId: "band" }))).toBe(false);
     expect(directory.canWaitOn(task({}), task({ projectId: "club" }))).toBe(false);
+  });
+
+  it("lets the user change any task but a shared Project's they only view", () => {
+    expect(directory.canEdit(task({}))).toBe(true);
+    expect(directory.canEdit(task({ projectId: "own" }))).toBe(true);
+    expect(directory.canEdit(task({ projectId: "club" }))).toBe(true);
+    expect(directory.canEdit(task({ projectId: "gig" }))).toBe(false);
   });
 
   it("names the assignee by name, else email, and no one once they've left", () => {

@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
+import { statusChange } from "life-dashboard-task-rules";
 import { Button } from "../Button";
 import { StatusMessage } from "../StatusMessage";
 import { colors, spacing } from "../theme";
@@ -38,7 +39,13 @@ export function TodosScreen({ onSignOut }: { onSignOut: () => void }) {
       {loading ? (
         <ActivityIndicator color={colors.accent} style={styles.loading} />
       ) : (
-        <TaskList tasks={tasks} directory={directory} onOpen={setOpenTaskId} onRefresh={refresh} />
+        <TaskList
+          tasks={tasks}
+          directory={directory}
+          onOpen={setOpenTaskId}
+          onComplete={(task) => void updateTask(task, statusChange("Done"))}
+          onRefresh={refresh}
+        />
       )}
     </View>
   );

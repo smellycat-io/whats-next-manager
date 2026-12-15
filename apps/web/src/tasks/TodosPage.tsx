@@ -136,7 +136,7 @@ export function TodosPage({ tasksState, filter, currentUserId }: TodosPageProps)
         ) : loading ? (
           <p className="empty">Loading…</p>
         ) : view === "list" ? (
-          <TaskList {...viewProps} />
+          <TaskList {...viewProps} onComplete={(taskId) => moveTask(taskId, "Done")} />
         ) : (
           <KanbanBoard {...viewProps} onMove={moveTask} />
         )}
