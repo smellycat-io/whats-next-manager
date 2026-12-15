@@ -430,8 +430,11 @@ own tokens.
   session survives restarts for the refresh token's 30 days.
   amazon-cognito-identity-js reads its storage synchronously, so the
   saved tokens are read into memory at startup and every change is
-  written to both. `react-native-get-random-values` is loaded first,
-  since Cognito's SRP needs `crypto.getRandomValues`.
+  written to both. Cognito's own React Native random-number source
+  falls back to `Math.random` in development and needs native modules
+  Expo Go lacks otherwise, so `apps/mobile/metro.config.js` swaps that
+  one file for `expo-crypto`'s secure generator, since SRP sign-in needs
+  secure randomness.
 - **Config:** the API URL, user pool id and mobile client id come from
   `EXPO_PUBLIC_` variables in `apps/mobile/.env`, inlined when the app
   is bundled. A missing one shows an error naming it.
@@ -495,6 +498,10 @@ worth its own UI, given how much this app is expected to keep growing.
   shared Project, and shared Projects carry a dot in the sidebar.
   Workspaces get their own sidebar section, each with its Projects
   nested under it; the Projects section lists the rest.
+- **On a narrow screen** (720 px wide or less, as on a phone) the sidebar
+  becomes a menu: a top bar with a ☰ button opens it over the page,
+  and swiping it left, tapping outside it, choosing a page (even the
+  current one) or pressing Escape closes it.
 - **Adding a task** starts from a "+ Add to-do" button that opens the
   form in place; it closes again after a task is added or on Cancel.
   The form (`source: web`) has separate Area and project

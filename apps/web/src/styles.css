@@ -217,6 +217,77 @@ button.quiet:hover {
   padding: 0 0.5rem 1rem;
 }
 
+/* Only on a narrow screen, where the sidebar becomes a menu (below). */
+.top-bar,
+.menu-backdrop {
+  display: none;
+}
+
+@media (max-width: 720px) {
+  .shell {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto 1fr;
+  }
+
+  .top-bar {
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.5rem 0.75rem;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface-sunk);
+  }
+
+  .top-bar .brand {
+    padding: 0;
+  }
+
+  button.menu-button {
+    font-size: 1.4rem;
+    line-height: 1;
+    padding: 0.25rem 0.5rem;
+  }
+
+  /* Off screen until opened. Hidden after it slides out, so its links
+     leave the tab order too. */
+  .sidebar {
+    position: fixed;
+    inset: 0 auto 0 0;
+    z-index: 30;
+    width: min(18rem, 85vw);
+    overflow-y: auto;
+    transform: translateX(-100%);
+    visibility: hidden;
+    transition:
+      transform 0.2s ease,
+      visibility 0s linear 0.2s;
+  }
+
+  .menu-open .sidebar {
+    transform: none;
+    visibility: visible;
+    transition: transform 0.2s ease;
+  }
+
+  .menu-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 20;
+    background: rgb(0 0 0 / 0.35);
+  }
+}
+
+@media (max-width: 720px) and (prefers-reduced-motion: reduce) {
+  .sidebar,
+  .menu-open .sidebar {
+    transition: none;
+  }
+}
+
 .nav-item {
   padding: 0.45rem 0.6rem;
   border-radius: var(--radius);
