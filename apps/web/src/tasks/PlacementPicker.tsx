@@ -1,4 +1,4 @@
-import type { TaskDirectory } from "./directory";
+import type { TaskDirectory } from "life-dashboard-task-rules";
 import { NewAreaFields } from "./NewAreaFields";
 import { NEW_CHOICE, type PlacementDraft } from "./placement";
 

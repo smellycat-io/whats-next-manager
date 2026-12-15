@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import type { Project, ProjectInput } from "life-dashboard-shared-types";
-import type { TaskDirectory } from "./directory";
+import type { TaskDirectory } from "life-dashboard-task-rules";
 import { NewFormActions } from "./NewAreaForm";
 
 interface NewProjectFormProps {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Project } from "life-dashboard-shared-types";
-import { TaskDirectory } from "./directory";
+import { TaskDirectory } from "life-dashboard-task-rules";
 import { destinationFields, destinationFor, EMPTY_DRAFT, lockedAreaIds, NEW_CHOICE, placementFromDraft } from "./placement";
 
 function project(id: string, areaIds: string[]): Project {

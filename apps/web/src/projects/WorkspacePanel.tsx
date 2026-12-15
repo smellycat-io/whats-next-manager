@@ -2,7 +2,7 @@ import { useState } from "react";
 import type { Workspace } from "life-dashboard-shared-types";
 import { api } from "../api";
 import { messageOf } from "../errors";
-import type { TaskDirectory } from "../tasks/directory";
+import type { TaskDirectory } from "life-dashboard-task-rules";
 import { hashFor } from "../tasks/filter";
 import { ConfirmButton } from "./ConfirmButton";
 import { InviteLinks } from "./InviteLinks";

@@ -1,5 +1,5 @@
 import type { Task } from "life-dashboard-shared-types";
-import type { TaskDirectory } from "./directory";
+import type { TaskDirectory } from "life-dashboard-task-rules";
 
 /**
  * Which tasks the To-Dos page shows, chosen from the sidebar: everything

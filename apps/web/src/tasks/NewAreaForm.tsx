@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import type { Area, AreaInput } from "life-dashboard-shared-types";
-import type { TaskDirectory } from "./directory";
+import type { TaskDirectory } from "life-dashboard-task-rules";
 import { NewAreaFields } from "./NewAreaFields";
 import { EMPTY_AREA, newAreaFrom } from "./placement";
 

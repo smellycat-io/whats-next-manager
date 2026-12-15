@@ -1,5 +1,5 @@
 import type { Area, PriorityLevel, Project, ProjectMember, Task, Workspace } from "life-dashboard-shared-types";
-import { memberName } from "../projects/members";
+import { memberName } from "./members";
 
 /** What a TaskDirectory knows; leave out what a caller doesn't need. */
 export interface DirectoryContents {

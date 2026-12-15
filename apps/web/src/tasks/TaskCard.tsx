@@ -1,8 +1,7 @@
 import type { DragEvent } from "react";
 import type { Task } from "life-dashboard-shared-types";
 import { AgentBadge } from "./AgentBadge";
-import { isWaiting, type Waiting } from "./availability";
-import type { TaskDirectory } from "./directory";
+import { isWaiting, type TaskDirectory, type Waiting } from "life-dashboard-task-rules";
 
 export const TASK_ID_DRAG_TYPE = "application/x-task-id";
 

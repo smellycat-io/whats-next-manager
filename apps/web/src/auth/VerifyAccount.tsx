@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { authSession } from "../api";
 import { messageOf } from "../errors";
-import { cognitoCode } from "./cognito-errors";
+import { cognitoCode } from "life-dashboard-auth";
 import type { EmailLink } from "./email-link";
 
 interface VerifyAccountProps {
