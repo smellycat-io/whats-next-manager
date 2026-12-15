@@ -430,8 +430,9 @@ own tokens.
   session survives restarts for the refresh token's 30 days.
   amazon-cognito-identity-js reads its storage synchronously, so the
   saved tokens are read into memory at startup and every change is
-  written to both. `react-native-get-random-values` is loaded first,
-  since Cognito's SRP needs `crypto.getRandomValues`.
+  written to both. Cognito's SRP needs `crypto.getRandomValues`, which
+  React Native lacks, so the app sets it to `expo-crypto`'s secure
+  generator before anything else loads.
 - **Config:** the API URL, user pool id and mobile client id come from
   `EXPO_PUBLIC_` variables in `apps/mobile/.env`, inlined when the app
   is bundled. A missing one shows an error naming it.
