@@ -1,6 +1,7 @@
 import { PROJECT_ROLES, type ProjectMember } from "life-dashboard-shared-types";
 import { ConfirmButton } from "./ConfirmButton";
-import { ROLE_LABELS, memberName } from "./members";
+import { memberName } from "life-dashboard-task-rules";
+import { ROLE_LABELS } from "./members";
 import type { People } from "./usePeople";
 
 interface PeopleSectionProps {

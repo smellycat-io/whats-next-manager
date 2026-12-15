@@ -1,5 +1,5 @@
 import type { Project, ProjectUpdate } from "life-dashboard-shared-types";
-import type { TaskDirectory } from "../tasks/directory";
+import type { TaskDirectory } from "life-dashboard-task-rules";
 import { NameField } from "./NameField";
 
 interface ProjectDetailsProps {

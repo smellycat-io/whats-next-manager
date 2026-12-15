@@ -2,8 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Area, AreaInput, Project, ProjectInput, Task, TaskInput, Workspace } from "life-dashboard-shared-types";
 import { api } from "../api";
 import { messageOf } from "../errors";
-import { localToday } from "./availability";
-import { TaskDirectory } from "./directory";
+import { localToday, TaskDirectory } from "life-dashboard-task-rules";
 import { destinationFields, destinationFor, type Placement } from "./placement";
 
 // Agents report progress every few minutes, so this keeps the board

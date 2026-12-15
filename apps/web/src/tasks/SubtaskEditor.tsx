@@ -1,7 +1,7 @@
 import { useState, type KeyboardEvent } from "react";
 import { SUBTASK_STATUSES, type Subtask, type SubtaskStatus } from "life-dashboard-shared-types";
 import { ImportanceSlider } from "./ImportanceSlider";
-import { sortSubtasks } from "./ordering";
+import { sortSubtasks } from "life-dashboard-task-rules";
 
 interface SubtaskEditorProps {
   subtasks: Subtask[];

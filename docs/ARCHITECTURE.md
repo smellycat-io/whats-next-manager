@@ -368,6 +368,8 @@ npm workspaces monorepo (built into npm — no Turborepo/Nx needed):
 packages/
   shared-types/   — TypeScript types matching every entity in DATA-MODEL.md
   api-client/     — typed functions for every endpoint, used by both apps
+  auth/           — Cognito sign-in (SRP), password links, and tokens
+  task-rules/     — how tasks are ordered, looked up and described
 apps/
   mobile/         — Expo (React Native + TypeScript)
   web/            — Vite + React SPA
@@ -375,16 +377,20 @@ backend/          — unchanged, own separate deployment
 infra/            — unchanged, own separate deployment
 ```
 
-`shared-types` and `api-client` are the only shared code between the two
-UIs — this keeps the data layer DRY (matching `CLAUDE.md`) while letting
+The packages hold everything the two UIs have in common and nothing that
+draws a screen: the data layer, sign-in, and the task rules both apps
+must agree on (list order, sprint deadlines, what a task waits on, agent
+states). This keeps that logic DRY (matching `CLAUDE.md`) while letting
 mobile and web be genuinely independent UI codebases, each free to use
 whatever navigation/layout pattern fits its platform.
 
-Both packages ship TypeScript source (`main` points at `src/index.ts`)
-rather than a compiled `dist/`: each app's bundler (Vite, later Metro)
+The packages ship TypeScript source (`main` points at `src/index.ts`)
+rather than a compiled `dist/`: each app's bundler (Vite, Metro)
 compiles them along with the app, so there's no build step to keep in
-sync. `api-client` takes a `getAccessToken` function, so each app keeps
-its own sign-in and token storage.
+sync. `api-client` takes a `getAccessToken` function, and `auth`'s
+`AuthSession` takes the platform's app client id and an optional token
+store (the browser's localStorage when left out), so each app keeps its
+own tokens.
 
 ## Client — Mobile (`apps/mobile`)
 
@@ -395,7 +401,7 @@ its own sign-in and token storage.
   this size; revisit only if state complexity grows significantly
 - No shared component library yet — build reusable components locally
   (buttons, cards, rows) per the DRY/composition rules in `CLAUDE.md`
-- Uses `shared-types` and `api-client` from the monorepo rather than
+- Uses the `packages/` from the monorepo rather than
   duplicating type definitions or endpoint calls
 
 ## Client — Web (`apps/web`)
@@ -429,7 +435,7 @@ worth its own UI, given how much this app is expected to keep growing.
   its own outputs on deploy. One build works against any environment, and
   a missing or broken config shows an error rather than a blank page. The
   dev server serves `apps/web/config.local.json` at that path.
-- Uses the same `shared-types` and `api-client` packages as mobile — the
+- Uses the same `packages/` as mobile — the
   UI layer is separate, the data layer isn't
 - Navigation/layout is desktop-appropriate from the start (not a
   responsive reflow of the mobile tab bar) — sidebar or top nav instead of

@@ -2,11 +2,9 @@ import { TASK_STATUSES, type Task, type TaskInput, type TaskStatus } from "life-
 import { AssigneePicker } from "../projects/AssigneePicker";
 import { AgentBadge } from "./AgentBadge";
 import { BlockerPicker } from "./BlockerPicker";
-import type { TaskDirectory } from "./directory";
+import { hasActiveAgent, type TaskDirectory, timeAgo } from "life-dashboard-task-rules";
 import { ImportanceSlider } from "./ImportanceSlider";
-import { hasActiveAgent } from "./ordering";
 import { SubtaskEditor } from "./SubtaskEditor";
-import { timeAgo } from "./time";
 import { useTaskUpdates } from "./useTaskUpdates";
 
 interface TaskPanelProps {

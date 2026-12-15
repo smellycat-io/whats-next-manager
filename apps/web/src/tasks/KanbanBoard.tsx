@@ -1,8 +1,6 @@
 import { useState, type DragEvent } from "react";
 import { TASK_STATUSES, type Task, type TaskStatus } from "life-dashboard-shared-types";
-import type { TaskDirectory } from "./directory";
-import { groupByStatus } from "./ordering";
-import { waitingLookup } from "./availability";
+import { groupByStatus, type TaskDirectory, waitingLookup } from "life-dashboard-task-rules";
 import { TASK_ID_DRAG_TYPE, TaskCard } from "./TaskCard";
 
 interface KanbanBoardProps {

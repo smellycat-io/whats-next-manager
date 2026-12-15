@@ -1,5 +1,20 @@
-import { AuthenticationDetails, CognitoUser, CognitoUserAttribute, CognitoUserPool, CognitoUserSession } from "amazon-cognito-identity-js";
-import type { AppConfig } from "../config";
+import {
+  AuthenticationDetails,
+  CognitoUser,
+  CognitoUserAttribute,
+  CognitoUserPool,
+  CognitoUserSession,
+  type ICognitoStorage,
+} from "amazon-cognito-identity-js";
+
+/** Which user pool and app client to sign in against, and where to keep the tokens. */
+export interface AuthSessionOptions {
+  userPoolId: string;
+  /** The platform's own public app client (ARCHITECTURE.md, Backend). */
+  clientId: string;
+  /** Leave out in a browser, where the tokens go to localStorage. */
+  storage?: ICognitoStorage;
+}
 
 export class NotSignedInError extends Error {
   constructor() {
@@ -8,16 +23,16 @@ export class NotSignedInError extends Error {
 }
 
 /**
- * The signed-in user's Cognito session, over SRP against the web app client.
- * amazon-cognito-identity-js keeps the tokens in localStorage (the decision
- * in ARCHITECTURE.md) and refreshes the access token from the refresh token
- * inside getSession, so callers just ask for a token each time.
+ * The signed-in user's Cognito session, over SRP against the app's client.
+ * amazon-cognito-identity-js keeps the tokens in the given storage and
+ * refreshes the access token from the refresh token inside getSession, so
+ * callers just ask for a token each time.
  */
 export class AuthSession {
   private readonly pool: CognitoUserPool;
 
-  constructor(config: AppConfig) {
-    this.pool = new CognitoUserPool({ UserPoolId: config.userPoolId, ClientId: config.webClientId });
+  constructor({ userPoolId, clientId, storage }: AuthSessionOptions) {
+    this.pool = new CognitoUserPool({ UserPoolId: userPoolId, ClientId: clientId, Storage: storage });
   }
 
   signIn(email: string, password: string): Promise<void> {

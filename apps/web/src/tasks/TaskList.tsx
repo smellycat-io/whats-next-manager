@@ -1,7 +1,5 @@
 import type { Task } from "life-dashboard-shared-types";
-import { waitingLookup } from "./availability";
-import type { TaskDirectory } from "./directory";
-import { groupByProject } from "./ordering";
+import { groupByProject, type TaskDirectory, waitingLookup } from "life-dashboard-task-rules";
 import { TaskCard } from "./TaskCard";
 
 interface TaskListProps {

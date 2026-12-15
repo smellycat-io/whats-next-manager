@@ -1,5 +1,5 @@
 import type { AreaKind } from "life-dashboard-shared-types";
-import type { TaskDirectory } from "./directory";
+import type { TaskDirectory } from "life-dashboard-task-rules";
 import { AREA_KIND_LABELS, type NewAreaValues } from "./placement";
 
 interface NewAreaFieldsProps {
