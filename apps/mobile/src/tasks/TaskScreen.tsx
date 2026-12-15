@@ -33,8 +33,7 @@ export function TaskScreen({ task, tasks, directory, error, onUpdate, onBack }: 
   const progress = useTaskUpdates(task.id, hasActiveAgent(task), sharedProject?.id);
   const waiting = waitingLookup(tasks)(task);
   const level = directory.priorityName(task);
-  // A viewer sees a shared Project's tasks but can't change them.
-  const readOnly = sharedProject?.role === "viewer";
+  const readOnly = !directory.canEdit(task);
 
   // Android's back button closes the task rather than the app.
   useEffect(() => {

@@ -100,6 +100,11 @@ export class TaskDirectory {
     return project?.shared ? project : undefined;
   }
 
+  /** Whether the user can change a task: a viewer of a shared Project only sees its tasks. */
+  canEdit(task: Pick<Task, "projectId">): boolean {
+    return this.sharedProjectOf(task)?.role !== "viewer";
+  }
+
   /** Whether one task can wait on another: both personal, or both in the same shared Project. */
   canWaitOn(task: Pick<Task, "projectId">, other: Task): boolean {
     return this.sharedProjectOf(task)?.id === this.sharedProjectOf(other)?.id;

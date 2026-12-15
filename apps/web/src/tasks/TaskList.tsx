@@ -7,10 +7,11 @@ interface TaskListProps {
   directory: TaskDirectory;
   selectedTaskId: string | null;
   onSelect: (taskId: string) => void;
+  onComplete: (taskId: string) => void;
 }
 
 /** Open tasks grouped by project, in Priority Ladder order. */
-export function TaskList({ tasks, directory, selectedTaskId, onSelect }: TaskListProps) {
+export function TaskList({ tasks, directory, selectedTaskId, onSelect, onComplete }: TaskListProps) {
   const groups = groupByProject(
     tasks.filter((task) => !task.completed),
     directory,
@@ -29,7 +30,9 @@ export function TaskList({ tasks, directory, selectedTaskId, onSelect }: TaskLis
               task={task}
               directory={directory}
               waiting={waitingOn(task)}
-              selected={task.id === selectedTaskId} onSelect={onSelect}
+              selected={task.id === selectedTaskId}
+              onSelect={onSelect}
+              onComplete={onComplete}
             />
           ))}
         </section>

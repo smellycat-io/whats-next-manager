@@ -251,7 +251,8 @@ switching applies uniformly to every list/project, quick or structured:
 - **List** — sorted by Priority Ladder position, then sprint deadlines
   and importance as described above, grouped by project. Standalone tasks (no project) group under an implicit "No
   Project" bucket within their tagged Area, or across all Areas
-  if untagged.
+  if untagged. Each task has a circle beside it that marks it Done in
+  one click, without opening it (not for a shared Project's viewer).
 - **Kanban** — status-based columns (`Unsorted / Backlog / To Do / In
   Progress / Done`). `Unsorted` holds tasks dropped in from the phone (or
   later, email) that haven't been sorted into an Area and project yet;
@@ -408,7 +409,8 @@ own tokens.
   on Android through Expo Go (`apps/mobile/README.md`); no store build
   yet. The list is the web app's List view laid out for a phone: open
   tasks grouped by project in the same order (`task-rules`), each with
-  its badges, pull to reload, and a reload every 30 seconds and on
+  its badges and a circle that marks it Done in one tap, pull to
+  reload, and a reload every 30 seconds and on
   return to the app. A task's screen shows its status as choices, where
   it's filed, its ladder level, priority, start date, what it waits on,
   deadline, agent state, subtasks (read-only), and the progress log,

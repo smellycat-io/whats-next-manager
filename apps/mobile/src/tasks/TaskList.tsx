@@ -9,11 +9,12 @@ interface TaskListProps {
   tasks: Task[];
   directory: TaskDirectory;
   onOpen: (taskId: string) => void;
+  onComplete: (task: Task) => void;
   onRefresh: () => Promise<void>;
 }
 
 /** Open tasks grouped by project, in Priority Ladder order; pull down to reload. */
-export function TaskList({ tasks, directory, onOpen, onRefresh }: TaskListProps) {
+export function TaskList({ tasks, directory, onOpen, onComplete, onRefresh }: TaskListProps) {
   const [refreshing, setRefreshing] = useState(false);
   const sections = groupByProject(
     tasks.filter((task) => !task.completed),
@@ -32,7 +33,7 @@ export function TaskList({ tasks, directory, onOpen, onRefresh }: TaskListProps)
       sections={sections}
       keyExtractor={(task) => task.id}
       renderSectionHeader={({ section }) => <Text style={styles.heading}>{section.title}</Text>}
-      renderItem={({ item }) => <TaskRow task={item} directory={directory} waiting={waitingOn(item)} onOpen={onOpen} />}
+      renderItem={({ item }) => <TaskRow task={item} directory={directory} waiting={waitingOn(item)} onOpen={onOpen} onComplete={onComplete} />}
       ItemSeparatorComponent={Separator}
       ListEmptyComponent={<Text style={styles.empty}>Nothing open. Add a to-do above.</Text>}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void refresh()} colors={[colors.accent]} />}
