@@ -1,10 +1,11 @@
-import { useState, type ReactNode } from "react";
+import { useCallback, useEffect, useState, type MouseEvent, type ReactNode } from "react";
 import type { Project } from "life-dashboard-shared-types";
 import { ALL_TASKS, MY_TASKS, hashFor, isSameFilter, type TaskFilter } from "../tasks/filter";
 import { NewAreaForm } from "../tasks/NewAreaForm";
 import { NewProjectForm } from "../tasks/NewProjectForm";
 import { NewWorkspaceForm } from "../tasks/NewWorkspaceForm";
 import type { TasksState } from "../tasks/useTasks";
+import { useSwipeLeft } from "./swipe";
 
 interface AppShellProps {
   tasksState: TasksState;
@@ -21,10 +22,26 @@ function show(filter: TaskFilter) {
 /**
  * Sidebar navigation around the current page: every to-do, "My tasks",
  * and each Area, Workspace (with its Projects nested under it) and project
- * of the user's own or shared directly, with a way to add each.
+ * of the user's own or shared directly, with a way to add each. On a
+ * narrow screen the sidebar is a menu behind a ☰ button (styles.css).
  */
 export function AppShell({ tasksState, filter, onSignOut, children }: AppShellProps) {
   const { directory, createArea, createProject, createWorkspace } = tasksState;
+  const [menuOpen, setMenuOpen] = useState(false);
+  const closeMenu = useCallback(() => setMenuOpen(false), []);
+  const swipe = useSwipeLeft(closeMenu);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const closeOnEscape = (event: KeyboardEvent) => event.key === "Escape" && closeMenu();
+    window.addEventListener("keydown", closeOnEscape);
+    return () => window.removeEventListener("keydown", closeOnEscape);
+  }, [menuOpen, closeMenu]);
+
+  // Choosing a page, even the one already showing, gets the menu out of the way.
+  function closeOnLink(event: MouseEvent) {
+    if (event.target instanceof Element && event.target.closest("a")) closeMenu();
+  }
   const areas = directory.areasByName();
   const workspaces = directory.workspacesByName();
   // A Workspace's Projects are listed under it instead.
@@ -34,8 +51,22 @@ export function AppShell({ tasksState, filter, onSignOut, children }: AppShellPr
   );
 
   return (
-    <div className="shell">
-      <nav className="sidebar" aria-label="Main">
+    <div className={`shell${menuOpen ? " menu-open" : ""}`}>
+      <header className="top-bar">
+        <button
+          type="button"
+          className="quiet menu-button"
+          aria-label="Menu"
+          aria-controls="main-nav"
+          aria-expanded={menuOpen}
+          onClick={() => setMenuOpen(true)}
+        >
+          ☰
+        </button>
+        <span className="brand">What's Next</span>
+      </header>
+      {menuOpen && <div className="menu-backdrop" onClick={closeMenu} aria-hidden="true" />}
+      <nav id="main-nav" className="sidebar" aria-label="Main" onClick={closeOnLink} {...swipe}>
         <span className="brand">What's Next</span>
         <NavItem target={ALL_TASKS} current={filter} label="All to-dos" />
         {directory.projectsByName().some((project) => project.shared) && <NavItem target={MY_TASKS} current={filter} label="My tasks" />}
