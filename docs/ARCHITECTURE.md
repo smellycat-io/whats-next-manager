@@ -498,6 +498,10 @@ worth its own UI, given how much this app is expected to keep growing.
   shared Project, and shared Projects carry a dot in the sidebar.
   Workspaces get their own sidebar section, each with its Projects
   nested under it; the Projects section lists the rest.
+- **On a narrow screen** (720 px wide or less, as on a phone) the sidebar
+  becomes a menu: a top bar with a ☰ button opens it over the page,
+  and swiping it left, tapping outside it, choosing a page (even the
+  current one) or pressing Escape closes it.
 - **Adding a task** starts from a "+ Add to-do" button that opens the
   form in place; it closes again after a task is added or on Cancel.
   The form (`source: web`) has separate Area and project
