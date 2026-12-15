@@ -185,5 +185,16 @@ describe("timeAgo", () => {
     expect(timeAgo("2026-11-30T11:55:00Z", now)).toBe("5 minutes ago");
     expect(timeAgo("2026-11-30T09:00:00Z", now)).toBe("3 hours ago");
     expect(timeAgo("2026-11-29T12:00:00Z", now)).toBe("yesterday");
+    expect(timeAgo("2026-11-27T12:00:00Z", now)).toBe("3 days ago");
+  });
+
+  it("says one of a unit in the singular", () => {
+    expect(timeAgo("2026-11-30T11:00:00Z", now)).toBe("1 hour ago");
+    expect(timeAgo("2026-11-30T11:59:00Z", now)).toBe("1 minute ago");
+  });
+
+  it("words times still ahead as future", () => {
+    expect(timeAgo("2026-12-01T12:00:00Z", now)).toBe("tomorrow");
+    expect(timeAgo("2026-11-30T14:00:00Z", now)).toBe("in 2 hours");
   });
 });
