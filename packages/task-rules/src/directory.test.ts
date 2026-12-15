@@ -49,3 +49,23 @@ describe("TaskDirectory and shared Projects", () => {
     expect(directory.assigneeName(task({ projectId: "club" }))).toBeNull();
   });
 });
+
+describe("TaskDirectory.filedUnder", () => {
+  const filing = new TaskDirectory({
+    areas: [
+      { id: "pin", name: "PIN", kind: "work", defaultPriorityLevelId: "safety", sharedWorkspaceId: null },
+      { id: "home", name: "Personal", kind: "life", defaultPriorityLevelId: "love", sharedWorkspaceId: null },
+    ],
+    projects: [{ ...project("maf", false), name: "MAF engagement", areaIds: ["pin"] }],
+  });
+
+  it("names the project, then its Areas, or the task's own Areas when it has them", () => {
+    expect(filing.filedUnder(task({ projectId: "maf" }))).toBe("MAF engagement · PIN");
+    expect(filing.filedUnder(task({ projectId: "maf", areaIds: ["home"] }))).toBe("MAF engagement · Personal");
+    expect(filing.filedUnder(task({ areaIds: ["home"] }))).toBe("Personal");
+  });
+
+  it("is empty for an Unsorted task", () => {
+    expect(filing.filedUnder(task({}))).toBe("");
+  });
+});

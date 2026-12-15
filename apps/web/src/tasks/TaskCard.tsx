@@ -18,7 +18,7 @@ interface TaskCardProps {
 
 /** One task in the List or Kanban view; clicking it opens its details. */
 export function TaskCard({ task, directory, waiting, selected, onSelect, draggable = false }: TaskCardProps) {
-  const where = [directory.projectName(task), ...directory.areaNames(task)].filter(Boolean).join(" · ");
+  const where = directory.filedUnder(task);
   const priority = directory.priorityName(task);
   const assignee = directory.assigneeName(task);
 

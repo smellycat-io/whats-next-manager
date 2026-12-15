@@ -7,13 +7,16 @@ import {
   type ICognitoStorage,
 } from "amazon-cognito-identity-js";
 
+/** Where the tokens are kept. amazon-cognito-identity-js reads and writes it synchronously. */
+export type TokenStorage = ICognitoStorage;
+
 /** Which user pool and app client to sign in against, and where to keep the tokens. */
 export interface AuthSessionOptions {
   userPoolId: string;
   /** The platform's own public app client (ARCHITECTURE.md, Backend). */
   clientId: string;
   /** Leave out in a browser, where the tokens go to localStorage. */
-  storage?: ICognitoStorage;
+  storage?: TokenStorage;
 }
 
 export class NotSignedInError extends Error {
