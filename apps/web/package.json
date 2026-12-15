@@ -15,8 +15,8 @@
     "life-dashboard-auth": "0.1.0",
     "life-dashboard-shared-types": "0.1.0",
     "life-dashboard-task-rules": "0.1.0",
-    "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react": "19.3.0",
+    "react-dom": "19.3.0"
   },
   "devDependencies": {
     "@types/node": "^22.20.7",

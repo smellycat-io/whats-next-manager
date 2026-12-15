@@ -403,6 +403,41 @@ own tokens.
   (buttons, cards, rows) per the DRY/composition rules in `CLAUDE.md`
 - Uses the `packages/` from the monorepo rather than
   duplicating type definitions or endpoint calls
+- **First release: the front desk.** Sign in, add a task, see the open
+  to-dos, and open one to change its status and read its progress log,
+  on Android through Expo Go (`apps/mobile/README.md`); no store build
+  yet. The list is the web app's List view laid out for a phone: open
+  tasks grouped by project in the same order (`task-rules`), each with
+  its badges, pull to reload, and a reload every 30 seconds and on
+  return to the app. A task's screen shows its status as choices, where
+  it's filed, its ladder level, priority, start date, what it waits on,
+  deadline, agent state, subtasks (read-only), and the progress log,
+  re-read every 10 seconds while an agent is on it. A viewer of a shared
+  Project can't change its tasks. The other tabs and the rest of the
+  task fields come later.
+- **Adding a task** is a single line at the top of the list
+  (`source: phone`). It always goes to `Unsorted` for the dispatcher to
+  file, which also queues it if its name has `#agent`
+  (`AGENT-WORKERS.md`); choosing an Area or project is left to the web
+  app.
+- **Tasks shown:** the user's personal tasks plus the shared tasks that
+  reach them (`GET /tasks/mine`), like the web app's "All to-dos".
+- **Sign-in** is the app's own email/password form using SRP against
+  the mobile app client, with "Forgot your password? Email me a link".
+  Creating and verifying an account happens in the web app, since the
+  emailed links open it.
+- **Token storage: AsyncStorage**, under an `auth:` prefix, so a
+  session survives restarts for the refresh token's 30 days.
+  amazon-cognito-identity-js reads its storage synchronously, so the
+  saved tokens are read into memory at startup and every change is
+  written to both. `react-native-get-random-values` is loaded first,
+  since Cognito's SRP needs `crypto.getRandomValues`.
+- **Config:** the API URL, user pool id and mobile client id come from
+  `EXPO_PUBLIC_` variables in `apps/mobile/.env`, inlined when the app
+  is bundled. A missing one shows an error naming it.
+- **One React for the repo:** Expo pins an exact `react` version, so
+  the web app uses the same one. Two copies in the workspace would give
+  React Native's renderer a different React from the app's.
 
 ## Client — Web (`apps/web`)
 
@@ -637,6 +672,8 @@ worth its own UI, given how much this app is expected to keep growing.
   string match vs. Plaid merchant ID) not yet decided
 - Whether the web app moves its tokens to httpOnly cookies (through new
   backend auth endpoints) once it has more than one user
+- How the mobile app ships beyond Expo Go: an EAS build installed
+  directly, the Play Store, and when iOS (TestFlight) follows
 
 See also `DATA-MODEL.md` for schema-level open questions and `AGENT.md`
 for the Journal agent's open questions.

@@ -21,7 +21,7 @@ interface TaskPanelProps {
 export function TaskPanel({ task, tasks, directory, onMove, onUpdate, onClose }: TaskPanelProps) {
   const sharedProject = directory.sharedProjectOf(task);
   const { updates, error } = useTaskUpdates(task.id, hasActiveAgent(task), sharedProject?.id);
-  const where = [directory.projectName(task), ...directory.areaNames(task)].filter(Boolean).join(" · ") || "Not sorted yet";
+  const where = directory.filedUnder(task) || "Not sorted yet";
   // A viewer sees a shared Project's tasks but can't change them.
   const readOnly = sharedProject?.role === "viewer";
 

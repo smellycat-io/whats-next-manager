@@ -148,6 +148,11 @@ export class TaskDirectory {
     return areaIds.map((id) => this.areas.get(id)?.name).filter((name): name is string => Boolean(name));
   }
 
+  /** Its project and Areas, as "MAF engagement · PIN"; empty when it isn't filed yet. */
+  filedUnder(task: Task): string {
+    return [this.projectName(task), ...this.areaNames(task)].filter(Boolean).join(" · ");
+  }
+
   priorityName(task: Task): string | null {
     return (task.priorityLevelId && this.levels.get(task.priorityLevelId)?.name) || null;
   }
