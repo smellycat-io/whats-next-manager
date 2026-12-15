@@ -406,8 +406,8 @@ own tokens.
   duplicating type definitions or endpoint calls
 - **First release: the front desk.** Sign in, add a task, see the open
   to-dos, and open one to change its status and read its progress log,
-  on Android through Expo Go (`apps/mobile/README.md`); no store build
-  yet. The list is the web app's List view laid out for a phone: open
+  on iPhone and Android through Expo Go (`apps/mobile/README.md`); no
+  store build yet. The list is the web app's List view laid out for a phone: open
   tasks grouped by project in the same order (`task-rules`), each with
   its badges and a circle that marks it Done in one tap, pull to
   reload, and a reload every 30 seconds and on

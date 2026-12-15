@@ -5,9 +5,9 @@ add a to-do to Unsorted (with `#agent` in its name for an agent to do it),
 see your open to-dos, and open one to change its status and read its agent
 progress. Design decisions are in `docs/ARCHITECTURE.md` (Client — Mobile).
 
-## Run it on an Android phone with Expo Go
+## Run it on an iPhone or Android phone with Expo Go
 
-1. Install **Expo Go** from the Play Store.
+1. Install **Expo Go** from the App Store or the Play Store.
 2. On the Mac, from the repo root:
 
    ```bash
@@ -16,7 +16,9 @@ progress. Design decisions are in `docs/ARCHITECTURE.md` (Client — Mobile).
    npm run dev --workspace=apps/mobile
    ```
 
-3. Scan the QR code it prints with Expo Go. The phone and the Mac must be
+3. Scan the QR code it prints: on an iPhone with the Camera app (allow
+   Expo Go's "Local Network" access when asked), on Android with Expo Go
+   itself. The phone and the Mac must be
    on the same Wi-Fi. If they can't see each other, stop it and run
    `npx expo start --tunnel` from `apps/mobile` instead.
 
