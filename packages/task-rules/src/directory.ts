@@ -1,5 +1,5 @@
 import type { Area, PriorityLevel, Project, ProjectMember, Task, Workspace } from "life-dashboard-shared-types";
-import { memberName } from "../projects/members";
+import { memberName } from "./members";
 
 /** What a TaskDirectory knows; leave out what a caller doesn't need. */
 export interface DirectoryContents {
@@ -146,6 +146,11 @@ export class TaskDirectory {
   /** Names of the Areas these ids point at, skipping any unknown. */
   areaNamesFor(areaIds: string[]): string[] {
     return areaIds.map((id) => this.areas.get(id)?.name).filter((name): name is string => Boolean(name));
+  }
+
+  /** Its project and Areas, as "MAF engagement · PIN"; empty when it isn't filed yet. */
+  filedUnder(task: Task): string {
+    return [this.projectName(task), ...this.areaNames(task)].filter(Boolean).join(" · ");
   }
 
   priorityName(task: Task): string | null {

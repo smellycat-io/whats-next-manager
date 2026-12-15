@@ -1,12 +1,23 @@
-import { AuthenticationDetails, CognitoUser, CognitoUserAttribute, CognitoUserPool, CognitoUserSession } from "amazon-cognito-identity-js";
-import type { AppConfig } from "../config";
+import {
+  AuthenticationDetails,
+  CognitoUser,
+  CognitoUserAttribute,
+  CognitoUserPool,
+  CognitoUserSession,
+  type ICognitoStorage,
+} from "amazon-cognito-identity-js";
 
-/**
- * What signing in needs next: nothing, or for an account still holding a
- * temporary password (one an admin created, or a resent invite), a password
- * of the person's own, which signs them in once set.
- */
-export type SignInResult = { kind: "signedIn" } | { kind: "newPasswordRequired"; setNewPassword: (password: string) => Promise<void> };
+/** Where the tokens are kept. amazon-cognito-identity-js reads and writes it synchronously. */
+export type TokenStorage = ICognitoStorage;
+
+/** Which user pool and app client to sign in against, and where to keep the tokens. */
+export interface AuthSessionOptions {
+  userPoolId: string;
+  /** The platform's own public app client (ARCHITECTURE.md, Backend). */
+  clientId: string;
+  /** Leave out in a browser, where the tokens go to localStorage. */
+  storage?: TokenStorage;
+}
 
 export class NotSignedInError extends Error {
   constructor() {
@@ -15,31 +26,28 @@ export class NotSignedInError extends Error {
 }
 
 /**
- * The signed-in user's Cognito session, over SRP against the web app client.
- * amazon-cognito-identity-js keeps the tokens in localStorage (the decision
- * in ARCHITECTURE.md) and refreshes the access token from the refresh token
- * inside getSession, so callers just ask for a token each time.
+ * The signed-in user's Cognito session, over SRP against the app's client.
+ * amazon-cognito-identity-js keeps the tokens in the given storage and
+ * refreshes the access token from the refresh token inside getSession, so
+ * callers just ask for a token each time.
  */
 export class AuthSession {
   private readonly pool: CognitoUserPool;
 
-  constructor(config: AppConfig) {
-    this.pool = new CognitoUserPool({ UserPoolId: config.userPoolId, ClientId: config.webClientId });
+  constructor({ userPoolId, clientId, storage }: AuthSessionOptions) {
+    this.pool = new CognitoUserPool({ UserPoolId: userPoolId, ClientId: clientId, Storage: storage });
   }
 
-  signIn(email: string, password: string): Promise<SignInResult> {
+  signIn(email: string, password: string): Promise<void> {
     const user = new CognitoUser({ Username: email, Pool: this.pool });
     const details = new AuthenticationDetails({ Username: email, Password: password });
-    // The new password has to be set on the same CognitoUser that started the sign-in.
-    const setNewPassword = (newPassword: string) =>
-      new Promise<void>((resolve, reject) => {
-        user.completeNewPasswordChallenge(newPassword, {}, { onSuccess: () => resolve(), onFailure: (error: Error) => reject(error) });
-      });
     return new Promise((resolve, reject) => {
       user.authenticateUser(details, {
-        onSuccess: () => resolve({ kind: "signedIn" }),
+        onSuccess: () => resolve(),
         onFailure: (error: Error) => reject(error),
-        newPasswordRequired: () => resolve({ kind: "newPasswordRequired", setNewPassword }),
+        // Accounts are never given temporary passwords (ARCHITECTURE.md,
+        // Inviting a user), so only a mistake in setting one up lands here.
+        newPasswordRequired: () => reject(new Error("This account wasn't set up right. Ask for a set-password link.")),
       });
     });
   }

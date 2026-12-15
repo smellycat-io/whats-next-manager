@@ -2,7 +2,7 @@ import { useState, type FormEvent } from "react";
 import type { Project, Subtask, Task } from "life-dashboard-shared-types";
 import { AssigneePicker } from "../projects/AssigneePicker";
 import { BlockerPicker } from "./BlockerPicker";
-import type { TaskDirectory } from "./directory";
+import type { TaskDirectory } from "life-dashboard-task-rules";
 import { ImportanceSlider } from "./ImportanceSlider";
 import { EMPTY_DRAFT, lockedAreaIds, placementFromDraft } from "./placement";
 import { PlacementPicker } from "./PlacementPicker";

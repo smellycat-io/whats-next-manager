@@ -5,7 +5,7 @@ import { AuthConstruct } from "./constructs/auth-construct";
 import { StorageConstruct } from "./constructs/storage-construct";
 import { ApiConstruct } from "./constructs/api-construct";
 import { CiCdConstruct } from "./constructs/cicd-construct";
-import { WebHostingConstruct } from "./constructs/web-hosting-construct";
+import { WebHostingConstruct, type CustomDomain } from "./constructs/web-hosting-construct";
 
 const GITHUB_ORG = "smellycat-io";
 const GITHUB_REPO = "whats-next-manager";
@@ -34,6 +34,17 @@ const WEB_DEV_ORIGIN = "http://localhost:5173";
 const ALLOWED_ORIGINS_BY_ENV: Record<string, string[]> = {
   stage: [WEB_DEV_ORIGIN],
   prod: [],
+};
+
+// Custom domains for the hosted web app. whatsnext.locker's DNS is at
+// Namecheap (ALIAS @ and CNAME www to the distribution), and its certificate
+// was requested by hand and validated there, since CDK can only validate
+// through Route 53 (ARCHITECTURE.md, Custom domain).
+const DOMAIN_BY_ENV: Record<string, CustomDomain> = {
+  prod: {
+    names: ["whatsnext.locker", "www.whatsnext.locker"],
+    certificateArn: "arn:aws:acm:us-east-1:110695445537:certificate/1e7ad6e2-1fe9-4276-9fb8-327127165eac",
+  },
 };
 
 export interface LifeDashboardStackProps extends StackProps {
@@ -73,6 +84,7 @@ export class LifeDashboardStack extends Stack {
     });
 
     const web = new WebHostingConstruct(this, "Web", {
+      domain: DOMAIN_BY_ENV[props.envName],
       config: {
         apiUrl: api.api.url,
         userPoolId: auth.userPool.userPoolId,
@@ -80,8 +92,8 @@ export class LifeDashboardStack extends Stack {
       },
       connectOrigins: [api.origin, `https://cognito-idp.${this.region}.${this.urlSuffix}`, storage.filesOrigin],
     });
-    api.allowOrigin(web.origin);
-    storage.allowBrowserUploadsFrom([web.origin, ...(ALLOWED_ORIGINS_BY_ENV[props.envName] ?? [])]);
+    web.origins.forEach((origin) => api.allowOrigin(origin));
+    storage.allowBrowserUploadsFrom([...web.origins, ...(ALLOWED_ORIGINS_BY_ENV[props.envName] ?? [])]);
     auth.sendEmailLinksTo(web.origin);
 
     const cicd = new CiCdConstruct(this, "CiCd", {

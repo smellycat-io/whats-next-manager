@@ -2,6 +2,7 @@ import { Construct } from "constructs";
 import { Duration, RemovalPolicy } from "aws-cdk-lib";
 import * as s3 from "aws-cdk-lib/aws-s3";
 import * as s3deploy from "aws-cdk-lib/aws-s3-deployment";
+import * as acm from "aws-cdk-lib/aws-certificatemanager";
 import * as cloudfront from "aws-cdk-lib/aws-cloudfront";
 import * as origins from "aws-cdk-lib/aws-cloudfront-origins";
 import * as fs from "fs";
@@ -21,8 +22,17 @@ export interface WebAppConfig {
   webClientId: string;
 }
 
+/** A domain the site is served at besides CloudFront's own. */
+export interface CustomDomain {
+  /** The primary name first; email links and the WebUrl output use it. */
+  names: string[];
+  /** An issued ACM certificate in us-east-1 covering every name. */
+  certificateArn: string;
+}
+
 export interface WebHostingConstructProps {
   config: WebAppConfig;
+  domain?: CustomDomain;
   /** Origins the page may call besides its own: the API, Cognito and file storage (for uploads). */
   connectOrigins: string[];
 }
@@ -34,6 +44,7 @@ export interface WebHostingConstructProps {
  */
 export class WebHostingConstruct extends Construct {
   public readonly distribution: cloudfront.Distribution;
+  private readonly domainNames: string[];
 
   constructor(scope: Construct, id: string, props: WebHostingConstructProps) {
     super(scope, id);
@@ -51,8 +62,11 @@ export class WebHostingConstruct extends Construct {
       autoDeleteObjects: true,
     });
 
+    this.domainNames = props.domain?.names ?? [];
     this.distribution = new cloudfront.Distribution(this, "Distribution", {
       defaultRootObject: "index.html",
+      domainNames: props.domain?.names,
+      certificate: props.domain && acm.Certificate.fromCertificateArn(this, "Certificate", props.domain.certificateArn),
       priceClass: cloudfront.PriceClass.PRICE_CLASS_100,
       defaultBehavior: {
         origin: origins.S3BucketOrigin.withOriginAccessControl(bucket),
@@ -86,9 +100,14 @@ export class WebHostingConstruct extends Construct {
     });
   }
 
-  /** The site's https:// origin, for the API's CORS allowlist. */
+  /** Every https:// origin the site is served at, for CORS allowlists. */
+  get origins(): string[] {
+    return [...this.domainNames, this.distribution.distributionDomainName].map((name) => `https://${name}`);
+  }
+
+  /** The site's main https:// origin: its custom domain if it has one, for email links. */
   get origin(): string {
-    return `https://${this.distribution.distributionDomainName}`;
+    return this.origins[0];
   }
 
   // Tokens sit in localStorage, so the policy's job is to stop any script

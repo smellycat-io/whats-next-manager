@@ -1,8 +1,7 @@
 import type { DragEvent } from "react";
 import type { Task } from "life-dashboard-shared-types";
 import { AgentBadge } from "./AgentBadge";
-import { isWaiting, type Waiting } from "./availability";
-import type { TaskDirectory } from "./directory";
+import { isWaiting, type TaskDirectory, type Waiting } from "life-dashboard-task-rules";
 
 export const TASK_ID_DRAG_TYPE = "application/x-task-id";
 
@@ -19,7 +18,7 @@ interface TaskCardProps {
 
 /** One task in the List or Kanban view; clicking it opens its details. */
 export function TaskCard({ task, directory, waiting, selected, onSelect, draggable = false }: TaskCardProps) {
-  const where = [directory.projectName(task), ...directory.areaNames(task)].filter(Boolean).join(" · ");
+  const where = directory.filedUnder(task);
   const priority = directory.priorityName(task);
   const assignee = directory.assigneeName(task);
 

@@ -368,6 +368,8 @@ npm workspaces monorepo (built into npm — no Turborepo/Nx needed):
 packages/
   shared-types/   — TypeScript types matching every entity in DATA-MODEL.md
   api-client/     — typed functions for every endpoint, used by both apps
+  auth/           — Cognito sign-in (SRP), password links, and tokens
+  task-rules/     — how tasks are ordered, looked up and described
 apps/
   mobile/         — Expo (React Native + TypeScript)
   web/            — Vite + React SPA
@@ -375,16 +377,20 @@ backend/          — unchanged, own separate deployment
 infra/            — unchanged, own separate deployment
 ```
 
-`shared-types` and `api-client` are the only shared code between the two
-UIs — this keeps the data layer DRY (matching `CLAUDE.md`) while letting
+The packages hold everything the two UIs have in common and nothing that
+draws a screen: the data layer, sign-in, and the task rules both apps
+must agree on (list order, sprint deadlines, what a task waits on, agent
+states). This keeps that logic DRY (matching `CLAUDE.md`) while letting
 mobile and web be genuinely independent UI codebases, each free to use
 whatever navigation/layout pattern fits its platform.
 
-Both packages ship TypeScript source (`main` points at `src/index.ts`)
-rather than a compiled `dist/`: each app's bundler (Vite, later Metro)
+The packages ship TypeScript source (`main` points at `src/index.ts`)
+rather than a compiled `dist/`: each app's bundler (Vite, Metro)
 compiles them along with the app, so there's no build step to keep in
-sync. `api-client` takes a `getAccessToken` function, so each app keeps
-its own sign-in and token storage.
+sync. `api-client` takes a `getAccessToken` function, and `auth`'s
+`AuthSession` takes the platform's app client id and an optional token
+store (the browser's localStorage when left out), so each app keeps its
+own tokens.
 
 ## Client — Mobile (`apps/mobile`)
 
@@ -395,8 +401,43 @@ its own sign-in and token storage.
   this size; revisit only if state complexity grows significantly
 - No shared component library yet — build reusable components locally
   (buttons, cards, rows) per the DRY/composition rules in `CLAUDE.md`
-- Uses `shared-types` and `api-client` from the monorepo rather than
+- Uses the `packages/` from the monorepo rather than
   duplicating type definitions or endpoint calls
+- **First release: the front desk.** Sign in, add a task, see the open
+  to-dos, and open one to change its status and read its progress log,
+  on Android through Expo Go (`apps/mobile/README.md`); no store build
+  yet. The list is the web app's List view laid out for a phone: open
+  tasks grouped by project in the same order (`task-rules`), each with
+  its badges, pull to reload, and a reload every 30 seconds and on
+  return to the app. A task's screen shows its status as choices, where
+  it's filed, its ladder level, priority, start date, what it waits on,
+  deadline, agent state, subtasks (read-only), and the progress log,
+  re-read every 10 seconds while an agent is on it. A viewer of a shared
+  Project can't change its tasks. The other tabs and the rest of the
+  task fields come later.
+- **Adding a task** is a single line at the top of the list
+  (`source: phone`). It always goes to `Unsorted` for the dispatcher to
+  file, which also queues it if its name has `#agent`
+  (`AGENT-WORKERS.md`); choosing an Area or project is left to the web
+  app.
+- **Tasks shown:** the user's personal tasks plus the shared tasks that
+  reach them (`GET /tasks/mine`), like the web app's "All to-dos".
+- **Sign-in** is the app's own email/password form using SRP against
+  the mobile app client, with "Forgot your password? Email me a link".
+  Creating and verifying an account happens in the web app, since the
+  emailed links open it.
+- **Token storage: AsyncStorage**, under an `auth:` prefix, so a
+  session survives restarts for the refresh token's 30 days.
+  amazon-cognito-identity-js reads its storage synchronously, so the
+  saved tokens are read into memory at startup and every change is
+  written to both. `react-native-get-random-values` is loaded first,
+  since Cognito's SRP needs `crypto.getRandomValues`.
+- **Config:** the API URL, user pool id and mobile client id come from
+  `EXPO_PUBLIC_` variables in `apps/mobile/.env`, inlined when the app
+  is bundled. A missing one shows an error naming it.
+- **One React for the repo:** Expo pins an exact `react` version, so
+  the web app uses the same one. Two copies in the workspace would give
+  React Native's renderer a different React from the app's.
 
 ## Client — Web (`apps/web`)
 
@@ -415,12 +456,21 @@ worth its own UI, given how much this app is expected to keep growing.
   and the stack uploads `dist/`: content-hashed files under `assets/` are
   cached for a year, `index.html` and `config.json` are revalidated on
   every load.
+- **Custom domain:** prod is served at **whatsnext.locker** (primary) and
+  www.whatsnext.locker, as well as its CloudFront address; stage has only
+  its CloudFront address (`DOMAIN_BY_ENV` in `life-dashboard-stack.ts`).
+  DNS stays at Namecheap: an ALIAS record for `@` and a CNAME for `www`
+  point at the distribution. The ACM certificate (us-east-1) was requested
+  by hand and validated with CNAMEs at Namecheap, since CDK can only
+  validate certificates through Route 53; the stack imports it by ARN.
+  Every name the site is served at is allowed by the API's CORS and the
+  files bucket's upload rule, and emailed links use the primary name.
 - **Runtime config:** the app reads its API URL, user pool id and web
   client id from `/config.json` at startup, which the stack writes from
   its own outputs on deploy. One build works against any environment, and
   a missing or broken config shows an error rather than a blank page. The
   dev server serves `apps/web/config.local.json` at that path.
-- Uses the same `shared-types` and `api-client` packages as mobile — the
+- Uses the same `packages/` as mobile — the
   UI layer is separate, the data layer isn't
 - Navigation/layout is desktop-appropriate from the start (not a
   responsive reflow of the mobile tab bar) — sidebar or top nav instead of
@@ -542,14 +592,12 @@ worth its own UI, given how much this app is expected to keep growing.
   aws cognito-idp forgot-password --client-id $WEB_CLIENT_ID --username $EMAIL
   ```
 
-  The second step also moves an account created the old way, with a
-  temporary password, onto the link flow. The person can instead use
-  "Email me a link" on the sign-in form after the first two steps. An
-  account that still has a temporary password (from Cognito's own invite
-  email, or `admin-create-user --message-action RESEND`) can also just sign
-  in with it: the sign-in form then asks for a new password and signs them
-  in. "Email me a link" doesn't work for such an account, since Cognito
-  sends reset codes only to confirmed accounts.
+  Never give an account a temporary password (`admin-create-user`
+  without `--message-action SUPPRESS`, or with `RESEND`): Cognito won't
+  send a set-password link to such an account, and the app has no
+  temporary-password screen. The second step also fixes an account left
+  in that state. The person can instead use "Forgot your password? Email
+  me a link" on the sign-in form after the first two steps.
   Otherwise, people make their own accounts (COLLABORATION.md, Signing
   up).
 - **S3** — a private files bucket for Drive uploads, which browsers reach only
@@ -622,9 +670,10 @@ worth its own UI, given how much this app is expected to keep growing.
   institutions need support first
 - Merchant-based auto-recategorization: exact matching rule (merchant name
   string match vs. Plaid merchant ID) not yet decided
-- Custom domain/DNS for the hosted web app — not yet chosen
 - Whether the web app moves its tokens to httpOnly cookies (through new
   backend auth endpoints) once it has more than one user
+- How the mobile app ships beyond Expo Go: an EAS build installed
+  directly, the Play Store, and when iOS (TestFlight) follows
 
 See also `DATA-MODEL.md` for schema-level open questions and `AGENT.md`
 for the Journal agent's open questions.

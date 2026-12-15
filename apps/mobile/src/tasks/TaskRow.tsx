@@ -1,0 +1,62 @@
+import { Pressable, StyleSheet, Text, View } from "react-native";
+import type { Task } from "life-dashboard-shared-types";
+import { AGENT_STATE_LABELS, isWaiting, type TaskDirectory, type Waiting } from "life-dashboard-task-rules";
+import { Badge } from "../Badge";
+import { AGENT_TONES, colors, radius, spacing, WAITING_TONE } from "../theme";
+
+interface TaskRowProps {
+  task: Task;
+  directory: TaskDirectory;
+  /** What it waits on before it can start; shown, and the row dimmed, until then. */
+  waiting: Waiting;
+  onOpen: (taskId: string) => void;
+}
+
+/** One task in the list, like the web app's card; tapping it opens its details. */
+export function TaskRow({ task, directory, waiting, onOpen }: TaskRowProps) {
+  const level = directory.priorityName(task);
+  const where = directory.filedUnder(task);
+  const doneSubtasks = task.subtasks.filter((subtask) => subtask.completed).length;
+
+  return (
+    <Pressable
+      accessibilityRole="button"
+      onPress={() => onOpen(task.id)}
+      style={({ pressed }) => [styles.row, isWaiting(waiting) && styles.waiting, pressed && styles.pressed]}
+    >
+      <Text style={styles.name}>{task.name}</Text>
+      <View style={styles.badges}>
+        {task.status === "Unsorted" && <Badge label="Unsorted" />}
+        {level && <Badge label={level} />}
+        {task.importance !== null && <Badge label={`P${task.importance}`} />}
+        {waiting.startsOn && <Badge label={`Starts ${waiting.startsOn}`} tone={WAITING_TONE} />}
+        {waiting.blockers.length > 0 && (
+          <Badge
+            label={`Waiting on ${waiting.blockers.length === 1 ? waiting.blockers[0].name : `${waiting.blockers.length} tasks`}`}
+            tone={WAITING_TONE}
+          />
+        )}
+        {task.deadline && <Badge label={`Due ${task.deadline.slice(0, 10)}`} />}
+        {task.subtasks.length > 0 && <Badge label={`${doneSubtasks}/${task.subtasks.length} subtasks`} />}
+        {task.agentState && <Badge label={AGENT_STATE_LABELS[task.agentState]} tone={AGENT_TONES[task.agentState]} />}
+      </View>
+      {where ? <Text style={styles.where}>{where}</Text> : null}
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  row: {
+    backgroundColor: colors.surface,
+    borderColor: colors.border,
+    borderWidth: 1,
+    borderRadius: radius,
+    padding: spacing.md,
+    gap: spacing.xs,
+  },
+  waiting: { opacity: 0.55 },
+  pressed: { backgroundColor: colors.surfaceSunk },
+  name: { fontSize: 16, color: colors.text },
+  badges: { flexDirection: "row", flexWrap: "wrap", gap: spacing.xs },
+  where: { fontSize: 12, color: colors.muted },
+});

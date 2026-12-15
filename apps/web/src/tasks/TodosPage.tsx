@@ -8,7 +8,7 @@ import { WorkspacePanel } from "../projects/WorkspacePanel";
 import { AddTaskForm } from "./AddTaskForm";
 import { filterTitle, hashFor, matchesFilter, type TaskFilter } from "./filter";
 import { KanbanBoard } from "./KanbanBoard";
-import { statusChange } from "./ordering";
+import { statusChange } from "life-dashboard-task-rules";
 import { TaskList } from "./TaskList";
 import { TaskPanel } from "./TaskPanel";
 import type { TasksState } from "./useTasks";

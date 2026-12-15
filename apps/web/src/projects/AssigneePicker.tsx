@@ -1,5 +1,6 @@
 import type { ProjectMember } from "life-dashboard-shared-types";
-import { canBeAssigned, memberName } from "./members";
+import { memberName } from "life-dashboard-task-rules";
+import { canBeAssigned } from "./members";
 
 interface AssigneePickerProps {
   /** What the choice is for, e.g. "Assigned to". */

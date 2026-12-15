@@ -2,11 +2,9 @@ import { TASK_STATUSES, type Task, type TaskInput, type TaskStatus } from "life-
 import { AssigneePicker } from "../projects/AssigneePicker";
 import { AgentBadge } from "./AgentBadge";
 import { BlockerPicker } from "./BlockerPicker";
-import type { TaskDirectory } from "./directory";
+import { hasActiveAgent, type TaskDirectory, timeAgo } from "life-dashboard-task-rules";
 import { ImportanceSlider } from "./ImportanceSlider";
-import { hasActiveAgent } from "./ordering";
 import { SubtaskEditor } from "./SubtaskEditor";
-import { timeAgo } from "./time";
 import { useTaskUpdates } from "./useTaskUpdates";
 
 interface TaskPanelProps {
@@ -23,7 +21,7 @@ interface TaskPanelProps {
 export function TaskPanel({ task, tasks, directory, onMove, onUpdate, onClose }: TaskPanelProps) {
   const sharedProject = directory.sharedProjectOf(task);
   const { updates, error } = useTaskUpdates(task.id, hasActiveAgent(task), sharedProject?.id);
-  const where = [directory.projectName(task), ...directory.areaNames(task)].filter(Boolean).join(" · ") || "Not sorted yet";
+  const where = directory.filedUnder(task) || "Not sorted yet";
   // A viewer sees a shared Project's tasks but can't change them.
   const readOnly = sharedProject?.role === "viewer";
 

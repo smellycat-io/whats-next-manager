@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Task } from "life-dashboard-shared-types";
-import { TaskDirectory } from "./directory";
+import { TaskDirectory } from "life-dashboard-task-rules";
 import { ALL_TASKS, MY_TASKS, filterFromHash, filterTitle, hashFor, isSameFilter, matchesFilter } from "./filter";
 
 const directory = new TaskDirectory({
