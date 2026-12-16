@@ -2,12 +2,13 @@ import { Request, Router } from "express";
 import { requireUserId } from "../auth/current-user";
 import { isDelegated } from "../auth/delegation";
 import { usePersonalTasks, useSharedProjectTasks } from "../auth/task-partition";
-import { TableItem, deleteItem, queryByPk, updateItem } from "../db/client";
+import { TableItem, deleteItem, getItem, queryByPk, updateItem } from "../db/client";
 import { sortKeys } from "../db/keys";
 import { notFound } from "../http/errors";
 import { assertIsoDate, bodyOf, pickDefinedFields } from "../http/request-body";
 import { sharedTasksFor } from "../lib/my-tasks";
 import { assertAtMostOneWorkArea } from "../lib/areas";
+import { assertValidFilingReason, listFilingLessons, recordFilingLesson, verdictOf } from "../lib/filing-lessons";
 import { TaskFields, normalizeSubtasks, taskUpdatesPrefix, toTask, validBlockers } from "../lib/tasks";
 import { TaskTarget, assertFitsTarget, assertValidTaskFields, createTask } from "../lib/task-create";
 import { taskQueueRouter } from "./task-queue";
@@ -33,6 +34,7 @@ const UPDATABLE_FIELDS = [
   "subtasks",
   "assignedToUserId",
   "agentState",
+  "filingReason",
 ] as const satisfies readonly (keyof TaskFields)[];
 
 interface TaskListFilters {
@@ -78,7 +80,14 @@ tasksRouter.get("/mine", async (req, res) => {
   res.json(tasks.map(toTask));
 });
 
-tasksRouter.use(usePersonalTasks, taskQueueRouter, taskRoutes);
+tasksRouter.use(usePersonalTasks, taskQueueRouter);
+
+// What the dispatcher has learned from the user's filing answers and moves.
+tasksRouter.get("/filing-lessons", async (req, res) => {
+  res.json(await listFilingLessons(req.taskPk));
+});
+
+tasksRouter.use(taskRoutes);
 
 /** /projects/:projectId/tasks, mounted inside projectsRouter after requireUserId. */
 export const sharedProjectTasksRouter = Router({ mergeParams: true });
@@ -97,6 +106,7 @@ taskRoutes.post("/", async (req, res) => {
 taskRoutes.put("/:id", async (req, res) => {
   const body = bodyOf<TaskFields>(req.body);
   assertValidTaskFields(body);
+  assertValidFilingReason(body.filingReason, isDelegated(req));
   await assertFitsTarget(taskTargetOf(req), body);
   const updates = pickDefinedFields(body, UPDATABLE_FIELDS);
   if (body.subtasks !== undefined) updates.subtasks = normalizeSubtasks(body.subtasks);
@@ -111,8 +121,16 @@ taskRoutes.put("/:id", async (req, res) => {
   }
   updates.updatedAt = new Date().toISOString();
 
-  const updated = await updateItem(req.taskPk, sortKeys.task.for(req.params.id), updates);
+  const sk = sortKeys.task.for(req.params.id);
+  // The user's own answers and moves teach the dispatcher, which files only their own tasks.
+  const learns = !isDelegated(req) && !req.sharedProjectId && (body.projectId !== undefined || body.areaIds !== undefined || body.filingReason !== undefined);
+  const before = learns ? await getItem(req.taskPk, sk) : undefined;
+  const verdict = before ? verdictOf(before, body) : null;
+  if (verdict) updates.filingReason = null;
+
+  const updated = await updateItem(req.taskPk, sk, updates);
   if (!updated) throw notFound("Task");
+  if (verdict) await recordFilingLesson(req.taskPk, req.params.id, updated, verdict);
   res.json(toTask(updated));
 });
 

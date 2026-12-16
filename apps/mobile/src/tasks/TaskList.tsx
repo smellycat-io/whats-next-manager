@@ -6,17 +6,21 @@ import { colors, spacing } from "../theme";
 import { TaskRow } from "./TaskRow";
 
 interface TaskListProps {
+  /** Every loaded task, so a waiting task can name what it waits on. */
   tasks: Task[];
+  /** Which of them this list shows; all by default. */
+  show?: (task: Task) => boolean;
   directory: TaskDirectory;
   onOpen: (taskId: string) => void;
+  onComplete: (task: Task) => void;
   onRefresh: () => Promise<void>;
 }
 
 /** Open tasks grouped by project, in Priority Ladder order; pull down to reload. */
-export function TaskList({ tasks, directory, onOpen, onRefresh }: TaskListProps) {
+export function TaskList({ tasks, show = () => true, directory, onOpen, onComplete, onRefresh }: TaskListProps) {
   const [refreshing, setRefreshing] = useState(false);
   const sections = groupByProject(
-    tasks.filter((task) => !task.completed),
+    tasks.filter((task) => !task.completed && show(task)),
     directory,
   ).map((group) => ({ title: group.name, data: group.tasks }));
   const waitingOn = waitingLookup(tasks);
@@ -32,9 +36,9 @@ export function TaskList({ tasks, directory, onOpen, onRefresh }: TaskListProps)
       sections={sections}
       keyExtractor={(task) => task.id}
       renderSectionHeader={({ section }) => <Text style={styles.heading}>{section.title}</Text>}
-      renderItem={({ item }) => <TaskRow task={item} directory={directory} waiting={waitingOn(item)} onOpen={onOpen} />}
+      renderItem={({ item }) => <TaskRow task={item} directory={directory} waiting={waitingOn(item)} onOpen={onOpen} onComplete={onComplete} />}
       ItemSeparatorComponent={Separator}
-      ListEmptyComponent={<Text style={styles.empty}>Nothing open. Add a to-do above.</Text>}
+      ListEmptyComponent={<Text style={styles.empty}>Nothing open here.</Text>}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void refresh()} colors={[colors.accent]} />}
       contentContainerStyle={styles.content}
       stickySectionHeadersEnabled={false}

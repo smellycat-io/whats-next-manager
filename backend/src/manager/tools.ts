@@ -1,7 +1,7 @@
 import type Anthropic from "@anthropic-ai/sdk";
 import mammoth from "mammoth";
 import { TableItem, updateItem } from "../db/client";
-import type { Proposal } from "../lib/chats";
+import { type Proposal, proposalIndexOf, proposedProjectId } from "../lib/chats";
 import { driveItems, toDriveItem } from "../lib/drive";
 import type { Space } from "../lib/spaces";
 import { fileKey, readFile } from "../storage/files";
@@ -50,8 +50,18 @@ export const MANAGER_TOOLS: Anthropic.Tool[] = [
         deadline: { type: "string", description: "YYYY-MM-DD, only if there's a real date." },
         importance: { type: "integer", minimum: 1, maximum: 10, description: "1 is most important." },
         assignee_email: { type: "string", description: "Shared spaces only: one of the space's people." },
-        project_id: { type: "string", description: "Workspaces only: the Project the task goes into (required there)." },
+        project_id: { type: "string", description: "Workspaces only (required there): the Project the task goes into, or the project_id propose_project gave for a new one." },
       },
+      required: ["name"],
+    },
+  },
+  {
+    name: "propose_project",
+    description:
+      "Workspaces only: suggests a new Project in the Workspace, for a piece of work the conversation names that none of its Projects covers. Nothing is made until someone confirms it. It returns a project_id to give propose_task, so the Project's first tasks can be proposed with it.",
+    input_schema: {
+      type: "object",
+      properties: { name: { type: "string", description: "Short, like the Workspace's other Projects' names." } },
       required: ["name"],
     },
   },
@@ -189,12 +199,23 @@ function proposeTask(tools: ToolContext, input: Record<string, unknown>): string
     fields.assigneeEmail = assigneeEmail;
   }
   if (tools.space.kind === "workspace") {
-    const projectId = stringField(input, "project_id", true);
-    if (!tools.context.projects.some((project) => project.id === projectId)) throw new ToolInputError("project_id must be one of the Workspace's Projects");
+    const projectId = stringField(input, "project_id", true)!;
+    const proposed = proposalIndexOf(projectId);
+    const known = proposed === null ? tools.context.projects.some((project) => project.id === projectId) : tools.proposals[proposed]?.kind === "project";
+    if (!known) throw new ToolInputError("project_id must be one of the Workspace's Projects, or one propose_project gave");
     fields.projectId = projectId;
   }
   tools.proposals.push({ kind: "task", fields, status: "proposed" });
   return `Proposed the task "${fields.name}". It's added once someone confirms it.`;
+}
+
+function proposeProject(tools: ToolContext, input: Record<string, unknown>): string {
+  if (tools.space.kind !== "workspace") throw new ToolInputError("Only a Workspace can have new Projects proposed");
+  const name = stringField(input, "name", true)!;
+  if (tools.context.projects.some((project) => project.name.toLowerCase() === name.toLowerCase())) throw new ToolInputError(`The Workspace already has a Project called ${name}`);
+  tools.proposals.push({ kind: "project", fields: { name }, status: "proposed" });
+  const projectId = proposedProjectId(tools.proposals.length - 1);
+  return `Proposed the Project "${name}". It's made once someone confirms it. Its project_id for propose_task is ${projectId}.`;
 }
 
 function proposeNote(tools: ToolContext, input: Record<string, unknown>): string {
@@ -216,9 +237,11 @@ export async function runTool(tools: ToolContext, call: Anthropic.ToolUseBlock):
           ? await searchDocuments(tools, stringField(input, "query", true)!)
           : call.name === "propose_task"
             ? proposeTask(tools, input)
-            : call.name === "propose_note"
-              ? proposeNote(tools, input)
-              : `There's no tool called ${call.name}.`;
+            : call.name === "propose_project"
+              ? proposeProject(tools, input)
+              : call.name === "propose_note"
+                ? proposeNote(tools, input)
+                : `There's no tool called ${call.name}.`;
     return { type: "tool_result", tool_use_id: call.id, content };
   } catch (error) {
     if (!(error instanceof ToolInputError)) throw error;

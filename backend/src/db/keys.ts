@@ -25,9 +25,13 @@ export const sortKeys = {
   contract: new SortKey("CONTRACT#"),
   delegate: new SortKey("DELEGATE#"),
   // An invite link to a shared Project or a Workspace, in its partition.
+  // FILING_LESSON#<taskId>: what the dispatcher learned from one of the user's tasks.
+  filingLesson: new SortKey("FILING_LESSON#"),
   inviteLink: new SortKey("INVITE_LINK#"),
   // A person on a shared Project or a Workspace, in its partition.
   member: new SortKey("MEMBER#"),
+  // MEETING#<createdAt>#<meetingId>: a Workspace's Google Meet, in its partition.
+  meeting: new SortKey("MEETING#"),
   priorityLevel: new SortKey("PRIORITY_LEVEL#"),
   // A personal project in its owner's partition, and also a Workspace's
   // listing of one of its Projects, in the Workspace's partition.

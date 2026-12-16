@@ -26,11 +26,15 @@ const MESSAGE_MAX_CHARS = 20_000;
 
 /** A change the manager suggests, carried out only once someone on the space confirms it. */
 export interface Proposal {
-  kind: "task" | "note";
-  /** For a task: name, description?, deadline?, importance?, assigneeEmail?, projectId?. For a note: name, body, folderId?. */
+  kind: "task" | "note" | "project";
+  /**
+   * For a task: name, description?, deadline?, importance?, assigneeEmail?, projectId?
+   * (on a Workspace, possibly a proposed Project's, until it's made). For a
+   * note: name, body, folderId?. For a project: name.
+   */
   fields: Record<string, unknown>;
   status: "proposed" | "done";
-  /** The task or note made from it, and who confirmed it. */
+  /** The task, note or Project made from it, and who confirmed it. */
   resultId?: string;
   confirmedBy?: string;
 }
@@ -218,8 +222,28 @@ export async function chatMessage(space: Space, chatId: string, messageId: strin
   return message;
 }
 
-/** Marks one of a reply's proposals carried out. */
+const PROPOSED_PROJECT = "proposal:";
+
+/** The project id a reply's task proposals use for the Project it proposes at `index`, until it's made. */
+export function proposedProjectId(index: number): string {
+  return `${PROPOSED_PROJECT}${index}`;
+}
+
+/** The proposal index a proposed Project's id names, or null for a real Project's id. */
+export function proposalIndexOf(projectId: string): number | null {
+  return projectId.startsWith(PROPOSED_PROJECT) ? Number(projectId.slice(PROPOSED_PROJECT.length)) : null;
+}
+
+/**
+ * Marks one of a reply's proposals carried out. A Project's tasks, proposed
+ * with it, then name the Project made.
+ */
 export async function markProposalDone(message: TableItem, index: number, resultId: string, confirmedBy: string): Promise<TableItem> {
-  const proposals = (message.proposals as Proposal[]).map((proposal, at) => (at === index ? { ...proposal, status: "done" as const, resultId, confirmedBy } : proposal));
+  const madeProject = (message.proposals as Proposal[])[index].kind === "project" ? proposedProjectId(index) : null;
+  const proposals = (message.proposals as Proposal[]).map((proposal, at) => {
+    if (at === index) return { ...proposal, status: "done" as const, resultId, confirmedBy };
+    if (madeProject && proposal.fields.projectId === madeProject) return { ...proposal, fields: { ...proposal.fields, projectId: resultId } };
+    return proposal;
+  });
   return (await updateItem(message.pk, message.sk, { proposals }))!;
 }

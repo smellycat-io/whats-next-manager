@@ -15,19 +15,30 @@ interface ChatViewProps {
   currentUserId: string | null;
   nameOf: (userId: string) => string;
   onChange: (chat: ManagerChat) => void;
+  /** After a proposal is carried out, to reload the tasks and Projects it added. */
+  onMade: () => void;
   onDelete: () => void;
   onBack: () => void;
 }
 
-function proposalLabel({ kind, fields }: ManagerProposal): string {
-  if (kind === "note") return `New note: ${fields.name}`;
-  const details = [fields.deadline && `due ${fields.deadline}`, fields.assigneeEmail && `for ${fields.assigneeEmail}`].filter(Boolean);
-  return `New task: ${fields.name}${details.length ? ` (${details.join(", ")})` : ""}`;
+const PROPOSAL_ACTIONS: Record<ManagerProposal["kind"], { title: string; make: string; made: string }> = {
+  task: { title: "New task", make: "Add it", made: "Added" },
+  note: { title: "New note", make: "Save it", made: "Saved" },
+  project: { title: "New Project", make: "Make it", made: "Made" },
+};
+
+function proposalLabel({ kind, fields }: ManagerProposal, proposals: ManagerProposal[]): string {
+  const title = `${PROPOSAL_ACTIONS[kind].title}: ${fields.name}`;
+  if (kind !== "task") return title;
+  // A task proposed with a new Project names it, since the Project isn't made yet.
+  const newProject = typeof fields.projectId === "string" && fields.projectId.startsWith("proposal:") ? proposals[Number(fields.projectId.slice("proposal:".length))] : undefined;
+  const details = [newProject && `in ${newProject.fields.name}`, fields.deadline && `due ${fields.deadline}`, fields.assigneeEmail && `for ${fields.assigneeEmail}`].filter(Boolean);
+  return `${title}${details.length ? ` (${details.join(", ")})` : ""}`;
 }
 
 /** One conversation with the manager: its messages, what it proposes, and a box to ask more. */
-export function ChatView({ space, chat, firstMessages, canAsk, shared, currentUserId, nameOf, onChange, onDelete, onBack }: ChatViewProps) {
-  const { messages, error, answering, ask, confirm } = useChat(space, chat.id, firstMessages);
+export function ChatView({ space, chat, firstMessages, canAsk, shared, currentUserId, nameOf, onChange, onMade, onDelete, onBack }: ChatViewProps) {
+  const { messages, error, answering, ask, confirm } = useChat(space, chat.id, firstMessages, onMade);
   const [text, setText] = useState("");
   const mine = chat.startedBy === currentUserId;
 
@@ -70,14 +81,14 @@ export function ChatView({ space, chat, firstMessages, canAsk, shared, currentUs
               <ul className="chat-proposals">
                 {message.proposals.map((proposal, index) => (
                   <li key={index}>
-                    <span>{proposalLabel(proposal)}</span>
+                    <span>{proposalLabel(proposal, message.proposals)}</span>
                     {proposal.kind === "note" && <pre>{proposal.fields.body}</pre>}
                     {proposal.status === "done" ? (
-                      <span className="chat-done">{proposal.kind === "task" ? "Added" : "Saved"}</span>
+                      <span className="chat-done">{PROPOSAL_ACTIONS[proposal.kind].made}</span>
                     ) : (
                       canAsk && (
                         <button type="button" onClick={() => void confirm(message.id, index)}>
-                          {proposal.kind === "task" ? "Add it" : "Save it"}
+                          {PROPOSAL_ACTIONS[proposal.kind].make}
                         </button>
                       )
                     )}

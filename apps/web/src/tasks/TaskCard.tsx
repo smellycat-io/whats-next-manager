@@ -14,10 +14,12 @@ interface TaskCardProps {
   onSelect: (taskId: string) => void;
   /** Lets the card be dragged between Kanban columns. */
   draggable?: boolean;
+  /** Shows a button that marks the task done in one click, when the user can change it. */
+  onComplete?: (taskId: string) => void;
 }
 
 /** One task in the List or Kanban view; clicking it opens its details. */
-export function TaskCard({ task, directory, waiting, selected, onSelect, draggable = false }: TaskCardProps) {
+export function TaskCard({ task, directory, waiting, selected, onSelect, draggable = false, onComplete }: TaskCardProps) {
   const where = directory.filedUnder(task);
   const priority = directory.priorityName(task);
   const assignee = directory.assigneeName(task);
@@ -27,7 +29,7 @@ export function TaskCard({ task, directory, waiting, selected, onSelect, draggab
     event.dataTransfer.effectAllowed = "move";
   }
 
-  return (
+  const card = (
     <button
       type="button"
       className={`task-card${selected ? " selected" : ""}${task.completed ? " completed" : ""}${isWaiting(waiting) ? " waiting" : ""}`}
@@ -64,5 +66,19 @@ export function TaskCard({ task, directory, waiting, selected, onSelect, draggab
       </span>
       {where && <span className="task-where">{where}</span>}
     </button>
+  );
+  if (!onComplete || task.completed || !directory.canEdit(task)) return card;
+
+  return (
+    <div className="task-item">
+      <button
+        type="button"
+        className="complete-button"
+        aria-label={`Mark "${task.name}" done`}
+        title="Mark done"
+        onClick={() => onComplete(task.id)}
+      />
+      {card}
+    </div>
   );
 }

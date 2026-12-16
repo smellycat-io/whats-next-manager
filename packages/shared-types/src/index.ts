@@ -56,6 +56,8 @@ export interface Task {
   agentClaimedBy: string | null;
   agentClaimedAt: string | null;
   agentHeartbeatAt: string | null;
+  /** Why the dispatcher filed it where it did, until the user confirms or moves it ("Did I file this right?"). */
+  filingReason: string | null;
 }
 
 /** The fields a client may send when creating or updating a task. */
@@ -76,6 +78,8 @@ export type TaskInput = Partial<
     | "subtasks"
     | "source"
     | "agentState"
+    /** The dispatcher sets it; a person sends null to confirm its guess. */
+    | "filingReason"
     /** Shared Projects only. */
     | "assignedToUserId"
   >
@@ -231,6 +235,23 @@ export type DriveItemUpdate = Partial<Pick<DriveItem, "name" | "parentId" | "bod
 /** Which model answers a space's manager: Ollama on an owner's Mac, or Claude in AWS (AI-MANAGER.md). */
 export type ManagerEngine = "ollama" | "claude";
 
+/** A Workspace's Google Meet meeting (MEETINGS.md). */
+export interface Meeting {
+  id: string;
+  title: string;
+  meetingUri: string;
+  meetingCode: string;
+  projectId: string | null;
+  startedBy: string;
+  createdAt: string;
+}
+
+/** A Workspace's meetings, and the Google account they're made as (null until one is connected). */
+export interface WorkspaceMeetings {
+  account: string | null;
+  meetings: Meeting[];
+}
+
 export interface ManagerSettings {
   engine: ManagerEngine;
   /** Whose Mac answers when the engine is Ollama. */
@@ -250,8 +271,12 @@ export interface ManagerChat {
 
 /** A task or note the manager suggests, made only once someone confirms it. */
 export interface ManagerProposal {
-  kind: "task" | "note";
-  /** A task: name, description?, deadline?, importance?, assigneeEmail?, projectId?. A note: name, body, folderId?. */
+  kind: "task" | "note" | "project";
+  /**
+   * A task: name, description?, deadline?, importance?, assigneeEmail?,
+   * projectId? (on a Workspace, `proposal:<index>` until the Project proposed
+   * at that index is made). A note: name, body, folderId?. A Workspace Project: name.
+   */
   fields: Record<string, string | number | undefined>;
   status: "proposed" | "done";
   resultId?: string;

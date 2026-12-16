@@ -10,10 +10,11 @@ interface TaskRowProps {
   /** What it waits on before it can start; shown, and the row dimmed, until then. */
   waiting: Waiting;
   onOpen: (taskId: string) => void;
+  onComplete: (task: Task) => void;
 }
 
-/** One task in the list, like the web app's card; tapping it opens its details. */
-export function TaskRow({ task, directory, waiting, onOpen }: TaskRowProps) {
+/** One task in the list, like the web app's card; tapping it opens its details, its circle marks it done. */
+export function TaskRow({ task, directory, waiting, onOpen, onComplete }: TaskRowProps) {
   const level = directory.priorityName(task);
   const where = directory.filedUnder(task);
   const doneSubtasks = task.subtasks.filter((subtask) => subtask.completed).length;
@@ -24,23 +25,34 @@ export function TaskRow({ task, directory, waiting, onOpen }: TaskRowProps) {
       onPress={() => onOpen(task.id)}
       style={({ pressed }) => [styles.row, isWaiting(waiting) && styles.waiting, pressed && styles.pressed]}
     >
-      <Text style={styles.name}>{task.name}</Text>
-      <View style={styles.badges}>
-        {task.status === "Unsorted" && <Badge label="Unsorted" />}
-        {level && <Badge label={level} />}
-        {task.importance !== null && <Badge label={`P${task.importance}`} />}
-        {waiting.startsOn && <Badge label={`Starts ${waiting.startsOn}`} tone={WAITING_TONE} />}
-        {waiting.blockers.length > 0 && (
-          <Badge
-            label={`Waiting on ${waiting.blockers.length === 1 ? waiting.blockers[0].name : `${waiting.blockers.length} tasks`}`}
-            tone={WAITING_TONE}
-          />
-        )}
-        {task.deadline && <Badge label={`Due ${task.deadline.slice(0, 10)}`} />}
-        {task.subtasks.length > 0 && <Badge label={`${doneSubtasks}/${task.subtasks.length} subtasks`} />}
-        {task.agentState && <Badge label={AGENT_STATE_LABELS[task.agentState]} tone={AGENT_TONES[task.agentState]} />}
+      {directory.canEdit(task) && (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Mark "${task.name}" done`}
+          hitSlop={spacing.md}
+          onPress={() => onComplete(task)}
+          style={({ pressed }) => [styles.complete, pressed && styles.completePressed]}
+        />
+      )}
+      <View style={styles.body}>
+        <Text style={styles.name}>{task.name}</Text>
+        <View style={styles.badges}>
+          {task.status === "Unsorted" && <Badge label="Unsorted" />}
+          {level && <Badge label={level} />}
+          {task.importance !== null && <Badge label={`P${task.importance}`} />}
+          {waiting.startsOn && <Badge label={`Starts ${waiting.startsOn}`} tone={WAITING_TONE} />}
+          {waiting.blockers.length > 0 && (
+            <Badge
+              label={`Waiting on ${waiting.blockers.length === 1 ? waiting.blockers[0].name : `${waiting.blockers.length} tasks`}`}
+              tone={WAITING_TONE}
+            />
+          )}
+          {task.deadline && <Badge label={`Due ${task.deadline.slice(0, 10)}`} />}
+          {task.subtasks.length > 0 && <Badge label={`${doneSubtasks}/${task.subtasks.length} subtasks`} />}
+          {task.agentState && <Badge label={AGENT_STATE_LABELS[task.agentState]} tone={AGENT_TONES[task.agentState]} />}
+        </View>
+        {where ? <Text style={styles.where}>{where}</Text> : null}
       </View>
-      {where ? <Text style={styles.where}>{where}</Text> : null}
     </Pressable>
   );
 }
@@ -52,8 +64,13 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderRadius: radius,
     padding: spacing.md,
-    gap: spacing.xs,
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: spacing.md,
   },
+  complete: { width: 22, height: 22, borderRadius: 11, borderWidth: 2, borderColor: colors.muted, marginTop: 1 },
+  completePressed: { borderColor: colors.accent, backgroundColor: colors.accent },
+  body: { flex: 1, gap: spacing.xs },
   waiting: { opacity: 0.55 },
   pressed: { backgroundColor: colors.surfaceSunk },
   name: { fontSize: 16, color: colors.text },

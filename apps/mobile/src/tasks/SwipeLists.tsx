@@ -1,0 +1,130 @@
+import { useMemo, useRef, useState } from "react";
+import { FlatList, type NativeScrollEvent, type NativeSyntheticEvent, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import type { Task } from "life-dashboard-shared-types";
+import { byMostVisited, filterKey, filterTitle, matchesFilter, swipeLists, type TaskDirectory, type TaskFilter } from "life-dashboard-task-rules";
+import { colors, spacing } from "../theme";
+import { TaskList } from "./TaskList";
+import { useListVisits } from "./useListVisits";
+
+// How much of the next list shows at the right edge, hinting there's more to swipe to.
+const PEEK = 28;
+
+interface SwipeListsProps {
+  tasks: Task[];
+  directory: TaskDirectory;
+  onOpen: (taskId: string) => void;
+  onComplete: (task: Task) => void;
+  onRefresh: () => Promise<void>;
+}
+
+/**
+ * The to-dos as lists to swipe between, most visited first: tabs on top,
+ * dots below them, the next list's name, and its edge peeking in.
+ */
+export function SwipeLists({ tasks, directory, onOpen, onComplete, onRefresh }: SwipeListsProps) {
+  const { width } = useWindowDimensions();
+  const pageWidth = width - PEEK;
+  const { visits, loaded, recordVisit } = useListVisits();
+  const [at, setAt] = useState(0);
+  const pages = useRef<FlatList<TaskFilter>>(null);
+
+  // Ordered once the visits are read, and again only when lists come or go,
+  // so a visit never reshuffles the tabs under the user's thumb.
+  const listKeys = swipeLists(directory).map(filterKey).join("|");
+  const lists = useMemo(() => byMostVisited(swipeLists(directory), visits), [listKeys, loaded]);
+  const current = Math.min(at, lists.length - 1);
+  const next = lists[(current + 1) % lists.length];
+
+  function show(index: number) {
+    if (index !== current) recordVisit(filterKey(lists[index]));
+    setAt(index);
+  }
+
+  function go(index: number) {
+    pages.current?.scrollToOffset({ offset: index * pageWidth, animated: true });
+    show(index);
+  }
+
+  function settled(event: NativeSyntheticEvent<NativeScrollEvent>) {
+    show(Math.round(event.nativeEvent.contentOffset.x / pageWidth));
+  }
+
+  if (!loaded) return null;
+
+  return (
+    <View style={styles.screen}>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tabs}>
+        {lists.map((list, index) => {
+          const on = index === current;
+          const count = tasks.filter((task) => !task.completed && matchesFilter(task, list, directory)).length;
+          return (
+            <Pressable
+              key={filterKey(list)}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: on }}
+              onPress={() => go(index)}
+              style={[styles.tab, on && styles.tabOn]}
+            >
+              <Text style={[styles.tabLabel, on && styles.tabLabelOn]}>
+                {list.kind === "all" ? "All" : filterTitle(list, directory)} <Text style={styles.count}>{count}</Text>
+              </Text>
+            </Pressable>
+          );
+        })}
+      </ScrollView>
+
+      <View style={styles.dotsRow}>
+        <View style={styles.dots} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+          {lists.map((list, index) => (
+            <View key={filterKey(list)} style={[styles.dot, index === current && styles.dotOn]} />
+          ))}
+        </View>
+        {lists.length > 1 && (
+          <Pressable accessibilityRole="button" accessibilityLabel={`Next list: ${filterTitle(next, directory)}`} onPress={() => go((current + 1) % lists.length)}>
+            <Text style={styles.nextLabel}>{next.kind === "all" ? "All" : filterTitle(next, directory)} ›</Text>
+          </Pressable>
+        )}
+      </View>
+
+      <FlatList
+        ref={pages}
+        data={lists}
+        keyExtractor={filterKey}
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        snapToInterval={pageWidth}
+        decelerationRate="fast"
+        disableIntervalMomentum
+        onMomentumScrollEnd={settled}
+        getItemLayout={(_, index) => ({ length: pageWidth, offset: pageWidth * index, index })}
+        renderItem={({ item }) => (
+          <View style={{ width: pageWidth }}>
+            <TaskList
+              tasks={tasks}
+              show={(task) => matchesFilter(task, item, directory)}
+              directory={directory}
+              onOpen={onOpen}
+              onComplete={onComplete}
+              onRefresh={onRefresh}
+            />
+          </View>
+        )}
+      />
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: { flex: 1 },
+  tabs: { gap: spacing.sm, paddingHorizontal: spacing.md, paddingTop: spacing.md },
+  tab: { height: 36, paddingHorizontal: 14, borderRadius: 18, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface, justifyContent: "center" },
+  tabOn: { backgroundColor: colors.accent, borderColor: colors.accent },
+  tabLabel: { fontSize: 14, color: colors.text },
+  tabLabelOn: { color: colors.accentText, fontWeight: "600" },
+  count: { opacity: 0.75 },
+  dotsRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: spacing.md, paddingTop: spacing.sm },
+  dots: { flexDirection: "row", gap: 6 },
+  dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: "#c9c5bc" },
+  dotOn: { width: 18, backgroundColor: colors.accent },
+  nextLabel: { fontSize: 13, fontWeight: "600", color: colors.accent },
+});

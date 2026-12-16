@@ -1,14 +1,16 @@
 import { useState } from "react";
 import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
+import { statusChange } from "life-dashboard-task-rules";
 import { Button } from "../Button";
 import { StatusMessage } from "../StatusMessage";
 import { colors, spacing } from "../theme";
 import { AddTaskBar } from "./AddTaskBar";
-import { TaskList } from "./TaskList";
+import { FilingCheck } from "./FilingCheck";
+import { SwipeLists } from "./SwipeLists";
 import { TaskScreen } from "./TaskScreen";
 import { useTasks } from "./useTasks";
 
-/** The to-dos list, or one task's details once it's opened. */
+/** The to-dos, as lists to swipe between, or one task's details once it's opened. */
 export function TodosScreen({ onSignOut }: { onSignOut: () => void }) {
   const { tasks, directory, loading, error, addTask, updateTask, refresh } = useTasks();
   const [openTaskId, setOpenTaskId] = useState<string | null>(null);
@@ -34,11 +36,18 @@ export function TodosScreen({ onSignOut }: { onSignOut: () => void }) {
         <Button label="Sign out" onPress={onSignOut} quiet />
       </View>
       <AddTaskBar onAdd={addTask} />
+      <FilingCheck tasks={tasks} directory={directory} onUpdate={(task, fields) => void updateTask(task, fields)} />
       {error && <StatusMessage text={error} error />}
       {loading ? (
         <ActivityIndicator color={colors.accent} style={styles.loading} />
       ) : (
-        <TaskList tasks={tasks} directory={directory} onOpen={setOpenTaskId} onRefresh={refresh} />
+        <SwipeLists
+          tasks={tasks}
+          directory={directory}
+          onOpen={setOpenTaskId}
+          onComplete={(task) => void updateTask(task, statusChange("Done"))}
+          onRefresh={refresh}
+        />
       )}
     </View>
   );

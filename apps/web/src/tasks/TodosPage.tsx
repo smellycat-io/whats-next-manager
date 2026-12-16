@@ -3,9 +3,11 @@ import type { DriveSpace } from "life-dashboard-api-client";
 import type { TaskStatus } from "life-dashboard-shared-types";
 import { DrivePage } from "../drive/DrivePage";
 import { ManagerPage } from "../manager/ManagerPage";
+import { StartMeetingButton } from "../meetings/StartMeetingButton";
 import { ProjectPanel } from "../projects/ProjectPanel";
 import { WorkspacePanel } from "../projects/WorkspacePanel";
 import { AddTaskForm } from "./AddTaskForm";
+import { FilingCheck } from "./FilingCheck";
 import { filterTitle, hashFor, matchesFilter, type TaskFilter } from "./filter";
 import { KanbanBoard } from "./KanbanBoard";
 import { statusChange } from "life-dashboard-task-rules";
@@ -85,6 +87,8 @@ export function TodosPage({ tasksState, filter, currentUserId }: TodosPageProps)
               {workspace ? "Workspace settings" : "Project settings"}
             </button>
           )}
+          {workspace && workspace.role !== "viewer" && <StartMeetingButton workspaceId={workspace.id} />}
+          {project?.workspaceId && project.role !== "viewer" && <StartMeetingButton workspaceId={project.workspaceId} projectId={project.id} />}
           <div className="view-switch" role="group" aria-label="View">
             <button type="button" aria-pressed={view === "list"} onClick={() => setView("list")}>
               List
@@ -122,6 +126,7 @@ export function TodosPage({ tasksState, filter, currentUserId }: TodosPageProps)
           </button>
         )}
         {error && <p className="status error">{error}</p>}
+        {!showingDocuments && !showingManager && <FilingCheck tasks={shownTasks} directory={directory} onUpdate={(taskId, fields) => void updateTask(taskId, fields)} />}
         {showingDocuments ? (
           <DrivePage key={page} space={space} canEdit={canContribute} />
         ) : showingManager ? (
@@ -132,11 +137,12 @@ export function TodosPage({ tasksState, filter, currentUserId }: TodosPageProps)
             canAsk={canContribute}
             canChooseModel={project?.shared || workspace ? (project ?? workspace)?.role === "owner" : true}
             currentUserId={currentUserId}
+            onMade={() => void refresh()}
           />
         ) : loading ? (
           <p className="empty">Loading…</p>
         ) : view === "list" ? (
-          <TaskList {...viewProps} />
+          <TaskList {...viewProps} onComplete={(taskId) => moveTask(taskId, "Done")} />
         ) : (
           <KanbanBoard {...viewProps} onMove={moveTask} />
         )}

@@ -91,6 +91,16 @@ export class ApiConstruct extends Construct {
     managerReply.grantInvoke(handler);
     handler.addEnvironment("MANAGER_REPLY_FUNCTION_NAME", managerReply.functionName);
 
+    // Google Meet (MEETINGS.md): the OAuth client and each Workspace's one
+    // Google account that meetings are made as. Its value is set by
+    // scripts/connect-google-meet.mjs, never committed.
+    const googleMeet = new secretsmanager.Secret(this, "GoogleMeet", {
+      secretName: `life-dashboard-google-meet-${props.envName}`,
+      description: "Google OAuth client and the Google accounts Workspace meetings are made as; set by scripts/connect-google-meet.mjs.",
+    });
+    googleMeet.grantRead(handler);
+    handler.addEnvironment("GOOGLE_MEET_SECRET_ID", googleMeet.secretName);
+
     const integration = new apigateway.LambdaIntegration(handler);
 
     // Every method except the public ones below requires a valid Cognito
