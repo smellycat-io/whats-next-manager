@@ -1211,3 +1211,10 @@ button.danger {
 .manager-model {
   margin: 0;
 }
+
+.start-meeting {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}

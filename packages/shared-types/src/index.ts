@@ -231,6 +231,23 @@ export type DriveItemUpdate = Partial<Pick<DriveItem, "name" | "parentId" | "bod
 /** Which model answers a space's manager: Ollama on an owner's Mac, or Claude in AWS (AI-MANAGER.md). */
 export type ManagerEngine = "ollama" | "claude";
 
+/** A Workspace's Google Meet meeting (MEETINGS.md). */
+export interface Meeting {
+  id: string;
+  title: string;
+  meetingUri: string;
+  meetingCode: string;
+  projectId: string | null;
+  startedBy: string;
+  createdAt: string;
+}
+
+/** A Workspace's meetings, and the Google account they're made as (null until one is connected). */
+export interface WorkspaceMeetings {
+  account: string | null;
+  meetings: Meeting[];
+}
+
 export interface ManagerSettings {
   engine: ManagerEngine;
   /** Whose Mac answers when the engine is Ollama. */

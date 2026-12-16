@@ -8,6 +8,7 @@ import type {
   ManagerEngine,
   ManagerMessage,
   ManagerSettings,
+  Meeting,
   InviteLink,
   InviteLinkRole,
   InvitePreview,
@@ -23,6 +24,7 @@ import type {
   TaskStatus,
   TaskUpdate,
   Workspace,
+  WorkspaceMeetings,
 } from "life-dashboard-shared-types";
 
 /** A non-2xx response, carrying the backend's `{ message }` when it sent one. */
@@ -175,6 +177,16 @@ export class ApiClient {
   /** A Workspace's Projects, by name. */
   listWorkspaceProjects(workspaceId: string): Promise<{ id: string; name: string }[]> {
     return this.request("GET", workspacePath(workspaceId, "/projects"));
+  }
+
+  /** A Workspace's meetings, newest first, and the Google account they're made as. */
+  listMeetings(workspaceId: string): Promise<WorkspaceMeetings> {
+    return this.request("GET", workspacePath(workspaceId, "/meetings"));
+  }
+
+  /** Starts a Google Meet for a Workspace, optionally about one of its Projects. */
+  startMeeting(workspaceId: string, fields: { title?: string; projectId?: string } = {}): Promise<Meeting> {
+    return this.request("POST", workspacePath(workspaceId, "/meetings"), fields);
   }
 
   // A space's Drive.
