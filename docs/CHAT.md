@@ -69,9 +69,45 @@ at the end need her answers before the build starts.
 - **Later:** an API Gateway WebSocket API, so messages arrive instantly
   and the polling stops. This adds infrastructure (`cdk diff` for
   sign-off).
-- **Phone notifications:** Expo push for DMs and @mentions, using the
-  plan in COLLABORATION.md (`SETTINGS.expoPushToken`). This needs a
-  store or TestFlight build: Expo Go can't receive pushes for its own app.
+- **Phone notifications:** see Notifications below.
+
+## Notifications
+
+Chats on the phone should behave like texting: a message arrives as a
+notification even when the app is closed, and tapping it opens that chat.
+
+- **What notifies.** By default, every private-chat message, every
+  @mention, and the manager's reports in `#general`. Other `#general`
+  messages don't notify unless the person turns them on for that channel.
+  Your own messages never notify you, and a chat you have open on screen
+  doesn't notify either.
+- **How it looks.** The title is the sender and the chat ("Sam" or "Sam in
+  #general"), and the body is the message text, cut to 150 characters. The
+  app icon's badge shows unread private messages plus unread @mentions.
+  Messages in the same chat are grouped together. Tapping one opens that
+  chat at the message.
+- **Settings**, per person, in the phone's settings screen: notifications
+  on or off, and for each chat: all messages, @mentions only, or muted
+  (Slack's three levels). Quiet hours come later.
+- **Sending.** When a message is saved, the API works out who to notify
+  and sends the notifications to Expo's push service in batches, after the
+  reply has already gone back to the sender. A token that Expo reports as
+  no longer registered is removed. Each device's token is a
+  `PUSH_TOKEN#<token>` item in the person's partition (platform,
+  addedAt), so a phone and a tablet both get notified. This replaces the
+  single `SETTINGS.expoPushToken` in COLLABORATION.md, and that design's
+  pushes for task assignment use the same items. The app registers its
+  token after sign-in and removes it at sign-out.
+- **What it needs first.** Notifications for an app need that app's own
+  build, so this comes with the first real install and doesn't run in
+  Expo Go:
+  - an Expo account, for EAS Build and the push service (free);
+  - for iPhone, the Apple Developer Program ($99 a year), for the push
+    key and TestFlight;
+  - for Android, a Firebase project (free) for its push credentials.
+
+  Elise has to set up each of these accounts herself. There's no new AWS
+  infrastructure: the API Lambda calls Expo's service over HTTPS.
 
 ## Data model
 
@@ -129,7 +165,7 @@ at the end need her answers before the build starts.
    scheduled rule every 2 minutes (EventBridge) that invokes the
    `ManagerReply` Lambda for channels with a lull. That's new
    infrastructure, with its `cdk diff` for sign-off.
-4. **Push** notifications, which need a store or TestFlight build.
+4. **Push** notifications (Notifications above). These need the app's own build, and the three accounts.
 5. **WebSockets**, which also need infrastructure sign-off.
 
 ## Open questions for Elise
