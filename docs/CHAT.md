@@ -1,0 +1,151 @@
+# Team chat
+
+A Slack-style chat for each Workspace. Everyone on the Workspace talks in its
+main channel, and two or more people can talk in private chats. The AI
+manager reads the main channel: when people talk about new work, it makes
+the Project, adds its tasks, and saves what it learns to the Workspace's
+Documents so later answers have that context. It doesn't wait to be asked.
+
+Status: designed, not built. Elise asked for it on 2026-12-15. The questions
+at the end need her answers before the build starts.
+
+## Conversations
+
+- **Main channel.** Every Workspace has one, `#general`, made with the
+  Workspace. Everyone on the Workspace reads it, and its members and owners
+  post in it. Viewers only read.
+- **Private chats.** Two or more people on the same Workspace. Only they
+  see them, and the AI manager never reads them. Anyone in a private chat
+  can add someone from the Workspace, and anyone can leave. A two-person
+  chat is a direct message. Starting a DM with someone you already have a
+  DM with opens the existing one.
+- **Messages.** Plain text with links and @mentions of people on the
+  Workspace, up to 4,000 characters. The sender can edit or delete their
+  own messages, and an edited message shows "edited". Threads, reactions
+  and attachments come later; attachments would go to the Workspace's
+  Documents.
+- **Unread.** Each person has a read mark per conversation. The sidebar
+  shows bold names and a count for unread @mentions and DMs.
+
+## The manager in the main channel
+
+- **When it runs.** It runs after a lull: 2 minutes with no new messages
+  in `#general`, after at least one new message. It reads the messages
+  since its last pass, plus the 30 before them for context. Messages from
+  private chats are never included.
+- **What it can do.** It uses three tools, and each change is made
+  straight away, without a confirm step:
+  - `create_project` makes a Workspace Project for new work none of the
+    existing Projects covers. The person who brought it up is the owner.
+  - `create_task` adds a task to a Project, with an assignee when the
+    chat names one who is on the Project.
+  - `save_context` adds to a note in the Workspace's Documents: decisions,
+    dates, who's doing what, client details. It writes into "Chat notes",
+    one note a month, so the manager's other chats have this context.
+- **Saying what it did.** After a pass that changed anything, the manager
+  posts one message in `#general`, for example: "Made **Website redo** with
+  3 tasks (Pick a theme, …) and noted the March 3 launch date." The message
+  has an **Undo** button. For 24 hours, any member can use it to remove
+  what that pass made (tasks, Project and note text) unless someone has
+  changed it since. Without the button, automatic changes nobody asked for
+  would be hard to trust. AGENT.md's confirm-before-acting rule therefore
+  has this exception: the change is made first and can be undone.
+- **Asking it.** Mention `@manager` in `#general` and it answers there
+  right away, with the Workspace's context, like a public manager chat.
+  The Manager view's chats stay as they are and are the place to talk to
+  the manager privately.
+- **Cost.** It uses Claude (Haiku) and works the same as the Manager view.
+  Passes and @manager answers are capped per Workspace at 200 a UTC day.
+  Past the cap it stops listening until the next day, and posts once to
+  say so. A Workspace set to Ollama hands each pass to its owner's Mac, as
+  manager replies already do.
+
+## Delivery
+
+- **Now:** polling, which needs no new infrastructure. An open
+  conversation asks for new messages every 3 seconds. The sidebar's
+  unread counts refresh every 30 seconds and when the app comes back into
+  focus.
+- **Later:** an API Gateway WebSocket API, so messages arrive instantly
+  and the polling stops. This adds infrastructure (`cdk diff` for
+  sign-off).
+- **Phone notifications:** Expo push for DMs and @mentions, using the
+  plan in COLLABORATION.md (`SETTINGS.expoPushToken`). This needs a
+  store or TestFlight build: Expo Go can't receive pushes for its own app.
+
+## Data model
+
+| PK | SK | type | attributes |
+|---|---|---|---|
+| `WORKSPACE#<id>` | `CHANNEL#<channelId>` | `CHANNEL` | name, createdAt, listenedThrough (the last message the manager read), listenUsage (date, passes) |
+| `WORKSPACE#<id>` | `CHANNEL_MESSAGE#<channelId>#<timestamp>#<messageId>` | `CHANNEL_MESSAGE` | sentBy (user id, or `manager`), text, mentions, editedAt, deleted, madeBy (for the manager's report: what it made, for Undo), undoneBy |
+| `PRIVATE_CHAT#<id>` | `METADATA` | `PRIVATE_CHAT` | workspaceId, memberIds, createdBy, createdAt, lastMessageAt |
+| `PRIVATE_CHAT#<id>` | `MESSAGE#<timestamp>#<messageId>` | `PRIVATE_MESSAGE` | sentBy, text, mentions, editedAt, deleted |
+| `USER#<id>` | `PRIVATE_CHAT#<chatId>` | `PRIVATE_CHAT_LINK` | workspaceId, name (the other people's names, kept current), lastMessageAt: so a person can list their private chats |
+| `USER#<id>` | `CHAT_READ#<conversationId>` | `CHAT_READ` | readThrough (a message sort key) |
+
+- A private chat has its own partition so that everyone in it reads the
+  same messages, and leaving a Workspace takes the person out of its
+  private chats.
+- Deleting a Workspace deletes its channels, its messages and its private
+  chats.
+
+## API endpoints
+
+- `GET /workspaces/:id/channels`: the channels, with each one's unread
+  count for the caller.
+- `GET /workspaces/:id/channels/:channelId/messages?after=<sk>&before=<sk>`:
+  up to 50 messages, newest last. `after` is used for polling and `before`
+  for scrolling back.
+- `POST .../messages` `{ text }`. `PUT .../messages/:messageId` `{ text }`
+  (sender only). `DELETE .../messages/:messageId` (sender, or a Workspace
+  owner).
+- `POST .../messages/:messageId/undo`: undoes a manager pass (members, for
+  24 hours).
+- `PUT .../read` `{ readThrough }`.
+- `GET /workspaces/:id/private-chats`, `POST /workspaces/:id/private-chats`
+  `{ userIds }` (returns the existing DM for one other person), and the
+  same messages, read, add-person (`POST .../people { userId }`) and
+  leave (`DELETE .../people/me`) routes under `/private-chats/:chatId`.
+
+## In the apps
+
+- **Web:** each Workspace in the sidebar gets a **Chat** entry, with
+  `#general` and the private chats under it, and unread names in bold. The
+  page shows the conversation with a message box at the bottom. Enter
+  sends and Shift+Enter adds a new line. Messages are grouped by sender
+  and day.
+- **Phone:** a **Chat** tab next to To-dos, listing `#general` and the
+  private chats for each Workspace, with the same conversation screen. The
+  keyboard pushes the box up on both iPhone and Android.
+
+## Build order
+
+1. **Channels and private chats**, in the API and on the web, with polling.
+   This needs no new infrastructure.
+2. **Phone** Chat tab.
+3. **Manager listening** in `#general`: the lull trigger, the three tools,
+   the report message with Undo, and `@manager`. The trigger needs a
+   scheduled rule every 2 minutes (EventBridge) that invokes the
+   `ManagerReply` Lambda for channels with a lull. That's new
+   infrastructure, with its `cdk diff` for sign-off.
+4. **Push** notifications, which need a store or TestFlight build.
+5. **WebSockets**, which also need infrastructure sign-off.
+
+## Open questions for Elise
+
+1. **Automatic or confirm?** Should the manager make Projects and tasks on
+   its own with an Undo, as designed above, or propose them in the
+   channel for someone to tap "Make it" (the Manager view does this
+   today)?
+2. **Private chats:** between people, with the manager kept out, as
+   above? Or do you also want private chats with the manager? Those
+   already exist in the Manager view.
+3. **Channels:** is one `#general` per Workspace enough to start, or do
+   you want more channels now (one per Project, or ones people make)?
+4. **Which spaces:** only Workspaces (PIN, with its people), or do you
+   also want a chat for yourself? A personal chat could feed your
+   Unsorted inbox and life Areas, with the manager filing things as you
+   talk.
+5. **Which app first:** the web, then the phone (the order above), or the
+   phone first?
