@@ -13,7 +13,8 @@ export function isAnswering(messages: ManagerMessage[]): boolean {
 }
 
 /** One chat's messages, checked again every couple of seconds while the manager is answering. */
-export function useChat(space: DriveSpace, chatId: string, firstMessages: ManagerMessage[] = []) {
+/** `onMade` runs after a proposal is carried out, to reload what it added. */
+export function useChat(space: DriveSpace, chatId: string, firstMessages: ManagerMessage[] = [], onMade?: () => void) {
   const { kind, id } = space;
   const [messages, setMessages] = useState<ManagerMessage[]>(firstMessages);
   const [error, setError] = useState<string | null>(null);
@@ -58,7 +59,9 @@ export function useChat(space: DriveSpace, chatId: string, firstMessages: Manage
 
   async function confirm(messageId: string, index: number) {
     const updated = await attempt(() => api.confirmProposal(space, chatId, messageId, index), "Couldn't make it");
-    if (updated) setMessages((all) => all.map((message) => (message.id === updated.id ? updated : message)));
+    if (!updated) return;
+    setMessages((all) => all.map((message) => (message.id === updated.id ? updated : message)));
+    onMade?.();
   }
 
   return { messages, error, answering, ask, confirm };

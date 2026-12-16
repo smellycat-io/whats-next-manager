@@ -14,12 +14,15 @@ import {
   deleteChat,
   listChats,
   markProposalDone,
+  proposalIndexOf,
   startChat,
   toChat,
   toMessage,
   updateChat,
 } from "../lib/chats";
+import { callerAccount } from "../auth/account";
 import { createDriveItem } from "../lib/drive";
+import { createSharedProject } from "../lib/shared-projects";
 import { listProjectPeople } from "../lib/members";
 import { Space, SpaceOf, refOf } from "../lib/spaces";
 import { TaskTarget, createTask } from "../lib/task-create";
@@ -41,6 +44,7 @@ async function confirmTask(req: Request, space: Space, fields: Record<string, un
   }
   // A Workspace's task goes into one of its Projects, where the confirmer must be able to add it.
   const projectId = space.kind === "workspace" ? (fields.projectId as string) : space.id;
+  if (proposalIndexOf(projectId) !== null) throw conflict("Add its Project first");
   if (space.kind === "workspace") await requireProjectRole(req, projectId, "member");
   const email = (fields.assigneeEmail as string | undefined)?.toLowerCase();
   const assignee = email ? (await listProjectPeople(projectId)).find((person) => (person.email as string | null)?.toLowerCase() === email) : undefined;
@@ -48,6 +52,25 @@ async function confirmTask(req: Request, space: Space, fields: Record<string, un
   const target: TaskTarget = { pk: projectPk(projectId), sharedProjectId: projectId, userId: req.userId, actorUserId: req.actorUserId };
   return sortKeys.task.idOf(await createTask(target, { ...task, assignedToUserId: assignee?.userId }));
 }
+
+/** The Workspace Project a proposal becomes, owned by the person confirming it. */
+async function confirmProject(req: Request, space: Space, fields: Record<string, unknown>): Promise<string> {
+  const project = await createSharedProject({ name: fields.name as string, ownerId: req.userId, owner: await callerAccount(req), areaIds: [], workspaceId: space.id });
+  return project.id;
+}
+
+/** The note a proposal becomes, in the space's Documents. */
+async function confirmNote(req: Request, space: Space, fields: Record<string, unknown>): Promise<string> {
+  const note = await createDriveItem(space.drive, req.userId, {
+    kind: "note",
+    name: fields.name as string,
+    body: fields.body as string,
+    parentId: (fields.folderId as string | undefined) ?? null,
+  });
+  return space.drive.items.idOf(note);
+}
+
+const CONFIRMERS = { task: confirmTask, project: confirmProject, note: confirmNote } as const;
 
 /**
  * A space's chats with its AI manager (AI-MANAGER.md, Chats). Viewers read
@@ -108,17 +131,7 @@ export function chatsRouter(spaceOf: SpaceOf): Router {
     if (typeof index !== "number" || !proposals[index]) throw badRequest("index must name one of the message's proposals");
     const proposal = proposals[index];
     if (proposal.status === "done") throw conflict("That's already done");
-    const resultId =
-      proposal.kind === "task"
-        ? await confirmTask(req, space, proposal.fields)
-        : space.drive.items.idOf(
-            await createDriveItem(space.drive, req.userId, {
-              kind: "note",
-              name: proposal.fields.name as string,
-              body: proposal.fields.body as string,
-              parentId: (proposal.fields.folderId as string | undefined) ?? null,
-            }),
-          );
+    const resultId = await CONFIRMERS[proposal.kind](req, space, proposal.fields);
     res.json(toMessage(await markProposalDone(message, index, resultId, req.userId)));
   });
 

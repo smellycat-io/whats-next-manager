@@ -13,12 +13,14 @@ interface ManagerPageProps {
   /** The space's owners choose its model. */
   canChooseModel: boolean;
   currentUserId: string | null;
+  /** After the manager's proposal is carried out, to reload the tasks and Projects it added. */
+  onMade: () => void;
 }
 
 const ENGINE_LABELS: Record<ManagerEngine, string> = { claude: "Claude", ollama: "Ollama on a Mac (private, slower)" };
 
 /** A space's AI manager: its chats, and a box to start a new one (AI-MANAGER.md). */
-export function ManagerPage({ space, shared, canAsk, canChooseModel, currentUserId }: ManagerPageProps) {
+export function ManagerPage({ space, shared, canAsk, canChooseModel, currentUserId, onMade }: ManagerPageProps) {
   const { kind, id } = space;
   const [chats, setChats] = useState<ManagerChat[]>([]);
   const [loading, setLoading] = useState(true);
@@ -108,6 +110,7 @@ export function ManagerPage({ space, shared, canAsk, canChooseModel, currentUser
           nameOf={(userId) => names.get(userId) ?? "Someone"}
           onChange={(chat) => void change(chat)}
           onDelete={() => void remove(open.chat.id)}
+          onMade={onMade}
           onBack={() => setOpen(null)}
         />
       </>
