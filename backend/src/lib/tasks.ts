@@ -76,6 +76,8 @@ export interface TaskFields {
   assignedToUserId: string;
   source: TaskSource;
   agentState: AgentState;
+  /** Why the dispatcher filed it where it did, until the user answers its check. */
+  filingReason: string | null;
 }
 
 /** Sort-key prefix shared by one task's TASK_UPDATE items, which sort by time. */
@@ -213,6 +215,7 @@ export function toTask(item: TableItem) {
     updatedAt: item.updatedAt ?? null,
     createdBy: item.createdBy ?? null,
     agentState: item.agentState ?? null,
+    filingReason: item.filingReason ?? null,
     agentClaimedBy: item.agentClaimedBy ?? null,
     agentClaimedAt: item.agentClaimedAt ?? null,
     agentHeartbeatAt: item.agentHeartbeatAt ?? null,

@@ -106,6 +106,30 @@ phone / web / email ─► Unsorted ─► dispatcher sorts ─► To Do / Backl
   items. No new index: at personal scale a partition query is cheap, and
   it avoids a GSI change.
 
+## Filing checks
+
+The dispatcher's filing is a guess, so the user is asked about it, and
+every answer teaches it.
+
+- When the dispatcher files an Unsorted task, it sets the task's
+  `filingReason` (why it chose that project or Area). A task with one
+  shows in **Did I file this right?** at the top of the to-dos, on the web
+  and the phone.
+- **Right** sends `filingReason: null`. **Change…** moves the task to
+  one project or one Area. Either clears the check.
+- Only a delegate (the dispatcher) can set a reason; a person can only
+  clear it.
+- **Lessons.** Each answer, and any later move a person makes to one of
+  their own tasks, saves a `FILING_LESSON#<taskId>` item in their
+  partition: the task's text, where it ended up, and `right` or `moved`.
+  One per task; the latest wins. `GET /tasks/filing-lessons` returns the
+  50 newest.
+- The dispatcher reads the lessons each pass:
+  - A new task with the same text as a lesson goes straight where that
+    lesson put it.
+  - Otherwise the lessons are examples in the model's prompt.
+  - A lesson pointing at a project or Area that's gone is skipped.
+
 ## Usage logging
 
 After each run the worker posts one agent `TIME_ENTRY` (see

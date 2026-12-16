@@ -7,6 +7,7 @@ import { StartMeetingButton } from "../meetings/StartMeetingButton";
 import { ProjectPanel } from "../projects/ProjectPanel";
 import { WorkspacePanel } from "../projects/WorkspacePanel";
 import { AddTaskForm } from "./AddTaskForm";
+import { FilingCheck } from "./FilingCheck";
 import { filterTitle, hashFor, matchesFilter, type TaskFilter } from "./filter";
 import { KanbanBoard } from "./KanbanBoard";
 import { statusChange } from "life-dashboard-task-rules";
@@ -125,6 +126,7 @@ export function TodosPage({ tasksState, filter, currentUserId }: TodosPageProps)
           </button>
         )}
         {error && <p className="status error">{error}</p>}
+        {!showingDocuments && !showingManager && <FilingCheck tasks={shownTasks} directory={directory} onUpdate={(taskId, fields) => void updateTask(taskId, fields)} />}
         {showingDocuments ? (
           <DrivePage key={page} space={space} canEdit={canContribute} />
         ) : showingManager ? (
