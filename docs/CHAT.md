@@ -102,18 +102,18 @@ clicking or tapping it opens that chat.
   seconds and drop them if the message gets read there (Slack does the
   same).
 - **Sending.** When a message is saved, the API works out who to notify
-  and sends the notifications to Expo's push service in batches, after the
-  reply has already gone back to the sender. A token that Expo reports as
-  no longer registered is removed. Each device is a
+  and sends the notifications in batches, after the reply has already gone
+  back to the sender: to Expo's push service for phones, and to each
+  browser's push service for desktops. A device that its push service
+  reports as gone is removed. Each device is a
   `PUSH_TOKEN#<id>` item in the person's partition (kind expo or web,
   the Expo token or the browser's subscription, platform, addedAt,
-  lastActiveAt), so a phone, a tablet and a laptop all get notified. This replaces the
-  single `SETTINGS.expoPushToken` in COLLABORATION.md, and that design's
-  pushes for task assignment use the same items. The app registers its
-  token after sign-in and removes it at sign-out.
-- **What it needs first.** Notifications for an app need that app's own
-  build, so this comes with the first real install and doesn't run in
-  Expo Go:
+  lastActiveAt), so a phone, a tablet and a laptop all get notified.
+  This replaces the single `SETTINGS.expoPushToken` in COLLABORATION.md,
+  and that design's pushes for task assignment use the same items. Each
+  app registers its device after sign-in and removes it at sign-out.
+- **What it needs first.** Phone notifications need the app's own build,
+  so they come with the first real install and don't run in Expo Go:
   - an Expo account, for EAS Build and the push service (free);
   - for iPhone, the Apple Developer Program ($99 a year), for the push
     key and TestFlight;
