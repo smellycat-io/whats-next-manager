@@ -73,8 +73,9 @@ at the end need her answers before the build starts.
 
 ## Notifications
 
-Chats on the phone should behave like texting: a message arrives as a
-notification even when the app is closed, and tapping it opens that chat.
+Chats should notify the way Slack does, on the phone and the desktop: a
+message arrives as a notification even when the app is closed, and
+clicking or tapping it opens that chat.
 
 - **What notifies.** By default, every private-chat message, every
   @mention, and the manager's reports in `#general`. Other `#general`
@@ -89,12 +90,24 @@ notification even when the app is closed, and tapping it opens that chat.
 - **Settings**, per person, in the phone's settings screen: notifications
   on or off, and for each chat: all messages, @mentions only, or muted
   (Slack's three levels). Quiet hours come later.
+- **On the desktop.** The web app uses the browser's Web Push (a service
+  worker and the Push API), so notifications arrive even with its tab
+  closed, in Chrome, Edge, Firefox and Safari. It asks for permission
+  after a button press ("Turn on desktop notifications"), never on page
+  load. Installed as an app (Chrome or Edge "Install", or Safari "Add to
+  Dock"), it gets its own window and a dock or taskbar badge with the
+  unread count, like Slack's desktop app. In a plain tab, the tab title
+  shows the count, for example "(3) What's Next". When the person is
+  active on one device, the others hold their notifications for 30
+  seconds and drop them if the message gets read there (Slack does the
+  same).
 - **Sending.** When a message is saved, the API works out who to notify
   and sends the notifications to Expo's push service in batches, after the
   reply has already gone back to the sender. A token that Expo reports as
-  no longer registered is removed. Each device's token is a
-  `PUSH_TOKEN#<token>` item in the person's partition (platform,
-  addedAt), so a phone and a tablet both get notified. This replaces the
+  no longer registered is removed. Each device is a
+  `PUSH_TOKEN#<id>` item in the person's partition (kind expo or web,
+  the Expo token or the browser's subscription, platform, addedAt,
+  lastActiveAt), so a phone, a tablet and a laptop all get notified. This replaces the
   single `SETTINGS.expoPushToken` in COLLABORATION.md, and that design's
   pushes for task assignment use the same items. The app registers its
   token after sign-in and removes it at sign-out.
@@ -106,8 +119,11 @@ notification even when the app is closed, and tapping it opens that chat.
     key and TestFlight;
   - for Android, a Firebase project (free) for its push credentials.
 
-  Elise has to set up each of these accounts herself. There's no new AWS
-  infrastructure: the API Lambda calls Expo's service over HTTPS.
+  Elise has to set up each of these accounts herself. The desktop needs
+  none of them, so it can ship first. It needs one new secret, the Web
+  Push signing key (VAPID), in Secrets Manager, read by the API Lambda.
+  That's new infrastructure, with a `cdk diff` for sign-off. The Lambda
+  calls the push services over HTTPS.
 
 ## Data model
 
@@ -165,7 +181,9 @@ notification even when the app is closed, and tapping it opens that chat.
    scheduled rule every 2 minutes (EventBridge) that invokes the
    `ManagerReply` Lambda for channels with a lull. That's new
    infrastructure, with its `cdk diff` for sign-off.
-4. **Push** notifications (Notifications above). These need the app's own build, and the three accounts.
+4. **Notifications** (above): first on the desktop, which only needs the
+   VAPID secret; then on the phone, which needs the app's own build and
+   the three accounts.
 5. **WebSockets**, which also need infrastructure sign-off.
 
 ## Open questions for Elise
