@@ -250,8 +250,12 @@ export interface ManagerChat {
 
 /** A task or note the manager suggests, made only once someone confirms it. */
 export interface ManagerProposal {
-  kind: "task" | "note";
-  /** A task: name, description?, deadline?, importance?, assigneeEmail?, projectId?. A note: name, body, folderId?. */
+  kind: "task" | "note" | "project";
+  /**
+   * A task: name, description?, deadline?, importance?, assigneeEmail?,
+   * projectId? (on a Workspace, `proposal:<index>` until the Project proposed
+   * at that index is made). A note: name, body, folderId?. A Workspace Project: name.
+   */
   fields: Record<string, string | number | undefined>;
   status: "proposed" | "done";
   resultId?: string;

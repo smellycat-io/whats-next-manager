@@ -85,12 +85,17 @@ One manager per space, used in a chat panel on the space's page.
   writes nothing until confirmed, unless the user has turned on
   `agentAutoExecute` (not built yet). On a shared Project, only someone
   who could make the change themselves (a member or owner) can confirm it.
-  The manager proposes with two tools: `propose_task` (name, description,
+  The manager proposes with three tools: `propose_task` (name, description,
   deadline, importance; an assignee on a shared space; the Project, on a
-  Workspace) and `propose_note` (name, Markdown body, folder). Bad input
+  Workspace), `propose_note` (name, Markdown body, folder) and, on a
+  Workspace, `propose_project` (a name) for new work none of its Projects
+  covers. A task can go into a Project proposed in the same reply, named
+  `proposal:<index>`; it can't be added until that Project is made, and then
+  names it. A Project made this way is owned by whoever confirmed it. Bad input
   goes back to the model as a tool error to fix. Each proposal is
   confirmed on its own: a task goes into an Area tagged with it, into the
-  personal project, or into the shared Project; a note into the Drive.
+  personal project, or into the shared Project; a note into the Drive; a
+  Project into the Workspace.
 - **Writes through the same endpoints as the app,** as the person
   confirming, so roles and the audit trail apply unchanged
   (`actionsTaken`, as in `AGENT.md`).
@@ -215,7 +220,7 @@ Drive.
 | `USER#<id>` | `DRIVE#<area\|project>:<spaceId>#<itemId>` | `DRIVE_ITEM` | kind (folder/note/file/link), name, parentId (null at the root), createdBy, createdAt, updatedBy, updatedAt; note: body or bodyKey; file: mimeType, size, uploadState (uploading/ready); link: googleFileId, googleMimeType, linkedBy, googleAccount (the address it was linked from), webViewLink; extract or extractKey, extractedAt, extractTruncated |
 | `PROJECT#<id>`, `WORKSPACE#<id>` | `DRIVE#<itemId>` | `DRIVE_ITEM` | as above |
 | space partition | `CHAT#<spaceKey>#<chatId>` | `MANAGER_CHAT` | title, startedBy, visibility (public/private), createdAt, lastMessageAt |
-| space partition | `CHAT_MESSAGE#<chatId>#<timestamp>#<messageId>` | `MANAGER_MESSAGE` | chatId, messageId, role (user/manager), sentBy, text, engine (ollama/claude), model, replyState (queued/working/done/failed, on replies), claimedBy, heartbeatAt, proposals (kind, fields, status, resultId, confirmedBy), usage |
+| space partition | `CHAT_MESSAGE#<chatId>#<timestamp>#<messageId>` | `MANAGER_MESSAGE` | chatId, messageId, role (user/manager), sentBy, text, engine (ollama/claude), model, replyState (queued/working/done/failed, on replies), claimedBy, heartbeatAt, proposals (kind task/note/project, fields, status, resultId, confirmedBy), usage |
 | `USER#<id>` | `MANAGER_QUEUE#<messageId>` | `MANAGER_QUEUE` | job (space, chatId, replySk), queuedAt: an Ollama reply for this user's Mac |
 | `USER#<id>` | `MANAGER_USAGE#<date>` | `MANAGER_USAGE` | replies (that UTC day's count) |
 | `USER#<id>` | `GOOGLE_ACCOUNT#<address>` | `GOOGLE_ACCOUNT` | refreshToken (KMS-encrypted), scopes, connectedAt; one per connected Google account |

@@ -200,4 +200,36 @@ describe("chats on a shared space", () => {
     await request(app).post(`/workspaces/pin/chats/${chat.id}/messages/${messages[1].id}/confirm`).send({ index: 0 }).expect(200);
     expect(allItems().find((item) => item.name === "Send MAF the brief")).toMatchObject({ pk: "PROJECT#maf", assignedToUserId: "sam", createdBy: ME });
   });
+
+  it("propose a new Workspace Project with its tasks, made in order once confirmed", async () => {
+    claude
+      .mockResolvedValueOnce(calls("propose_project", { name: "maf" }))
+      .mockResolvedValueOnce(
+        answer([
+          { type: "tool_use", id: "p", name: "propose_project", input: { name: "Website redo" } },
+          { type: "tool_use", id: "t", name: "propose_task", input: { name: "Pick a theme", project_id: "proposal:0" } },
+        ] as Anthropic.ContentBlock[], "tool_use"),
+      )
+      .mockResolvedValueOnce(says("Proposed a Project and its first task."));
+    const { chat, messages } = await ask("/workspaces/pin", "We're redoing the website");
+    expect((claude.mock.calls[1][0].messages.at(-1)!.content as Anthropic.ToolResultBlockParam[])[0]).toMatchObject({ is_error: true, content: "The Workspace already has a Project called maf" });
+    const confirm = (index: number) => request(app).post(`/workspaces/pin/chats/${chat.id}/messages/${messages[1].id}/confirm`).send({ index });
+
+    expect((await confirm(1)).status).toBe(409);
+    const made = await confirm(0);
+    expect(made.status).toBe(200);
+    const projectId = made.body.proposals[0].resultId as string;
+    expect(made.body.proposals[1].fields.projectId).toBe(projectId);
+    expect(allItems().find((item) => item.pk === "WORKSPACE#pin" && item.sk === `PROJECT#${projectId}`)).toMatchObject({ name: "Website redo" });
+    expect(allItems().find((item) => item.pk === `PROJECT#${projectId}` && item.sk === `MEMBER#${ME}`)).toMatchObject({ role: "owner" });
+
+    await confirm(1).expect(200);
+    expect(allItems().find((item) => item.name === "Pick a theme")).toMatchObject({ pk: `PROJECT#${projectId}`, createdBy: ME });
+  });
+
+  it("propose Projects only in a Workspace", async () => {
+    claude.mockResolvedValueOnce(calls("propose_project", { name: "Gym" })).mockResolvedValueOnce(says("Can't here."));
+    await ask("/areas/health", "Start a gym project");
+    expect((claude.mock.calls[1][0].messages.at(-1)!.content as Anthropic.ToolResultBlockParam[])[0].is_error).toBe(true);
+  });
 });
