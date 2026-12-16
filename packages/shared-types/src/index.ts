@@ -56,6 +56,8 @@ export interface Task {
   agentClaimedBy: string | null;
   agentClaimedAt: string | null;
   agentHeartbeatAt: string | null;
+  /** Why the dispatcher filed it where it did, until the user confirms or moves it ("Did I file this right?"). */
+  filingReason: string | null;
 }
 
 /** The fields a client may send when creating or updating a task. */
@@ -76,6 +78,8 @@ export type TaskInput = Partial<
     | "subtasks"
     | "source"
     | "agentState"
+    /** The dispatcher sets it; a person sends null to confirm its guess. */
+    | "filingReason"
     /** Shared Projects only. */
     | "assignedToUserId"
   >

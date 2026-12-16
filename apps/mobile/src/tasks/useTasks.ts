@@ -42,8 +42,8 @@ export function useTasks(): TasksState {
 
   const refresh = useCallback(async () => {
     try {
-      const [areas, projects, levels] = await Promise.all([api.listAreas(), api.listProjects(), api.listPriorityLevels()]);
-      setDirectory(new TaskDirectory({ areas, projects, levels }));
+      const [areas, projects, levels, workspaces] = await Promise.all([api.listAreas(), api.listProjects(), api.listPriorityLevels(), api.listWorkspaces()]);
+      setDirectory(new TaskDirectory({ areas, projects, levels, workspaces }));
     } catch (loadError) {
       setError(`Couldn't load Areas and projects: ${messageOf(loadError)}`);
     }

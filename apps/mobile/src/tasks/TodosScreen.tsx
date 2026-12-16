@@ -5,11 +5,12 @@ import { Button } from "../Button";
 import { StatusMessage } from "../StatusMessage";
 import { colors, spacing } from "../theme";
 import { AddTaskBar } from "./AddTaskBar";
-import { TaskList } from "./TaskList";
+import { FilingCheck } from "./FilingCheck";
+import { SwipeLists } from "./SwipeLists";
 import { TaskScreen } from "./TaskScreen";
 import { useTasks } from "./useTasks";
 
-/** The to-dos list, or one task's details once it's opened. */
+/** The to-dos, as lists to swipe between, or one task's details once it's opened. */
 export function TodosScreen({ onSignOut }: { onSignOut: () => void }) {
   const { tasks, directory, loading, error, addTask, updateTask, refresh } = useTasks();
   const [openTaskId, setOpenTaskId] = useState<string | null>(null);
@@ -35,11 +36,12 @@ export function TodosScreen({ onSignOut }: { onSignOut: () => void }) {
         <Button label="Sign out" onPress={onSignOut} quiet />
       </View>
       <AddTaskBar onAdd={addTask} />
+      <FilingCheck tasks={tasks} directory={directory} onUpdate={(task, fields) => void updateTask(task, fields)} />
       {error && <StatusMessage text={error} error />}
       {loading ? (
         <ActivityIndicator color={colors.accent} style={styles.loading} />
       ) : (
-        <TaskList
+        <SwipeLists
           tasks={tasks}
           directory={directory}
           onOpen={setOpenTaskId}

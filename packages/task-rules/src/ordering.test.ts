@@ -42,6 +42,7 @@ function task(id: string, fields: Partial<Task> = {}): Task {
     agentClaimedBy: null,
     agentClaimedAt: null,
     agentHeartbeatAt: null,
+    filingReason: null,
     ...fields,
   };
 }
