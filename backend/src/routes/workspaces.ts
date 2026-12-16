@@ -12,6 +12,7 @@ import { createWorkspace, deleteWorkspace, listWorkspaceProjects, listWorkspaces
 import { chatsRouter, managerSettingsRouter } from "./chats";
 import { driveRouter } from "./drive";
 import { inviteLinksRouter } from "./invite-links";
+import { meetingsRouter } from "./meetings";
 import { membersRouter } from "./members";
 
 /**
@@ -26,6 +27,7 @@ workspacesRouter.use(requireUserId);
 const scopeOf = (req: Request) => workspaceScope((req.params as { workspaceId: string }).workspaceId);
 workspacesRouter.use("/:workspaceId/members", membersRouter(scopeOf));
 workspacesRouter.use("/:workspaceId/invite-links", inviteLinksRouter(scopeOf));
+workspacesRouter.use("/:workspaceId/meetings", meetingsRouter(scopeOf));
 /** The Workspace as a space, for someone on it with `minimum`. */
 async function workspaceSpace(req: Request, minimum: ProjectRole) {
   const role = await requireRole(req, scopeOf(req), minimum);

@@ -32,12 +32,36 @@ The Google connection is the multi-account one from ROADMAP.md, "Several
 emails, one account". It's built once and used for Drive, Calendar and
 Meet.
 
+## Starting meetings (built)
+
+Anyone on a Workspace (members and owners) can start a Google Meet from
+its page, or from one of its Projects' pages, which tags the meeting to
+that Project. Every meeting is made as **one Google account** for the
+Workspace, such as a meetings address in PIN's Google Workspace, so all
+recordings and transcripts land in that account's Drive, where the
+import step picks them up.
+
+- `GET /workspaces/:id/meetings`: `{ account, meetings }`, the connected
+  address (null if none) and the 20 newest meetings, for everyone on the
+  Workspace. `POST /workspaces/:id/meetings` `{ title?, projectId? }`: makes
+  the Meet through the Meet API (`spaces.create`) and records it (members
+  and owners; 409 when no account is connected).
+- Meetings are **open**: anyone with the link joins without knocking.
+  The meetings account is never in the call to let people in, and only the
+  Workspace's people get the link.
+- The OAuth client and each Workspace's account (its address and refresh
+  token) are one JSON secret, `life-dashboard-google-meet-<env>`, read by
+  the API Lambda and re-read every 5 minutes. `scripts/connect-google-meet.mjs
+  <env> <workspaceId>` connects an account: the meetings account signs in
+  to Google in a browser, and the script stores the result. The only scope
+  it asks for is `meetings.space.created` (plus the account's address).
+- The web app shows **Start a meeting** only once an account is connected.
+  It opens the Meet in a new tab and shows its code, with Copy link.
+
 ## Which meetings count
 
-- **Started from What's Next.** A project dashboard and the chat have a
-  **Start a meeting** button. It creates the Meet, invites the project's
-  people (as a Calendar event when it's scheduled), and tags the meeting
-  to that project.
+- **Started from What's Next** (above). Still to come: from the chat, and
+  scheduling one ahead with a Calendar invite for the project's people.
 - **Made elsewhere.** Meetings on the Workspace's calendars whose invitees
   include people on the Workspace are picked up by a check every 15
   minutes (Calendar and Meet's conference records). Ones with no project

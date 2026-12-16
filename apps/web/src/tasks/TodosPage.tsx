@@ -3,6 +3,7 @@ import type { DriveSpace } from "life-dashboard-api-client";
 import type { TaskStatus } from "life-dashboard-shared-types";
 import { DrivePage } from "../drive/DrivePage";
 import { ManagerPage } from "../manager/ManagerPage";
+import { StartMeetingButton } from "../meetings/StartMeetingButton";
 import { ProjectPanel } from "../projects/ProjectPanel";
 import { WorkspacePanel } from "../projects/WorkspacePanel";
 import { AddTaskForm } from "./AddTaskForm";
@@ -85,6 +86,8 @@ export function TodosPage({ tasksState, filter, currentUserId }: TodosPageProps)
               {workspace ? "Workspace settings" : "Project settings"}
             </button>
           )}
+          {workspace && workspace.role !== "viewer" && <StartMeetingButton workspaceId={workspace.id} />}
+          {project?.workspaceId && project.role !== "viewer" && <StartMeetingButton workspaceId={project.workspaceId} projectId={project.id} />}
           <div className="view-switch" role="group" aria-label="View">
             <button type="button" aria-pressed={view === "list"} onClick={() => setView("list")}>
               List
