@@ -1515,3 +1515,39 @@ button.danger {
   color: var(--error);
   font-weight: 600;
 }
+
+/* Documents: dropping files or items in, and actions easy to spot. */
+.drive.dropping .drive-list,
+.drive.dropping > .empty {
+  outline: 2px dashed var(--accent);
+  outline-offset: 2px;
+}
+.drive-row.dropping {
+  background: var(--surface-sunk);
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+.drive-row[draggable="true"] {
+  cursor: grab;
+}
+.drive-actions button.quiet {
+  color: var(--text);
+  opacity: 0.75;
+}
+.drive-actions button.quiet:hover {
+  opacity: 1;
+}
+
+/* A Workspace page's own tasks, above its clients and tracker. */
+.your-tasks {
+  display: grid;
+  gap: 0.5rem;
+  margin-bottom: 1.25rem;
+}
+.your-tasks h2 {
+  margin: 0;
+}
+
+.badge.assignee.none {
+  font-weight: normal;
+  color: var(--muted);
+}

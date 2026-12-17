@@ -115,8 +115,10 @@ export class TaskDirectory {
   }
 
   /** Who a shared task is assigned to, by name; null when it's unassigned or they've left. */
+  /** Who a shared task is assigned to: their name, "Unassigned", or null for a personal task. */
   assigneeName(task: Task): string | null {
-    if (!task.assignedToUserId || !task.projectId) return null;
+    if (!task.projectId || !this.sharedProjectOf(task)) return null;
+    if (!task.assignedToUserId) return "Unassigned";
     const assignee = this.membersOf(task.projectId).find((member) => member.userId === task.assignedToUserId);
     return assignee ? memberName(assignee) : null;
   }

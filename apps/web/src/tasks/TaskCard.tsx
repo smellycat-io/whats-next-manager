@@ -60,7 +60,7 @@ export function TaskCard({ task, directory, waiting, selected, onSelect, draggab
           </span>
         )}
         {assignee && (
-          <span className="badge assignee" title="Assigned to">
+          <span className={`badge assignee${assignee === "Unassigned" ? " none" : ""}`} title="Assigned to">
             {assignee}
           </span>
         )}

@@ -23,6 +23,7 @@ export const radius = 8;
 export interface BadgeTone {
   color: string;
   backgroundColor: string;
+  fontWeight?: "600";
 }
 
 export const NEUTRAL_TONE: BadgeTone = { color: colors.muted, backgroundColor: colors.surfaceSunk };
@@ -40,6 +41,9 @@ export const STATUS_TONES: Record<TaskStatus, BadgeTone> = {
   "In Progress": RUNNING_TONE,
   Done: NEUTRAL_TONE,
 };
+
+/** Who a shared task is assigned to; bold on the web. */
+export const ASSIGNEE_TONE: BadgeTone = { color: colors.text, backgroundColor: colors.surfaceSunk, fontWeight: "600" };
 
 /** Matches the web app's deadline badge colors. */
 export const DUE_TONES: Record<DueUrgency, BadgeTone> = { overdue: ERROR_TONE, soon: WAITING_TONE, later: NEUTRAL_TONE };
