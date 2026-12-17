@@ -2,6 +2,8 @@ import { Construct } from "constructs";
 import { Duration, Lazy, Stack } from "aws-cdk-lib";
 import * as apigateway from "aws-cdk-lib/aws-apigateway";
 import * as dynamodb from "aws-cdk-lib/aws-dynamodb";
+import * as iam from "aws-cdk-lib/aws-iam";
+import type * as lambda from "aws-cdk-lib/aws-lambda-nodejs";
 import * as cognito from "aws-cdk-lib/aws-cognito";
 import * as kms from "aws-cdk-lib/aws-kms";
 import * as s3 from "aws-cdk-lib/aws-s3";
@@ -31,12 +33,13 @@ export interface ApiConstructProps {
 export class ApiConstruct extends Construct {
   public readonly api: apigateway.RestApi;
   private readonly allowedOrigins: string[];
+  private readonly handler: lambda.NodejsFunction;
 
   constructor(scope: Construct, id: string, props: ApiConstructProps) {
     super(scope, id);
     this.allowedOrigins = [...props.allowedOrigins];
 
-    const handler = backendFunction(this, "ApiHandler", {
+    const handler = (this.handler = backendFunction(this, "ApiHandler", {
       entry: "lambda.ts",
       timeout: Duration.seconds(15),
       memorySize: 256,
@@ -52,7 +55,7 @@ export class ApiConstruct extends Construct {
         // origin (see allowOrigin).
         CORS_ALLOWED_ORIGINS: Lazy.string({ produce: () => this.allowedOrigins.join(",") }),
       },
-    });
+    }));
 
     // Least-privilege grants — one call per resource, not a wildcard policy.
     props.table.grantReadWriteData(handler);
@@ -185,6 +188,22 @@ export class ApiConstruct extends Construct {
   /** Lets a browser origin created after this construct call the API. */
   allowOrigin(origin: string): void {
     this.allowedOrigins.push(origin);
+  }
+
+  /**
+   * Lets the API send email (invites, COLLABORATION.md) from `from`, an
+   * address on the verified SES domain `domain`, with links to `webOrigin`.
+   */
+  sendEmailFrom(from: string, domain: string, webOrigin: string): void {
+    const stack = Stack.of(this);
+    this.handler.addEnvironment("EMAIL_FROM", from);
+    this.handler.addEnvironment("WEB_ORIGIN", webOrigin);
+    this.handler.addToRolePolicy(
+      new iam.PolicyStatement({
+        actions: ["ses:SendEmail"],
+        resources: [stack.formatArn({ service: "ses", resource: "identity", resourceName: domain })],
+      }),
+    );
   }
 
   /** The API's https:// origin, without the stage path. */

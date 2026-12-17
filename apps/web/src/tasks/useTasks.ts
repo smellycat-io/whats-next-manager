@@ -73,7 +73,12 @@ export function useTasks(): TasksState {
     }
   }, []);
 
+  // Joins anything the user's email was invited to, once a session, before the lists load.
+  const claimed = useRef<Promise<unknown> | null>(null);
+
   const refresh = useCallback(async () => {
+    claimed.current ??= api.claimEmailInvites().catch(() => []);
+    await claimed.current;
     try {
       const [areas, projects, levels, workspaces] = await Promise.all([
         api.listAreas(),

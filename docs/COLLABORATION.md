@@ -64,16 +64,16 @@ Three roles, the same on Projects and Workspaces:
 The way in is chosen by the Project or Workspace owner. All three create
 the same `MEMBER` record:
 
-1. **Add directly.** The owner enters the email of someone who already
-   has an account, and they're a member right away. If no account has
-   that email, the app offers an email invite instead.
-2. **Email invite.** The owner enters an email and a role, and the
-   invitee gets an email with a link. Someone with an account signs in
-   and accepts. Someone without one signs up through the link (see
-   Signing up), then accepts. Accepting requires being signed in
-   with the invited email. A signed-in user also sees pending invites in
-   the app. Invites expire after 14 days and can be withdrawn before
-   then.
+1. **Add by email** (built 2026-12-16; replaces the planned "add
+   directly" and email-invite steps). The owner enters an email and a role
+   in the panel's Add people. The invite is kept under that email
+   (`INVITED_EMAIL#<email>`, plus `EMAIL_INVITE#<email>` in the space's
+   partition for owners to see and withdraw), and the app emails them from
+   invites@whatsnext.locker through SES. Whenever someone signs in with that
+   email, verified by Cognito, the app calls `POST /invites/claim` and they
+   join, whether they had an account already or made one later. Nothing to
+   click in the email. Invites don't expire; an owner withdraws them. If
+   the email can't be sent, the invite still works.
 3. **Invite link.** The owner creates a link with a role (member or
    viewer, never owner). Anyone signed in who opens it joins with that
    role. A link can have an expiry date and can be revoked at any time;
