@@ -103,8 +103,8 @@ export class LifeDashboardStack extends Stack {
 
     // WAF in front of the site and the API (SECURITY.md, Firewall). The
     // browser calls the API at its own address, so it has its own ACL.
-    const siteFirewall = new FirewallConstruct(this, "SiteFirewall", { scope: "CLOUDFRONT", requestsPerFiveMinutes: 2000 });
-    const apiFirewall = new FirewallConstruct(this, "ApiFirewall", { scope: "REGIONAL", requestsPerFiveMinutes: 1500 });
+    const siteFirewall = new FirewallConstruct(this, "SiteFirewall", { scope: "CLOUDFRONT", requestsPerFiveMinutes: 2000, oauthPathPrefix: "/oauth/" });
+    const apiFirewall = new FirewallConstruct(this, "ApiFirewall", { scope: "REGIONAL", requestsPerFiveMinutes: 1500, oauthPathPrefix: `/${props.envName}/oauth/` });
     new wafv2.CfnWebACLAssociation(this, "ApiFirewallAssociation", {
       resourceArn: api.api.deploymentStage.stageArn,
       webAclArn: apiFirewall.webAcl.attrArn,

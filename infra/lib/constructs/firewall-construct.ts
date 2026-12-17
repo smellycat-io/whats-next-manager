@@ -6,12 +6,17 @@ export interface FirewallConstructProps {
   scope: "CLOUDFRONT" | "REGIONAL";
   /** Requests one address may make in five minutes before it's blocked for a while. */
   requestsPerFiveMinutes: number;
+  /** Where the connector's OAuth paths start as this ACL sees them: "/oauth/" at the site, "/<stage>/oauth/" at the API. */
+  oauthPathPrefix: string;
 }
+
+/** Sign-in requests one address may make in five minutes; connecting takes a handful. */
+const OAUTH_REQUESTS_PER_FIVE_MINUTES = 100;
 
 /**
  * An AWS WAF web ACL (SECURITY.md, Firewall): blocks addresses AWS knows
  * are bad and requests known to exploit common bugs, and slows any one
- * address that floods the site. AWS's common rules also check request
+ * address that floods the site, or the connector's sign-in. AWS's common rules also check request
  * bodies, but notes, pasted meeting notes and tracker imports are long and
  * can hold code-like text, so those body checks only count, never block.
  */
@@ -52,9 +57,29 @@ export class FirewallConstruct extends Construct {
           statement: { rateBasedStatement: { limit: props.requestsPerFiveMinutes, aggregateKeyType: "IP" } },
           visibilityConfig: visibility("RateLimitPerAddress"),
         },
-        managed(1, "AWSManagedRulesAmazonIpReputationList"),
-        managed(2, "AWSManagedRulesKnownBadInputsRuleSet"),
-        managed(3, "AWSManagedRulesCommonRuleSet", ["SizeRestrictions_BODY", "CrossSiteScripting_BODY", "GenericLFI_BODY", "GenericRFI_BODY", "EC2MetaDataSSRF_BODY"]),
+        {
+          name: "OAuthPerAddress",
+          priority: 1,
+          action: { block: {} },
+          statement: {
+            rateBasedStatement: {
+              limit: OAUTH_REQUESTS_PER_FIVE_MINUTES,
+              aggregateKeyType: "IP",
+              scopeDownStatement: {
+                byteMatchStatement: {
+                  fieldToMatch: { uriPath: {} },
+                  positionalConstraint: "STARTS_WITH",
+                  searchString: props.oauthPathPrefix,
+                  textTransformations: [{ priority: 0, type: "NONE" }],
+                },
+              },
+            },
+          },
+          visibilityConfig: visibility("OAuthPerAddress"),
+        },
+        managed(2, "AWSManagedRulesAmazonIpReputationList"),
+        managed(3, "AWSManagedRulesKnownBadInputsRuleSet"),
+        managed(4, "AWSManagedRulesCommonRuleSet", ["SizeRestrictions_BODY", "CrossSiteScripting_BODY", "GenericLFI_BODY", "GenericRFI_BODY", "EC2MetaDataSSRF_BODY"]),
       ],
     });
   }
