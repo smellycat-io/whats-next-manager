@@ -305,6 +305,7 @@ describe("Home's manager", () => {
             { type: "tool_use", id: "b", name: "add_personal_project", input: { name: "What's Next" } },
             { type: "tool_use", id: "c", name: "add_task", input: { space: "project:maf", name: "Follow up with Daniel" } },
             { type: "tool_use", id: "d", name: "add_note", input: { space: "home", name: "Meeting with Daniel", body: "Deferred to Feb" } },
+            { type: "tool_use", id: "e", name: "add_workspace", input: { name: "Oneday" } },
           ] as Anthropic.ContentBlock[],
           "tool_use",
         ),
@@ -324,13 +325,16 @@ describe("Home's manager", () => {
     expect(allItems().find((item) => item.name === "What's Next")).toMatchObject({ pk: me, type: "PROJECT" });
     expect(allItems().find((item) => item.name === "Follow up with Daniel")).toMatchObject({ pk: "PROJECT#maf" });
     expect(allItems().find((item) => item.name === "Meeting with Daniel")?.sk).toMatch(/^DRIVE#home:/);
+    const oneday = allItems().find((item) => item.name === "Oneday");
+    expect(oneday).toMatchObject({ type: "WORKSPACE", createdBy: ME });
+    expect(allItems().find((item) => item.pk === oneday?.pk && item.sk === `MEMBER#${ME}`)).toMatchObject({ role: "owner", email: "me@example.com" });
 
     const [, reply] = await messagesOf("/homes/me", chat.id);
-    expect(reply.actions.map((action: { kind: string; where?: string }) => `${action.kind} ${action.where ?? ""}`.trim())).toEqual(["area", "project", "task project:maf", "note"]);
+    expect(reply.actions.map((action: { kind: string; where?: string }) => `${action.kind} ${action.where ?? ""}`.trim())).toEqual(["area", "project", "task project:maf", "note", "workspace"]);
 
     const undo = (index: number) => request(app).post(`/homes/me/chats/${chat.id}/messages/${messages[1].id}/undo`).send({ index });
-    for (const index of [0, 1, 2, 3]) await undo(index).expect(200);
-    expect(allItems().some((item) => ["My MBA", "What's Next", "Follow up with Daniel", "Meeting with Daniel"].includes(item.name as string))).toBe(false);
+    for (const index of [0, 1, 2, 3, 4]) await undo(index).expect(200);
+    expect(allItems().some((item) => ["My MBA", "What's Next", "Follow up with Daniel", "Meeting with Daniel", "Oneday"].includes(item.name as string))).toBe(false);
   });
 
   it("is only ever the caller's own", async () => {
