@@ -16,9 +16,9 @@ budget, or let someone handle the budget without seeing everything else.
   roles later.
 - **The budget is for owners and Finance.** No other role sees budget
   lines or totals by default.
-- **Access is set per section, not per item.** Whoever can see Assets
-  sees all of them. Confidential things go in a separate Project with
-  fewer people.
+- **Access is set per section.** Whoever can see Assets sees all of
+  them. Documents and files are the exception: each one can also be
+  shared with only some people (Sharing documents and files, below).
 - **A Project role can be higher or lower than the Workspace role.** A
   person's role on a Project, when they have one, replaces their
   Workspace role there. A Workspace's Staff can be given less on one
@@ -59,6 +59,52 @@ changes for Staff: they stop seeing budgets and tasks' costs. Owners and
 viewers keep their names and access. "Member" still means anyone with a
 role on a space, whatever the role.
 
+## Sharing documents and files
+
+Decided 2026-12-17. A document, file or folder is shared with
+**everyone** in the space by default, at each person's Documents level.
+Its sharing can be changed to **only some people**:
+- **Who can be chosen:** anyone with a role in the space, each set to
+  view or edit. A share never gives more than the person's role does:
+  someone whose role can only view Documents can only view it. Anyone
+  else can be added by email, for that item only (Outsiders, below).
+- **Owners always see everything.** Restricted items stay open to the
+  space's Owners, for accountability, exports and deleting the space.
+- **Folders pass sharing down.** Restricting a folder restricts
+  everything in it. An item inside can be narrowed further, but can
+  never be shown to someone who can't see the folder.
+- **Who can change sharing:** the item's creator and the space's
+  Owners.
+- **Hidden, not just locked.** People who can't see an item don't see it
+  in lists, search or the tracker's links. Opening it directly answers
+  404.
+
+### Outsiders
+
+An item can be shared by email with someone who isn't in the space. They
+get an email invite, as for Projects, and sign in or make an account.
+They then see that item, or everything in that folder, under **Shared
+with me**, and nothing else in the space: no tasks, people, tracker or
+AI manager. They can view it, or edit it if the sharer allowed that.
+Removing them, or deleting the item, ends their access. Every share,
+change and removal is in the audit log.
+
+### AI and sharing
+
+- The manager uses a restricted item only in a private chat of someone
+  who can see it. In a public chat, it acts as if the item isn't there,
+  so answers can't pass it on to others.
+- Attaching a restricted item to a public chat is refused.
+- The Claude connector and Home's manager follow the same rules.
+
+### Storage
+
+A Drive item gets `access: "everyone" | "some"`. When it's "some",
+`SHARE#<userId>` records under the item hold each person's level. An
+outsider also gets a `SHARED_ITEM#<space>#<itemId>` record in their own
+partition, which lists Shared with me. An item's access is worked out
+from its own setting and its folders'.
+
 ## How it's enforced
 
 - **One check in place of `hasRole`:** `can(userId, scope, section,
@@ -91,7 +137,10 @@ role on a space, whatever the role.
 3. Manager context and tools by the asker's role, and the connector.
 4. Web and phone: role picker with the table above, Project overrides,
    and hidden sections.
-5. Audit log entries for role changes (SECURITY.md).
+5. Document and folder sharing within the space, with the manager's
+   rules.
+6. Sharing with outsiders by email, and Shared with me.
+7. Audit log entries for role and sharing changes (SECURITY.md).
 
 ## Open
 
