@@ -1,4 +1,5 @@
-import type { AgentState } from "life-dashboard-shared-types";
+import type { AgentState, TaskStatus } from "life-dashboard-shared-types";
+import type { DueUrgency } from "life-dashboard-task-rules";
 
 /** The web app's light palette (apps/web/src/styles.css), so both apps look alike. */
 export const colors = {
@@ -28,12 +29,27 @@ export const NEUTRAL_TONE: BadgeTone = { color: colors.muted, backgroundColor: c
 /** For a task that can't start yet, and for queued agent work. */
 export const WAITING_TONE: BadgeTone = { color: "#7a5c00", backgroundColor: "#fdf3d6" };
 
+const RUNNING_TONE: BadgeTone = { color: "#1d5fa8", backgroundColor: "#e3eefb" };
+const ERROR_TONE: BadgeTone = { color: colors.error, backgroundColor: colors.errorBg };
+
+/** Matches the web app's status badge colors. */
+export const STATUS_TONES: Record<TaskStatus, BadgeTone> = {
+  Unsorted: WAITING_TONE,
+  Backlog: NEUTRAL_TONE,
+  "To Do": { color: colors.accent, backgroundColor: colors.surfaceSunk },
+  "In Progress": RUNNING_TONE,
+  Done: NEUTRAL_TONE,
+};
+
+/** Matches the web app's deadline badge colors. */
+export const DUE_TONES: Record<DueUrgency, BadgeTone> = { overdue: ERROR_TONE, soon: WAITING_TONE, later: NEUTRAL_TONE };
+
 /** Matches the web app's agent badge colors. */
 export const AGENT_TONES: Record<AgentState, BadgeTone> = {
   queued: WAITING_TONE,
   claimed: WAITING_TONE,
-  running: { color: "#1d5fa8", backgroundColor: "#e3eefb" },
+  running: RUNNING_TONE,
   needs_review: { color: "#6b3fa0", backgroundColor: "#efe7f8" },
   done: NEUTRAL_TONE,
-  failed: { color: colors.error, backgroundColor: colors.errorBg },
+  failed: ERROR_TONE,
 };
