@@ -78,6 +78,11 @@ export interface TaskFields {
   agentState: AgentState;
   /** Why the dispatcher filed it where it did, until the user answers its check. */
   filingReason: string | null;
+  /** Dollars (BUDGETS.md); null clears. */
+  estimatedCost: number | null;
+  actualCost: number | null;
+  /** A Programs row on its project's tracker; null clears. */
+  programId: string | null;
 }
 
 /** Sort-key prefix shared by one task's TASK_UPDATE items, which sort by time. */
@@ -216,6 +221,9 @@ export function toTask(item: TableItem) {
     createdBy: item.createdBy ?? null,
     agentState: item.agentState ?? null,
     filingReason: item.filingReason ?? null,
+    estimatedCost: (item.estimatedCost as number | undefined) ?? null,
+    actualCost: (item.actualCost as number | undefined) ?? null,
+    programId: (item.programId as string | undefined) ?? null,
     agentClaimedBy: item.agentClaimedBy ?? null,
     agentClaimedAt: item.agentClaimedAt ?? null,
     agentHeartbeatAt: item.agentHeartbeatAt ?? null,

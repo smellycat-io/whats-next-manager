@@ -1,10 +1,14 @@
 import { useState } from "react";
 import { OWNERSHIP_OPTIONS, TRACKER_TEMPLATE, type TrackerRow, type TrackerRowInput, type TrackerTab } from "life-dashboard-shared-types";
+import type { DriveSpace } from "life-dashboard-api-client";
 import { columnsOf } from "life-dashboard-task-rules";
+import { BudgetSection } from "../budget/BudgetSection";
 
 interface TrackerRowPanelProps {
   /** The row to edit, or a new row's tab and section. */
   row: TrackerRow | { tab: TrackerTab; ledBy: string | null };
+  /** The tracker's space, where a program's budget lives. */
+  space: DriveSpace;
   canEdit: boolean;
   /** Makes a task from an Operations row, when the page has a Project to put it in. */
   onMakeTask?: (row: TrackerRow) => void;
@@ -21,7 +25,7 @@ function fitToText(box: HTMLTextAreaElement | null) {
 }
 
 /** A tracker row's every column to read or edit, and the client's answer to its questions. */
-export function TrackerRowPanel({ row, canEdit, onMakeTask, onSave, onDelete, onClose }: TrackerRowPanelProps) {
+export function TrackerRowPanel({ row, space, canEdit, onMakeTask, onSave, onDelete, onClose }: TrackerRowPanelProps) {
   const saved = "id" in row ? row : null;
   const [cells, setCells] = useState<Record<string, string>>(saved?.cells ?? {});
   const [answer, setAnswer] = useState(saved?.clientAnswer ?? "");
@@ -94,6 +98,8 @@ export function TrackerRowPanel({ row, canEdit, onMakeTask, onSave, onDelete, on
           )}
         </div>
       )}
+      {/* A program's dashboard: its budget, with its tasks' costs (BUDGETS.md). */}
+      {saved && saved.tab === "programs" && <BudgetSection space={space} programId={saved.id} canEdit={canEdit} />}
     </aside>
   );
 }

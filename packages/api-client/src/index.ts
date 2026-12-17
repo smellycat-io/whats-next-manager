@@ -1,6 +1,9 @@
 import type {
   Area,
   AreaInput,
+  Budget,
+  BudgetLine,
+  BudgetLineInput,
   DriveItem,
   DriveItemInput,
   DriveItemUpdate,
@@ -215,6 +218,23 @@ export class ApiClient {
   }
 
   // A shared Project's or Workspace's project tracker (TRACKER.md).
+
+  /** A dashboard's budget, added up (BUDGETS.md): the space's, or one of its programs'. */
+  budget(space: DriveSpace, programId?: string): Promise<Budget> {
+    return this.request("GET", `${spacePath(space, "budget")}${programId ? `?program=${encodeURIComponent(programId)}` : ""}`);
+  }
+
+  addBudgetLine(space: DriveSpace, line: BudgetLineInput): Promise<BudgetLine> {
+    return this.request("POST", spacePath(space, "budget/lines"), line);
+  }
+
+  updateBudgetLine(space: DriveSpace, lineId: string, fields: BudgetLineInput): Promise<BudgetLine> {
+    return this.request("PUT", spacePath(space, "budget/lines", encodeURIComponent(lineId)), fields);
+  }
+
+  deleteBudgetLine(space: DriveSpace, lineId: string): Promise<void> {
+    return this.request("DELETE", spacePath(space, "budget/lines", encodeURIComponent(lineId)));
+  }
 
   listTrackerRows(space: DriveSpace): Promise<TrackerRow[]> {
     return this.request("GET", spacePath(space, "tracker"));

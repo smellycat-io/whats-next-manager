@@ -3,6 +3,7 @@ import { OWNERSHIP_OPTIONS, TRACKER_TABS, TRACKER_TEMPLATE, type TrackerColumn, 
 import { TableItem, deleteItem, getItem, putItem, queryByPk, updateItem } from "../db/client";
 import { badRequest, notFound } from "../http/errors";
 import { assertOneOf } from "../http/request-body";
+import { forgetPrograms } from "./budget";
 import type { Space } from "./spaces";
 
 /**
@@ -107,6 +108,7 @@ export async function replaceTracker(space: Space, userId: string, inputs: Track
   const items = inputs.map((input, index) => newRowItem(space, userId, input, index + 1));
   const old = await queryByPk(space.pk, space.tracker.prefix);
   await Promise.all(old.map((item) => deleteItem(item.pk, item.sk)));
+  await forgetPrograms(space, old.filter((item) => item.tab === "programs").map((item) => space.tracker.idOf(item)));
   await Promise.all(items.map((item) => putItem(item)));
   return trackerRows(space);
 }
@@ -139,15 +141,5 @@ export async function updateTrackerRow(space: Space, userId: string, rowId: stri
 
 export async function deleteTrackerRow(space: Space, rowId: string): Promise<void> {
   if (!(await deleteItem(space.pk, space.tracker.for(rowId)))) throw notFound("Tracker row");
-}
-
-export async function deleteTracker(space: Space): Promise<void> {
-  const items = await queryByPk(space.pk, space.tracker.prefix);
-  await Promise.all(items.map((item) => deleteItem(item.pk, item.sk)));
-}
-
-export async function moveTracker(from: Space, to: Space): Promise<void> {
-  const items = await queryByPk(from.pk, from.tracker.prefix);
-  await Promise.all(items.map((item) => putItem({ ...item, pk: to.pk, sk: to.tracker.for(from.tracker.idOf(item)) })));
-  await Promise.all(items.map((item) => deleteItem(item.pk, item.sk)));
+  await forgetPrograms(space, [rowId]);
 }

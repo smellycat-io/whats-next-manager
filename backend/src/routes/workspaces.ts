@@ -10,6 +10,7 @@ import { workspaceScope } from "../lib/scopes";
 import { spaceAccess } from "../lib/space-access";
 import { createWorkspace, deleteWorkspace, listWorkspaceProjects, listWorkspaces, renameWorkspace } from "../lib/workspaces";
 import { chatsRouter, managerSettingsRouter } from "./chats";
+import { budgetRouter } from "./budget";
 import { driveRouter } from "./drive";
 import { trackerRouter } from "./tracker";
 import { inviteLinksRouter } from "./invite-links";
@@ -34,6 +35,7 @@ function workspaceSpace(req: Request, minimum: ProjectRole) {
   return spaceAccess(req.userId, "workspace", scopeOf(req).id, minimum, { shared: !isDelegated(req) });
 }
 workspacesRouter.use("/:workspaceId/drive", driveRouter(workspaceSpace));
+workspacesRouter.use("/:workspaceId/budget", budgetRouter(workspaceSpace));
 workspacesRouter.use("/:workspaceId/chats", chatsRouter(workspaceSpace));
 workspacesRouter.use("/:workspaceId/manager", managerSettingsRouter(workspaceSpace));
 workspacesRouter.use("/:workspaceId/tracker", trackerRouter(workspaceSpace));

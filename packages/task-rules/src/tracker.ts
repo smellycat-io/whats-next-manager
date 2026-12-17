@@ -63,10 +63,15 @@ export function questionsMessage(organization: string, questions: OpenQuestion[]
 }
 
 /** A currency cell as money when it's a number ("$180,000"), else as written. */
+/** Whole dollars, as $12,500. */
+export function dollars(amount: number): string {
+  return amount.toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
+}
+
 export function formatCurrency(value: string | undefined): string {
   if (!value) return "";
   const amount = Number(value.replace(/[$,\s]/g, ""));
-  return Number.isFinite(amount) && /\d/.test(value) ? amount.toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 }) : value;
+  return Number.isFinite(amount) && /\d/.test(value) ? dollars(amount) : value;
 }
 
 /** Owned and promised asset value, summing only cells that hold a number. */

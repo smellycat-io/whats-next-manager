@@ -58,6 +58,11 @@ export interface Task {
   agentHeartbeatAt: string | null;
   /** Why the dispatcher filed it where it did, until the user confirms or moves it ("Did I file this right?"). */
   filingReason: string | null;
+  /** What it's expected to cost and has cost, in dollars (BUDGETS.md). */
+  estimatedCost: number | null;
+  actualCost: number | null;
+  /** The program (a Programs row on its Project's tracker) it's part of. */
+  programId: string | null;
 }
 
 /** The fields a client may send when creating or updating a task. */
@@ -82,6 +87,9 @@ export type TaskInput = Partial<
     | "filingReason"
     /** Shared Projects only. */
     | "assignedToUserId"
+    | "estimatedCost"
+    | "actualCost"
+    | "programId"
   >
 >;
 
@@ -473,4 +481,53 @@ export interface ConnectRequest {
   redirectUri: string;
   codeChallenge: string;
   state?: string;
+}
+
+/** Money in or out (BUDGETS.md). */
+export const BUDGET_LINE_KINDS = ["income", "expense"] as const;
+export type BudgetLineKind = (typeof BUDGET_LINE_KINDS)[number];
+
+/** One line of a space's or program's budget. */
+export interface BudgetLine {
+  id: string;
+  kind: BudgetLineKind;
+  category: string;
+  budgeted: number;
+  /** Null until there's an actual figure. */
+  actual: number | null;
+  notes: string | null;
+  /** The program it's for, or null for the space's own. */
+  programId: string | null;
+  position: number;
+}
+
+export type BudgetLineInput = Partial<Pick<BudgetLine, "kind" | "category" | "budgeted" | "actual" | "notes" | "programId" | "position">>;
+
+export interface BudgetAmounts {
+  budgeted: number;
+  actual: number;
+}
+
+/** Income and expenses, budgeted and actual. Task costs count as expenses. */
+export interface BudgetTotals {
+  income: BudgetAmounts;
+  expense: BudgetAmounts;
+}
+
+/** Something under a budget whose total adds into it: a program, Project or task. */
+export interface BudgetPart {
+  kind: "program" | "project" | "task";
+  id: string;
+  name: string;
+  totals: BudgetTotals;
+}
+
+/**
+ * A dashboard's budget: its own lines, the parts under it, and everything
+ * added up (BUDGETS.md, Adding up).
+ */
+export interface Budget {
+  lines: BudgetLine[];
+  parts: BudgetPart[];
+  total: BudgetTotals;
 }

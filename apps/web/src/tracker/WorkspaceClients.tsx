@@ -1,27 +1,34 @@
 import { useEffect, useState } from "react";
-import type { Project, TrackerRow } from "life-dashboard-shared-types";
-import { assetTotals, formatCurrency, openQuestions } from "life-dashboard-task-rules";
+import type { BudgetTotals, Project, TrackerRow } from "life-dashboard-shared-types";
+import { assetTotals, dollars, openQuestions } from "life-dashboard-task-rules";
 import { api } from "../api";
 import { hashFor } from "../tasks/filter";
 
 interface ClientSummary {
   project: Project;
   rows: TrackerRow[] | null;
+  /** Its budget, added up (BUDGETS.md). */
+  budget: BudgetTotals | null;
 }
 
 /**
  * A Workspace's dashboard: each of its Projects' trackers at a glance
- * (programs, open questions, assets), each linking to that Project's own.
+ * (programs, open questions, assets) and its budget, each linking to that
+ * Project's own.
  */
 export function WorkspaceClients({ projects }: { projects: Project[] }) {
-  const [summaries, setSummaries] = useState<ClientSummary[]>(projects.map((project) => ({ project, rows: null })));
+  const [summaries, setSummaries] = useState<ClientSummary[]>(projects.map((project) => ({ project, rows: null, budget: null })));
   const ids = projects.map((project) => project.id).join(",");
 
   useEffect(() => {
     let current = true;
-    setSummaries(projects.map((project) => ({ project, rows: null })));
+    setSummaries(projects.map((project) => ({ project, rows: null, budget: null })));
     void Promise.all(
-      projects.map(async (project) => ({ project, rows: await api.listTrackerRows({ kind: "project", id: project.id }).catch(() => []) })),
+      projects.map(async (project) => {
+        const space = { kind: "project", id: project.id } as const;
+        const [rows, budget] = await Promise.all([api.listTrackerRows(space).catch(() => []), api.budget(space).then((loaded) => loaded.total, () => null)]);
+        return { project, rows, budget };
+      }),
     ).then((loaded) => current && setSummaries(loaded));
     return () => {
       current = false;
@@ -31,7 +38,7 @@ export function WorkspaceClients({ projects }: { projects: Project[] }) {
   if (projects.length === 0) return null;
   return (
     <section className="workspace-clients" aria-label="Projects">
-      {summaries.map(({ project, rows }) => {
+      {summaries.map(({ project, rows, budget }) => {
         const totals = rows ? assetTotals(rows) : null;
         const count = (tab: TrackerRow["tab"]) => rows?.filter((row) => row.tab === tab).length ?? 0;
         return (
@@ -49,10 +56,15 @@ export function WorkspaceClients({ projects }: { projects: Project[] }) {
                 <p className="ask">{openQuestions(rows).length} open questions</p>
                 {totals && (totals.owned > 0 || totals.promised > 0) && (
                   <p className="hint">
-                    Owned {formatCurrency(String(totals.owned))} · Promised {formatCurrency(String(totals.promised))}
+                    Owned {dollars(totals.owned)} · Promised {dollars(totals.promised)}
                   </p>
                 )}
               </>
+            )}
+            {budget && (budget.income.budgeted > 0 || budget.expense.budgeted > 0) && (
+              <p className="hint">
+                Budget {dollars(budget.income.budgeted)} in · {dollars(budget.expense.budgeted)} out
+              </p>
             )}
           </a>
         );
