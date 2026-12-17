@@ -1,12 +1,14 @@
 import type Anthropic from "@anthropic-ai/sdk";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import request from "supertest";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createApp } from "../app";
 import { askClaude } from "../manager/claude";
 import { MANAGER_DAILY_REPLIES } from "../lib/chats";
 import { TEST_ACTOR_HEADER, TEST_USER_HEADER, TEST_USER_ID } from "../test-support/fake-auth";
-import { resetFiles } from "../test-support/fake-files";
-import { allItems, resetTable } from "../test-support/fake-table";
+import { putFile, resetFiles } from "../test-support/fake-files";
+import { allItems, putItem, resetTable } from "../test-support/fake-table";
 
 vi.mock("../auth/current-user", () => import("../test-support/fake-auth"));
 vi.mock("../db/client", () => import("../test-support/fake-table"));
@@ -96,33 +98,49 @@ describe("a chat with the manager", () => {
     expect(await messagesOf("/areas/health", chat.id)).toHaveLength(4);
   });
 
-  it("proposes tasks and notes that are made once confirmed", async () => {
+  it("adds tasks and notes right away, and undoes them", async () => {
     claude
       .mockResolvedValueOnce(answer([
-        { type: "tool_use", id: "a", name: "propose_task", input: { name: "Book blood test", deadline: "2027-03-01", importance: 2 } },
-        { type: "tool_use", id: "b", name: "propose_note", input: { name: "Plan", body: "- test" } },
+        { type: "tool_use", id: "a", name: "add_task", input: { name: "Book blood test", deadline: "2027-03-01", importance: 2 } },
+        { type: "tool_use", id: "b", name: "add_note", input: { name: "Plan", body: "- test" } },
       ] as Anthropic.ContentBlock[], "tool_use"))
-      .mockResolvedValueOnce(says("I've proposed a task and a note."));
+      .mockResolvedValueOnce(says("Added a task and a note."));
     const { chat, messages } = await ask("/areas/health", "Track the blood test");
     const replyId = messages[1].id;
-    expect(allItems().some((item) => item.name === "Book blood test")).toBe(false);
-
-    const confirmed = await request(app).post(`/areas/health/chats/${chat.id}/messages/${replyId}/confirm`).send({ index: 0 });
-    expect(confirmed.status).toBe(200);
-    expect(confirmed.body.proposals[0]).toMatchObject({ status: "done", confirmedBy: ME });
-    const task = allItems().find((item) => item.name === "Book blood test");
-    expect(task).toMatchObject({ pk: me, areaIds: ["health"], deadline: "2027-03-01", importance: 2, createdBy: ME });
-
-    await request(app).post(`/areas/health/chats/${chat.id}/messages/${replyId}/confirm`).send({ index: 1 }).expect(200);
+    expect(allItems().find((item) => item.name === "Book blood test")).toMatchObject({ pk: me, areaIds: ["health"], deadline: "2027-03-01", importance: 2, createdBy: ME });
     expect(allItems().find((item) => item.name === "Plan")).toMatchObject({ kind: "note", body: "- test" });
-    expect((await request(app).post(`/areas/health/chats/${chat.id}/messages/${replyId}/confirm`).send({ index: 0 })).status).toBe(409);
+    const [, reply] = await messagesOf("/areas/health", chat.id);
+    expect(reply.actions).toEqual([
+      expect.objectContaining({ kind: "task", status: "done", confirmedBy: ME, undoable: true }),
+      expect.objectContaining({ kind: "note", status: "done", undoable: true }),
+    ]);
+
+    const undo = (index: number) => request(app).post(`/areas/health/chats/${chat.id}/messages/${replyId}/undo`).send({ index });
+    expect((await undo(0)).body.actions[0]).toMatchObject({ status: "undone", undoable: false });
+    expect(allItems().some((item) => item.name === "Book blood test")).toBe(false);
+    await undo(1).expect(200);
+    expect(allItems().some((item) => item.name === "Plan")).toBe(false);
+    expect((await undo(0)).status).toBe(409);
   });
 
   it("hands bad tool input back to the model to fix", async () => {
-    claude.mockResolvedValueOnce(calls("propose_task", { name: "Call Sam", assignee_email: "sam@example.com" })).mockResolvedValueOnce(says("Right, no assignees here."));
+    claude.mockResolvedValueOnce(calls("add_task", { name: "Call Sam", assignee_email: "sam@example.com" })).mockResolvedValueOnce(says("Right, no assignees here."));
     await ask("/areas/health", "Have Sam call");
     const result = (claude.mock.calls[1][0].messages.at(-1)!.content as Anthropic.ToolResultBlockParam[])[0];
     expect(result).toMatchObject({ is_error: true, content: "Tasks in a personal space have no assignee" });
+  });
+
+  it("files a dump with Sonnet: attachments named for the model, and a long paste", async () => {
+    claude.mockResolvedValue(says("Filed."));
+    const response = await request(app).post("/areas/health/chats").send({ attachmentIds: ["lee"] });
+    expect(response.status).toBe(201);
+    expect(response.body.messages[0]).toMatchObject({ text: "", attachments: [{ id: "lee", name: "Dr. Lee" }] });
+    expect(response.body.chat.title).toBe("Attached Dr. Lee");
+    expect(claude.mock.calls[0][0]).toMatchObject({ model: "claude-sonnet-5-5", messages: [{ role: "user", content: '[Attached, in Documents: "Dr. Lee" (id: lee)]' }] });
+
+    await ask("/areas/health", "x".repeat(2_500));
+    expect(claude.mock.calls[1][0].model).toBe("claude-sonnet-5-5");
+    expect((await request(app).post("/areas/health/chats").send({ attachmentIds: ["nope"] })).status).toBe(400);
   });
 
   it("marks a reply failed when Claude errors, and lets the user ask again", async () => {
@@ -188,47 +206,88 @@ describe("chats on a shared space", () => {
     expect((await request(app).post("/workspaces/pin/chats").set(as("reader")).send({ text: "Hi" })).status).toBe(403);
   });
 
-  it("put a Workspace's tasks into its Projects, assigned as proposed", async () => {
+  it("put a Workspace's tasks into its Projects, assigned", async () => {
     claude
-      .mockResolvedValueOnce(calls("propose_task", { name: "Send MAF the brief" }))
-      .mockResolvedValueOnce(calls("propose_task", { name: "Send MAF the brief", project_id: "maf", assignee_email: "Sam@example.com" }))
-      .mockResolvedValueOnce(says("Proposed."));
-    const { chat, messages } = await ask("/workspaces/pin", "Sam sends the brief");
+      .mockResolvedValueOnce(calls("add_task", { name: "Send MAF the brief" }))
+      .mockResolvedValueOnce(calls("add_task", { name: "Send MAF the brief", project_id: "maf", assignee_email: "Sam@example.com" }))
+      .mockResolvedValueOnce(says("Added."));
+    await ask("/workspaces/pin", "Sam sends the brief");
     expect((claude.mock.calls[1][0].messages.at(-1)!.content as Anthropic.ToolResultBlockParam[])[0].is_error).toBe(true);
     expect(claude.mock.calls[0][0].system).toEqual(expect.arrayContaining([expect.objectContaining({ text: expect.stringContaining("- MAF id: maf") })]));
-
-    await request(app).post(`/workspaces/pin/chats/${chat.id}/messages/${messages[1].id}/confirm`).send({ index: 0 }).expect(200);
     expect(allItems().find((item) => item.name === "Send MAF the brief")).toMatchObject({ pk: "PROJECT#maf", assignedToUserId: "sam", createdBy: ME });
   });
 
-  it("propose a new Workspace Project with its tasks, made in order once confirmed", async () => {
+  it("make a new Workspace Project and put tasks in it, in one reply; an empty one can be undone", async () => {
     claude
-      .mockResolvedValueOnce(calls("propose_project", { name: "maf" }))
-      .mockResolvedValueOnce(
-        answer([
-          { type: "tool_use", id: "p", name: "propose_project", input: { name: "Website redo" } },
-          { type: "tool_use", id: "t", name: "propose_task", input: { name: "Pick a theme", project_id: "proposal:0" } },
-        ] as Anthropic.ContentBlock[], "tool_use"),
-      )
-      .mockResolvedValueOnce(says("Proposed a Project and its first task."));
+      .mockResolvedValueOnce(calls("add_project", { name: "maf" }))
+      .mockResolvedValueOnce(calls("add_project", { name: "Website redo" }))
+      .mockImplementationOnce(async (params) => {
+        const made = JSON.stringify(params.messages.at(-1)!.content);
+        const projectId = /project_id is ([\w-]+)/.exec(made)![1];
+        return calls("add_task", { name: "Pick a theme", project_id: projectId });
+      })
+      .mockResolvedValueOnce(says("Made a Project and its first task."));
     const { chat, messages } = await ask("/workspaces/pin", "We're redoing the website");
     expect((claude.mock.calls[1][0].messages.at(-1)!.content as Anthropic.ToolResultBlockParam[])[0]).toMatchObject({ is_error: true, content: "The Workspace already has a Project called maf" });
-    const confirm = (index: number) => request(app).post(`/workspaces/pin/chats/${chat.id}/messages/${messages[1].id}/confirm`).send({ index });
-
-    expect((await confirm(1)).status).toBe(409);
-    const made = await confirm(0);
-    expect(made.status).toBe(200);
-    const projectId = made.body.proposals[0].resultId as string;
-    expect(made.body.proposals[1].fields.projectId).toBe(projectId);
+    const [, reply] = await messagesOf("/workspaces/pin", chat.id);
+    const projectId = reply.actions[0].resultId as string;
     expect(allItems().find((item) => item.pk === "WORKSPACE#pin" && item.sk === `PROJECT#${projectId}`)).toMatchObject({ name: "Website redo" });
     expect(allItems().find((item) => item.pk === `PROJECT#${projectId}` && item.sk === `MEMBER#${ME}`)).toMatchObject({ role: "owner" });
-
-    await confirm(1).expect(200);
     expect(allItems().find((item) => item.name === "Pick a theme")).toMatchObject({ pk: `PROJECT#${projectId}`, createdBy: ME });
+
+    const undo = (index: number) => request(app).post(`/workspaces/pin/chats/${chat.id}/messages/${messages[1].id}/undo`).send({ index });
+    expect((await undo(0)).status).toBe(409);
+    await undo(1).expect(200);
+    await undo(0).expect(200);
+    expect(allItems().some((item) => item.pk === `PROJECT#${projectId}`)).toBe(false);
   });
 
-  it("propose Projects only in a Workspace", async () => {
-    claude.mockResolvedValueOnce(calls("propose_project", { name: "Gym" })).mockResolvedValueOnce(says("Can't here."));
+  it("read and change a Project's tracker, following its template, and undo the changes", async () => {
+    await putItem({ pk: "PROJECT#maf", sk: "TRACKER_ROW#row1", type: "TRACKER_ROW", tab: "programs", position: 1, cells: { name: "Carousel", notes: "Sources: 12/1." }, updatedAt: "2026-12-01T00:00:00Z", updatedBy: ME });
+    claude
+      .mockResolvedValueOnce(calls("read_tracker", { project_id: "maf" }))
+      .mockResolvedValueOnce(calls("update_tracker_rows", { project_id: "maf", rows: [{ row_id: "row1", cells: { deadlines: "Spring 2027", notes: "Sources: 12/1, 12/16." } }] }))
+      .mockResolvedValueOnce(calls("add_tracker_rows", { project_id: "maf", rows: [{ tab: "assets", cells: { name: "Painting", value: "50000", ownership: "Maybe" } }] }))
+      .mockResolvedValueOnce(calls("add_tracker_rows", { project_id: "maf", rows: [{ tab: "assets", cells: { name: "Painting", value: "50000", ownership: "Promised" } }] }))
+      .mockResolvedValueOnce(says("Updated the carousel and added the painting."));
+    const { chat, messages } = await ask("/workspaces/pin", "Notes from today");
+
+    const read = (claude.mock.calls[1][0].messages.at(-1)!.content as Anthropic.ToolResultBlockParam[])[0].content as string;
+    expect(read).toContain("- row_id row1\n  name: Carousel\n  notes: Sources: 12/1.");
+    expect((claude.mock.calls[3][0].messages.at(-1)!.content as Anthropic.ToolResultBlockParam[])[0]).toMatchObject({ is_error: true });
+    expect(allItems().find((item) => item.sk === "TRACKER_ROW#row1")!.cells).toEqual({ name: "Carousel", deadlines: "Spring 2027", notes: "Sources: 12/1, 12/16." });
+    expect(allItems().find((item) => item.type === "TRACKER_ROW" && (item.cells as Record<string, string>).name === "Painting")).toMatchObject({ pk: "PROJECT#maf", tab: "assets" });
+
+    const undo = (index: number) => request(app).post(`/workspaces/pin/chats/${chat.id}/messages/${messages[1].id}/undo`).send({ index });
+    await undo(0).expect(200);
+    expect(allItems().find((item) => item.sk === "TRACKER_ROW#row1")!.cells).toEqual({ name: "Carousel", notes: "Sources: 12/1." });
+    await undo(1).expect(200);
+    expect(allItems().some((item) => item.type === "TRACKER_ROW" && (item.cells as Record<string, string>).name === "Painting")).toBe(false);
+    expect((await request(app).post(`/workspaces/pin/chats/${chat.id}/messages/${messages[1].id}/undo`).set(as("reader")).send({ index: 0 })).status).toBe(403);
+  });
+
+  it("import a tracker spreadsheet into an empty tracker, and read spreadsheets", async () => {
+    const bytes = readFileSync(join(__dirname, "../../../packages/task-rules/src/__fixtures__/tracker.xlsx"));
+    putFile("drive/sheet", bytes.length, new Uint8Array(bytes));
+    await putItem({ pk: "WORKSPACE#pin", sk: "DRIVE#sheet", type: "DRIVE_ITEM", kind: "file", name: "Tracker.xlsx", parentId: null, mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", size: bytes.length, uploadState: "ready", createdAt: "2026-12-16T00:00:00Z", updatedAt: "2026-12-16T00:00:00Z" });
+    claude
+      .mockResolvedValueOnce(calls("read_document", { id: "sheet" }))
+      .mockResolvedValueOnce(calls("import_tracker", { document_id: "sheet", project_id: "maf" }))
+      .mockResolvedValueOnce(calls("import_tracker", { document_id: "sheet", project_id: "maf" }))
+      .mockResolvedValueOnce(says("Imported."));
+    const { chat } = await ask("/workspaces/pin", "Here's the tracker");
+
+    const result = (n: number) => (claude.mock.calls[n][0].messages.at(-1)!.content as Anthropic.ToolResultBlockParam[])[0];
+    expect(result(1).content).toContain("## Sheet: Programs\nName\tQ'S TO FILL IN");
+    expect(result(2).content).toBe('Imported 4 rows from "Tracker.xlsx". Call read_tracker to see them with their row ids.');
+    expect(result(3)).toMatchObject({ is_error: true });
+    expect(allItems().filter((item) => item.pk === "PROJECT#maf" && item.type === "TRACKER_ROW")).toHaveLength(4);
+    const [, reply] = await messagesOf("/workspaces/pin", chat.id);
+    expect(reply.actions).toEqual([expect.objectContaining({ kind: "tracker_import", undoable: false })]);
+  });
+
+  it("make Projects only in a Workspace", async () => {
+    claude.mockResolvedValueOnce(calls("add_project", { name: "Gym" })).mockResolvedValueOnce(says("Can't here."));
     await ask("/areas/health", "Start a gym project");
     expect((claude.mock.calls[1][0].messages.at(-1)!.content as Anthropic.ToolResultBlockParam[])[0].is_error).toBe(true);
   });

@@ -1,9 +1,10 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useState } from "react";
 import type { DriveSpace } from "life-dashboard-api-client";
-import type { ManagerChat, ManagerEngine, ManagerMessage, ManagerSettings } from "life-dashboard-shared-types";
+import type { ManagerChat, ManagerEngine, ManagerMessage, ManagerQuestion, ManagerSettings } from "life-dashboard-shared-types";
 import { api } from "../api";
 import { messageOf } from "../errors";
 import { ChatView } from "./ChatView";
+import { Composer } from "./Composer";
 
 interface ManagerPageProps {
   space: DriveSpace;
@@ -13,21 +14,19 @@ interface ManagerPageProps {
   /** The space's owners choose its model. */
   canChooseModel: boolean;
   currentUserId: string | null;
-  /** After the manager's proposal is carried out, to reload the tasks and Projects it added. */
-  onMade: () => void;
+  /** After the manager changes things, or a change is undone: reloads tasks, Projects and the tracker. */
+  onChanged: () => void;
 }
 
 const ENGINE_LABELS: Record<ManagerEngine, string> = { claude: "Claude", ollama: "Ollama on a Mac (private, slower)" };
 
 /** A space's AI manager: its chats, and a box to start a new one (AI-MANAGER.md). */
-export function ManagerPage({ space, shared, canAsk, canChooseModel, currentUserId, onMade }: ManagerPageProps) {
+export function ManagerPage({ space, shared, canAsk, canChooseModel, currentUserId, onChanged }: ManagerPageProps) {
   const { kind, id } = space;
   const [chats, setChats] = useState<ManagerChat[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [open, setOpen] = useState<{ chat: ManagerChat; firstMessages?: ManagerMessage[] } | null>(null);
-  const [text, setText] = useState("");
-  const [sending, setSending] = useState(false);
   const [names, setNames] = useState<Map<string, string>>(new Map());
   const [settings, setSettings] = useState<ManagerSettings | null>(null);
 
@@ -63,15 +62,12 @@ export function ManagerPage({ space, shared, canAsk, canChooseModel, currentUser
     }
   }
 
-  async function start(event: FormEvent) {
-    event.preventDefault();
-    setSending(true);
-    const started = await attempt(() => api.startChat(space, text.trim()), "Couldn't ask");
-    setSending(false);
-    if (!started) return;
+  async function start(question: ManagerQuestion): Promise<boolean> {
+    const started = await attempt(() => api.startChat(space, question), "Couldn't ask");
+    if (!started) return false;
     setChats((all) => [started.chat, ...all]);
-    setText("");
     setOpen({ chat: started.chat, firstMessages: started.messages });
+    return true;
   }
 
   async function change(chat: ManagerChat) {
@@ -110,7 +106,7 @@ export function ManagerPage({ space, shared, canAsk, canChooseModel, currentUser
           nameOf={(userId) => names.get(userId) ?? "Someone"}
           onChange={(chat) => void change(chat)}
           onDelete={() => void remove(open.chat.id)}
-          onMade={onMade}
+          onChanged={onChanged}
           onBack={() => setOpen(null)}
         />
       </>
@@ -139,18 +135,13 @@ export function ManagerPage({ space, shared, canAsk, canChooseModel, currentUser
         </p>
       )}
       {canAsk && (
-        <form className="chat-composer" onSubmit={(event) => void start(event)}>
-          <textarea
-            aria-label="Ask the manager"
-            placeholder="Ask about this space's documents and tasks, or have it turn notes into to-dos."
-            value={text}
-            onChange={(event) => setText(event.target.value)}
-            rows={2}
-          />
-          <button type="submit" disabled={!text.trim() || sending}>
-            Ask
-          </button>
-        </form>
+        <Composer
+          space={space}
+          label="Ask the manager"
+          placeholder="Ask about this space, or drop in meeting notes, transcripts and files: it files them into the tracker, tasks and Documents."
+          submitLabel="Send"
+          onSend={start}
+        />
       )}
       {error && <p className="status error">{error}</p>}
       {loading ? (

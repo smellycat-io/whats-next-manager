@@ -121,8 +121,14 @@ They move and are deleted with the space, like its Drive and chats.
 
 ## Filling a tracker from meeting notes (PM agent workflow)
 
-To be built next, on Claude (decided 2026-12-16). The agent follows
-these steps:
+Built into each space's AI manager (AI-MANAGER.md, Dropping things in):
+drop meeting notes, transcripts or a tracker spreadsheet into a
+Workspace's or Project's Manager and it files them. It reads the tracker
+(`read_tracker`), imports a spreadsheet into an empty one
+(`import_tracker`), changes rows (`update_tracker_rows`), adds rows
+(`add_tracker_rows`) and adds tasks for action items, linked to their
+Operations rows. Its instructions carry the template, the conventions above
+and these steps, condensed:
 
 1. **Collect every meeting record for the client:** recordings,
    transcripts and AI meeting summaries. Leave out meetings that aren't

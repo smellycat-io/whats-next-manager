@@ -66,31 +66,32 @@ describe("the manager on Ollama", () => {
     expect((await claim()).status).toBe(204);
   });
 
-  it("runs tools for the claiming worker only, keeping proposals on the reply", async () => {
+  it("runs tools for the claiming worker only, as the person who asked, keeping what they did on the reply", async () => {
     const { messages } = await ask("/areas/health", "Track the blood test");
     const id = messages[1].id;
     await claim();
 
     expect((await tool(id, "read_document", { id: "lee" })).body).toMatchObject({ content: expect.stringContaining("Blood test due in March"), images: [], isError: false });
     expect((await tool(id, "read_document", { id: "scan" })).body.content).toContain("the local model can't read yet");
-    expect((await tool(id, "propose_task", {})).body).toMatchObject({ isError: true, content: "name is required" });
-    await tool(id, "propose_task", { name: "Book blood test" }).expect(200);
-    expect(reply().proposals).toEqual([expect.objectContaining({ kind: "task", fields: { name: "Book blood test" } })]);
+    expect((await tool(id, "add_task", {})).body).toMatchObject({ isError: true, content: "name is required" });
+    await tool(id, "add_task", { name: "Book blood test" }).expect(200);
+    expect(reply().actions).toEqual([expect.objectContaining({ kind: "task", status: "done", confirmedBy: ME, fields: { name: "Book blood test" } })]);
+    expect(allItems().find((item) => item.name === "Book blood test")).toMatchObject({ pk: me, areaIds: ["health"], createdBy: ME });
     expect((await tool(id, "read_document", { id: "lee" }, { workerId: "other" })).status).toBe(409);
   });
 
-  it("takes the answer, clears the queue, and lets the proposals be confirmed", async () => {
+  it("takes the answer, clears the queue, and lets what it did be undone", async () => {
     const { chat, messages } = await ask("/areas/health", "Track the blood test");
     const id = messages[1].id;
     await claim();
-    await tool(id, "propose_task", { name: "Book blood test" });
-    await request(app).post(`/manager/messages/${id}/reply`).set(worker).send({ ...WORKER, text: "Proposed it.", model: "qwen" }).expect(204);
+    await tool(id, "add_task", { name: "Book blood test" });
+    await request(app).post(`/manager/messages/${id}/reply`).set(worker).send({ ...WORKER, text: "Added it.", model: "qwen" }).expect(204);
 
     expect(allItems().some((item) => item.sk.startsWith("MANAGER_QUEUE#"))).toBe(false);
     const shown = (await request(app).get(`/areas/health/chats/${chat.id}/messages`)).body[1];
-    expect(shown).toMatchObject({ replyState: "done", text: "Proposed it.", model: "qwen", engine: "ollama" });
-    await request(app).post(`/areas/health/chats/${chat.id}/messages/${id}/confirm`).send({ index: 0 }).expect(200);
-    expect(allItems().find((item) => item.name === "Book blood test")).toMatchObject({ pk: me, areaIds: ["health"] });
+    expect(shown).toMatchObject({ replyState: "done", text: "Added it.", model: "qwen", engine: "ollama", actions: [expect.objectContaining({ undoable: true })] });
+    await request(app).post(`/areas/health/chats/${chat.id}/messages/${id}/undo`).send({ index: 0 }).expect(200);
+    expect(allItems().some((item) => item.name === "Book blood test")).toBe(false);
   });
 
   it("records a failed run", async () => {

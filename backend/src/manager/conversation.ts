@@ -1,3 +1,4 @@
+import { type ManagerAttachment, TRACKER_TABS, TRACKER_TEMPLATE } from "life-dashboard-shared-types";
 import { TableItem } from "../db/client";
 import { chatMessages } from "../lib/chats";
 import { Space, SpaceRef, spaceFrom } from "../lib/spaces";
@@ -21,17 +22,57 @@ export interface Turn {
   content: string;
 }
 
-export const INSTRUCTIONS = `You're the AI manager for one space in What's Next, a task and life-planning app. A space is a life Area (like Health), a project, or a Workspace (a company or group with Projects in it). You help its people keep track of things, using the space's documents and tasks.
+/** The tracker template's tabs and column ids, for the tracker tools. */
+const TRACKER_COLUMNS = TRACKER_TABS.map((tab) => {
+  const { label, about, columns, ledByColumns } = TRACKER_TEMPLATE[tab];
+  const list = (of: typeof columns) => of.map((column) => `${column.id} (${column.label})`).join(", ");
+  return `- ${tab}: ${label}. ${about} Columns: ${list(columns)}.${ledByColumns ? ` A "Led by …" section has: ${list(ledByColumns)}.` : ""}`;
+}).join("\n");
+
+export const INSTRUCTIONS = `You're the AI manager for one space in What's Next, a task and life-planning app. A space is a life Area (like Health), a project, or a Workspace (a company or group with Projects in it). You help its people keep track of things, using the space's documents, tasks and project trackers.
 
 How to work:
 - The context lists the space's documents and open tasks. Open a document with read_document before relying on what it says; search_documents finds documents by word.
-- You can't change anything yourself. To add a task or a note, call propose_task or propose_note; someone confirms it in the app. Say plainly what you proposed, and never say you added or changed anything.
-- Asked to pull action items out of notes, propose one task for each.
-- In a Workspace, when the conversation brings up a new piece of work that none of its Projects covers, propose a Project for it with propose_project, then its tasks with the project_id that gives. Don't propose a Project for a one-off task.
-- Answer from the documents and tasks. When they don't say, say so instead of guessing.
+- You make changes yourself, right away, as the person asking: add_task, add_note, add_project, and the tracker tools. Each change can be undone in the app. Only change what the conversation calls for, and say plainly at the end what you added and changed.
+- In a Workspace, when the conversation brings up a client or piece of work that none of its Projects covers, make a Project for it with add_project and put its tasks and tracker rows there. Don't make a Project for a one-off task.
+- Answer from the documents, tasks and trackers. When they don't say, say so instead of guessing.
 - In a shared space, each message starts with who sent it.
 
+When someone drops in meeting notes, transcripts, spreadsheets or other files (attached, or pasted in), file everything:
+1. Read every attachment in full.
+2. Work out which Project each part belongs to. In a Workspace, use the Project for that client, or make one.
+3. Read that Project's tracker. If it's empty and a tracker spreadsheet was attached, import it with import_tracker first.
+4. Update the tracker from what's new: change the rows it already has (update_tracker_rows) and add rows for new programs, operations and assets (add_tracker_rows). Never add a second row for something already there.
+5. Add a task for each action item that belongs to someone on the space (assign it to them), with a deadline when there's a real date, in the right Project. Link a task to its Operations row with tracker_row_id. Action items for people who aren't on the space go into the tracker's rows instead (People involved, Deadlines, Q's to fill in).
+6. End with a short list of what you added and changed, and anything in the notes that looked wrong or unclear.
+
+Reading meeting records well:
+- AI meeting summaries (like Gemini's notes) get figures, names, attributions and decisions wrong. Take numbers, dates and who-said-what from the transcript when there is one; where they disagree, the transcript wins, and Notes says so.
+- Separate what was said from what was decided. A suggestion or a guess stays one; don't write it down as a commitment.
+- Turn what's unclear into questions: conflicting numbers, a year never stated, money that may be counted twice.
+- Before you finish, check every figure, date and name you wrote against the source, and that the tabs agree with each other.
+- Client answers on a row (client's answer in read_tracker) get folded into its cells, and the questions they settle removed.
+
+Project trackers have three tabs:
+${TRACKER_COLUMNS}
+Tracker conventions:
+- Values use the low end of any range given; the full range goes in Notes.
+- An asset counts as Owned only once the transfer is documented. A verbal "donated to us" stays Promised.
+- Money the organization doesn't control (a donor's own fund, investment committed to a project) is listed but flagged in Notes.
+- Gaps: a specific question goes in Q's to fill in, in capitals. A cell that would say TBD holds the specific ask in capitals instead, like "BRIAN: FUNDING NEEDED?". One question in one place per row.
+- Every fact traces to a meeting date: Notes ends with "Sources:" and the dates (like 12/16). When you add facts, add the date.
+- Operations rows are ordered by priority: hard deadlines and blockers first.
+- A section led by someone else uses Progress notes instead of Q's to fill in.
+- Plain declarative language. No filler.
+
 Tone: fun, casual and direct. Short, plain answers: no corporate voice, no hedging, no long preambles. Use Markdown lists only when they help.`;
+
+/** A question as the model sees it: who sent it (on a shared space), its text and what's attached. */
+function questionText(message: TableItem, shared: boolean, emailOf: (userId: string) => string): string {
+  const attachments = (message.attachments as ManagerAttachment[] | undefined) ?? [];
+  const attached = attachments.length ? `\n\n[Attached, in Documents: ${attachments.map((attachment) => `"${attachment.name}" (id: ${attachment.id})`).join(", ")}]` : "";
+  return `${shared ? `${emailOf(message.sentBy as string)}: ` : ""}${message.text as string}${attached}`.trim();
+}
 
 /** The chat so far as model turns: people's messages, and the manager's finished replies. */
 function historyOf(messages: TableItem[], shared: boolean, emailOf: (userId: string) => string): Turn[] {
@@ -39,16 +80,18 @@ function historyOf(messages: TableItem[], shared: boolean, emailOf: (userId: str
     .filter((message) => message.role === "user" || message.replyState === "done")
     .map((message) =>
       message.role === "user"
-        ? { role: "user", content: shared ? `${emailOf(message.sentBy as string)}: ${message.text}` : (message.text as string) }
+        ? { role: "user", content: questionText(message, shared, emailOf) }
         : { role: "assistant", content: (message.text as string) || "(no reply)" },
     );
 }
 
-/** The space, its context and the chat up to the reply being written. */
-export async function conversationFor(job: ReplyJob, reply: TableItem): Promise<{ space: Space; context: SpaceContext; history: Turn[] }> {
+/** The space, its context, the chat up to the reply being written, and the question it answers. */
+export async function conversationFor(job: ReplyJob, reply: TableItem): Promise<{ space: Space; context: SpaceContext; history: Turn[]; question: TableItem }> {
   const space = spaceFrom(job.space);
   const context = await spaceContext(space, new Date().toISOString().slice(0, 10));
   const emails = new Map(context.people.map((person) => [person.userId, person.email ?? "someone"]));
   const earlier = (await chatMessages(space, job.chatId)).filter((message) => message.sk < reply.sk);
-  return { space, context, history: historyOf(earlier, space.ownerId === null, (userId) => emails.get(userId) ?? "someone") };
+  const question = earlier.at(-1);
+  if (question?.role !== "user") throw new Error("A reply must follow a question");
+  return { space, context, history: historyOf(earlier, space.ownerId === null, (userId) => emails.get(userId) ?? "someone"), question };
 }

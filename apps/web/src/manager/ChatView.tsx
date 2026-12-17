@@ -1,7 +1,8 @@
-import { useState, type FormEvent } from "react";
 import type { DriveSpace } from "life-dashboard-api-client";
-import type { ManagerChat, ManagerMessage, ManagerProposal } from "life-dashboard-shared-types";
+import type { ManagerAction, ManagerChat, ManagerMessage } from "life-dashboard-shared-types";
+import { TRACKER_TEMPLATE, type TrackerTab } from "life-dashboard-shared-types";
 import { ConfirmButton } from "../projects/ConfirmButton";
+import { Composer } from "./Composer";
 import { useChat } from "./useChat";
 
 interface ChatViewProps {
@@ -15,37 +16,36 @@ interface ChatViewProps {
   currentUserId: string | null;
   nameOf: (userId: string) => string;
   onChange: (chat: ManagerChat) => void;
-  /** After a proposal is carried out, to reload the tasks and Projects it added. */
-  onMade: () => void;
+  /** After the manager changes things, or a change is undone: reloads tasks, Projects and the tracker. */
+  onChanged: () => void;
   onDelete: () => void;
   onBack: () => void;
 }
 
-const PROPOSAL_ACTIONS: Record<ManagerProposal["kind"], { title: string; make: string; made: string }> = {
-  task: { title: "New task", make: "Add it", made: "Added" },
-  note: { title: "New note", make: "Save it", made: "Saved" },
-  project: { title: "New Project", make: "Make it", made: "Made" },
-};
-
-function proposalLabel({ kind, fields }: ManagerProposal, proposals: ManagerProposal[]): string {
-  const title = `${PROPOSAL_ACTIONS[kind].title}: ${fields.name}`;
-  if (kind !== "task") return title;
-  // A task proposed with a new Project names it, since the Project isn't made yet.
-  const newProject = typeof fields.projectId === "string" && fields.projectId.startsWith("proposal:") ? proposals[Number(fields.projectId.slice("proposal:".length))] : undefined;
-  const details = [newProject && `in ${newProject.fields.name}`, fields.deadline && `due ${fields.deadline}`, fields.assigneeEmail && `for ${fields.assigneeEmail}`].filter(Boolean);
-  return `${title}${details.length ? ` (${details.join(", ")})` : ""}`;
+/** What the manager did, in words: "Added task: Call Sam (due 2027-01-05)". */
+function actionLabel({ kind, fields }: ManagerAction): string {
+  const details = (parts: unknown[]) => {
+    const shown = parts.filter(Boolean);
+    return shown.length ? ` (${shown.join(", ")})` : "";
+  };
+  switch (kind) {
+    case "task":
+      return `Added task: ${fields.name}${details([fields.deadline && `due ${fields.deadline}`, fields.assigneeEmail && `for ${fields.assigneeEmail}`])}`;
+    case "note":
+      return `Saved note: ${fields.name}`;
+    case "project":
+      return `Made Project: ${fields.name}`;
+    case "tracker_row":
+      return `${fields.change === "added" ? "Added" : "Updated"} ${TRACKER_TEMPLATE[fields.tab as TrackerTab]?.label ?? "tracker"} row: ${fields.name}`;
+    case "tracker_import":
+      return `Imported ${fields.rows} tracker rows from ${fields.document}`;
+  }
 }
 
 /** One conversation with the manager: its messages, what it proposes, and a box to ask more. */
-export function ChatView({ space, chat, firstMessages, canAsk, shared, currentUserId, nameOf, onChange, onMade, onDelete, onBack }: ChatViewProps) {
-  const { messages, error, answering, ask, confirm } = useChat(space, chat.id, firstMessages, onMade);
-  const [text, setText] = useState("");
+export function ChatView({ space, chat, firstMessages, canAsk, shared, currentUserId, nameOf, onChange, onChanged, onDelete, onBack }: ChatViewProps) {
+  const { messages, error, answering, ask, undo } = useChat(space, chat.id, firstMessages, onChanged);
   const mine = chat.startedBy === currentUserId;
-
-  async function send(event: FormEvent) {
-    event.preventDefault();
-    if (await ask(text.trim())) setText("");
-  }
 
   return (
     <section className="chat" aria-label={chat.title}>
@@ -73,22 +73,31 @@ export function ChatView({ space, chat, firstMessages, canAsk, shared, currentUs
             {message.replyState === "queued" && message.engine === "ollama" ? (
               <p className="chat-thinking">Waiting for the Mac to pick this up…</p>
             ) : message.replyState === "queued" || message.replyState === "working" ? (
-              <p className="chat-thinking">Thinking…</p>
+              <p className="chat-thinking">{message.actions.length ? `Working… ${message.actions.length} change${message.actions.length === 1 ? "" : "s"} so far` : "Thinking…"}</p>
             ) : (
-              <p>{message.text}</p>
+              message.text && <p>{message.text}</p>
             )}
-            {message.proposals.length > 0 && (
+            {message.attachments.length > 0 && (
+              <ul className="chat-attachments">
+                {message.attachments.map((attachment) => (
+                  <li key={attachment.id}>{attachment.name}</li>
+                ))}
+              </ul>
+            )}
+            {message.actions.length > 0 && (
               <ul className="chat-proposals">
-                {message.proposals.map((proposal, index) => (
-                  <li key={index}>
-                    <span>{proposalLabel(proposal, message.proposals)}</span>
-                    {proposal.kind === "note" && <pre>{proposal.fields.body}</pre>}
-                    {proposal.status === "done" ? (
-                      <span className="chat-done">{PROPOSAL_ACTIONS[proposal.kind].made}</span>
+                {message.actions.map((action, index) => (
+                  <li key={index} className={action.status === "undone" ? "undone" : undefined}>
+                    <span>{actionLabel(action)}</span>
+                    {action.status === "undone" ? (
+                      <span className="chat-done">Undone</span>
+                    ) : action.status === "proposed" ? (
+                      <span className="chat-done">Not added (suggested before the manager made changes itself)</span>
                     ) : (
-                      canAsk && (
-                        <button type="button" onClick={() => void confirm(message.id, index)}>
-                          {PROPOSAL_ACTIONS[proposal.kind].make}
+                      canAsk &&
+                      action.undoable && (
+                        <button type="button" className="quiet" onClick={() => void undo(message.id, index)}>
+                          Undo
                         </button>
                       )
                     )}
@@ -100,14 +109,7 @@ export function ChatView({ space, chat, firstMessages, canAsk, shared, currentUs
         ))}
       </ol>
       {error && <p className="status error">{error}</p>}
-      {canAsk && (
-        <form className="chat-composer" onSubmit={(event) => void send(event)}>
-          <textarea aria-label="Message" placeholder="Ask a follow-up…" value={text} onChange={(event) => setText(event.target.value)} rows={2} />
-          <button type="submit" disabled={!text.trim() || answering}>
-            Send
-          </button>
-        </form>
-      )}
+      {canAsk && <Composer space={space} label="Message" placeholder="Ask a follow-up, or drop in more notes and files…" submitLabel="Send" onSend={ask} disabled={answering} />}
     </section>
   );
 }

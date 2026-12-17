@@ -1,14 +1,10 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { TableItem, getItem, updateItem } from "../db/client";
-import type { Proposal } from "../lib/chats";
 import { spaceFrom } from "../lib/spaces";
 import { askClaude } from "./claude";
 import { INSTRUCTIONS, ReplyJob, conversationFor } from "./conversation";
-import { MANAGER_MODEL } from "./model";
+import { type ModelChoice, modelFor } from "./model";
 import { MANAGER_TOOLS, ToolContext, runTool } from "./tools";
-
-// Enough rounds of reading and proposing for one answer.
-const MAX_TOOL_ROUNDS = 8;
 
 function textOf(content: Anthropic.ContentBlock[]): string {
   return content
@@ -25,16 +21,25 @@ interface Usage {
   cacheReadTokens: number;
 }
 
-/** Runs the model with its tools until it answers; returns the answer, its proposals and the tokens used. */
-async function converse(job: ReplyJob, reply: TableItem): Promise<{ text: string; proposals: Proposal[]; usage: Usage }> {
-  const { space, context, history } = await conversationFor(job, reply);
+// The tools, with input streaming on: big tool inputs (a batch of tracker
+// rows) arrive as they're written. runTool checks every input, and a reply
+// cut off at max_tokens never runs its tools.
+const STREAMED_TOOLS: Anthropic.Tool[] = MANAGER_TOOLS.map((tool) => ({ ...tool, eager_input_streaming: true }));
+
+/**
+ * Runs the model with its tools until it answers; returns the answer, what
+ * it did and the tokens used. Each round is a sign of life for the reply.
+ */
+async function converse(job: ReplyJob, reply: TableItem, saveProgress: (tools: ToolContext) => Promise<void>): Promise<{ text: string; tools: ToolContext; usage: Usage; choice: ModelChoice }> {
+  const { space, context, history, question } = await conversationFor(job, reply);
+  const choice = modelFor(question);
   const messages: Anthropic.MessageParam[] = history;
-  const tools: ToolContext = { space, context, proposals: [], readsPdfs: true };
+  const tools: ToolContext = { space, context, askedBy: question.sentBy as string, actions: [], readsPdfs: true };
   const usage: Usage = { inputTokens: 0, outputTokens: 0, cacheWriteTokens: 0, cacheReadTokens: 0 };
   for (let round = 0; ; round++) {
     const response = await askClaude({
-      model: MANAGER_MODEL,
-      max_tokens: 16000,
+      model: choice.model,
+      max_tokens: 32000,
       output_config: { effort: "medium" },
       // Caches the instructions, context and chat so far across the tool rounds.
       cache_control: { type: "ephemeral" },
@@ -42,7 +47,7 @@ async function converse(job: ReplyJob, reply: TableItem): Promise<{ text: string
         { type: "text", text: INSTRUCTIONS },
         { type: "text", text: context.text },
       ],
-      tools: MANAGER_TOOLS,
+      tools: STREAMED_TOOLS,
       messages: [...messages],
     });
     usage.inputTokens += response.usage.input_tokens;
@@ -50,16 +55,20 @@ async function converse(job: ReplyJob, reply: TableItem): Promise<{ text: string
     usage.cacheWriteTokens += response.usage.cache_creation_input_tokens ?? 0;
     usage.cacheReadTokens += response.usage.cache_read_input_tokens ?? 0;
 
-    if (response.stop_reason === "refusal") return { text: "I can't help with that one.", proposals: [], usage };
+    if (response.stop_reason === "refusal") return { text: "I can't help with that one.", tools, usage, choice };
     const calls = response.content.filter((block): block is Anthropic.ToolUseBlock => block.type === "tool_use");
-    if (response.stop_reason !== "tool_use" || calls.length === 0 || round >= MAX_TOOL_ROUNDS) {
+    if (response.stop_reason !== "tool_use" || calls.length === 0 || round >= choice.maxToolRounds) {
       let text = textOf(response.content);
       if (response.stop_reason === "max_tokens") text += "\n\n(I ran out of room there; ask me to go on.)";
       if (response.stop_reason === "tool_use") text += "\n\n(I stopped digging there; ask me to keep going.)";
-      return { text: text.trim() || (tools.proposals.length ? "Here's what I'd add:" : "(no reply)"), proposals: tools.proposals, usage };
+      return { text: text.trim() || (tools.actions.length ? "Done:" : "(no reply)"), tools, usage, choice };
     }
     messages.push({ role: "assistant", content: response.content });
-    messages.push({ role: "user", content: await Promise.all(calls.map((call) => runTool(tools, call))) });
+    // One at a time: a call may use what an earlier one made (a new Project's id).
+    const results: Anthropic.ToolResultBlockParam[] = [];
+    for (const call of calls) results.push(await runTool(tools, call));
+    messages.push({ role: "user", content: results });
+    await saveProgress(tools);
   }
 }
 
@@ -80,8 +89,10 @@ export async function writeReply(job: ReplyJob): Promise<void> {
   if (reply?.replyState !== "queued") return;
   await updateItem(pk, job.replySk, { replyState: "working", heartbeatAt: new Date().toISOString() });
   try {
-    const { text, proposals, usage } = await converse(job, reply);
-    await updateItem(pk, job.replySk, { replyState: "done", text, proposals, usage, model: MANAGER_MODEL });
+    // What it's done so far is kept as it goes, so a reply that fails part way can still be undone.
+    const saveProgress = (tools: ToolContext) => updateItem(pk, job.replySk, { actions: tools.actions, heartbeatAt: new Date().toISOString() }).then(() => undefined);
+    const { text, tools, usage, choice } = await converse(job, reply, saveProgress);
+    await updateItem(pk, job.replySk, { replyState: "done", text, actions: tools.actions, usage, model: choice.model });
   } catch (error) {
     console.error("Manager reply failed", error);
     await updateItem(pk, job.replySk, { replyState: "failed", text: failureText(error) });

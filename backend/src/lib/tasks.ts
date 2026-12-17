@@ -1,7 +1,7 @@
 import { randomUUID } from "crypto";
-import { TableItem, getItem, queryByPk } from "../db/client";
+import { TableItem, deleteItem, getItem, queryByPk } from "../db/client";
 import { sortKeys } from "../db/keys";
-import { badRequest } from "../http/errors";
+import { badRequest, notFound } from "../http/errors";
 import { assertIntegerInRange, assertIsoDate, assertOneOf } from "../http/request-body";
 
 /**
@@ -220,4 +220,11 @@ export function toTask(item: TableItem) {
     agentClaimedAt: item.agentClaimedAt ?? null,
     agentHeartbeatAt: item.agentHeartbeatAt ?? null,
   };
+}
+
+/** Deletes a task and its progress log, so no TASK_UPDATE items outlive it. */
+export async function deleteTask(pk: string, taskId: string): Promise<void> {
+  if (!(await deleteItem(pk, sortKeys.task.for(taskId)))) throw notFound("Task");
+  const updates = await queryByPk(pk, taskUpdatesPrefix(taskId));
+  await Promise.all(updates.map((update) => deleteItem(pk, update.sk)));
 }

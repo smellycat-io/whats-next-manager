@@ -74,8 +74,9 @@ export class ApiConstruct extends Construct {
     });
     const managerReply = backendFunction(this, "ManagerReply", {
       entry: "manager-reply-lambda.ts",
-      // Under the 5 minutes after which the app shows an unfinished reply as failed.
-      timeout: Duration.minutes(4),
+      // Filing a dump (many rounds of tool calls on Sonnet) can take several
+      // minutes. Each round is a heartbeat, so the app keeps waiting while it works.
+      timeout: Duration.minutes(15),
       // Room for a PDF of up to 20 MB, base64-encoded, in the request.
       memorySize: 512,
       environment: {
