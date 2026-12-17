@@ -314,12 +314,19 @@ export interface ManagerAction {
   fields: Record<string, string | number | undefined>;
   /** Where it was done, when Home's manager did it in another space ("project:<id>"); its own space otherwise. */
   where?: string;
+  /** That space's name, to show with it. */
+  whereName?: string;
   /**
-   * done, or undone after someone undid it. "proposed" is left only on
-   * replies from before the manager made changes itself, which wait for
-   * someone to confirm them.
+   * done, or undone after someone undid it. proposed: waiting for the
+   * person's OK (Home's manager asks before changing other spaces, HOME.md;
+   * old replies also have proposals from before managers made changes
+   * themselves, which can't be approved). declined: they said no.
    */
-  status: "proposed" | "done" | "undone";
+  status: "proposed" | "done" | "undone" | "declined";
+  /** A proposal the person can approve now. */
+  approvable?: boolean;
+  /** The Area whose changes they can allow from now on without being asked. */
+  alwaysAllowArea?: { id: string; name: string };
   /** The task, note, Project or tracker row it made or changed. */
   resultId?: string;
   /** Whose request it was done for (or who confirmed it). */

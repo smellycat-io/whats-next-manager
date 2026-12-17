@@ -1,3 +1,4 @@
+import { randomUUID } from "crypto";
 import type Anthropic from "@anthropic-ai/sdk";
 import { inflateRawSync } from "zlib";
 import mammoth from "mammoth";
@@ -18,8 +19,8 @@ import {
   readTracker,
   updateTrackerRows,
 } from "./actions";
-import { spaceContext } from "./context";
-import { addArea, addPersonalProject, addWorkspace, addWorkspaceProject, homeTools, namedSpace } from "./home";
+import { nameOf, spaceContext } from "./context";
+import { CREATING_TOOLS, addArea, addPersonalProject, addWorkspace, addWorkspaceProject, askFirst, homeTools, namedSpace, plannedSpace, propose } from "./home";
 
 const IMAGE_TYPES = ["image/png", "image/jpeg", "image/gif", "image/webp"] as const;
 const WORD_TYPE = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
@@ -323,24 +324,47 @@ export function toolsFor(space: Space): Anthropic.Tool[] {
 const HOME_READ_ONLY = new Set(["open_space", "read_document", "search_documents", "read_tracker"]);
 
 /**
- * A Home tool: its own (Areas and projects), or a space tool run in the
- * space it names, as that space's manager would, its actions recorded
- * with where they were done.
+ * A Home tool: its own (Areas, projects and Workspaces), or a space tool
+ * run in the space it names, as that space's manager would, its actions
+ * recorded with where they were done. Changes outside Home wait for the
+ * person's OK (HOME.md, Asking first) unless `approved` says they gave it,
+ * with the id a new space was promised.
  */
-async function runHomeTool(tools: ToolContext, name: string, input: Record<string, unknown>): Promise<ToolContent> {
-  if (name === "add_area") return addArea(tools, input);
-  if (name === "add_personal_project") return addPersonalProject(tools, input);
-  if (name === "add_project") return addWorkspaceProject(tools, input);
-  if (name === "add_workspace") return addWorkspace(tools, input);
-  const space = await namedSpace(tools.space, input, HOME_READ_ONLY.has(name) ? "viewer" : "member");
+export async function runHomeTool(tools: ToolContext, name: string, input: Record<string, unknown>, approved?: { id?: string }): Promise<ToolContent> {
+  if (CREATING_TOOLS.has(name)) {
+    if (!approved) return propose(tools, name, input, { plannedId: randomUUID(), ...(name === "add_project" ? await workspaceNamed(tools, input) : {}) });
+    const id = approved.id ?? randomUUID();
+    if (name === "add_area") return addArea(tools, input, id);
+    if (name === "add_personal_project") return addPersonalProject(tools, input, id);
+    if (name === "add_workspace") return addWorkspace(tools, input, id);
+    return addWorkspaceProject(tools, input, id);
+  }
+  const readOnly = HOME_READ_ONLY.has(name);
+  const planned = plannedSpace(tools, input);
+  if (planned) return readOnly ? "That's waiting for the person's OK, so it's empty for now." : propose(tools, name, input, planned);
+  const space = await namedSpace(tools.space, input, readOnly ? "viewer" : "member");
   const elsewhere = space !== tools.space;
+  const where = elsewhere ? `${space.kind}:${space.id}` : undefined;
+  const whereName = elsewhere ? await nameOf(space) : undefined;
+  if (!readOnly && !approved) {
+    const { ask, area } = await askFirst(tools.space, space);
+    if (ask) return propose(tools, name, input, { where, whereName, area });
+  }
   const inSpace: ToolContext = { ...tools, space, context: elsewhere ? await spaceContext(space, new Date().toISOString().slice(0, 10)) : tools.context, actions: [] };
   if (name === "open_space") return inSpace.context.text;
   const { space: _named, ...rest } = input;
   const result = await runSpaceTool(inSpace, { id: name, name, input: rest });
-  tools.actions.push(...inSpace.actions.map((action) => (elsewhere ? { ...action, where: `${space.kind}:${space.id}` } : action)));
+  tools.actions.push(...inSpace.actions.map((action) => (where ? { ...action, where, whereName } : action)));
   if (result.is_error) throw new ToolInputError(typeof result.content === "string" ? result.content : "That didn't work");
   return result.content ?? "";
+}
+
+/** The Workspace a new Project goes in: a proposed one, or one the person can add Projects to. */
+async function workspaceNamed(tools: ToolContext, input: Record<string, unknown>): Promise<{ where: string; whereName?: string }> {
+  const planned = plannedSpace(tools, input);
+  if (planned) return planned;
+  const workspace = await namedSpace(tools.space, { space: `workspace:${stringField(input, "workspace_id", true)}` }, "member");
+  return { where: `workspace:${workspace.id}`, whereName: await nameOf(workspace) };
 }
 
 /** Runs one tool call; a bad input comes back as an error result the model can correct. */

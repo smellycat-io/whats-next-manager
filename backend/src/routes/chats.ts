@@ -19,6 +19,7 @@ import {
 } from "../lib/chats";
 import { SpaceOf, refOf } from "../lib/spaces";
 import { undoAction } from "../manager/actions";
+import { approveAction, declineAction } from "../manager/approvals";
 import { queueReply } from "../manager/queue";
 import { managerSettings, setManagerEngine } from "../manager/settings";
 
@@ -81,6 +82,23 @@ export function chatsRouter(spaceOf: SpaceOf): Router {
     if (!action) throw badRequest("index must name one of the message's actions");
     await undoAction(space, action, req.userId);
     res.json(toMessage(await markActionUndone(message, index as number)));
+  });
+
+  // Home's proposals (HOME.md, Asking first): { index, always? } → the reply.
+  router.post("/:chatId/messages/:messageId/approve", async (req, res) => {
+    const { space } = await spaceOf(req, "member");
+    const message = await chatMessage(space, chatId(req), req.params.messageId as string, req.userId);
+    const { index, always } = bodyOf<{ index?: unknown; always?: unknown }>(req.body);
+    if (typeof index !== "number") throw badRequest("index must name one of the message's actions");
+    res.json(toMessage(await approveAction(space, message, index, req.userId, always === true)));
+  });
+
+  router.post("/:chatId/messages/:messageId/decline", async (req, res) => {
+    const { space } = await spaceOf(req, "member");
+    const message = await chatMessage(space, chatId(req), req.params.messageId as string, req.userId);
+    const { index } = bodyOf<{ index?: unknown }>(req.body);
+    if (typeof index !== "number") throw badRequest("index must name one of the message's actions");
+    res.json(toMessage(await declineAction(space, message, index)));
   });
 
   return router;
