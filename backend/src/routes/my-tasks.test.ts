@@ -29,6 +29,10 @@ describe("reachesMember", () => {
   it("includes tasks assigned to the person, done or not, and never other people's", () => {
     expect(reachesMember(task({ assignedToUserId: ME, completed: true }), reach)).toBe(true);
     expect(reachesMember(task({ assignedToUserId: "someone", importance: 1 }), reach)).toBe(false);
+    // Ones they made themselves (or their manager made for them) stay in sight while no one has them.
+    expect(reachesMember(task({ createdBy: ME }), reach)).toBe(true);
+    expect(reachesMember(task({ createdBy: ME, assignedToUserId: "someone" }), reach)).toBe(false);
+    expect(reachesMember(task({ createdBy: ME, completed: true }), reach)).toBe(false);
   });
 
   it("includes open unassigned tasks at P3 or higher, or due within the window, overdue included", () => {

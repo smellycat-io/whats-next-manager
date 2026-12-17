@@ -46,6 +46,10 @@ Anything else waits in the reply for the person's OK (**Do it**, or
   allowed Areas, and × puts one back to asking first. They're stored as
   `homeAllowedAreaIds` on the person's `SETTINGS` item.
 
+Proposals can be approved or skipped once the reply is finished: while
+the manager is still writing it, it saves its list of actions each round,
+so the buttons wait.
+
 A proposal stores the tool call (`tool`, with `plannedId` for a new
 space). Approving runs that call then, as the person, with the same
 checks as any change. API: `POST /homes/me/chats/:chatId/messages/:id/approve`
