@@ -7,7 +7,7 @@ import { MoneyField } from "./MoneyField";
 import { useBudget } from "./useBudget";
 
 const KIND_LABELS: Record<BudgetLineKind, string> = { income: "Income", expense: "Expenses" };
-const PART_LABELS: Record<BudgetPart["kind"], string> = { program: "Program", project: "Project", task: "Task" };
+const PART_LABELS: Record<BudgetPart["kind"], string> = { program: "Program", project: "Project", task: "Task", area: "Area", workspace: "Workspace" };
 
 interface BudgetSectionProps {
   space: DriveSpace;
@@ -119,7 +119,7 @@ export function BudgetSection({ space, programId, canEdit, onOpenTask }: BudgetS
 }
 
 function PartName({ part, onOpenTask }: { part: BudgetPart; onOpenTask?: (taskId: string) => void }) {
-  if (part.kind === "project") return <a href={hashFor({ kind: "project", id: part.id })}>{part.name}</a>;
+  if (part.kind === "project" || part.kind === "area" || part.kind === "workspace") return <a href={hashFor({ kind: part.kind, id: part.id })}>{part.name}</a>;
   if (part.kind === "task" && onOpenTask) {
     return (
       <button type="button" className="link-button" onClick={() => onOpenTask(part.id)}>

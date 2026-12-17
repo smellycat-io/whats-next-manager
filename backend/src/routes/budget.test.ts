@@ -107,6 +107,17 @@ describe("budgets", () => {
     expect(allItems().find((item) => item.sk === "TASK#hall")).toMatchObject({ name: "Book the big hall", actualCost: 3600 });
   });
 
+  it("add up on Home: Areas, then Workspaces whose budget the person sees, each counted once", async () => {
+    // MAF is filed under Work too; it counts once, in PMI.
+    resetTable([...allItems(), { pk: `USER#${ME}`, sk: "PROJECT_MEMBERSHIP#maf", type: "PROJECT_MEMBERSHIP", areaIds: ["work"] }, { pk: `USER#${ME}`, sk: "WORKSPACE_MEMBERSHIP#pmi", type: "WORKSPACE_MEMBERSHIP" }]);
+    const home = (await request(app).get("/homes/me/budget")).body;
+    expect(home.parts.map((part: { kind: string; name: string }) => `${part.kind} ${part.name}`)).toEqual(["area Work", "workspace PMI"]);
+    expect(home.total).toEqual(money(0, 0, 5500, 3550));
+    // Staff see no Workspace budgets on their Home.
+    resetTable([...allItems(), { pk: "USER#sam", sk: "WORKSPACE_MEMBERSHIP#pmi", type: "WORKSPACE_MEMBERSHIP" }]);
+    expect((await request(app).get("/homes/me/budget").set(asStaff)).body.parts).toEqual([]);
+  });
+
   it("drops a deleted program's lines and leaves its tasks in the project", async () => {
     await request(app).post("/projects/maf/budget/lines").send({ kind: "income", category: "Grant", budgeted: 10000, programId: "wolf" });
     await request(app).delete("/projects/maf/tracker/wolf");

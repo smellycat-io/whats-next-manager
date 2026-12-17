@@ -585,9 +585,9 @@ export interface BudgetTotals {
   expense: BudgetAmounts;
 }
 
-/** Something under a budget whose total adds into it: a program, Project or task. */
+/** Something under a budget whose total adds into it: a program, Project or task; on Home, an Area or Workspace too. */
 export interface BudgetPart {
-  kind: "program" | "project" | "task";
+  kind: "program" | "project" | "task" | "area" | "workspace";
   id: string;
   name: string;
   totals: BudgetTotals;

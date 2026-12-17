@@ -4,6 +4,7 @@ import { callerAccount } from "../auth/account";
 import { notFound } from "../http/errors";
 import { getItem, userPk } from "../db/client";
 import { sortKeys } from "../db/keys";
+import { homeBudget } from "../lib/budget";
 import { allowedAreaIds, rememberAccount, setAllowedAreaIds } from "../manager/home";
 import { spaceAccess } from "../lib/space-access";
 import type { SpaceAccess } from "../lib/spaces";
@@ -31,6 +32,12 @@ homesRouter.post(["/:homeId/chats", "/:homeId/chats/:chatId/messages"], async (r
 });
 homesRouter.use("/:homeId/chats", chatsRouter(homeSpace));
 homesRouter.use("/:homeId/manager", managerSettingsRouter(homeSpace));
+
+// Home's budget: every space the person can see, each counted once (HOME.md).
+homesRouter.get("/:homeId/budget", async (req, res) => {
+  await homeSpace(req);
+  res.json(await homeBudget(req.userId));
+});
 
 // The Areas whose changes Home's manager makes without asking: [{ id, name }].
 homesRouter.get("/:homeId/allowed-areas", async (req, res) => {

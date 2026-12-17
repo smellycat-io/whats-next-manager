@@ -1,3 +1,6 @@
+import { can, projectRole } from "./project-roles";
+import { sharedProjectsOf } from "./shared-projects";
+import { listWorkspaces } from "./workspaces";
 import { randomUUID } from "crypto";
 import { BUDGET_LINE_KINDS, type Budget, type BudgetLine, type BudgetLineInput, type BudgetPart, type BudgetTotals } from "life-dashboard-shared-types";
 import { TableItem, deleteItem, getItem, projectPk, putItem, queryByPk, updateItem, userPk, workspacePk } from "../db/client";
@@ -198,14 +201,16 @@ export async function workspaceBudget(space: Space): Promise<Budget> {
 
 /**
  * An Area's: its own lines, the projects filed under it (the owner's
- * personal ones, and shared ones they filed there), and its tasks in
- * none of those projects.
+ * personal ones, and shared ones they filed there whose budget their role
+ * sees), and its tasks in none of those projects. `withShared: false`
+ * leaves shared ones out, for Home, which counts them once on their own.
  */
-export async function areaBudget(space: Space): Promise<Budget> {
+export async function areaBudget(space: Space, { withShared = true } = {}): Promise<Budget> {
   const ownerId = space.ownerId as string;
   const inArea = (item: TableItem) => ((item.areaIds as string[] | undefined) ?? []).includes(space.id);
   const personal = (await queryByPk(userPk(ownerId), sortKeys.project.prefix)).filter(inArea);
-  const sharedIds = (await queryByPk(userPk(ownerId), sortKeys.projectMembership.prefix)).filter(inArea).map((item) => sortKeys.projectMembership.idOf(item));
+  const filed = withShared ? (await queryByPk(userPk(ownerId), sortKeys.projectMembership.prefix)).filter(inArea).map((item) => sortKeys.projectMembership.idOf(item)) : [];
+  const sharedIds = (await Promise.all(filed.map(async (id) => (can(await projectRole(id, ownerId), "budget", "view") ? id : null)))).filter((id): id is string => id !== null);
   const projects = await Promise.all([
     ...personal.map(async (project): Promise<BudgetPart> => {
       const id = sortKeys.project.idOf(project);
@@ -218,9 +223,54 @@ export async function areaBudget(space: Space): Promise<Budget> {
     }),
   ]);
   const projectParts = projects.filter((part): part is BudgetPart => part !== null);
-  const counted = new Set(projectParts.map((part) => part.id));
+  const counted = new Set([...projectParts.map((part) => part.id), ...filed]);
   const tasks = (await queryByPk(userPk(ownerId), sortKeys.task.prefix)).filter((task) => inArea(task) && !counted.has(task.projectId as string));
   return budgetOf(await budgetLines(space), [...projectParts, ...taskParts(tasks)]);
+}
+
+/**
+ * Home's budget (HOME.md): everything the person can see, each counted
+ * once. Their Areas (without shared Projects), personal projects in no
+ * Area, then every Workspace and shared Project outside one whose budget
+ * their role sees.
+ */
+export async function homeBudget(userId: string): Promise<Budget> {
+  const pk = userPk(userId);
+  const [areas, personal, shared, workspaces] = await Promise.all([
+    queryByPk(pk, sortKeys.area.prefix),
+    queryByPk(pk, sortKeys.project.prefix),
+    sharedProjectsOf(userId),
+    listWorkspaces(userId),
+  ]);
+  const parts = await Promise.all([
+    ...areas.map(async (area): Promise<BudgetPart> => {
+      const id = sortKeys.area.idOf(area);
+      return { kind: "area", id, name: area.name as string, totals: (await areaBudget(spaceFrom({ kind: "area", id, ownerId: userId }), { withShared: false })).total };
+    }),
+    ...personal
+      .filter((project) => !((project.areaIds as string[] | undefined) ?? []).length)
+      .map(async (project): Promise<BudgetPart> => {
+        const id = sortKeys.project.idOf(project);
+        return { kind: "project", id, name: project.name as string, totals: (await projectBudget(spaceFrom({ kind: "project", id, ownerId: userId }))).total };
+      }),
+    ...workspaces
+      .filter((workspace) => can(workspace.role, "budget", "view"))
+      .map(async (workspace): Promise<BudgetPart> => ({
+        kind: "workspace",
+        id: workspace.id,
+        name: workspace.name as string,
+        totals: (await workspaceBudget(spaceFrom({ kind: "workspace", id: workspace.id, ownerId: null }))).total,
+      })),
+    ...shared
+      .filter(({ metadata, role }) => !metadata.workspaceId && can(role, "budget", "view"))
+      .map(async ({ projectId, metadata }): Promise<BudgetPart> => ({
+        kind: "project",
+        id: projectId,
+        name: metadata.name as string,
+        totals: (await projectBudget(spaceFrom({ kind: "project", id: projectId, ownerId: null }))).total,
+      })),
+  ]);
+  return budgetOf([], parts);
 }
 
 /** The budget a space's dashboard shows. */
