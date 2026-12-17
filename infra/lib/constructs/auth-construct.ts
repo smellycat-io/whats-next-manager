@@ -34,6 +34,10 @@ export class AuthConstruct extends Construct {
         requireSymbols: false,
       },
       accountRecovery: cognito.AccountRecovery.EMAIL_ONLY,
+      // Anyone can turn on codes from an authenticator app (SECURITY.md,
+      // Two-step sign-in). Not SMS: it costs per message and can be hijacked.
+      mfa: cognito.Mfa.OPTIONAL,
+      mfaSecondFactor: { sms: false, otp: true },
       removalPolicy:
         props.envName === "prod" ? RemovalPolicy.RETAIN : RemovalPolicy.DESTROY,
     });
@@ -42,6 +46,9 @@ export class AuthConstruct extends Construct {
     // safely hold a secret.
     this.mobileClient = this.userPool.addClient("MobileClient", {
       authFlows: { userSrp: true },
+      // Sign-in and password links answer the same whether or not an
+      // account exists, so nobody can find out who has one.
+      preventUserExistenceErrors: true,
       accessTokenValidity: Duration.hours(1),
       refreshTokenValidity: Duration.days(30),
       generateSecret: false,

@@ -32,6 +32,8 @@ export interface ApiConstructProps {
  */
 export class ApiConstruct extends Construct {
   public readonly api: apigateway.RestApi;
+  /** Its Lambdas, the API's own first, for alarms. */
+  public readonly functions: lambda.NodejsFunction[];
   private readonly allowedOrigins: string[];
   private readonly handler: lambda.NodejsFunction;
   private readonly envName: string;
@@ -96,6 +98,7 @@ export class ApiConstruct extends Construct {
     anthropicKey.grantRead(managerReply);
     managerReply.grantInvoke(handler);
     handler.addEnvironment("MANAGER_REPLY_FUNCTION_NAME", managerReply.functionName);
+    this.functions = [handler, managerReply];
 
     // Google Meet (MEETINGS.md): the OAuth client and each Workspace's one
     // Google account that meetings are made as. Its value is set by

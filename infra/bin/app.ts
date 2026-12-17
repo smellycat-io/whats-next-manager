@@ -8,6 +8,7 @@ const envName = (app.node.tryGetContext("env") as string) ?? "stage";
 
 new LifeDashboardStack(app, `LifeDashboardStack-${envName}`, {
   envName,
+  alertEmail: (app.node.tryGetContext("alertEmail") as string | undefined) || undefined,
   // Fill in once you know your account/region, or rely on the CLI's
   // default profile — left unset here so this scaffold isn't tied to a
   // specific account.

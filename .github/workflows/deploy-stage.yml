@@ -69,4 +69,4 @@ jobs:
 
       - name: cdk deploy (stage)
         working-directory: infra
-        run: npx cdk deploy LifeDashboardStack-stage --context env=stage --require-approval never
+        run: npx cdk deploy LifeDashboardStack-stage --context env=stage --context alertEmail="${{ vars.ALERT_EMAIL }}" --require-approval never

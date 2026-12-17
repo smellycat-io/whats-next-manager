@@ -1553,19 +1553,22 @@ button.danger {
 }
 
 /* Connect Claude (AGENT.md, Claude connector): a sidebar link above Sign out, and its page. */
-.connect-claude {
+/* Connect Claude and Account, above Sign out at the foot of the nav. */
+.nav-footer-link {
   margin-top: auto;
   padding: 0.25rem 0.5rem;
   color: var(--muted);
   text-decoration: none;
 }
-.connect-claude:hover {
+.nav-footer-link:hover {
   color: var(--text);
 }
-.connect-claude + .sign-out {
+.nav-footer-link + .nav-footer-link,
+.nav-footer-link + .sign-out {
   margin-top: 0;
 }
-.connections {
+.connections,
+.account {
   max-width: 44rem;
   display: grid;
   gap: 0.75rem;
@@ -1582,4 +1585,17 @@ button.danger {
   border-radius: 4px;
   background: var(--surface-sunk);
   word-break: break-all;
+}
+
+.account h2 {
+  margin-top: 1rem;
+}
+.account > button,
+.mfa-setup button {
+  justify-self: start;
+}
+.mfa-setup {
+  display: grid;
+  gap: 0.5rem;
+  justify-items: start;
 }

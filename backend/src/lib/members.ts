@@ -43,7 +43,7 @@ export async function listProjectPeople(projectId: string) {
 }
 
 /** Refuses a change that would leave the Project or Workspace with no owner. */
-async function assertAnotherOwnerRemains(scope: Scope, userId: string): Promise<void> {
+export async function assertAnotherOwnerRemains(scope: Scope, userId: string): Promise<void> {
   const owners = (await memberItems(scope)).filter((item) => item.role === "owner");
   if (owners.every((owner) => sortKeys.member.idOf(owner) === userId)) throw conflict(`A ${scope.label} needs at least one owner`);
 }

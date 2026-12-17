@@ -22,6 +22,9 @@ export function SignInForm({ onSignedIn, onSignUp, invited, initialEmail = "", i
   const [unverified, setUnverified] = useState(false);
   const [signingIn, setSigningIn] = useState(false);
   const [notice, setNotice] = useState<string | null>(initialNotice ?? null);
+  // Two-step sign-in: the password was right, and the authenticator code is next.
+  const [needsCode, setNeedsCode] = useState(false);
+  const [code, setCode] = useState("");
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -29,7 +32,12 @@ export function SignInForm({ onSignedIn, onSignUp, invited, initialEmail = "", i
     setError(null);
     setUnverified(false);
     try {
-      await authSession.signIn(email.trim(), password);
+      if (needsCode) await authSession.confirmSignInCode(code);
+      else if ((await authSession.signIn(email.trim(), password)) === "code-needed") {
+        setNeedsCode(true);
+        setSigningIn(false);
+        return;
+      }
       onSignedIn();
     } catch (signInError) {
       setUnverified(isUnconfirmed(signInError));
@@ -63,6 +71,36 @@ export function SignInForm({ onSignedIn, onSignUp, invited, initialEmail = "", i
     } catch (sendError) {
       setError(messageOf(sendError));
     }
+  }
+
+  if (needsCode) {
+    return (
+      <main className="sign-in">
+        <form onSubmit={submit}>
+          <h1>What's Next</h1>
+          <p className="muted">Enter the 6-digit code from your authenticator app.</p>
+          <label>
+            Code
+            <input inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" value={code} onChange={(event) => setCode(event.target.value)} autoFocus required />
+          </label>
+          {error && <p className="status error">{error}</p>}
+          <button type="submit" disabled={signingIn || code.trim().length !== 6}>
+            {signingIn ? "Checking…" : "Sign in"}
+          </button>
+          <button
+            type="button"
+            className="link-button"
+            onClick={() => {
+              setNeedsCode(false);
+              setCode("");
+              setError(null);
+            }}
+          >
+            Back
+          </button>
+        </form>
+      </main>
+    );
   }
 
   return (

@@ -35,6 +35,8 @@ export interface WebHostingConstructProps {
   domain?: CustomDomain;
   /** Origins the page may call besides its own: the API, Cognito and file storage (for uploads). */
   connectOrigins: string[];
+  /** The CLOUDFRONT-scope web ACL guarding the site (SECURITY.md, Firewall). */
+  webAclArn: string;
   /** The API, which also serves the Claude connector's paths at the site's own address. */
   api: { domainName: string; stagePath: string };
 }
@@ -83,6 +85,7 @@ export class WebHostingConstruct extends Construct {
       domainNames: props.domain?.names,
       certificate: props.domain && acm.Certificate.fromCertificateArn(this, "Certificate", props.domain.certificateArn),
       priceClass: cloudfront.PriceClass.PRICE_CLASS_100,
+      webAclId: props.webAclArn,
       defaultBehavior: {
         origin: origins.S3BucketOrigin.withOriginAccessControl(bucket),
         viewerProtocolPolicy: cloudfront.ViewerProtocolPolicy.REDIRECT_TO_HTTPS,
