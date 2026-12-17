@@ -10,6 +10,8 @@ import type {
   ManagerQuestion,
   ManagerSettings,
   Meeting,
+  ClaimedInvite,
+  EmailInvite,
   InviteLink,
   InviteLinkRole,
   InvitePreview,
@@ -165,6 +167,19 @@ export class ApiClient {
     return this.request("DELETE", scopePath(scope, `/members/${encodeURIComponent(userId)}`));
   }
 
+  listEmailInvites(scope: PeopleScope): Promise<EmailInvite[]> {
+    return this.request("GET", scopePath(scope, "/members/invites"));
+  }
+
+  /** Invites an email and emails them; whoever signs in with it joins. */
+  inviteByEmail(scope: PeopleScope, email: string, role: ProjectRole): Promise<EmailInvite> {
+    return this.request("POST", scopePath(scope, "/members/invites"), { email, role });
+  }
+
+  withdrawEmailInvite(scope: PeopleScope, email: string): Promise<void> {
+    return this.request("DELETE", scopePath(scope, `/members/invites/${encodeURIComponent(email)}`));
+  }
+
   listInviteLinks(scope: PeopleScope): Promise<InviteLink[]> {
     return this.request("GET", scopePath(scope, "/invite-links"));
   }
@@ -310,6 +325,11 @@ export class ApiClient {
 
   acceptInvite(token: string): Promise<JoinedByInvite> {
     return this.request("POST", "/invites/accept", { token });
+  }
+
+  /** Joins whatever the caller's verified email was invited to; call after signing in. */
+  claimEmailInvites(): Promise<ClaimedInvite[]> {
+    return this.request("POST", "/invites/claim");
   }
 
   listWorkspaces(): Promise<Workspace[]> {

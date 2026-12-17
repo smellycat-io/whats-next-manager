@@ -6,6 +6,7 @@ import { getItem, userPk } from "../db/client";
 import { sortKeys } from "../db/keys";
 import { forbidden } from "../http/errors";
 import { bodyOf } from "../http/request-body";
+import { claimEmailInvites } from "../lib/email-invites";
 import { usableInviteLink } from "../lib/invite-links";
 import { join } from "../lib/members";
 import { roleIn } from "../lib/project-roles";
@@ -52,4 +53,9 @@ invitesRouter.post("/accept", async (req, res) => {
   // Joining directly never lowers what its Workspace already gives them.
   const effective = (await roleIn(scope, req.userId)) ?? role;
   res.json({ kind: "project", project: toSharedProject(scope.id, metadata, effective, membership) });
+});
+
+// Joins whatever the caller's verified email was invited to; the app calls it after signing in.
+invitesRouter.post("/claim", async (req, res) => {
+  res.json(await claimEmailInvites(req.userId, await callerAccount(req)));
 });

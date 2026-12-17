@@ -1,0 +1,118 @@
+import { TableItem, deleteItem, getItem, putItem, queryByPk } from "../db/client";
+import { METADATA_SK, sortKeys } from "../db/keys";
+import { badRequest, conflict } from "../http/errors";
+import type { Account } from "../auth/account";
+import { sendEmail } from "./mailer";
+import { join } from "./members";
+import type { ProjectRole } from "./project-roles";
+import { type Scope, scopeOf } from "./scopes";
+
+/**
+ * Inviting someone by email (COLLABORATION.md, Joining): the invite is
+ * kept twice, in the Project's or Workspace's partition for its owners to
+ * see and withdraw, and under the email, so whoever signs in with that
+ * email, now or later, joins it without opening anything.
+ */
+
+/** The partition holding the invites sent to one email. */
+export function invitedEmailPk(email: string): string {
+  return `INVITED_EMAIL#${email}`;
+}
+
+const scopeSk = (scope: Scope) => `${scope.kind}#${scope.id}`;
+
+export function normalizedEmail(email: unknown): string {
+  const normalized = typeof email === "string" ? email.trim().toLowerCase() : "";
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalized)) throw badRequest("Enter an email address");
+  return normalized;
+}
+
+function toEmailInvite(item: TableItem) {
+  return {
+    email: item.email as string,
+    role: item.role as ProjectRole,
+    invitedBy: item.invitedBy as string,
+    invitedAt: item.invitedAt as string,
+    emailed: item.emailed === true,
+  };
+}
+
+export type EmailInvite = ReturnType<typeof toEmailInvite>;
+
+export async function listEmailInvites(scope: Scope): Promise<EmailInvite[]> {
+  return (await queryByPk(scope.pk, sortKeys.emailInvite.prefix)).map(toEmailInvite);
+}
+
+interface InviteEmail {
+  email: string;
+  spaceName: string;
+  inviter: Account;
+  webOrigin: string | undefined;
+}
+
+function inviteMessage({ email, spaceName, inviter, webOrigin }: InviteEmail) {
+  const who = inviter.displayName ?? inviter.email;
+  const link = webOrigin ?? "What's Next";
+  const steps = `Open ${link} and sign in, or create an account, with ${email}. ${spaceName} will be there.`;
+  const escape = (text: string) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  return {
+    subject: `${who} added you to ${spaceName} on What's Next`,
+    text: `${who} added you to ${spaceName} on What's Next.\n\n${steps}\n`,
+    html: `<p>${escape(who)} added you to <strong>${escape(spaceName)}</strong> on What's Next.</p>
+<p>${webOrigin ? `<a href="${escape(webOrigin)}">Open What's Next</a> and sign in, or create an account,` : "Sign in to What's Next, or create an account,"} with ${escape(email)}. ${escape(spaceName)} will be there.</p>`,
+  };
+}
+
+/**
+ * Invites an email to a Project or Workspace and emails them. Inviting
+ * again changes the role and sends the email again. Someone already on it
+ * can't be invited.
+ */
+export async function inviteByEmail(scope: Scope, rawEmail: unknown, role: ProjectRole, inviterId: string, inviter: Account): Promise<EmailInvite> {
+  const email = normalizedEmail(rawEmail);
+  const members = await queryByPk(scope.pk, sortKeys.member.prefix);
+  if (members.some((member) => typeof member.email === "string" && member.email.toLowerCase() === email)) {
+    throw conflict(`${email} is already on this ${scope.label}`);
+  }
+  const metadata = await getItem(scope.pk, METADATA_SK);
+  const invitedAt = new Date().toISOString();
+  await putItem({ pk: invitedEmailPk(email), sk: scopeSk(scope), type: "INVITED_EMAIL", scopeKind: scope.kind, scopeId: scope.id, role, invitedBy: inviterId, invitedAt });
+  const emailed = await sendEmail({ to: email, ...inviteMessage({ email, spaceName: (metadata?.name as string) ?? `this ${scope.label}`, inviter, webOrigin: process.env.WEB_ORIGIN }) });
+  const item = { pk: scope.pk, sk: sortKeys.emailInvite.for(email), type: "EMAIL_INVITE", email, role, invitedBy: inviterId, invitedAt, emailed };
+  await putItem(item);
+  return toEmailInvite(item);
+}
+
+export async function withdrawEmailInvite(scope: Scope, rawEmail: unknown): Promise<boolean> {
+  const email = normalizedEmail(rawEmail);
+  await deleteItem(invitedEmailPk(email), scopeSk(scope));
+  return deleteItem(scope.pk, sortKeys.emailInvite.for(email));
+}
+
+export interface Claimed {
+  kind: Scope["kind"];
+  id: string;
+  name: string;
+  role: ProjectRole;
+}
+
+/**
+ * Joins the caller to everything their verified email was invited to,
+ * and clears those invites. The app calls this after every sign-in.
+ */
+export async function claimEmailInvites(userId: string, account: Account): Promise<Claimed[]> {
+  if (!account.emailVerified || !account.email) return [];
+  const email = account.email.toLowerCase();
+  const claimed: Claimed[] = [];
+  for (const invite of await queryByPk(invitedEmailPk(email))) {
+    const scope = scopeOf(invite.scopeKind as Scope["kind"], invite.scopeId as string);
+    const metadata = await getItem(scope.pk, METADATA_SK);
+    if (metadata) {
+      const role = await join(scope, userId, account, invite.role as ProjectRole, "email");
+      claimed.push({ kind: scope.kind, id: scope.id, name: metadata.name as string, role });
+    }
+    await deleteItem(invite.pk, invite.sk);
+    await deleteItem(scope.pk, sortKeys.emailInvite.for(email));
+  }
+  return claimed;
+}

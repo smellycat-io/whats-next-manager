@@ -1,4 +1,5 @@
 import { Stack, StackProps, CfnOutput } from "aws-cdk-lib";
+import * as ses from "aws-cdk-lib/aws-ses";
 import { Construct } from "constructs";
 import { DatabaseConstruct } from "./constructs/database-construct";
 import { AuthConstruct } from "./constructs/auth-construct";
@@ -46,6 +47,14 @@ const DOMAIN_BY_ENV: Record<string, CustomDomain> = {
     certificateArn: "arn:aws:acm:us-east-1:110695445537:certificate/1e7ad6e2-1fe9-4276-9fb8-327127165eac",
   },
 };
+
+// The app's email (invites) comes from this domain, verified in SES once
+// for the account by the prod stack, which owns the identity; stage sends
+// through it too. Its DKIM records are CNAMEs at Namecheap (stack outputs
+// DkimRecord1..3).
+const EMAIL_DOMAIN = "whatsnext.locker";
+const EMAIL_FROM = `What's Next <invites@${EMAIL_DOMAIN}>`;
+const EMAIL_IDENTITY_OWNER_ENV = "prod";
 
 export interface LifeDashboardStackProps extends StackProps {
   envName: string;
@@ -95,6 +104,11 @@ export class LifeDashboardStack extends Stack {
     web.origins.forEach((origin) => api.allowOrigin(origin));
     storage.allowBrowserUploadsFrom([...web.origins, ...(ALLOWED_ORIGINS_BY_ENV[props.envName] ?? [])]);
     auth.sendEmailLinksTo(web.origin);
+    api.sendEmailFrom(EMAIL_FROM, EMAIL_DOMAIN, web.origin);
+    if (props.envName === EMAIL_IDENTITY_OWNER_ENV) {
+      const identity = new ses.EmailIdentity(this, "EmailDomain", { identity: ses.Identity.domain(EMAIL_DOMAIN) });
+      identity.dkimRecords.forEach((record, index) => new CfnOutput(this, `DkimRecord${index + 1}`, { value: `CNAME ${record.name} -> ${record.value}` }));
+    }
 
     const cicd = new CiCdConstruct(this, "CiCd", {
       envName: props.envName,

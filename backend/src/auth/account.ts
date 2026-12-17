@@ -7,6 +7,8 @@ const cognito = new CognitoIdentityProviderClient({});
 export interface Account {
   email: string;
   displayName: string | null;
+  /** Whether Cognito has confirmed they own the email; email invites need it. */
+  emailVerified?: boolean;
 }
 
 /**
@@ -20,5 +22,5 @@ export async function callerAccount(req: Request): Promise<Account> {
   if (!accessToken) throw unauthorized();
   const { UserAttributes = [] } = await cognito.send(new GetUserCommand({ AccessToken: accessToken }));
   const attribute = (name: string) => UserAttributes.find((entry) => entry.Name === name)?.Value;
-  return { email: attribute("email") ?? "", displayName: attribute("name") ?? null };
+  return { email: attribute("email") ?? "", displayName: attribute("name") ?? null, emailVerified: attribute("email_verified") === "true" };
 }

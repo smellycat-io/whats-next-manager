@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import type { PeopleScope } from "life-dashboard-api-client";
-import type { InviteLink, InviteLinkRole, ProjectMember, ProjectRole } from "life-dashboard-shared-types";
+import type { EmailInvite, InviteLink, InviteLinkRole, ProjectMember, ProjectRole } from "life-dashboard-shared-types";
 import { api } from "../api";
 import { messageOf } from "../errors";
 
@@ -8,12 +8,17 @@ export interface People {
   members: ProjectMember[];
   /** Only owners see invite links; empty for everyone else. */
   links: InviteLink[];
+  /** Emails invited and not yet signed in; owners only. */
+  invites: EmailInvite[];
   error: string | null;
   changeRole: (userId: string, role: ProjectRole) => Promise<void>;
   /** Resolves true once the person is off the Project. */
   remove: (userId: string) => Promise<boolean>;
   createLink: (role: InviteLinkRole, expiresAt?: string) => Promise<void>;
   revokeLink: (linkId: string) => Promise<void>;
+  /** Resolves the invite, or null if it couldn't be made. */
+  invite: (email: string, role: ProjectRole) => Promise<EmailInvite | null>;
+  withdraw: (email: string) => Promise<void>;
 }
 
 /**
@@ -25,6 +30,7 @@ export interface People {
 export function usePeople(scope: PeopleScope | null, isOwner: boolean, onPeopleChanged: () => Promise<void>): People {
   const [members, setMembers] = useState<ProjectMember[]>([]);
   const [links, setLinks] = useState<InviteLink[]>([]);
+  const [invites, setInvites] = useState<EmailInvite[]>([]);
   const [error, setError] = useState<string | null>(null);
 
   // Kept stable across renders that pass an equal scope.
@@ -34,12 +40,14 @@ export function usePeople(scope: PeopleScope | null, isOwner: boolean, onPeopleC
   const load = useCallback(async () => {
     if (!kind || !id) return;
     try {
-      const [loadedMembers, loadedLinks] = await Promise.all([
+      const [loadedMembers, loadedLinks, loadedInvites] = await Promise.all([
         api.listMembers({ kind, id }),
         isOwner ? api.listInviteLinks({ kind, id }) : Promise.resolve([]),
+        isOwner ? api.listEmailInvites({ kind, id }) : Promise.resolve([]),
       ]);
       setMembers(loadedMembers);
       setLinks(loadedLinks);
+      setInvites(loadedInvites);
       setError(null);
     } catch (loadError) {
       setError(`Couldn't load the people: ${messageOf(loadError)}`);
@@ -71,6 +79,7 @@ export function usePeople(scope: PeopleScope | null, isOwner: boolean, onPeopleC
   return {
     members,
     links,
+    invites,
     error,
     changeRole: async (userId, role) => {
       if (await run(() => api.changeMemberRole(target(), userId, role), "Couldn't change the role")) await onPeopleChanged();
@@ -82,5 +91,11 @@ export function usePeople(scope: PeopleScope | null, isOwner: boolean, onPeopleC
     },
     createLink: async (role, expiresAt) => void (await run(() => api.createInviteLink(target(), { role, expiresAt }), "Couldn't make the link")),
     revokeLink: async (linkId) => void (await run(() => api.revokeInviteLink(target(), linkId), "Couldn't turn off the link")),
+    invite: async (email, role) => {
+      let made: EmailInvite | null = null;
+      await run(async () => (made = await api.inviteByEmail(target(), email, role)), "Couldn't invite them");
+      return made;
+    },
+    withdraw: async (email) => void (await run(() => api.withdrawEmailInvite(target(), email), "Couldn't withdraw the invite")),
   };
 }

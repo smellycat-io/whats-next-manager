@@ -5,6 +5,7 @@ import { messageOf } from "../errors";
 import type { TaskDirectory } from "life-dashboard-task-rules";
 import { hashFor } from "../tasks/filter";
 import { ConfirmButton } from "./ConfirmButton";
+import { InviteByEmail } from "./InviteByEmail";
 import { InviteLinks } from "./InviteLinks";
 import { PeopleSection } from "./PeopleSection";
 import { ProjectDetails } from "./ProjectDetails";
@@ -89,6 +90,7 @@ export function ProjectPanel({ project, directory, currentUserId, onSaved, onMov
         <>
           <SharedSettings settings={project.settings} members={people.members} editable={isOwner} onSave={save} />
           <PeopleSection people={people} currentUserId={currentUserId} isOwner={isOwner} scopeKind="project" />
+          {isOwner && <InviteByEmail people={people} />}
           {isOwner && <InviteLinks people={people} />}
         </>
       )}

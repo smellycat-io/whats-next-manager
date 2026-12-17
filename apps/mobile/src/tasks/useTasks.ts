@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { AppState } from "react-native";
 import type { Task, TaskInput } from "life-dashboard-shared-types";
 import { localToday, TaskDirectory } from "life-dashboard-task-rules";
@@ -40,7 +40,12 @@ export function useTasks(): TasksState {
     }
   }, [api]);
 
+  // Joins anything the user's email was invited to, once a session, before the lists load.
+  const claimed = useRef<Promise<unknown> | null>(null);
+
   const refresh = useCallback(async () => {
+    claimed.current ??= api.claimEmailInvites().catch(() => []);
+    await claimed.current;
     try {
       const [areas, projects, levels, workspaces] = await Promise.all([api.listAreas(), api.listProjects(), api.listPriorityLevels(), api.listWorkspaces()]);
       setDirectory(new TaskDirectory({ areas, projects, levels, workspaces }));
