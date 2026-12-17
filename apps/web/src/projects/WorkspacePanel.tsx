@@ -5,6 +5,7 @@ import { messageOf } from "../errors";
 import type { TaskDirectory } from "life-dashboard-task-rules";
 import { hashFor } from "../tasks/filter";
 import { ConfirmButton } from "./ConfirmButton";
+import { InviteByEmail } from "./InviteByEmail";
 import { InviteLinks } from "./InviteLinks";
 import { NameField } from "./NameField";
 import { PeopleSection } from "./PeopleSection";
@@ -84,6 +85,7 @@ export function WorkspacePanel({ workspace, directory, currentUserId, onSaved, o
         </ul>
       </section>
       <PeopleSection people={people} currentUserId={currentUserId} isOwner={isOwner} scopeKind="workspace" />
+      {isOwner && <InviteByEmail people={people} />}
       {isOwner && <InviteLinks people={people} />}
       <section className="panel-section" aria-label="Leaving">
         {currentUserId && (

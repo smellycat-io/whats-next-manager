@@ -171,6 +171,24 @@ export interface ProjectMember {
 /** A link never makes someone an owner. */
 export type InviteLinkRole = Exclude<ProjectRole, "owner">;
 
+/** An invite sent to an email; whoever signs in with that email joins (COLLABORATION.md, Joining). */
+export interface EmailInvite {
+  email: string;
+  role: ProjectRole;
+  invitedBy: string;
+  invitedAt: string;
+  /** False when the email couldn't be sent; the invite still works. */
+  emailed: boolean;
+}
+
+/** Something the caller joined on signing in, through an email invite. */
+export interface ClaimedInvite {
+  kind: "project" | "workspace";
+  id: string;
+  name: string;
+  role: ProjectRole;
+}
+
 export interface InviteLink {
   id: string;
   /** Goes in the link's URL fragment; see the web app's join screen. */

@@ -1,8 +1,8 @@
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import type { Task } from "life-dashboard-shared-types";
-import { AGENT_STATE_LABELS, isWaiting, type TaskDirectory, type Waiting } from "life-dashboard-task-rules";
+import { AGENT_STATE_LABELS, dueLabel, isWaiting, localToday, type TaskDirectory, type Waiting } from "life-dashboard-task-rules";
 import { Badge } from "../Badge";
-import { AGENT_TONES, colors, radius, spacing, WAITING_TONE } from "../theme";
+import { AGENT_TONES, colors, DUE_TONES, radius, spacing, STATUS_TONES, WAITING_TONE } from "../theme";
 
 interface TaskRowProps {
   task: Task;
@@ -18,6 +18,7 @@ export function TaskRow({ task, directory, waiting, onOpen, onComplete }: TaskRo
   const level = directory.priorityName(task);
   const where = directory.filedUnder(task);
   const doneSubtasks = task.subtasks.filter((subtask) => subtask.completed).length;
+  const due = task.deadline ? dueLabel(task.deadline, localToday(), task.completed) : null;
 
   return (
     <Pressable
@@ -37,7 +38,8 @@ export function TaskRow({ task, directory, waiting, onOpen, onComplete }: TaskRo
       <View style={styles.body}>
         <Text style={styles.name}>{task.name}</Text>
         <View style={styles.badges}>
-          {task.status === "Unsorted" && <Badge label="Unsorted" />}
+          <Badge label={task.status} tone={STATUS_TONES[task.status]} />
+          {due && <Badge label={due.label} tone={DUE_TONES[due.urgency]} />}
           {level && <Badge label={level} />}
           {task.importance !== null && <Badge label={`P${task.importance}`} />}
           {waiting.startsOn && <Badge label={`Starts ${waiting.startsOn}`} tone={WAITING_TONE} />}
@@ -47,7 +49,6 @@ export function TaskRow({ task, directory, waiting, onOpen, onComplete }: TaskRo
               tone={WAITING_TONE}
             />
           )}
-          {task.deadline && <Badge label={`Due ${task.deadline.slice(0, 10)}`} />}
           {task.subtasks.length > 0 && <Badge label={`${doneSubtasks}/${task.subtasks.length} subtasks`} />}
           {task.agentState && <Badge label={AGENT_STATE_LABELS[task.agentState]} tone={AGENT_TONES[task.agentState]} />}
         </View>

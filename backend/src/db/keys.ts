@@ -24,6 +24,8 @@ export const sortKeys = {
   client: new SortKey("CLIENT#"),
   contract: new SortKey("CONTRACT#"),
   delegate: new SortKey("DELEGATE#"),
+  // An invite sent to an email, in the Project's or Workspace's partition.
+  emailInvite: new SortKey("EMAIL_INVITE#"),
   // An invite link to a shared Project or a Workspace, in its partition.
   // FILING_LESSON#<taskId>: what the dispatcher learned from one of the user's tasks.
   filingLesson: new SortKey("FILING_LESSON#"),

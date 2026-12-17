@@ -1,7 +1,7 @@
 import type { DragEvent } from "react";
 import type { Task } from "life-dashboard-shared-types";
 import { AgentBadge } from "./AgentBadge";
-import { isWaiting, type TaskDirectory, type Waiting } from "life-dashboard-task-rules";
+import { dueLabel, isWaiting, localToday, type TaskDirectory, type Waiting } from "life-dashboard-task-rules";
 
 export const TASK_ID_DRAG_TYPE = "application/x-task-id";
 
@@ -16,11 +16,17 @@ interface TaskCardProps {
   draggable?: boolean;
   /** Shows a button that marks the task done in one click, when the user can change it. */
   onComplete?: (taskId: string) => void;
+  /** Shows its status; off in Kanban, where the column already says it. */
+  showStatus?: boolean;
 }
 
+/** "In Progress" → "in-progress", for the status badge's color. */
+const statusClass = (status: string) => status.toLowerCase().replace(/\s+/g, "-");
+
 /** One task in the List or Kanban view; clicking it opens its details. */
-export function TaskCard({ task, directory, waiting, selected, onSelect, draggable = false, onComplete }: TaskCardProps) {
+export function TaskCard({ task, directory, waiting, selected, onSelect, draggable = false, onComplete, showStatus = true }: TaskCardProps) {
   const where = directory.filedUnder(task);
+  const due = task.deadline ? dueLabel(task.deadline, localToday(), task.completed) : null;
   const priority = directory.priorityName(task);
   const assignee = directory.assigneeName(task);
 
@@ -39,6 +45,8 @@ export function TaskCard({ task, directory, waiting, selected, onSelect, draggab
     >
       <span className="task-name">{task.name}</span>
       <span className="task-meta">
+        {showStatus && <span className={`badge status ${statusClass(task.status)}`}>{task.status}</span>}
+        {due && <span className={`badge due ${due.urgency}`}>{due.label}</span>}
         {priority && <span className="badge">{priority}</span>}
         {task.importance !== null && (
           <span className="badge" title="Priority within its project">
@@ -51,7 +59,6 @@ export function TaskCard({ task, directory, waiting, selected, onSelect, draggab
             Waiting on {waiting.blockers.length === 1 ? waiting.blockers[0].name : `${waiting.blockers.length} tasks`}
           </span>
         )}
-        {task.deadline && <span className="badge">Due {task.deadline.slice(0, 10)}</span>}
         {assignee && (
           <span className="badge assignee" title="Assigned to">
             {assignee}

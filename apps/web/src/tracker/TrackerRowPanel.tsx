@@ -13,6 +13,13 @@ interface TrackerRowPanelProps {
   onClose: () => void;
 }
 
+/** Grows a box to fit its text, so long notes read without scrolling inside it. */
+function fitToText(box: HTMLTextAreaElement | null) {
+  if (!box) return;
+  box.style.height = "auto";
+  box.style.height = `${box.scrollHeight + 2}px`;
+}
+
 /** A tracker row's every column to read or edit, and the client's answer to its questions. */
 export function TrackerRowPanel({ row, canEdit, onMakeTask, onSave, onDelete, onClose }: TrackerRowPanelProps) {
   const saved = "id" in row ? row : null;
@@ -46,11 +53,15 @@ export function TrackerRowPanel({ row, canEdit, onMakeTask, onSave, onDelete, on
             </select>
           ) : (
             <textarea
-              rows={column.id === "name" || column.kind === "currency" ? 1 : 3}
+              ref={fitToText}
+              rows={column.id === "name" || column.kind === "currency" ? 1 : 2}
               className={column.kind === "questions" ? "ask-input" : undefined}
               value={cells[column.id] ?? ""}
               readOnly={!canEdit}
-              onChange={(event) => setCells({ ...cells, [column.id]: event.target.value })}
+              onChange={(event) => {
+                setCells({ ...cells, [column.id]: event.target.value });
+                fitToText(event.target);
+              }}
             />
           )}
         </label>
@@ -58,7 +69,11 @@ export function TrackerRowPanel({ row, canEdit, onMakeTask, onSave, onDelete, on
       {saved && (
         <label className="field">
           <span>Client's answer</span>
-          <textarea rows={3} value={answer} readOnly={!canEdit} placeholder="Answers to this row's questions. The PM agent folds them in." onChange={(event) => setAnswer(event.target.value)} />
+          <textarea ref={fitToText} rows={2} value={answer} readOnly={!canEdit} placeholder="Answers to this row's questions. The PM agent folds them in." onChange={(event) => {
+              setAnswer(event.target.value);
+              fitToText(event.target);
+            }}
+          />
         </label>
       )}
       {canEdit && (
