@@ -10,7 +10,8 @@ budget, or let someone handle the budget without seeing everything else.
 
 ## Decisions
 
-- **A fixed set of roles.** Owners can't build their own; this keeps
+- **A fixed set of roles:** Owner, Manager, Staff, Partner, Finance and
+  Viewer. Owners can't build their own; this keeps
   access easy to explain and audit. The model leaves room to add custom
   roles later.
 - **The budget is for owners and Finance.** No other role sees budget
@@ -20,7 +21,7 @@ budget, or let someone handle the budget without seeing everything else.
   fewer people.
 - **A Project role can be higher or lower than the Workspace role.** A
   person's role on a Project, when they have one, replaces their
-  Workspace role there. A Workspace member can be given less on one
+  Workspace role there. A Workspace's Staff can be given less on one
   Project (Viewer, or No access); a partner can be given a Project alone.
 
 ## Sections
@@ -45,14 +46,18 @@ or **edit** (add, change, delete) on each:
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Owner | edit | edit | edit | edit | edit | edit | edit | yes |
 | Manager | edit | edit | edit | edit | edit | none | invite (not owners) | yes |
-| Member | edit | edit | edit | edit | edit | none | view | yes |
+| Staff | edit | edit | edit | edit | edit | none | view | yes |
 | Partner | edit | view | view | none | none | none | view | no |
 | Finance | view | view | view | view | view | edit | view | yes |
 | Viewer | view | view | view | view | view | none | view | no |
 
 Only owners rename or delete the space and change its manager model.
-Existing roles keep their names. One thing changes for members: they
-stop seeing budgets, and can't see tasks' costs.
+Today's **member** role becomes **Staff**: the team doing the day-to-day
+work. Stored `member` records are read as `staff`, and are rewritten
+when someone's role next changes, so no migration is needed. One thing
+changes for Staff: they stop seeing budgets and tasks' costs. Owners and
+viewers keep their names and access. "Member" still means anyone with a
+role on a space, whatever the role.
 
 ## How it's enforced
 
@@ -66,7 +71,7 @@ stop seeing budgets, and can't see tasks' costs.
   controls for sections they can only view.
 - **AI manager:** the context and tools follow the asker's role. A
   Partner can't ask the manager at all. Finance's manager sees the
-  budget, and a Member's never does. Answers can't leak a section the
+  budget, and Staff's never does. Answers can't leak a section the
   asker can't see.
 - **Connector and delegates:** the Claude connector acts with the
   person's role, so the same limits apply. Delegates stay as they are,
