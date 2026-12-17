@@ -79,6 +79,7 @@ export class WebHostingConstruct extends Construct {
       cachePolicy: cloudfront.CachePolicy.CACHING_DISABLED,
       // Everything but Host, which must be API Gateway's own.
       originRequestPolicy: cloudfront.OriginRequestPolicy.ALL_VIEWER_EXCEPT_HOST_HEADER,
+      functionAssociations: [{ eventType: cloudfront.FunctionEventType.VIEWER_RESPONSE, function: this.restoreWwwAuthenticate() }],
     };
     this.distribution = new cloudfront.Distribution(this, "Distribution", {
       defaultRootObject: "index.html",
@@ -156,6 +157,28 @@ export class WebHostingConstruct extends Construct {
         frameOptions: { frameOption: cloudfront.HeadersFrameOption.DENY, override: true },
         referrerPolicy: { referrerPolicy: cloudfront.HeadersReferrerPolicy.NO_REFERRER, override: true },
       },
+    });
+  }
+
+  /**
+   * API Gateway renames a Lambda's WWW-Authenticate header to
+   * x-amzn-remapped-www-authenticate, but Claude finds where to sign in
+   * from WWW-Authenticate on /mcp's 401 (AGENT.md, Claude connector), so
+   * this puts it back on the way out.
+   */
+  private restoreWwwAuthenticate(): cloudfront.Function {
+    return new cloudfront.Function(this, "RestoreWwwAuthenticate", {
+      runtime: cloudfront.FunctionRuntime.JS_2_0,
+      code: cloudfront.FunctionCode.fromInline(`
+function handler(event) {
+  var headers = event.response.headers;
+  var remapped = headers["x-amzn-remapped-www-authenticate"];
+  if (remapped) {
+    headers["www-authenticate"] = { value: remapped.value };
+    delete headers["x-amzn-remapped-www-authenticate"];
+  }
+  return event.response;
+}`),
     });
   }
 }
