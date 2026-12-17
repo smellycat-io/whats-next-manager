@@ -7,6 +7,7 @@ import type {
   ManagerChat,
   ManagerEngine,
   ManagerMessage,
+  ManagerQuestion,
   ManagerSettings,
   Meeting,
   InviteLink,
@@ -273,9 +274,12 @@ export class ApiClient {
     return this.request("GET", chatsPath(space));
   }
 
-  /** Starts a chat with its first question; the reply comes back unfinished, to poll for. */
-  startChat(space: DriveSpace, text: string): Promise<{ chat: ManagerChat; messages: ManagerMessage[] }> {
-    return this.request("POST", chatsPath(space), { text });
+  /**
+   * Starts a chat with its first question, which may attach documents from
+   * the space's Documents; the reply comes back unfinished, to poll for.
+   */
+  startChat(space: DriveSpace, question: ManagerQuestion): Promise<{ chat: ManagerChat; messages: ManagerMessage[] }> {
+    return this.request("POST", chatsPath(space), question);
   }
 
   updateChat(space: DriveSpace, chatId: string, update: Partial<Pick<ManagerChat, "title" | "visibility">>): Promise<ManagerChat> {
@@ -291,13 +295,13 @@ export class ApiClient {
   }
 
   /** Asks a follow-up: the question and the unfinished reply. */
-  askManager(space: DriveSpace, chatId: string, text: string): Promise<ManagerMessage[]> {
-    return this.request("POST", chatsPath(space, `${encodeURIComponent(chatId)}/messages`), { text });
+  askManager(space: DriveSpace, chatId: string, question: ManagerQuestion): Promise<ManagerMessage[]> {
+    return this.request("POST", chatsPath(space, `${encodeURIComponent(chatId)}/messages`), question);
   }
 
-  /** Makes one of a reply's proposals; returns the reply with it marked done. */
-  confirmProposal(space: DriveSpace, chatId: string, messageId: string, index: number): Promise<ManagerMessage> {
-    return this.request("POST", chatsPath(space, `${encodeURIComponent(chatId)}/messages/${encodeURIComponent(messageId)}/confirm`), { index });
+  /** Undoes one of the things a reply did; returns the reply with it marked undone. */
+  undoManagerAction(space: DriveSpace, chatId: string, messageId: string, index: number): Promise<ManagerMessage> {
+    return this.request("POST", chatsPath(space, `${encodeURIComponent(chatId)}/messages/${encodeURIComponent(messageId)}/undo`), { index });
   }
 
   previewInvite(token: string): Promise<InvitePreview> {

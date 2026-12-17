@@ -2,6 +2,8 @@ import { randomUUID } from "crypto";
 import { TableItem, deleteItem, getItem, putItem, queryByPk, updateItem, userPk } from "../db/client";
 import { badRequest, conflict, notFound, tooManyRequests } from "../http/errors";
 import type { ManagerEngine } from "../manager/settings";
+import type { ManagerAction, ManagerAttachment } from "life-dashboard-shared-types";
+import { driveItems } from "./drive";
 import type { Space } from "./spaces";
 
 /**
@@ -23,20 +25,17 @@ const CLAUDE_START_GIVES_UP_MS = 5 * 60 * 1000;
 const WORKING_GIVES_UP_MS = 10 * 60 * 1000;
 const TITLE_MAX = 60;
 const MESSAGE_MAX_CHARS = 20_000;
+/** Documents one question can attach. */
+const MAX_ATTACHMENTS = 20;
 
-/** A change the manager suggests, carried out only once someone on the space confirms it. */
-export interface Proposal {
-  kind: "task" | "note" | "project";
-  /**
-   * For a task: name, description?, deadline?, importance?, assigneeEmail?, projectId?
-   * (on a Workspace, possibly a proposed Project's, until it's made). For a
-   * note: name, body, folderId?. For a project: name.
-   */
-  fields: Record<string, unknown>;
-  status: "proposed" | "done";
-  /** The task, note or Project made from it, and who confirmed it. */
-  resultId?: string;
-  confirmedBy?: string;
+/**
+ * Something the manager did, as stored on its reply (ManagerAction, plus
+ * what Undo needs). Kept under the message's `actions`; replies from before
+ * the manager made changes itself keep their unconfirmed `proposals`.
+ */
+export interface StoredAction extends Omit<ManagerAction, "undoable"> {
+  /** A tracker row's cells before the manager changed them. */
+  previous?: Record<string, string>;
 }
 
 function messagePrefix(chatId: string): string {
@@ -65,6 +64,11 @@ function givenUp(item: TableItem): boolean {
   return item.replyState === "queued" && item.engine === "claude" && since(item.createdAt) > CLAUDE_START_GIVES_UP_MS;
 }
 
+/** A reply's actions; an old reply's unconfirmed proposals show as proposed. */
+export function actionsOf(item: TableItem): StoredAction[] {
+  return (item.actions as StoredAction[] | undefined) ?? (item.proposals as StoredAction[] | undefined) ?? [];
+}
+
 export function toMessage(item: TableItem) {
   const failed = givenUp(item);
   return {
@@ -75,7 +79,8 @@ export function toMessage(item: TableItem) {
     engine: (item.engine as ManagerEngine | undefined) ?? null,
     model: (item.model as string | undefined) ?? null,
     replyState: failed ? "failed" : ((item.replyState as ReplyState | undefined) ?? null),
-    proposals: (item.proposals as Proposal[] | undefined) ?? [],
+    attachments: (item.attachments as ManagerAttachment[] | undefined) ?? [],
+    actions: actionsOf(item).map(({ previous: _previous, ...action }) => ({ ...action, undoable: action.status === "done" && action.kind !== "tracker_import" })),
     createdAt: item.createdAt as string,
   };
 }
@@ -97,9 +102,15 @@ export async function chatMessages(space: Space, chatId: string): Promise<TableI
   return queryByPk(space.pk, messagePrefix(chatId));
 }
 
-function textFrom(value: unknown): string {
+/** What someone asks: text, documents from the space's Documents, or both. */
+export interface Question {
+  text?: unknown;
+  attachmentIds?: unknown;
+}
+
+function textFrom(value: unknown, required = true): string {
   const text = typeof value === "string" ? value.trim() : "";
-  if (!text) throw badRequest("text is required");
+  if (!text && required) throw badRequest("text is required");
   if (text.length > MESSAGE_MAX_CHARS) throw badRequest(`A message can be up to ${MESSAGE_MAX_CHARS.toLocaleString("en-US")} characters`);
   return text;
 }
@@ -126,7 +137,25 @@ async function putMessage(space: Space, chatId: string, at: number, fields: Reco
  * Adds the user's message and an unfinished manager reply after it, for
  * the model to write (manager/reply.ts). One reply at a time per chat.
  */
-async function ask(space: Space, chatId: string, userId: string, text: string, engine: ManagerEngine) {
+/** The attached documents, which must be in the space's Documents. */
+async function attachmentsFrom(space: Space, value: unknown): Promise<ManagerAttachment[]> {
+  if (value === undefined) return [];
+  if (!Array.isArray(value) || value.some((id) => typeof id !== "string") || value.length > MAX_ATTACHMENTS) throw badRequest(`attachmentIds must be a list of up to ${MAX_ATTACHMENTS} document ids`);
+  const items = new Map((await driveItems(space.drive)).map((item) => [space.drive.items.idOf(item), item]));
+  return (value as string[]).map((id) => {
+    const item = items.get(id);
+    if (!item || item.kind === "folder") throw badRequest("Attach notes and files from this space's Documents");
+    return { id, name: item.name as string };
+  });
+}
+
+/** A question's text and attachments; it needs one or the other. */
+async function questionFrom(space: Space, question: Question): Promise<{ text: string; attachments: ManagerAttachment[] }> {
+  const attachments = await attachmentsFrom(space, question.attachmentIds);
+  return { text: textFrom(question.text, attachments.length === 0), attachments };
+}
+
+async function ask(space: Space, chatId: string, userId: string, { text, attachments }: { text: string; attachments: ManagerAttachment[] }, engine: ManagerEngine) {
   const earlier = await chatMessages(space, chatId);
   const last = earlier.at(-1);
   const state = last ? toMessage(last).replyState : null;
@@ -134,15 +163,16 @@ async function ask(space: Space, chatId: string, userId: string, text: string, e
   if (engine === "claude") await countReply(userId);
   // Each message a millisecond on from the last at least, so they sort in the order they were sent.
   const at = Math.max(Date.now(), last ? Date.parse(last.createdAt as string) + 1 : 0);
-  const question = await putMessage(space, chatId, at, { role: "user", sentBy: userId, text });
+  const question = await putMessage(space, chatId, at, { role: "user", sentBy: userId, text, attachments });
   const reply = await putMessage(space, chatId, at + 1, { role: "manager", text: "", engine, replyState: "queued" });
   await updateItem(space.pk, space.chats.for(chatId), { lastMessageAt: reply.createdAt });
   return { question, reply };
 }
 
 /** Starts a chat with its first question; public on a shared space, private on a personal one. */
-export async function startChat(space: Space, userId: string, rawText: unknown, engine: ManagerEngine) {
-  const text = textFrom(rawText);
+export async function startChat(space: Space, userId: string, raw: Question, engine: ManagerEngine) {
+  const question = await questionFrom(space, raw);
+  const text = question.text || `Attached ${question.attachments.map((attachment) => attachment.name).join(", ")}`;
   const now = new Date().toISOString();
   const chat: TableItem = {
     pk: space.pk,
@@ -155,13 +185,13 @@ export async function startChat(space: Space, userId: string, rawText: unknown, 
     lastMessageAt: now,
   };
   await putItem(chat);
-  const asked = await ask(space, space.chats.idOf(chat), userId, text, engine);
+  const asked = await ask(space, space.chats.idOf(chat), userId, question, engine);
   return { chat, ...asked };
 }
 
-export async function addQuestion(space: Space, chatId: string, userId: string, rawText: unknown, engine: ManagerEngine) {
+export async function addQuestion(space: Space, chatId: string, userId: string, raw: Question, engine: ManagerEngine) {
   await chatFor(space, chatId, userId);
-  return ask(space, chatId, userId, textFrom(rawText), engine);
+  return ask(space, chatId, userId, await questionFrom(space, raw), engine);
 }
 
 /** Renames a chat or switches it between public and private; its starter's to change. */
@@ -222,28 +252,8 @@ export async function chatMessage(space: Space, chatId: string, messageId: strin
   return message;
 }
 
-const PROPOSED_PROJECT = "proposal:";
-
-/** The project id a reply's task proposals use for the Project it proposes at `index`, until it's made. */
-export function proposedProjectId(index: number): string {
-  return `${PROPOSED_PROJECT}${index}`;
-}
-
-/** The proposal index a proposed Project's id names, or null for a real Project's id. */
-export function proposalIndexOf(projectId: string): number | null {
-  return projectId.startsWith(PROPOSED_PROJECT) ? Number(projectId.slice(PROPOSED_PROJECT.length)) : null;
-}
-
-/**
- * Marks one of a reply's proposals carried out. A Project's tasks, proposed
- * with it, then name the Project made.
- */
-export async function markProposalDone(message: TableItem, index: number, resultId: string, confirmedBy: string): Promise<TableItem> {
-  const madeProject = (message.proposals as Proposal[])[index].kind === "project" ? proposedProjectId(index) : null;
-  const proposals = (message.proposals as Proposal[]).map((proposal, at) => {
-    if (at === index) return { ...proposal, status: "done" as const, resultId, confirmedBy };
-    if (madeProject && proposal.fields.projectId === madeProject) return { ...proposal, fields: { ...proposal.fields, projectId: resultId } };
-    return proposal;
-  });
-  return (await updateItem(message.pk, message.sk, { proposals }))!;
+/** Marks one of a reply's actions undone. */
+export async function markActionUndone(message: TableItem, index: number): Promise<TableItem> {
+  const actions = actionsOf(message).map((action, at) => (at === index ? { ...action, status: "undone" as const } : action));
+  return (await updateItem(message.pk, message.sk, { actions }))!;
 }

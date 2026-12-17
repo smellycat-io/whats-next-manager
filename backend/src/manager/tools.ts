@@ -1,20 +1,33 @@
 import type Anthropic from "@anthropic-ai/sdk";
+import { inflateRawSync } from "zlib";
 import mammoth from "mammoth";
+import { readXlsxSheets, sheetsAsText } from "life-dashboard-task-rules";
 import { TableItem, updateItem } from "../db/client";
-import { type Proposal, proposalIndexOf, proposedProjectId } from "../lib/chats";
 import { driveItems, toDriveItem } from "../lib/drive";
 import type { Space } from "../lib/spaces";
 import { fileKey, readFile } from "../storage/files";
-import type { SpaceContext } from "./context";
+import {
+  type ActionContext,
+  type NewRow,
+  ToolInputError,
+  addNote,
+  addProject,
+  addTask,
+  addTrackerRows,
+  importTracker,
+  readTracker,
+  updateTrackerRows,
+} from "./actions";
 
 const IMAGE_TYPES = ["image/png", "image/jpeg", "image/gif", "image/webp"] as const;
 const WORD_TYPE = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+const XLSX_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 const TEXT_TYPE = /^(text\/|application\/(json|xml|csv))/;
 // What one tool result may carry, kept well inside the request limits.
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 const MAX_PDF_BYTES = 20 * 1024 * 1024;
 const MAX_TEXT_CHARS = 200_000;
-// A Word file's text is kept on its item once extracted; DynamoDB items cap at 400 KB.
+// A Word file's or spreadsheet's text is kept on its item once extracted; DynamoDB items cap at 400 KB.
 const MAX_EXTRACT_BYTES = 300_000;
 const SEARCH_RESULTS = 10;
 
@@ -39,9 +52,8 @@ export const MANAGER_TOOLS: Anthropic.Tool[] = [
     },
   },
   {
-    name: "propose_task",
-    description:
-      "Suggests a new task. Nothing is added until someone on the space confirms it, so say in your reply what you proposed. Use for action items, follow-ups and anything the user asks to have tracked.",
+    name: "add_task",
+    description: "Adds a task right away, for the person asking. Use for action items, follow-ups and anything someone asks to have tracked.",
     input_schema: {
       type: "object",
       properties: {
@@ -50,15 +62,15 @@ export const MANAGER_TOOLS: Anthropic.Tool[] = [
         deadline: { type: "string", description: "YYYY-MM-DD, only if there's a real date." },
         importance: { type: "integer", minimum: 1, maximum: 10, description: "1 is most important." },
         assignee_email: { type: "string", description: "Shared spaces only: one of the space's people." },
-        project_id: { type: "string", description: "Workspaces only (required there): the Project the task goes into, or the project_id propose_project gave for a new one." },
+        project_id: { type: "string", description: "Workspaces only (required there): the Project the task goes into." },
+        tracker_row_id: { type: "string", description: "Shared spaces only: the Operations & To-Dos row this task carries out, to link them." },
       },
       required: ["name"],
     },
   },
   {
-    name: "propose_project",
-    description:
-      "Workspaces only: suggests a new Project in the Workspace, for a piece of work the conversation names that none of its Projects covers. Nothing is made until someone confirms it. It returns a project_id to give propose_task, so the Project's first tasks can be proposed with it.",
+    name: "add_project",
+    description: "Workspaces only: makes a new Project in the Workspace, for a client or piece of work none of its Projects covers. Returns its project_id for tasks and tracker rows.",
     input_schema: {
       type: "object",
       properties: { name: { type: "string", description: "Short, like the Workspace's other Projects' names." } },
@@ -66,8 +78,8 @@ export const MANAGER_TOOLS: Anthropic.Tool[] = [
     },
   },
   {
-    name: "propose_note",
-    description: "Suggests a new Markdown note in the space's Documents, such as a summary or meeting notes. Nothing is saved until someone confirms it.",
+    name: "add_note",
+    description: "Saves a new Markdown note in the space's Documents, such as a summary or meeting notes.",
     input_schema: {
       type: "object",
       properties: {
@@ -78,20 +90,71 @@ export const MANAGER_TOOLS: Anthropic.Tool[] = [
       required: ["name", "body"],
     },
   },
+  {
+    name: "read_tracker",
+    description: "Reads a project tracker: every row with its row_id, tab, section and cells. Read it before adding or updating rows.",
+    input_schema: { type: "object", properties: { project_id: { type: "string", description: "Workspaces only: one of its Projects, for that Project's tracker. Leave out for the Workspace's own." } }, required: [] },
+  },
+  {
+    name: "add_tracker_rows",
+    description: "Adds rows to a project tracker. Cells are keyed by column id (from the tracker template in your instructions); every row needs a name.",
+    input_schema: {
+      type: "object",
+      properties: {
+        project_id: { type: "string", description: "Workspaces only: one of its Projects, for that Project's tracker. Leave out for the Workspace's own." },
+        rows: {
+          type: "array",
+          items: {
+            type: "object",
+            properties: {
+              tab: { type: "string", enum: ["programs", "operations", "assets"] },
+              led_by: { type: "string", description: "Programs only: who leads it, for a row in a 'Led by …' section." },
+              cells: { type: "object", additionalProperties: { type: "string" } },
+            },
+            required: ["tab", "cells"],
+          },
+        },
+      },
+      required: ["rows"],
+    },
+  },
+  {
+    name: "update_tracker_rows",
+    description: "Changes rows in a project tracker. Each row's cells merge into what's there; a blank cell clears that column. Give the whole new text of each cell you change (for example the Notes with the new facts and the new date added to Sources).",
+    input_schema: {
+      type: "object",
+      properties: {
+        project_id: { type: "string", description: "Workspaces only: one of its Projects, for that Project's tracker. Leave out for the Workspace's own." },
+        rows: {
+          type: "array",
+          items: {
+            type: "object",
+            properties: { row_id: { type: "string" }, cells: { type: "object", additionalProperties: { type: "string" } } },
+            required: ["row_id", "cells"],
+          },
+        },
+      },
+      required: ["rows"],
+    },
+  },
+  {
+    name: "import_tracker",
+    description: "Fills an empty project tracker from a tracker spreadsheet (.xlsx) in Documents, shaped like the template: one sheet per tab. Only for an empty tracker.",
+    input_schema: {
+      type: "object",
+      properties: { document_id: { type: "string" }, project_id: { type: "string", description: "Workspaces only: one of its Projects, for that Project's tracker. Leave out for the Workspace's own." } },
+      required: ["document_id"],
+    },
+  },
 ];
 
-/** What a tool run needs, and the proposals the reply collects. */
-export interface ToolContext {
-  space: Space;
-  context: SpaceContext;
-  proposals: Proposal[];
+/** What a tool run needs: the space, who asked, and the actions the reply has taken. */
+export interface ToolContext extends ActionContext {
   /** Whether the model reads PDFs itself (Claude does; the local model doesn't yet). */
   readsPdfs: boolean;
 }
 
 type ToolContent = Anthropic.ToolResultBlockParam["content"];
-
-class ToolInputError extends Error {}
 
 function stringField(input: Record<string, unknown>, name: string, required = false): string | undefined {
   const value = input[name];
@@ -103,10 +166,20 @@ function stringField(input: Record<string, unknown>, name: string, required = fa
   return value.trim();
 }
 
-/** A Word file's text, extracted once and kept on its item, and whether it was cut to fit. */
-async function wordText(space: Space, item: TableItem): Promise<{ text: string; truncated: boolean }> {
+/** A Word file's text. */
+async function wordText(bytes: Uint8Array): Promise<string> {
+  return (await mammoth.extractRawText({ buffer: Buffer.from(bytes) })).value;
+}
+
+/** A spreadsheet's sheets as tab-separated text. */
+async function spreadsheetText(bytes: Uint8Array): Promise<string> {
+  return sheetsAsText(await readXlsxSheets(bytes, async (deflated) => new Uint8Array(inflateRawSync(deflated))));
+}
+
+/** A file's text, extracted once and kept on its item, and whether it was cut to fit. */
+async function extractedText(space: Space, item: TableItem, extract: (bytes: Uint8Array) => Promise<string>): Promise<{ text: string; truncated: boolean }> {
   if (typeof item.extract === "string") return { text: item.extract, truncated: item.extractTruncated === true };
-  const { value } = await mammoth.extractRawText({ buffer: Buffer.from(await readFile(fileKey(space.drive.items.idOf(item)))) });
+  const value = await extract(await readFile(fileKey(space.drive.items.idOf(item))));
   let text = value;
   while (Buffer.byteLength(text) > MAX_EXTRACT_BYTES) text = text.slice(0, Math.floor(text.length * 0.9));
   const truncated = text.length < value.length;
@@ -147,9 +220,9 @@ async function readDocument(tools: ToolContext, id: string): Promise<ToolContent
       { type: "document", source: { type: "base64", media_type: "application/pdf", data }, title: name },
     ];
   }
-  if (mimeType === WORD_TYPE) {
-    const { text, truncated } = await wordText(tools.space, item);
-    return `Word file "${name}"${truncated ? " (only its first part)" : ""}:\n\n${text}`;
+  if (mimeType === WORD_TYPE || mimeType === XLSX_TYPE) {
+    const { text, truncated } = await extractedText(tools.space, item, mimeType === WORD_TYPE ? wordText : spreadsheetText);
+    return `${mimeType === WORD_TYPE ? "Word file" : "Spreadsheet"} "${name}" (id: ${id})${truncated ? " (only its first part)" : ""}:\n\n${text}`;
   }
   if (TEXT_TYPE.test(mimeType)) {
     const text = new TextDecoder().decode(await readFile(fileKey(id)));
@@ -179,52 +252,66 @@ async function searchDocuments(tools: ToolContext, query: string): Promise<strin
   return lines.join("\n");
 }
 
-function proposeTask(tools: ToolContext, input: Record<string, unknown>): string {
-  const fields: Record<string, unknown> = { name: stringField(input, "name", true) };
-  const description = stringField(input, "description");
-  if (description) fields.description = description;
-  const deadline = stringField(input, "deadline");
-  if (deadline) {
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(deadline)) throw new ToolInputError("deadline must be YYYY-MM-DD");
-    fields.deadline = deadline;
-  }
-  if (input.importance !== undefined) {
-    if (!Number.isInteger(input.importance) || (input.importance as number) < 1 || (input.importance as number) > 10) throw new ToolInputError("importance must be a whole number from 1 to 10");
-    fields.importance = input.importance;
-  }
-  const assigneeEmail = stringField(input, "assignee_email");
-  if (assigneeEmail) {
-    if (tools.space.ownerId) throw new ToolInputError("Tasks in a personal space have no assignee");
-    if (!tools.context.people.some((person) => person.email?.toLowerCase() === assigneeEmail.toLowerCase())) throw new ToolInputError(`${assigneeEmail} isn't one of the space's people`);
-    fields.assigneeEmail = assigneeEmail;
-  }
-  if (tools.space.kind === "workspace") {
-    const projectId = stringField(input, "project_id", true)!;
-    const proposed = proposalIndexOf(projectId);
-    const known = proposed === null ? tools.context.projects.some((project) => project.id === projectId) : tools.proposals[proposed]?.kind === "project";
-    if (!known) throw new ToolInputError("project_id must be one of the Workspace's Projects, or one propose_project gave");
-    fields.projectId = projectId;
-  }
-  tools.proposals.push({ kind: "task", fields, status: "proposed" });
-  return `Proposed the task "${fields.name}". It's added once someone confirms it.`;
+function trackerRowsInput(input: Record<string, unknown>): Record<string, unknown>[] {
+  const rows = input.rows;
+  if (!Array.isArray(rows) || rows.length === 0 || rows.some((row) => typeof row !== "object" || row === null)) throw new ToolInputError("rows must be a list of rows");
+  return rows as Record<string, unknown>[];
 }
 
-function proposeProject(tools: ToolContext, input: Record<string, unknown>): string {
-  if (tools.space.kind !== "workspace") throw new ToolInputError("Only a Workspace can have new Projects proposed");
-  const name = stringField(input, "name", true)!;
-  if (tools.context.projects.some((project) => project.name.toLowerCase() === name.toLowerCase())) throw new ToolInputError(`The Workspace already has a Project called ${name}`);
-  tools.proposals.push({ kind: "project", fields: { name }, status: "proposed" });
-  const projectId = proposedProjectId(tools.proposals.length - 1);
-  return `Proposed the Project "${name}". It's made once someone confirms it. Its project_id for propose_task is ${projectId}.`;
+function cellsOf(row: Record<string, unknown>): Record<string, string> {
+  const cells = row.cells;
+  if (typeof cells !== "object" || cells === null || Array.isArray(cells) || Object.values(cells).some((value) => typeof value !== "string")) throw new ToolInputError("cells must map column ids to text");
+  return cells as Record<string, string>;
 }
 
-function proposeNote(tools: ToolContext, input: Record<string, unknown>): string {
-  const fields: Record<string, unknown> = { name: stringField(input, "name", true), body: stringField(input, "body", true) };
-  const folderId = stringField(input, "folder_id");
-  if (folderId) fields.folderId = folderId;
-  tools.proposals.push({ kind: "note", fields, status: "proposed" });
-  return `Proposed the note "${fields.name}". It's saved once someone confirms it.`;
+function importanceOf(input: Record<string, unknown>): number | undefined {
+  const value = input.importance;
+  if (value === undefined) return undefined;
+  if (!Number.isInteger(value) || (value as number) < 1 || (value as number) > 10) throw new ToolInputError("importance must be a whole number from 1 to 10");
+  return value as number;
 }
+
+/** The changing tools, which act at once as the person asking. */
+const ACTIONS: Record<string, (tools: ToolContext, input: Record<string, unknown>) => Promise<string>> = {
+  async add_task(tools, input) {
+    const deadline = stringField(input, "deadline");
+    if (deadline && !/^\d{4}-\d{2}-\d{2}$/.test(deadline)) throw new ToolInputError("deadline must be YYYY-MM-DD");
+    const name = stringField(input, "name", true)!;
+    const taskId = await addTask(tools, {
+      name,
+      description: stringField(input, "description"),
+      deadline,
+      importance: importanceOf(input),
+      assigneeEmail: stringField(input, "assignee_email"),
+      projectId: stringField(input, "project_id"),
+      trackerRowId: stringField(input, "tracker_row_id"),
+    });
+    return `Added the task "${name}" (id ${taskId}).`;
+  },
+  async add_project(tools, input) {
+    const name = stringField(input, "name", true)!;
+    return `Made the Project "${name}". Its project_id is ${await addProject(tools, name)}.`;
+  },
+  async add_note(tools, input) {
+    const name = stringField(input, "name", true)!;
+    await addNote(tools, { name, body: stringField(input, "body", true)!, folderId: stringField(input, "folder_id") });
+    return `Saved the note "${name}".`;
+  },
+  read_tracker: (tools, input) => readTracker(tools, stringField(input, "project_id")),
+  add_tracker_rows: (tools, input) =>
+    addTrackerRows(
+      tools,
+      stringField(input, "project_id"),
+      trackerRowsInput(input).map((row): NewRow => ({ tab: stringField(row, "tab", true)!, ledBy: stringField(row, "led_by"), cells: cellsOf(row) })),
+    ),
+  update_tracker_rows: (tools, input) =>
+    updateTrackerRows(
+      tools,
+      stringField(input, "project_id"),
+      trackerRowsInput(input).map((row) => ({ rowId: stringField(row, "row_id", true)!, cells: cellsOf(row) })),
+    ),
+  import_tracker: (tools, input) => importTracker(tools, stringField(input, "project_id"), stringField(input, "document_id", true)!),
+};
 
 /** Runs one tool call; a bad input comes back as an error result the model can correct. */
 export async function runTool(tools: ToolContext, call: Anthropic.ToolUseBlock): Promise<Anthropic.ToolResultBlockParam> {
@@ -235,13 +322,9 @@ export async function runTool(tools: ToolContext, call: Anthropic.ToolUseBlock):
         ? await readDocument(tools, stringField(input, "id", true)!)
         : call.name === "search_documents"
           ? await searchDocuments(tools, stringField(input, "query", true)!)
-          : call.name === "propose_task"
-            ? proposeTask(tools, input)
-            : call.name === "propose_project"
-              ? proposeProject(tools, input)
-              : call.name === "propose_note"
-                ? proposeNote(tools, input)
-                : `There's no tool called ${call.name}.`;
+          : call.name in ACTIONS
+            ? await ACTIONS[call.name](tools, input)
+            : `There's no tool called ${call.name}.`;
     return { type: "tool_result", tool_use_id: call.id, content };
   } catch (error) {
     if (!(error instanceof ToolInputError)) throw error;

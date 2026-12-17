@@ -269,18 +269,45 @@ export interface ManagerChat {
   lastMessageAt: string;
 }
 
-/** A task or note the manager suggests, made only once someone confirms it. */
-export interface ManagerProposal {
-  kind: "task" | "note" | "project";
+/**
+ * Something the manager did in a reply (AI-MANAGER.md, What the manager
+ * changes): a task, note or Project it made, or a tracker row it added or
+ * changed, or a tracker it imported.
+ */
+export interface ManagerAction {
+  kind: "task" | "note" | "project" | "tracker_row" | "tracker_import";
   /**
    * A task: name, description?, deadline?, importance?, assigneeEmail?,
-   * projectId? (on a Workspace, `proposal:<index>` until the Project proposed
-   * at that index is made). A note: name, body, folderId?. A Workspace Project: name.
+   * projectId? (on a Workspace). A note: name, body, folderId?. A Project:
+   * name. A tracker row: tab, name, change ("added" or "updated"),
+   * projectId? (a Workspace Project's tracker). A tracker import: document,
+   * rows, projectId?.
    */
   fields: Record<string, string | number | undefined>;
-  status: "proposed" | "done";
+  /**
+   * done, or undone after someone undid it. "proposed" is left only on
+   * replies from before the manager made changes itself, which wait for
+   * someone to confirm them.
+   */
+  status: "proposed" | "done" | "undone";
+  /** The task, note, Project or tracker row it made or changed. */
   resultId?: string;
+  /** Whose request it was done for (or who confirmed it). */
   confirmedBy?: string;
+  /** Whether Undo can reverse it (a tracker import can't be). */
+  undoable: boolean;
+}
+
+/** A file or note someone attached to a question; it lives in the space's Documents. */
+export interface ManagerAttachment {
+  id: string;
+  name: string;
+}
+
+/** A question for the manager: text, documents from the space's Documents, or both. */
+export interface ManagerQuestion {
+  text?: string;
+  attachmentIds?: string[];
 }
 
 export interface ManagerMessage {
@@ -289,12 +316,14 @@ export interface ManagerMessage {
   /** Who asked; null on the manager's replies. */
   sentBy: string | null;
   text: string;
+  /** Documents attached to a question. */
+  attachments: ManagerAttachment[];
   /** Which engine a reply is for, and the model that wrote it. */
   engine: ManagerEngine | null;
   model: string | null;
   /** A reply's progress; null on people's messages. */
   replyState: "queued" | "working" | "done" | "failed" | null;
-  proposals: ManagerProposal[];
+  actions: ManagerAction[];
   createdAt: string;
 }
 

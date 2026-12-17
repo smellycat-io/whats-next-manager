@@ -162,7 +162,7 @@ export function TodosPage({ tasksState, filter, currentUserId }: TodosPageProps)
             canAsk={canContribute}
             canChooseModel={project?.shared || workspace ? (project ?? workspace)?.role === "owner" : true}
             currentUserId={currentUserId}
-            onMade={() => void refresh()}
+            onChanged={() => void refresh()}
           />
         ) : loading ? (
           <p className="empty">Loading…</p>

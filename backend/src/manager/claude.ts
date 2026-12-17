@@ -12,17 +12,18 @@ let client: Promise<Anthropic> | undefined;
 
 async function makeClient(): Promise<Anthropic> {
   const secret = await secrets.send(new GetSecretValueCommand({ SecretId: process.env.ANTHROPIC_SECRET_ID }));
-  // One call shouldn't hold the reply function for long; the SDK retries twice.
-  return new Anthropic({ apiKey: secret.SecretString, timeout: 60_000 });
+  // Filing a dump can take a few minutes of output in one call; the SDK retries twice.
+  return new Anthropic({ apiKey: secret.SecretString, timeout: 5 * 60_000 });
 }
 
+/** One call to Claude, streamed so a long answer never meets a request timeout. */
 export async function askClaude(params: Anthropic.MessageCreateParamsNonStreaming): Promise<Anthropic.Message> {
   client ??= makeClient().catch((error) => {
     client = undefined;
     throw error;
   });
   try {
-    return await (await client).messages.create(params);
+    return await (await client).messages.stream(params).finalMessage();
   } catch (error) {
     if (error instanceof Anthropic.AuthenticationError) client = undefined;
     throw error;
