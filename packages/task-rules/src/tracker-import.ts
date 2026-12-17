@@ -8,10 +8,10 @@ export interface Sheet {
 
 const LED_BY = /^led by (.+)$/i;
 
+/** A sheet's tab; Operations and To-Do sheets are skipped, since to-dos are tasks now (TRACKER.md). */
 function tabOf(sheetName: string): TrackerTab | null {
   const name = sheetName.toLowerCase();
   if (name.includes("program")) return "programs";
-  if (name.includes("operation") || name.includes("to-do") || name.includes("todo")) return "operations";
   if (name.includes("asset")) return "assets";
   return null;
 }

@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import type { DriveSpace } from "life-dashboard-api-client";
-import { TRACKER_TABS, TRACKER_TEMPLATE, type TrackerRow, type TrackerTab } from "life-dashboard-shared-types";
+import { RETIRED_TRACKER_TAB, TRACKER_TABS, TRACKER_TEMPLATE, type TrackerRow, type TrackerTab } from "life-dashboard-shared-types";
 import { assetTotals, columnsOf, formatCurrency, openQuestions, questionsMessage, trackerRowsFromSheets } from "life-dashboard-task-rules";
 import { api } from "../api";
 import { storeFile } from "../drive/store-file";
@@ -20,17 +20,21 @@ interface TrackerPageProps {
   canSeeBudget: boolean;
   canEditBudget: boolean;
   /** A shared Project's id, where tasks made from Operations rows go. */
+  /** A shared Project's tracker: where its old to-dos move. */
   taskProjectId?: string;
+  /** A Workspace's tracker: the Projects its old to-dos can move into. */
+  moveProjects?: { id: string; name: string }[];
   onTasksMade?: () => void;
 }
 
 type Editing = TrackerRow | { tab: TrackerTab; ledBy: string | null } | null;
 
 /**
- * A client's project tracker (TRACKER.md): Programs, Operations & To-Dos
- * and Assets, with every open question in one list to send the client.
+ * A client's project tracker (TRACKER.md): Programs and Assets, with
+ * every open question in one list to send the client. To-dos are tasks;
+ * rows left on the old Operations & To-Dos tab move to the task list.
  */
-export function TrackerPage({ space, name, canEdit, canSeeBudget, canEditBudget, taskProjectId, onTasksMade }: TrackerPageProps) {
+export function TrackerPage({ space, name, canEdit, canSeeBudget, canEditBudget, taskProjectId, moveProjects = [], onTasksMade }: TrackerPageProps) {
   const tracker = useTracker(space);
   const [tab, setTab] = useState<TrackerTab>("programs");
   const [editing, setEditing] = useState<Editing>(null);
@@ -38,6 +42,7 @@ export function TrackerPage({ space, name, canEdit, canSeeBudget, canEditBudget,
   const [notice, setNotice] = useState<string | null>(null);
   const filePicker = useRef<HTMLInputElement>(null);
   const questions = openQuestions(tracker.rows);
+  const retired = tracker.rows.filter((row) => row.tab === RETIRED_TRACKER_TAB);
   const onTab = tracker.rows.filter((row) => row.tab === tab);
   const sections = [...new Set(onTab.map((row) => row.ledBy))];
   const totals = assetTotals(tracker.rows);
@@ -46,7 +51,7 @@ export function TrackerPage({ space, name, canEdit, canSeeBudget, canEditBudget,
     setNotice(null);
     try {
       const rows = trackerRowsFromSheets(await readXlsx(file));
-      if (rows.length === 0) throw new Error("no Programs, Operations or Assets rows found");
+      if (rows.length === 0) throw new Error("no Programs or Assets rows found");
       if (tracker.rows.length > 0 && !window.confirm(`Replace this tracker's ${tracker.rows.length} rows with the ${rows.length} in "${file.name}"?`)) return;
       if (!(await tracker.replaceAll(rows))) return;
       await storeFile(space, file, null);
@@ -56,12 +61,12 @@ export function TrackerPage({ space, name, canEdit, canSeeBudget, canEditBudget,
     }
   }
 
-  async function makeTask(row: TrackerRow) {
-    if (!taskProjectId) return;
+  /** Moves an old Operations & To-Dos row into a Project's tasks: a task made from it, and the row gone. */
+  async function moveToTasks(row: TrackerRow, projectId: string) {
     const description = [row.cells.description, row.cells.deadlines && `Deadlines: ${row.cells.deadlines}`, "From the project tracker."].filter(Boolean).join("\n\n");
     try {
-      const task = await api.createTask({ name: row.cells.name, description, source: "web" }, taskProjectId);
-      await tracker.update(row.id, { taskId: task.id });
+      if (!row.taskId) await api.createTask({ name: row.cells.name, description, source: "web" }, projectId);
+      await tracker.remove(row.id);
       onTasksMade?.();
       return true;
     } catch (taskError) {
@@ -70,11 +75,10 @@ export function TrackerPage({ space, name, canEdit, canSeeBudget, canEditBudget,
     }
   }
 
-  async function makeAllTasks() {
-    const waiting = tracker.rows.filter((row) => row.tab === "operations" && !row.taskId);
-    let made = 0;
-    for (const row of waiting) if (await makeTask(row)) made++;
-    setNotice(`Made ${made} task${made === 1 ? "" : "s"} from Operations & To-Dos.`);
+  async function moveAllToTasks(projectId: string) {
+    let moved = 0;
+    for (const row of retired) if (await moveToTasks(row, projectId)) moved++;
+    setNotice(`Moved ${moved} to-do${moved === 1 ? "" : "s"} into the task list.`);
   }
 
   async function copyQuestions() {
@@ -115,14 +119,12 @@ export function TrackerPage({ space, name, canEdit, canSeeBudget, canEditBudget,
                   if (file) void importFile(file);
                 }}
               />
-              {taskProjectId && tracker.rows.some((row) => row.tab === "operations" && !row.taskId) && (
-                <button type="button" className="quiet" onClick={() => void makeAllTasks()}>
-                  Make tasks from To-Dos
-                </button>
-              )}
             </>
           )}
         </div>
+        {retired.length > 0 && canEdit && (
+          <RetiredRows count={retired.length} projectId={taskProjectId} projects={moveProjects} onMove={(projectId) => void moveAllToTasks(projectId)} />
+        )}
         {tracker.error && <p className="status error">{tracker.error}</p>}
         {notice && <p className="status">{notice}</p>}
 
@@ -215,12 +217,40 @@ export function TrackerPage({ space, name, canEdit, canSeeBudget, canEditBudget,
           space={space}
           canEdit={canEdit}
           budget={canSeeBudget ? { canEdit: canEditBudget } : null}
-          onMakeTask={taskProjectId && editing.tab === "operations" ? (row) => void makeTask(row).then(() => setEditing(null)) : undefined}
           onSave={(fields) => ("id" in editing ? tracker.update(editing.id, fields) : tracker.add(fields))}
           onDelete={"id" in editing && canEdit ? () => void tracker.remove(editing.id).then((removed) => removed && setEditing(null)) : undefined}
           onClose={() => setEditing(null)}
         />
       )}
     </div>
+  );
+}
+
+/**
+ * The rows still on the retired Operations & To-Dos tab: to-dos belong in
+ * the task list now (TRACKER.md), so they move into a Project's tasks.
+ */
+function RetiredRows({ count, projectId, projects, onMove }: { count: number; projectId?: string; projects: { id: string; name: string }[]; onMove: (projectId: string) => void }) {
+  const [chosen, setChosen] = useState(projectId ?? projects[0]?.id ?? "");
+  return (
+    <p className="status retired-rows">
+      {count} row{count === 1 ? "" : "s"} from the old Operations &amp; To-Dos tab belong in the task list now.{" "}
+      {!projectId && projects.length > 0 && (
+        <select aria-label="Project to move them into" value={chosen} onChange={(event) => setChosen(event.target.value)}>
+          {projects.map((project) => (
+            <option key={project.id} value={project.id}>
+              {project.name}
+            </option>
+          ))}
+        </select>
+      )}{" "}
+      {chosen ? (
+        <button type="button" onClick={() => onMove(chosen)}>
+          Move them to tasks
+        </button>
+      ) : (
+        <span className="hint">Add a Project to this Workspace to move them into.</span>
+      )}
+    </p>
   );
 }

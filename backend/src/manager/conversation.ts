@@ -39,7 +39,7 @@ export const FILING_GUIDE = `When someone drops in meeting notes, transcripts, s
 1. Read every attachment in full.
 2. Work out which Project each part belongs to. In a Workspace, use the Project for that client, or make one.
 3. Read that Project's tracker. If it's empty and a tracker spreadsheet was attached, import it with import_tracker first.
-4. Update the tracker from what's new: change the rows it already has (update_tracker_rows) and add rows for new programs, operations and assets (add_tracker_rows). Never add a second row for something already there.
+4. Update the tracker from what's new: change the rows it already has (update_tracker_rows) and add rows for new programs and assets (add_tracker_rows). Never add a second row for something already there. To-dos and internal work are tasks (add_task), not tracker rows.
 5. Add a task for each action item that belongs to someone on the space (assign it to them), with a deadline when there's a real date, in the right Project. Link a task to its Operations row with tracker_row_id. Action items for people who aren't on the space go into the tracker's rows instead (People involved, Deadlines, Q's to fill in).
 6. End with a short list of what you added and changed, and anything in the notes that looked wrong or unclear.
 

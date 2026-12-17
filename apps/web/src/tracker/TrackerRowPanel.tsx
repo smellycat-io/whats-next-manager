@@ -12,8 +12,6 @@ interface TrackerRowPanelProps {
   canEdit: boolean;
   /** A program's budget, for those who can see it (PERMISSIONS.md); null hides it. */
   budget: { canEdit: boolean } | null;
-  /** Makes a task from an Operations row, when the page has a Project to put it in. */
-  onMakeTask?: (row: TrackerRow) => void;
   onSave: (fields: TrackerRowInput) => Promise<boolean>;
   onDelete?: () => void;
   onClose: () => void;
@@ -27,7 +25,7 @@ function fitToText(box: HTMLTextAreaElement | null) {
 }
 
 /** A tracker row's every column to read or edit, and the client's answer to its questions. */
-export function TrackerRowPanel({ row, space, canEdit, budget, onMakeTask, onSave, onDelete, onClose }: TrackerRowPanelProps) {
+export function TrackerRowPanel({ row, space, canEdit, budget, onSave, onDelete, onClose }: TrackerRowPanelProps) {
   const saved = "id" in row ? row : null;
   const [cells, setCells] = useState<Record<string, string>>(saved?.cells ?? {});
   const [answer, setAnswer] = useState(saved?.clientAnswer ?? "");
@@ -41,7 +39,7 @@ export function TrackerRowPanel({ row, space, canEdit, budget, onMakeTask, onSav
   return (
     <aside className="task-panel tracker-row-panel" aria-label={saved ? cells.name : "New row"}>
       <header>
-        <h2>{saved ? saved.cells.name : `New ${TRACKER_TEMPLATE[row.tab].label} row`}</h2>
+        <h2>{saved ? saved.cells.name : `New ${TRACKER_TEMPLATE[row.tab as TrackerTab].label} row`}</h2>
         <button type="button" className="quiet" onClick={onClose}>
           Close
         </button>
@@ -87,11 +85,6 @@ export function TrackerRowPanel({ row, space, canEdit, budget, onMakeTask, onSav
           <button type="button" onClick={() => void save()} disabled={!(cells.name ?? "").trim()}>
             Save
           </button>
-          {saved && onMakeTask && !saved.taskId && (
-            <button type="button" className="quiet" onClick={() => onMakeTask(saved)}>
-              Make a task
-            </button>
-          )}
           {saved?.taskId && <span className="hint">Has a task</span>}
           {onDelete && (
             <button type="button" className="quiet danger" onClick={onDelete}>

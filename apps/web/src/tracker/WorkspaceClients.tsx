@@ -51,7 +51,7 @@ export function WorkspaceClients({ projects, showBudgets }: { projects: Project[
             ) : (
               <>
                 <p>
-                  {count("programs")} programs · {count("operations")} to-dos · {count("assets")} assets
+                  {count("programs")} programs · {count("assets")} assets
                 </p>
                 <p className="ask">{openQuestions(rows).length} open questions</p>
                 {totals && (totals.owned > 0 || totals.promised > 0) && (
