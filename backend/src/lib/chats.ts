@@ -33,9 +33,13 @@ const MAX_ATTACHMENTS = 20;
  * what Undo needs). Kept under the message's `actions`; replies from before
  * the manager made changes itself keep their unconfirmed `proposals`.
  */
-export interface StoredAction extends Omit<ManagerAction, "undoable"> {
+export interface StoredAction extends Omit<ManagerAction, "undoable" | "approvable"> {
   /** A tracker row's cells before the manager changed them. */
   previous?: Record<string, string>;
+  /** A change Home's manager proposed: the tool call to run once the person approves it (HOME.md). */
+  tool?: { name: string; input: Record<string, unknown> };
+  /** The id a proposed Area, project or Workspace will get, so later proposals can file into it. */
+  plannedId?: string;
 }
 
 function messagePrefix(chatId: string): string {
@@ -80,7 +84,11 @@ export function toMessage(item: TableItem) {
     model: (item.model as string | undefined) ?? null,
     replyState: failed ? "failed" : ((item.replyState as ReplyState | undefined) ?? null),
     attachments: (item.attachments as ManagerAttachment[] | undefined) ?? [],
-    actions: actionsOf(item).map(({ previous: _previous, ...action }) => ({ ...action, undoable: action.status === "done" && action.kind !== "tracker_import" })),
+    actions: actionsOf(item).map(({ previous: _previous, tool, plannedId: _plannedId, ...action }) => ({
+      ...action,
+      undoable: action.status === "done" && action.kind !== "tracker_import",
+      approvable: action.status === "proposed" && tool !== undefined,
+    })),
     createdAt: item.createdAt as string,
   };
 }
@@ -250,6 +258,11 @@ export async function chatMessage(space: Space, chatId: string, messageId: strin
   const message = (await chatMessages(space, chatId)).find((item) => item.messageId === messageId);
   if (!message) throw notFound("Message");
   return message;
+}
+
+/** Puts a reply's actions back, after some were approved or declined. */
+export async function setActions(message: TableItem, actions: StoredAction[]): Promise<TableItem> {
+  return (await updateItem(message.pk, message.sk, { actions }))!;
 }
 
 /** Marks one of a reply's actions undone. */

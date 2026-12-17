@@ -48,7 +48,7 @@ function actionLabel({ kind, fields }: ManagerAction): string {
 
 /** One conversation with the manager: its messages, what it proposes, and a box to ask more. */
 export function ChatView({ space, chat, firstMessages, canAsk, shared, currentUserId, nameOf, onChange, onChanged, onDelete, onBack }: ChatViewProps) {
-  const { messages, error, answering, ask, undo } = useChat(space, chat.id, firstMessages, onChanged);
+  const { messages, error, answering, ask, undo, decide } = useChat(space, chat.id, firstMessages, onChanged);
   const mine = chat.startedBy === currentUserId;
 
   return (
@@ -91,10 +91,31 @@ export function ChatView({ space, chat, firstMessages, canAsk, shared, currentUs
             {message.actions.length > 0 && (
               <ul className="chat-proposals">
                 {message.actions.map((action, index) => (
-                  <li key={index} className={action.status === "undone" ? "undone" : undefined}>
-                    <span>{actionLabel(action)}</span>
+                  <li key={index} className={action.status === "undone" || action.status === "declined" ? "undone" : undefined}>
+                    <span>
+                      {actionLabel(action)}
+                      {action.whereName && <span className="chat-where"> in {action.whereName}</span>}
+                    </span>
                     {action.status === "undone" ? (
                       <span className="chat-done">Undone</span>
+                    ) : action.status === "declined" ? (
+                      <span className="chat-done">Skipped</span>
+                    ) : action.approvable ? (
+                      canAsk && (
+                        <span className="chat-approve">
+                          <button type="button" onClick={() => void decide(message.id, index, "approve")}>
+                            Do it
+                          </button>
+                          {action.alwaysAllowArea && (
+                            <button type="button" className="quiet" onClick={() => void decide(message.id, index, "always")}>
+                              Always allow in {action.alwaysAllowArea.name}
+                            </button>
+                          )}
+                          <button type="button" className="quiet" onClick={() => void decide(message.id, index, "decline")}>
+                            Skip
+                          </button>
+                        </span>
+                      )
                     ) : action.status === "proposed" ? (
                       <span className="chat-done">Not added (suggested before the manager made changes itself)</span>
                     ) : (

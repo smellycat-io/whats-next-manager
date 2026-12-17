@@ -27,7 +27,7 @@ export interface SpaceContext {
   text: string;
 }
 
-async function nameOf(space: Space): Promise<string> {
+export async function nameOf(space: Space): Promise<string> {
   if (space.kind === "home") return "Home";
   if (space.ownerId) {
     const sortKey = space.kind === "area" ? sortKeys.area : sortKeys.project;

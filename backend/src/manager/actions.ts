@@ -109,14 +109,14 @@ export async function addTask(actions: ActionContext, input: TaskInput): Promise
   return taskId;
 }
 
-export async function addProject(actions: ActionContext, name: string): Promise<string> {
+export async function addProject(actions: ActionContext, name: string, id?: string): Promise<string> {
   const { space, context } = actions;
   if (space.kind !== "workspace") throw new ToolInputError("Only a Workspace can have new Projects");
   if (context.projects.some((project) => project.name.toLowerCase() === name.toLowerCase())) throw new ToolInputError(`The Workspace already has a Project called ${name}`);
   const member = (await listMembers(workspaceScope(space.id))).find((person) => person.userId === actions.askedBy);
   if (!member) throw forbidden();
   const owner = { email: (member.email as string | null) ?? "", displayName: (member.displayName as string | null | undefined) ?? null };
-  const project = await createSharedProject({ name, ownerId: actions.askedBy, owner, areaIds: [], workspaceId: space.id });
+  const project = await createSharedProject({ name, ownerId: actions.askedBy, owner, areaIds: [], workspaceId: space.id }, id);
   // Later tools in this reply can put tasks and rows into it.
   context.projects.push({ id: project.id, name });
   record(actions, { kind: "project", fields: { name }, resultId: project.id });

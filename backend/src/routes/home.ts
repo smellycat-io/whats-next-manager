@@ -2,7 +2,9 @@ import { Request, Router } from "express";
 import { requireUserId } from "../auth/current-user";
 import { callerAccount } from "../auth/account";
 import { notFound } from "../http/errors";
-import { rememberAccount } from "../manager/home";
+import { getItem, userPk } from "../db/client";
+import { sortKeys } from "../db/keys";
+import { allowedAreaIds, rememberAccount, setAllowedAreaIds } from "../manager/home";
 import { spaceAccess } from "../lib/space-access";
 import type { SpaceAccess } from "../lib/spaces";
 import { chatsRouter, managerSettingsRouter } from "./chats";
@@ -29,3 +31,17 @@ homesRouter.post(["/:homeId/chats", "/:homeId/chats/:chatId/messages"], async (r
 });
 homesRouter.use("/:homeId/chats", chatsRouter(homeSpace));
 homesRouter.use("/:homeId/manager", managerSettingsRouter(homeSpace));
+
+// The Areas whose changes Home's manager makes without asking: [{ id, name }].
+homesRouter.get("/:homeId/allowed-areas", async (req, res) => {
+  await homeSpace(req);
+  const areas = await Promise.all((await allowedAreaIds(req.userId)).map((id) => getItem(userPk(req.userId), sortKeys.area.for(id))));
+  res.json(areas.filter((area) => area !== undefined).map((area) => ({ id: sortKeys.area.idOf(area!), name: area!.name })));
+});
+
+// Asks first again for that Area.
+homesRouter.delete("/:homeId/allowed-areas/:areaId", async (req, res) => {
+  await homeSpace(req);
+  await setAllowedAreaIds(req.userId, (await allowedAreaIds(req.userId)).filter((id) => id !== req.params.areaId));
+  res.status(204).send();
+});
