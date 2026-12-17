@@ -63,7 +63,7 @@ export const MANAGER_TOOLS: Anthropic.Tool[] = [
         name: { type: "string", description: "Short, starting with a verb." },
         description: { type: "string" },
         deadline: { type: "string", description: "YYYY-MM-DD, only if there's a real date." },
-        importance: { type: "integer", minimum: 1, maximum: 10, description: "1 is most important." },
+        importance: { type: "integer", minimum: 1, maximum: 10, description: "1 is most important. Always give one: your best guess from deadlines, money, people waiting, and the space's other tasks." },
         assignee_email: { type: "string", description: "Shared spaces only: one of the space's people." },
         project_id: { type: "string", description: "Workspaces only (required there): the Project the task goes into." },
         tracker_row_id: { type: "string", description: "Shared spaces only: the tracker row this task carries out, to link them." },

@@ -18,6 +18,8 @@ interface AddTaskFormProps {
    * placement; otherwise the task is personal, placed as the form says.
    */
   sharedProject?: Project;
+  /** On a Workspace page: the Projects a task can go into, picked in the form. */
+  projectChoices?: Project[];
   /** Resolves true once the task is saved, so the form can clear. */
   onAdd: (task: NewTask, destination: NewTaskDestination) => Promise<boolean>;
   onCancel: () => void;
@@ -29,7 +31,9 @@ function listOf(items: string[]): string {
 }
 
 /** Adds a task to Unsorted, where the dispatcher picks it up, straight to an Area or project, or to a shared Project. */
-export function AddTaskForm({ directory, tasks, sharedProject, onAdd, onCancel }: AddTaskFormProps) {
+export function AddTaskForm({ directory, tasks, sharedProject: fixedProject, projectChoices, onAdd, onCancel }: AddTaskFormProps) {
+  const [chosenProjectId, setChosenProjectId] = useState(projectChoices?.[0]?.id ?? "");
+  const sharedProject = fixedProject ?? projectChoices?.find((project) => project.id === chosenProjectId);
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [deadline, setDeadline] = useState("");
@@ -97,6 +101,18 @@ export function AddTaskForm({ directory, tasks, sharedProject, onAdd, onCancel }
         value={description}
         onChange={(event) => setDescription(event.target.value)}
       />
+      {projectChoices && (
+        <label className="field inline">
+          Project
+          <select value={chosenProjectId} onChange={(event) => setChosenProjectId(event.target.value)}>
+            {projectChoices.map((project) => (
+              <option key={project.id} value={project.id}>
+                {project.name}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
       {sharedProject ? (
         <label className="field inline">
           Assigned to

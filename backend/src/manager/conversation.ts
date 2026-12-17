@@ -12,6 +12,13 @@ import { SpaceContext, spaceContext } from "./context";
  */
 
 /** A manager reply to write: the unfinished reply message, in its chat and space. */
+/** Other work the reply function does in the background: guessing a new task's importance. */
+export interface BackgroundJob {
+  kind: "guess_importance";
+  pk: string;
+  sk: string;
+}
+
 export interface ReplyJob {
   space: SpaceRef;
   chatId: string;

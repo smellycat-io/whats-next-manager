@@ -13,6 +13,7 @@ import { TaskFields, deleteTask, normalizeSubtasks, toTask, validBlockers, witho
 import { TaskTarget, assertFitsTarget, assertValidProgram, assertValidTaskFields, createTask } from "../lib/task-create";
 import { taskQueueRouter } from "./task-queue";
 import { taskUpdatesRouter } from "./task-updates";
+import { askForImportanceGuess } from "../manager/reply-function";
 
 /** Shows a task as the caller may see it: without costs if their role can't see the budget. */
 const shownTo = (req: Request) => (item: TableItem) => toTask(withoutHiddenCosts(item, req.taskRole));
@@ -106,7 +107,10 @@ taskRoutes.get("/", async (req, res) => {
 });
 
 taskRoutes.post("/", async (req, res) => {
-  res.status(201).json(shownTo(req)(await createTask(taskTargetOf(req), bodyOf<TaskFields>(req.body))));
+  const task = await createTask(taskTargetOf(req), bodyOf<TaskFields>(req.body));
+  // No importance given: the manager's reply function guesses one in the background.
+  if (task.importance === undefined && !task.completed) await askForImportanceGuess(task.pk, task.sk);
+  res.status(201).json(shownTo(req)(task));
 });
 
 taskRoutes.put("/:id", async (req, res) => {
