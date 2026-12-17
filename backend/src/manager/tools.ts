@@ -212,7 +212,7 @@ async function readDocument(tools: ToolContext, id: string): Promise<ToolContent
     ];
   }
   if (mimeType === "application/pdf") {
-    if (!tools.readsPdfs) return `"${name}" is a PDF, which the local model can't read yet; only its name is known.`;
+    if (!tools.readsPdfs) return `"${name}" is a PDF, which can't be read this way yet; only its name is known.`;
     if (size > MAX_PDF_BYTES) return `"${name}" is too large a PDF to read (over 20 MB).`;
     const data = Buffer.from(await readFile(fileKey(id))).toString("base64");
     return [
@@ -314,7 +314,7 @@ const ACTIONS: Record<string, (tools: ToolContext, input: Record<string, unknown
 };
 
 /** Runs one tool call; a bad input comes back as an error result the model can correct. */
-export async function runTool(tools: ToolContext, call: Anthropic.ToolUseBlock): Promise<Anthropic.ToolResultBlockParam> {
+export async function runTool(tools: ToolContext, call: Pick<Anthropic.ToolUseBlock, "id" | "name" | "input">): Promise<Anthropic.ToolResultBlockParam> {
   const input = (call.input ?? {}) as Record<string, unknown>;
   try {
     const content: ToolContent =

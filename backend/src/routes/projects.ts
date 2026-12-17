@@ -28,10 +28,11 @@ import {
   toSharedProject,
 } from "../lib/shared-projects";
 import { ProjectRole } from "../lib/project-roles";
-import { SpaceAccess, spaceFrom } from "../lib/spaces";
+import type { SpaceAccess } from "../lib/spaces";
 import { deletePersonalProject } from "../lib/personal-projects";
 import { shareProject, unshareProject } from "../lib/project-sharing";
 import { projectScope, workspaceScope } from "../lib/scopes";
+import { spaceAccess } from "../lib/space-access";
 import { chatsRouter, managerSettingsRouter } from "./chats";
 import { driveRouter } from "./drive";
 import { trackerRouter } from "./tracker";
@@ -88,14 +89,8 @@ async function assertCanAddToWorkspace(req: Request, workspaceId: string | undef
 }
 
 /** A shared Project as a space, for someone on it with `minimum`, or the caller's own project. */
-async function projectSpace(req: Request, minimum: ProjectRole): Promise<SpaceAccess> {
-  const projectId = (req.params as { projectId: string }).projectId;
-  if (await isSharedProject(req, projectId)) {
-    const role = await requireProjectRole(req, projectId, minimum);
-    return { space: spaceFrom({ kind: "project", id: projectId, ownerId: null }), role };
-  }
-  if (!(await getItem(userPk(req.userId), sortKeys.project.for(projectId)))) throw notFound("Project");
-  return { space: spaceFrom({ kind: "project", id: projectId, ownerId: req.userId }), role: "owner" };
+function projectSpace(req: Request, minimum: ProjectRole): Promise<SpaceAccess> {
+  return spaceAccess(req.userId, "project", (req.params as { projectId: string }).projectId, minimum, { shared: !isDelegated(req) });
 }
 
 export const projectsRouter = Router();

@@ -72,7 +72,7 @@ describe("the manager on Ollama", () => {
     await claim();
 
     expect((await tool(id, "read_document", { id: "lee" })).body).toMatchObject({ content: expect.stringContaining("Blood test due in March"), images: [], isError: false });
-    expect((await tool(id, "read_document", { id: "scan" })).body.content).toContain("the local model can't read yet");
+    expect((await tool(id, "read_document", { id: "scan" })).body.content).toContain("can't be read this way yet");
     expect((await tool(id, "add_task", {})).body).toMatchObject({ isError: true, content: "name is required" });
     await tool(id, "add_task", { name: "Book blood test" }).expect(200);
     expect(reply().actions).toEqual([expect.objectContaining({ kind: "task", status: "done", confirmedBy: ME, fields: { name: "Book blood test" } })]);

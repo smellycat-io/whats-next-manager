@@ -27,6 +27,9 @@ export class DatabaseConstruct extends Construct {
         props.envName === "prod"
           ? RemovalPolicy.RETAIN
           : RemovalPolicy.DESTROY,
+      // Items with a `ttl` (epoch seconds) are deleted after it: the Claude
+      // connector's codes, tokens and unapproved apps (SECURITY.md, Retention).
+      timeToLiveAttribute: "ttl",
       pointInTimeRecoverySpecification: {
         pointInTimeRecoveryEnabled: props.envName === "prod",
       },

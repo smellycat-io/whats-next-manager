@@ -457,3 +457,20 @@ export interface TrackerRow {
 }
 
 export type TrackerRowInput = Partial<Pick<TrackerRow, "tab" | "ledBy" | "position" | "cells" | "clientAnswer" | "taskId">>;
+
+/** Someone's own Claude, connected to What's Next (AGENT.md, Claude connector). */
+export interface ClaudeConnection {
+  id: string;
+  /** The name the app gave itself when it registered, like "Claude". */
+  clientName: string;
+  createdAt: string;
+  lastUsedAt: string | null;
+}
+
+/** What a connecting app asks for, carried from its sign-in request to the approve screen. */
+export interface ConnectRequest {
+  clientId: string;
+  redirectUri: string;
+  codeChallenge: string;
+  state?: string;
+}

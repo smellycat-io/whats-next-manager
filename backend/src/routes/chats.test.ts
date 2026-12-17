@@ -78,7 +78,7 @@ describe("a chat with the manager", () => {
     const context = (params.system as Anthropic.TextBlockParam[])[1].text;
     expect(context).toContain('life Area "Health"');
     expect(context).toContain("- Dr. Lee [note, edited 2026-12-01] id: lee");
-    expect(context).toContain("- Walk daily (Backlog)");
+    expect(context).toContain("- Walk daily (Backlog, id walk)");
     expect(params.messages).toEqual([{ role: "user", content: "What's on my plate?" }]);
   });
 

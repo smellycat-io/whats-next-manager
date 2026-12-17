@@ -35,7 +35,14 @@ export interface WebHostingConstructProps {
   domain?: CustomDomain;
   /** Origins the page may call besides its own: the API, Cognito and file storage (for uploads). */
   connectOrigins: string[];
+  /** The API, which also serves the Claude connector's paths at the site's own address. */
+  api: { domainName: string; stagePath: string };
 }
+
+// The Claude connector's MCP endpoint and OAuth paths (AGENT.md, Claude
+// connector), served from the site's address so Claude connects to
+// https://<site>/mcp and finds its sign-in on the same origin.
+const CONNECTOR_PATHS = ["/mcp", "/oauth/*", "/.well-known/*"];
 
 /**
  * The built apps/web bundle in a private S3 bucket behind CloudFront, which
@@ -63,6 +70,14 @@ export class WebHostingConstruct extends Construct {
     });
 
     this.domainNames = props.domain?.names ?? [];
+    const apiBehavior: cloudfront.BehaviorOptions = {
+      origin: new origins.HttpOrigin(props.api.domainName, { originPath: props.api.stagePath }),
+      viewerProtocolPolicy: cloudfront.ViewerProtocolPolicy.HTTPS_ONLY,
+      allowedMethods: cloudfront.AllowedMethods.ALLOW_ALL,
+      cachePolicy: cloudfront.CachePolicy.CACHING_DISABLED,
+      // Everything but Host, which must be API Gateway's own.
+      originRequestPolicy: cloudfront.OriginRequestPolicy.ALL_VIEWER_EXCEPT_HOST_HEADER,
+    };
     this.distribution = new cloudfront.Distribution(this, "Distribution", {
       defaultRootObject: "index.html",
       domainNames: props.domain?.names,
@@ -74,6 +89,7 @@ export class WebHostingConstruct extends Construct {
         cachePolicy: cloudfront.CachePolicy.CACHING_OPTIMIZED,
         responseHeadersPolicy: this.securityHeaders(props.connectOrigins),
       },
+      additionalBehaviors: Object.fromEntries(CONNECTOR_PATHS.map((pathPattern) => [pathPattern, apiBehavior])),
     });
 
     new s3deploy.BucketDeployment(this, "DeployAssets", {
