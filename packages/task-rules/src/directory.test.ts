@@ -10,13 +10,13 @@ const project = (id: string, shared: boolean): Project => ({
   marketRateMin: null,
   marketRateMax: null,
   shared,
-  role: shared ? "member" : null,
+  role: shared ? "staff" : null,
   settings: null,
   workspaceId: null,
 });
 const member = (userId: string, fields: Partial<ProjectMember> = {}): ProjectMember => ({
   userId,
-  role: "member",
+  role: "staff",
   email: `${userId}@example.com`,
   displayName: null,
   joinedAt: null,
