@@ -1,6 +1,6 @@
 # Permissions in shared Workspaces (design)
 
-Status: design, decided 2026-12-17. Not built yet.
+Status: design, fully decided 2026-12-17. Not built yet.
 
 Today a shared Workspace or Project has three roles: owner, member and
 viewer. A role covers everything in the space, and a person's Project
@@ -148,8 +148,5 @@ from its own setting and its folders'.
   whole tracker) except the budget, which stays with Owners and Finance.
   Decided 2026-12-17.
 
-
-## Open
-
-- Should Finance's view of Tasks include logged hours (for billing)? For
-  now it does.
+- Finance sees the hours logged on tasks, for billing. Decided
+  2026-12-17.
