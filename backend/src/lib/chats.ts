@@ -34,7 +34,7 @@ const MAX_ATTACHMENTS = 20;
  * the manager made changes itself keep their unconfirmed `proposals`.
  */
 export interface StoredAction extends Omit<ManagerAction, "undoable" | "approvable"> {
-  /** A tracker row's cells before the manager changed them. */
+  /** A tracker row's cells before the manager changed them; a moved document's folder before (parentId, "" for the top). */
   previous?: Record<string, string>;
   /** A change Home's manager proposed: the tool call to run once the person approves it (HOME.md). */
   tool?: { name: string; input: Record<string, unknown> };
