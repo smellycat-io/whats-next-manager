@@ -47,7 +47,7 @@ or **edit** (add, change, delete) on each:
 | Owner | edit | edit | edit | edit | edit | edit | edit | yes |
 | Manager | edit | edit | edit | edit | edit | none | invite (not owners) | yes |
 | Staff | edit | edit | edit | edit | edit | none | view | yes |
-| Partner | edit | view | view | none | none | none | view | no |
+| Partner | edit | view | view | view | view | none | view | no |
 | Finance | view | view | view | view | view | edit | view | yes |
 | Viewer | view | view | view | view | view | none | view | no |
 
@@ -142,9 +142,10 @@ from its own setting and its folders'.
 6. Sharing with outsiders by email, and Shared with me.
 7. Audit log entries for role and sharing changes (SECURITY.md).
 
-## Open
+## Settled
 
-- Should a Partner see only the tasks assigned to them, or all tasks?
-  For now they see all of the space's tasks.
+- Partners see everything in the space (all tasks, documents and the
+  whole tracker) except the budget, which stays with Owners and Finance.
+  Decided 2026-12-17.
 - Should Finance's view of Tasks include logged hours (for billing)? For
   now it does.
