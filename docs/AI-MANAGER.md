@@ -117,7 +117,13 @@ attachments; its chat is then titled "Attached <names>".
 
 Given meeting notes, transcripts or a tracker spreadsheet, the manager
 files them (its instructions, `manager/conversation.ts`): reads every
-attachment; picks or makes the Project; reads its tracker, importing an
+attachment and puts each in a folder by what it is (`add_folder`,
+`move_document`), reusing folders the space already has. Meeting notes go
+in "Meeting notes". Several files of one kind share a folder named for
+it; files alike in kind but about different things get the kind's folder
+with one folder inside it for each ("Projects" › "Website", "Gala").
+Each folder made and each move can be undone; a folder only once it's
+empty. Then it picks or makes the Project; reads its tracker, importing an
 attached spreadsheet into an empty one; updates and adds rows following
 TRACKER.md's conventions; adds tasks for action items that belong to
 people on the space; and ends with what it changed and anything that

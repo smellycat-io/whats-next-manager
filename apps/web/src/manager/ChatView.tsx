@@ -33,6 +33,10 @@ function actionLabel({ kind, fields }: ManagerAction): string {
       return `Added task: ${fields.name}${details([fields.deadline && `due ${fields.deadline}`, fields.assigneeEmail && `for ${fields.assigneeEmail}`])}`;
     case "note":
       return `Saved note: ${fields.name}`;
+    case "folder":
+      return `Made folder: ${fields.name}${details([fields.parentName && `in ${fields.parentName}`])}`;
+    case "move":
+      return `Filed ${fields.name} in ${fields.folderName ?? "the top of Documents"}`;
     case "project":
       return `Made ${fields.personal ? "project" : "Project"}: ${fields.name}`;
     case "area":

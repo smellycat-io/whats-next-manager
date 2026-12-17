@@ -360,10 +360,11 @@ export interface ManagerChat {
  * changed, or a tracker it imported.
  */
 export interface ManagerAction {
-  kind: "task" | "note" | "project" | "area" | "workspace" | "tracker_row" | "tracker_import";
+  kind: "task" | "note" | "folder" | "move" | "project" | "area" | "workspace" | "tracker_row" | "tracker_import";
   /**
    * A task: name, description?, deadline?, importance?, assigneeEmail?,
-   * projectId? (on a Workspace). A note: name, body, folderId?. A Project:
+   * projectId? (on a Workspace). A note: name, body, folderId?. A folder:
+   * name, parentName?. A move: name, folderName (null for the top). A Project:
    * name, personal? (1 for a personal project). An Area or Workspace
    * (from Home): name.
    * A tracker row: tab, name, change ("added" or "updated"), projectId? (a

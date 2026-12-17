@@ -44,6 +44,8 @@ const TITLES: Record<string, string> = {
   add_task: "Add a task",
   add_project: "Add a Workspace Project",
   add_note: "Save a note",
+  add_folder: "Make a folder",
+  move_document: "Move a document",
   read_tracker: "Read a project tracker",
   add_tracker_rows: "Add tracker rows",
   update_tracker_rows: "Update tracker rows",
