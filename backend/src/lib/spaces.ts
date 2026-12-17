@@ -4,6 +4,7 @@ import { METADATA_SK, SortKey, sortKeys } from "../db/keys";
 import { Drive, deleteDrive, moveDrive, personalDrive, sharedDrive } from "./drive";
 import { deleteChats, moveChats } from "./chats";
 import { ProjectRole } from "./project-roles";
+import { deleteTracker, moveTracker } from "./tracker";
 
 /**
  * Something with its own Drive and AI manager (AI-MANAGER.md): a life
@@ -26,6 +27,8 @@ export interface Space extends SpaceRef {
   recordSk: string;
   drive: Drive;
   chats: SortKey;
+  /** Its project tracker's rows (TRACKER.md). */
+  tracker: SortKey;
 }
 
 export function spaceFrom(ref: SpaceRef): Space {
@@ -38,10 +41,11 @@ export function spaceFrom(ref: SpaceRef): Space {
       recordSk: (ref.kind === "area" ? sortKeys.area : sortKeys.project).for(ref.id),
       drive: personalDrive(ref.ownerId, ref.kind, ref.id),
       chats: new SortKey(`CHAT#${ref.kind}:${ref.id}#`),
+      tracker: new SortKey(`TRACKER_ROW#${ref.kind}:${ref.id}#`),
     };
   }
   const pk = ref.kind === "project" ? projectPk(ref.id) : workspacePk(ref.id);
-  return { ...ref, pk, recordSk: METADATA_SK, drive: sharedDrive(pk), chats: new SortKey("CHAT#") };
+  return { ...ref, pk, recordSk: METADATA_SK, drive: sharedDrive(pk), chats: new SortKey("CHAT#"), tracker: new SortKey("TRACKER_ROW#") };
 }
 
 /** Just the names, to hand to the reply function. */
@@ -58,14 +62,16 @@ export interface SpaceAccess {
 /** Finds the request's space, checking the caller has at least `minimum` there. */
 export type SpaceOf = (req: Request, minimum: ProjectRole) => Promise<SpaceAccess>;
 
-/** Deletes a space's Drive and chats, when it goes. */
+/** Deletes a space's Drive, chats and tracker, when it goes. */
 export async function deleteSpaceContent(space: Space): Promise<void> {
   await deleteDrive(space.drive);
   await deleteChats(space);
+  await deleteTracker(space);
 }
 
-/** Moves a space's Drive and chats, as a project is shared or made personal; ids stay the same. */
+/** Moves a space's Drive, chats and tracker, as a project is shared or made personal; ids stay the same. */
 export async function moveSpaceContent(from: Space, to: Space): Promise<void> {
   await moveDrive(from.drive, to.drive);
   await moveChats(from, to);
+  await moveTracker(from, to);
 }

@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
 import type { DriveSpace } from "life-dashboard-api-client";
-import { DRIVE_FILE_MAX_BYTES, type DriveItem, type DriveItemInput, type DriveItemUpdate } from "life-dashboard-shared-types";
+import { type DriveItem, type DriveItemInput, type DriveItemUpdate } from "life-dashboard-shared-types";
 import { api } from "../api";
 import { messageOf } from "../errors";
+import { storeFile } from "./store-file";
 
 /** A space's Drive: its items (without note bodies) and the changes to them. */
 export function useDrive(space: DriveSpace) {
@@ -51,20 +52,7 @@ export function useDrive(space: DriveSpace) {
 
   /** Uploads a file straight to storage, showing it as uploading until it's there. */
   async function upload(file: File, parentId: string | null) {
-    const failure = `Couldn't upload "${file.name}"`;
-    if (file.size > DRIVE_FILE_MAX_BYTES) {
-      setError(`${failure}: a file can be up to ${DRIVE_FILE_MAX_BYTES / 1024 / 1024} MB`);
-      return;
-    }
-    const mimeType = file.type || "application/octet-stream";
-    const started = await attempt(() => api.startDriveUpload(space, { name: file.name, mimeType, size: file.size, parentId }), failure);
-    if (!started) return;
-    setItems((all) => [...all, started.item]);
-    const finished = await attempt(async () => {
-      const stored = await fetch(started.uploadUrl, { method: "PUT", headers: { "Content-Type": mimeType }, body: file });
-      if (!stored.ok) throw new Error(`storage answered ${stored.status}`);
-      return api.finishDriveUpload(space, started.item.id);
-    }, failure);
+    const finished = await attempt(() => storeFile(space, file, parentId, (item) => setItems((all) => [...all, item])), `Couldn't upload "${file.name}"`);
     if (finished) replace(finished);
   }
 
