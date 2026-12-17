@@ -2,6 +2,7 @@
 export * from "./agent";
 export * from "./availability";
 export * from "./directory";
+export * from "./due";
 export * from "./filing";
 export * from "./filters";
 export * from "./members";

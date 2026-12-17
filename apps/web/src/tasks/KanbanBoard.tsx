@@ -46,6 +46,7 @@ export function KanbanBoard({ tasks, directory, selectedTaskId, onSelect, onMove
           </h2>
           {columns[status].map((task) => (
             <TaskCard
+              showStatus={false}
               key={task.id}
               task={task}
               directory={directory}

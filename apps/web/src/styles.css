@@ -1446,3 +1446,30 @@ button.danger {
   text-decoration: line-through;
   color: var(--muted);
 }
+
+/* A card's status and how soon it's due (TaskCard). */
+.badge.status.unsorted,
+.badge.due.soon {
+  background: var(--queued-bg);
+  color: var(--queued);
+}
+
+.badge.status.to-do {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.badge.status.in-progress {
+  color: var(--running);
+  font-weight: 600;
+}
+
+.badge.status.done,
+.badge.status.backlog {
+  color: var(--muted);
+}
+
+.badge.due.overdue {
+  color: var(--error);
+  font-weight: 600;
+}
