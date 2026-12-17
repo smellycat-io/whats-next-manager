@@ -4,7 +4,8 @@ import { spaceFrom } from "../lib/spaces";
 import { askClaude } from "./claude";
 import { INSTRUCTIONS, ReplyJob, conversationFor } from "./conversation";
 import { type ModelChoice, modelFor } from "./model";
-import { MANAGER_TOOLS, ToolContext, runTool } from "./tools";
+import { HOME_INSTRUCTIONS } from "./home";
+import { ToolContext, runTool, toolsFor } from "./tools";
 
 function textOf(content: Anthropic.ContentBlock[]): string {
   return content
@@ -21,10 +22,10 @@ interface Usage {
   cacheReadTokens: number;
 }
 
-// The tools, with input streaming on: big tool inputs (a batch of tracker
-// rows) arrive as they're written. runTool checks every input, and a reply
-// cut off at max_tokens never runs its tools.
-const STREAMED_TOOLS: Anthropic.Tool[] = MANAGER_TOOLS.map((tool) => ({ ...tool, eager_input_streaming: true }));
+// The space's tools, with input streaming on: big tool inputs (a batch of
+// tracker rows) arrive as they're written. runTool checks every input, and
+// a reply cut off at max_tokens never runs its tools.
+const streamed = (tools: Anthropic.Tool[]): Anthropic.Tool[] => tools.map((tool) => ({ ...tool, eager_input_streaming: true }));
 
 /**
  * Runs the model with its tools until it answers; returns the answer, what
@@ -44,10 +45,10 @@ async function converse(job: ReplyJob, reply: TableItem, saveProgress: (tools: T
       // Caches the instructions, context and chat so far across the tool rounds.
       cache_control: { type: "ephemeral" },
       system: [
-        { type: "text", text: INSTRUCTIONS },
+        { type: "text", text: space.kind === "home" ? `${INSTRUCTIONS}\n\n${HOME_INSTRUCTIONS}` : INSTRUCTIONS },
         { type: "text", text: context.text },
       ],
-      tools: STREAMED_TOOLS,
+      tools: streamed(toolsFor(space)),
       messages: [...messages],
     });
     usage.inputTokens += response.usage.input_tokens;

@@ -10,7 +10,7 @@ import { sharedTasksFor } from "../lib/my-tasks";
 import { assertAtMostOneWorkArea } from "../lib/areas";
 import { assertValidFilingReason, listFilingLessons, recordFilingLesson, verdictOf } from "../lib/filing-lessons";
 import { TaskFields, deleteTask, normalizeSubtasks, toTask, validBlockers } from "../lib/tasks";
-import { TaskTarget, assertFitsTarget, assertValidTaskFields, createTask } from "../lib/task-create";
+import { TaskTarget, assertFitsTarget, assertValidProgram, assertValidTaskFields, createTask } from "../lib/task-create";
 import { taskQueueRouter } from "./task-queue";
 import { taskUpdatesRouter } from "./task-updates";
 
@@ -35,6 +35,9 @@ const UPDATABLE_FIELDS = [
   "assignedToUserId",
   "agentState",
   "filingReason",
+  "estimatedCost",
+  "actualCost",
+  "programId",
 ] as const satisfies readonly (keyof TaskFields)[];
 
 interface TaskListFilters {
@@ -114,6 +117,14 @@ taskRoutes.put("/:id", async (req, res) => {
     updates.blockedByTaskIds = await validBlockers(req.taskPk, req.params.id, body.blockedByTaskIds);
   }
   if (updates.areaIds) await assertAtMostOneWorkArea(req.userId, updates.areaIds as string[]);
+  const sk = sortKeys.task.for(req.params.id);
+  if (body.programId || body.projectId !== undefined) {
+    const current = await getItem(req.taskPk, sk);
+    const projectId = req.sharedProjectId ?? (body.projectId !== undefined ? body.projectId : current?.projectId);
+    await assertValidProgram(taskTargetOf(req), body.programId, projectId);
+    // A program is on one project's tracker, so moving the task to another leaves it.
+    if (body.programId === undefined && current?.programId && projectId !== current.projectId) updates.programId = null;
+  }
 
   // Requeueing (e.g. after a stale heartbeat) releases the old claim.
   if (body.agentState === "queued") {
@@ -121,7 +132,6 @@ taskRoutes.put("/:id", async (req, res) => {
   }
   updates.updatedAt = new Date().toISOString();
 
-  const sk = sortKeys.task.for(req.params.id);
   // The user's own answers and moves teach the dispatcher, which files only their own tasks.
   const learns = !isDelegated(req) && !req.sharedProjectId && (body.projectId !== undefined || body.areaIds !== undefined || body.filingReason !== undefined);
   const before = learns ? await getItem(req.taskPk, sk) : undefined;

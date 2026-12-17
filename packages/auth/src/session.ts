@@ -31,25 +31,111 @@ export class NotSignedInError extends Error {
  * refreshes the access token from the refresh token inside getSession, so
  * callers just ask for a token each time.
  */
+/** What signing in needs next: nothing, or the code from the person's authenticator app. */
+export type SignInResult = "signed-in" | "code-needed";
+
+/** What an authenticator app needs to set up two-step sign-in: a key to type, or an otpauth:// link. */
+export interface MfaSetup {
+  secret: string;
+  uri: string;
+}
+
 export class AuthSession {
   private readonly pool: CognitoUserPool;
+  /** The user part way through signing in, waiting for their authenticator code. */
+  private awaitingCode: CognitoUser | null = null;
 
   constructor({ userPoolId, clientId, storage }: AuthSessionOptions) {
     this.pool = new CognitoUserPool({ UserPoolId: userPoolId, ClientId: clientId, Storage: storage });
   }
 
-  signIn(email: string, password: string): Promise<void> {
+  /**
+   * Signs in with email and password. With two-step sign-in on, answers
+   * "code-needed", and confirmSignInCode finishes with the app's code.
+   */
+  signIn(email: string, password: string): Promise<SignInResult> {
     const user = new CognitoUser({ Username: email, Pool: this.pool });
     const details = new AuthenticationDetails({ Username: email, Password: password });
+    this.awaitingCode = null;
     return new Promise((resolve, reject) => {
       user.authenticateUser(details, {
-        onSuccess: () => resolve(),
+        onSuccess: () => resolve("signed-in"),
         onFailure: (error: Error) => reject(error),
+        totpRequired: () => {
+          this.awaitingCode = user;
+          resolve("code-needed");
+        },
         // Accounts are never given temporary passwords (ARCHITECTURE.md,
         // Inviting a user), so only a mistake in setting one up lands here.
         newPasswordRequired: () => reject(new Error("This account wasn't set up right. Ask for a set-password link.")),
       });
     });
+  }
+
+  /** Finishes signing in with the 6-digit code from the person's authenticator app. */
+  confirmSignInCode(code: string): Promise<void> {
+    const user = this.awaitingCode;
+    if (!user) return Promise.reject(new Error("Sign in with your password first."));
+    return new Promise((resolve, reject) => {
+      user.sendMFACode(
+        code.trim(),
+        {
+          onSuccess: () => {
+            this.awaitingCode = null;
+            resolve();
+          },
+          onFailure: (error: Error) => reject(error),
+        },
+        "SOFTWARE_TOKEN_MFA",
+      );
+    });
+  }
+
+  /** Whether the signed-in person has two-step sign-in on. */
+  async mfaEnabled(): Promise<boolean> {
+    const user = await this.signedInUser();
+    return new Promise((resolve, reject) => {
+      user.getUserData((error, data) => (error ? reject(error) : resolve((data?.UserMFASettingList ?? []).includes("SOFTWARE_TOKEN_MFA"))), { bypassCache: true });
+    });
+  }
+
+  /** Starts setting up an authenticator app; finishMfaSetup checks its first code and turns it on. */
+  async startMfaSetup(issuer: string): Promise<MfaSetup> {
+    const user = await this.signedInUser();
+    const secret = await new Promise<string>((resolve, reject) => {
+      user.associateSoftwareToken({ associateSecretCode: resolve, onFailure: reject });
+    });
+    const account = encodeURIComponent(`${issuer}:${user.getUsername()}`);
+    return { secret, uri: `otpauth://totp/${account}?secret=${secret}&issuer=${encodeURIComponent(issuer)}` };
+  }
+
+  async finishMfaSetup(code: string): Promise<void> {
+    const user = await this.signedInUser();
+    await new Promise<void>((resolve, reject) => {
+      user.verifySoftwareToken(code.trim(), "Authenticator app", { onSuccess: () => resolve(), onFailure: reject });
+    });
+    await this.setMfa(user, true);
+  }
+
+  async turnOffMfa(): Promise<void> {
+    await this.setMfa(await this.signedInUser(), false);
+  }
+
+  /** Deletes the signed-in person's Cognito user, once the API has deleted their data. */
+  async deleteAccount(): Promise<void> {
+    const user = await this.signedInUser();
+    await new Promise<void>((resolve, reject) => user.deleteUser((error) => (error ? reject(error) : resolve())));
+  }
+
+  private setMfa(user: CognitoUser, enabled: boolean): Promise<void> {
+    return new Promise((resolve, reject) => {
+      user.setUserMfaPreference(null, { PreferredMfa: enabled, Enabled: enabled }, (error) => (error ? reject(error) : resolve()));
+    });
+  }
+
+  /** The signed-in user, with their session loaded, for changes to their own account. */
+  private async signedInUser(): Promise<CognitoUser> {
+    return (await this.loadSession()).user;
   }
 
   /**
@@ -125,13 +211,18 @@ export class AuthSession {
     return (await this.currentSession()).getAccessToken().payload.sub as string;
   }
 
-  private currentSession(): Promise<CognitoUserSession> {
+  private async currentSession(): Promise<CognitoUserSession> {
+    return (await this.loadSession()).session;
+  }
+
+  /** The current user and their session; getSession leaves the session on that same user object. */
+  private loadSession(): Promise<{ user: CognitoUser; session: CognitoUserSession }> {
     const user = this.pool.getCurrentUser();
     if (!user) return Promise.reject(new NotSignedInError());
     return new Promise((resolve, reject) => {
       user.getSession((error: Error | null, session: CognitoUserSession | null) => {
         if (error || !session?.isValid()) reject(error ?? new NotSignedInError());
-        else resolve(session);
+        else resolve({ user, session });
       });
     });
   }

@@ -1,0 +1,195 @@
+import type Anthropic from "@anthropic-ai/sdk";
+import { randomUUID } from "crypto";
+import { TableItem, deleteItem, getItem, putItem, queryByPk, userPk } from "../db/client";
+import { sortKeys } from "../db/keys";
+import { AREA_KINDS, type AreaKind, assertAtMostOneWorkArea } from "../lib/areas";
+import { deletePersonalProject } from "../lib/personal-projects";
+import { listSharedProjects } from "../lib/shared-projects";
+import { spaceAccess } from "../lib/space-access";
+import { type Space, type SpaceKind, deleteSpaceContent, spaceFrom } from "../lib/spaces";
+import { listWorkspaces } from "../lib/workspaces";
+import { conflict } from "../http/errors";
+import { type ActionContext, ToolInputError, addProject, asToolInput, record } from "./actions";
+import { type SpaceContext, spaceContext } from "./context";
+
+/**
+ * Home (HOME.md): the person's own space, whose manager works across all
+ * of theirs. It sees every Area, project and Workspace, makes Areas and
+ * projects, and runs the space manager's tools in whichever space it names.
+ */
+
+export const HOME_INSTRUCTIONS = `This is the person's Home: their own private space, above all the others. Their notes here can hold personal things, so keep anything personal in Home's own documents, and put only what belongs to a shared space into it.
+
+From Home you work across everything they have:
+- The context lists their life Areas, projects, Workspaces (with their Projects) and priority levels, each with the id the tools take.
+- Every space tool takes a space: "home" for Home itself, or "area:<id>", "project:<id>", "workspace:<id>". Call open_space to see what a space holds before changing it.
+- add_area makes a life Area; add_personal_project makes a personal project (optionally under an Area); add_project makes a Project in one of their Workspaces. Check the lists first, and never make one that's already there under a similar name.
+- When notes mention work for a Workspace's Project, file it there (tasks, tracker rows, a note with what's relevant to it). Keep the full notes, and anything private, in Home.
+- When the person says something should be an Area or a project, make it.`;
+
+const SPACE = {
+  type: "string",
+  description: '"home", or "area:<id>", "project:<id>" or "workspace:<id>" from the context.',
+} as const;
+
+/** Home's own tools; the space manager's tools are added with a space argument. */
+const OWN_TOOLS: Anthropic.Tool[] = [
+  {
+    name: "open_space",
+    description: "What a space holds: its documents (with ids), open tasks (with ids), people and, for a Workspace, its Projects.",
+    input_schema: { type: "object", properties: { space: SPACE }, required: ["space"] },
+  },
+  {
+    name: "add_area",
+    description: "Makes a life Area, like Health or My MBA. At most one Area can be the work kind.",
+    input_schema: {
+      type: "object",
+      properties: {
+        name: { type: "string" },
+        kind: { type: "string", enum: [...AREA_KINDS], description: "life (the default), work, or project." },
+        priority_level_id: { type: "string", description: "The Area's default priority level, from the context's priority levels." },
+      },
+      required: ["name", "priority_level_id"],
+    },
+  },
+  {
+    name: "add_personal_project",
+    description: "Makes a personal project, optionally filed under one of the person's Areas. Returns its id for space tools (project:<id>).",
+    input_schema: {
+      type: "object",
+      properties: { name: { type: "string" }, area_id: { type: "string" } },
+      required: ["name"],
+    },
+  },
+  {
+    name: "add_project",
+    description: "Makes a Project in one of the person's Workspaces (they must be a member or owner there). Returns its id.",
+    input_schema: { type: "object", properties: { workspace_id: { type: "string" }, name: { type: "string" } }, required: ["workspace_id", "name"] },
+  },
+];
+
+/** The space manager's tools, each taking the space it works in. */
+export function homeTools(spaceTools: Anthropic.Tool[]): Anthropic.Tool[] {
+  const inSpace = spaceTools
+    .filter((tool) => tool.name !== "add_project")
+    .map((tool) => ({
+      ...tool,
+      input_schema: {
+        ...tool.input_schema,
+        properties: { space: SPACE, ...(tool.input_schema.properties as Record<string, unknown>) },
+        required: ["space", ...((tool.input_schema.required as string[] | undefined) ?? [])],
+      },
+    }));
+  return [...OWN_TOOLS, ...inSpace];
+}
+
+function text(input: Record<string, unknown>, name: string, required = false): string | undefined {
+  const value = input[name];
+  if (value === undefined || value === null || value === "") {
+    if (required) throw new ToolInputError(`${name} is required`);
+    return undefined;
+  }
+  if (typeof value !== "string") throw new ToolInputError(`${name} must be text`);
+  return value.trim();
+}
+
+/** The space a Home tool names, which the person must be able to use at `minimum`. */
+export async function namedSpace(home: Space, input: Record<string, unknown>, minimum: "viewer" | "member"): Promise<Space> {
+  const named = text(input, "space", true)!;
+  if (named === "home") return home;
+  const match = /^(area|project|workspace):(.+)$/.exec(named);
+  if (!match) throw new ToolInputError('space must be "home", "area:<id>", "project:<id>" or "workspace:<id>"');
+  return (await asToolInput(() => spaceAccess(home.ownerId as string, match[1] as SpaceKind, match[2], minimum))).space;
+}
+
+export async function addArea(actions: ActionContext, input: Record<string, unknown>): Promise<string> {
+  const userId = actions.space.ownerId as string;
+  const name = text(input, "name", true)!;
+  const kind = (text(input, "kind") ?? "life") as AreaKind;
+  if (!AREA_KINDS.includes(kind)) throw new ToolInputError(`kind must be one of ${AREA_KINDS.join(", ")}`);
+  const levelId = text(input, "priority_level_id", true)!;
+  if (!(await getItem(userPk(userId), sortKeys.priorityLevel.for(levelId)))) throw new ToolInputError("priority_level_id must be one of the context's priority levels");
+  const areas = await queryByPk(userPk(userId), sortKeys.area.prefix);
+  if (areas.some((area) => (area.name as string).toLowerCase() === name.toLowerCase())) throw new ToolInputError(`There's already an Area called ${name}`);
+  if (kind === "work" && areas.some((area) => area.kind === "work")) throw new ToolInputError("There's already a work Area");
+  const id = randomUUID();
+  await putItem({ pk: userPk(userId), sk: sortKeys.area.for(id), type: "AREA", name, kind, defaultPriorityLevelId: levelId });
+  record(actions, { kind: "area", fields: { name }, resultId: id });
+  return `Made the Area "${name}" (area:${id}).`;
+}
+
+export async function addPersonalProject(actions: ActionContext, input: Record<string, unknown>): Promise<string> {
+  const userId = actions.space.ownerId as string;
+  const name = text(input, "name", true)!;
+  const areaId = text(input, "area_id");
+  if (areaId && !(await getItem(userPk(userId), sortKeys.area.for(areaId)))) throw new ToolInputError("area_id must be one of the person's Areas");
+  if (areaId) await asToolInput(() => assertAtMostOneWorkArea(userId, [areaId]));
+  const projects = await queryByPk(userPk(userId), sortKeys.project.prefix);
+  if (projects.some((project) => (project.name as string).toLowerCase() === name.toLowerCase())) throw new ToolInputError(`There's already a project called ${name}`);
+  const id = randomUUID();
+  await putItem({ pk: userPk(userId), sk: sortKeys.project.for(id), type: "PROJECT", name, areaIds: areaId ? [areaId] : [] });
+  record(actions, { kind: "project", fields: { name, personal: 1 }, resultId: id });
+  return `Made the personal project "${name}" (project:${id}).`;
+}
+
+/** A Project in one of the person's Workspaces, made as the Workspace's own manager would. */
+export async function addWorkspaceProject(actions: ActionContext, input: Record<string, unknown>): Promise<string> {
+  const workspace = await namedSpace(actions.space, { space: `workspace:${text(input, "workspace_id", true)}` }, "member");
+  const inWorkspace: ActionContext = { ...actions, space: workspace, context: await spaceContext(workspace, today()), actions: [] };
+  const name = text(input, "name", true)!;
+  const id = await addProject(inWorkspace, name);
+  actions.actions.push(...inWorkspace.actions.map((action) => ({ ...action, where: `workspace:${workspace.id}` })));
+  return `Made the Project "${name}" in that Workspace (project:${id}).`;
+}
+
+const today = () => new Date().toISOString().slice(0, 10);
+
+/** An Area Home's manager made goes again, but only while nothing's filed under it. */
+export async function undoArea(userId: string, areaId: string): Promise<void> {
+  const inArea = (item: TableItem) => ((item.areaIds as string[] | undefined) ?? []).includes(areaId);
+  const pk = userPk(userId);
+  const [tasks, projects, memberships] = await Promise.all([queryByPk(pk, sortKeys.task.prefix), queryByPk(pk, sortKeys.project.prefix), queryByPk(pk, sortKeys.projectMembership.prefix)]);
+  if ([...tasks, ...projects, ...memberships].some(inArea)) throw conflict("That Area has things filed under it now; delete it from the sidebar instead");
+  await deleteItem(pk, sortKeys.area.for(areaId));
+  await deleteSpaceContent(spaceFrom({ kind: "area", id: areaId, ownerId: userId }));
+}
+
+/** A personal project Home's manager made goes again, but only while it has no tasks. */
+export async function undoPersonalProject(userId: string, projectId: string): Promise<void> {
+  const tasks = await queryByPk(userPk(userId), sortKeys.task.prefix);
+  if (tasks.some((task) => task.projectId === projectId)) throw conflict("That project has tasks now; delete it from its settings instead");
+  await deletePersonalProject(userId, projectId);
+}
+
+/** What Home's manager knows up front: every space the person has, with ids, and Home's own documents and tasks. */
+export async function homeContext(space: Space, base: Omit<SpaceContext, "text">, baseSections: string[]): Promise<SpaceContext> {
+  const userId = space.ownerId as string;
+  const pk = userPk(userId);
+  const [areas, personal, shared, workspaces, levels] = await Promise.all([
+    queryByPk(pk, sortKeys.area.prefix),
+    queryByPk(pk, sortKeys.project.prefix),
+    listSharedProjects(userId),
+    listWorkspaces(userId),
+    queryByPk(pk, sortKeys.priorityLevel.prefix),
+  ]);
+  const areaName = new Map(areas.map((area) => [sortKeys.area.idOf(area), area.name as string]));
+  const filedUnder = (ids: string[] | undefined) => (ids?.length ? ` (in ${ids.map((id) => areaName.get(id) ?? "?").join(", ")})` : "");
+  const sections = [
+    ...baseSections,
+    "## Life Areas",
+    ...(areas.length ? areas.map((area) => `- ${area.name} [${area.kind ?? "life"}]: area:${sortKeys.area.idOf(area)}`) : ["None."]),
+    "## Personal projects",
+    ...(personal.length ? personal.map((project) => `- ${project.name}${filedUnder(project.areaIds as string[])}: project:${sortKeys.project.idOf(project)}`) : ["None."]),
+    "## Workspaces and their Projects",
+  ];
+  for (const workspace of workspaces) {
+    sections.push(`- ${workspace.name} (${workspace.role}): workspace:${workspace.id}`);
+    for (const project of shared.filter((candidate) => candidate.workspaceId === workspace.id)) sections.push(`  - ${project.name}: project:${project.id}`);
+  }
+  if (!workspaces.length) sections.push("None.");
+  const loose = shared.filter((project) => !project.workspaceId);
+  if (loose.length) sections.push("## Shared projects in no Workspace", ...loose.map((project) => `- ${project.name} (${project.role}): project:${project.id}`));
+  const byOrder = [...levels].sort((a, b) => (a.order as number) - (b.order as number));
+  sections.push("## Priority levels (most urgent first)", ...byOrder.map((level) => `- ${level.name}: ${sortKeys.priorityLevel.idOf(level)}`));
+  return { ...base, text: sections.join("\n") };
+}

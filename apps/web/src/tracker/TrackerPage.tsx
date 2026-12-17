@@ -209,6 +209,7 @@ export function TrackerPage({ space, name, canEdit, taskProjectId, onTasksMade }
         <TrackerRowPanel
           key={"id" in editing ? editing.id : `new-${editing.tab}`}
           row={editing}
+          space={space}
           canEdit={canEdit}
           onMakeTask={taskProjectId && editing.tab === "operations" ? (row) => void makeTask(row).then(() => setEditing(null)) : undefined}
           onSave={(fields) => ("id" in editing ? tracker.update(editing.id, fields) : tracker.add(fields))}

@@ -1,5 +1,8 @@
 import { Stack, StackProps, CfnOutput } from "aws-cdk-lib";
 import * as ses from "aws-cdk-lib/aws-ses";
+import * as wafv2 from "aws-cdk-lib/aws-wafv2";
+import { FirewallConstruct } from "./constructs/firewall-construct";
+import { MonitoringConstruct } from "./constructs/monitoring-construct";
 import { Construct } from "constructs";
 import { DatabaseConstruct } from "./constructs/database-construct";
 import { AuthConstruct } from "./constructs/auth-construct";
@@ -56,8 +59,14 @@ const EMAIL_DOMAIN = "whatsnext.locker";
 const EMAIL_FROM = `What's Next <invites@${EMAIL_DOMAIN}>`;
 const EMAIL_IDENTITY_OWNER_ENV = "prod";
 
+// The prod stack owns the account-wide watchers, CloudTrail and GuardDuty
+// (SECURITY.md); one of each per account.
+const ACCOUNT_WATCHERS_OWNER_ENV = "prod";
+
 export interface LifeDashboardStackProps extends StackProps {
   envName: string;
+  /** Who's emailed about alarms: `--context alertEmail=…`, from the deploy workflows. */
+  alertEmail?: string;
 }
 
 /**
@@ -92,7 +101,25 @@ export class LifeDashboardStack extends Stack {
       allowedOrigins: ALLOWED_ORIGINS_BY_ENV[props.envName] ?? [],
     });
 
+    // WAF in front of the site and the API (SECURITY.md, Firewall). The
+    // browser calls the API at its own address, so it has its own ACL.
+    const siteFirewall = new FirewallConstruct(this, "SiteFirewall", { scope: "CLOUDFRONT", requestsPerFiveMinutes: 2000, oauthPathPrefix: "/oauth/" });
+    const apiFirewall = new FirewallConstruct(this, "ApiFirewall", { scope: "REGIONAL", requestsPerFiveMinutes: 1500, oauthPathPrefix: `/${props.envName}/oauth/` });
+    new wafv2.CfnWebACLAssociation(this, "ApiFirewallAssociation", {
+      resourceArn: api.api.deploymentStage.stageArn,
+      webAclArn: apiFirewall.webAcl.attrArn,
+    });
+
+    new MonitoringConstruct(this, "Monitoring", {
+      envName: props.envName,
+      api: api.api,
+      functions: api.functions,
+      alertEmail: props.alertEmail,
+      accountWide: props.envName === ACCOUNT_WATCHERS_OWNER_ENV,
+    });
+
     const web = new WebHostingConstruct(this, "Web", {
+      webAclArn: siteFirewall.webAcl.attrArn,
       domain: DOMAIN_BY_ENV[props.envName],
       config: {
         apiUrl: api.api.url,
@@ -100,6 +127,7 @@ export class LifeDashboardStack extends Stack {
         webClientId: auth.webClient.userPoolClientId,
       },
       connectOrigins: [api.origin, `https://cognito-idp.${this.region}.${this.urlSuffix}`, storage.filesOrigin],
+      api: { domainName: api.domainName, stagePath: api.stagePath },
     });
     web.origins.forEach((origin) => api.allowOrigin(origin));
     storage.allowBrowserUploadsFrom([...web.origins, ...(ALLOWED_ORIGINS_BY_ENV[props.envName] ?? [])]);

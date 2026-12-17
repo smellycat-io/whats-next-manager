@@ -8,6 +8,8 @@ import { contractsRouter } from "./routes/contracts";
 import { projectsRouter } from "./routes/projects";
 import { workspacesRouter } from "./routes/workspaces";
 import { tasksRouter } from "./routes/tasks";
+import { accountRouter } from "./routes/account";
+import { homesRouter } from "./routes/home";
 import { settingsRouter } from "./routes/settings";
 import { timeEntriesRouter } from "./routes/time-entries";
 import { usageRouter } from "./routes/usage";
@@ -15,6 +17,7 @@ import { allowedOriginsFromEnv, cors } from "./http/cors";
 import { errorHandler } from "./http/errors";
 import { parseLambdaJsonBody } from "./http/lambda-json-body";
 import { managerWorkerRouter } from "./routes/manager-worker";
+import { connectionsRouter, mcpRouter, oauthRouter } from "./connector/routes";
 
 /**
  * Builds the Express app. Kept separate from lambda.ts so the app itself
@@ -36,6 +39,7 @@ export function createApp(): Express {
   app.use("/health", healthRouter);
   app.use("/priority-levels", priorityLevelsRouter);
   app.use("/areas", areasRouter);
+  app.use("/homes", homesRouter);
   app.use("/projects", projectsRouter);
   app.use("/invites", invitesRouter);
   app.use("/workspaces", workspacesRouter);
@@ -45,7 +49,11 @@ export function createApp(): Express {
   app.use("/time-entries", timeEntriesRouter);
   app.use("/usage", usageRouter);
   app.use("/settings", settingsRouter);
+  app.use("/account", accountRouter);
   app.use("/manager", managerWorkerRouter);
+  app.use(oauthRouter);
+  app.use("/mcp", mcpRouter(app));
+  app.use("/connections", connectionsRouter);
 
   // Registered last so it catches errors from every router above.
   app.use(errorHandler);

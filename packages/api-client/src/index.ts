@@ -1,6 +1,9 @@
 import type {
   Area,
   AreaInput,
+  Budget,
+  BudgetLine,
+  BudgetLineInput,
   DriveItem,
   DriveItemInput,
   DriveItemUpdate,
@@ -11,6 +14,8 @@ import type {
   ManagerSettings,
   Meeting,
   ClaimedInvite,
+  ClaudeConnection,
+  ConnectRequest,
   EmailInvite,
   InviteLink,
   InviteLinkRole,
@@ -49,8 +54,9 @@ export interface PeopleScope {
 }
 
 /** A space with a Drive and an AI manager: an Area, a project (personal or shared) or a Workspace (AI-MANAGER.md). */
+/** A space with Documents and a manager; the person's Home is { kind: "home", id: "me" } (HOME.md). */
 export interface DriveSpace {
-  kind: "area" | "project" | "workspace";
+  kind: "area" | "project" | "workspace" | "home";
   id: string;
 }
 
@@ -145,6 +151,11 @@ export class ApiClient {
     return this.request("POST", projectPath(id, "/share"), workspaceId ? { workspaceId } : undefined);
   }
 
+  /** Puts a shared Project that's in no Workspace into one; its owner does. */
+  moveProjectIntoWorkspace(id: string, workspaceId: string): Promise<Project> {
+    return this.request("POST", projectPath(id, "/workspace"), { workspaceId });
+  }
+
   /** Makes a shared Project personal again, once its owner is the only one on it. */
   unshareProject(id: string): Promise<Project> {
     return this.request("POST", projectPath(id, "/unshare"));
@@ -208,6 +219,23 @@ export class ApiClient {
   }
 
   // A shared Project's or Workspace's project tracker (TRACKER.md).
+
+  /** A dashboard's budget, added up (BUDGETS.md): the space's, or one of its programs'. */
+  budget(space: DriveSpace, programId?: string): Promise<Budget> {
+    return this.request("GET", `${spacePath(space, "budget")}${programId ? `?program=${encodeURIComponent(programId)}` : ""}`);
+  }
+
+  addBudgetLine(space: DriveSpace, line: BudgetLineInput): Promise<BudgetLine> {
+    return this.request("POST", spacePath(space, "budget/lines"), line);
+  }
+
+  updateBudgetLine(space: DriveSpace, lineId: string, fields: BudgetLineInput): Promise<BudgetLine> {
+    return this.request("PUT", spacePath(space, "budget/lines", encodeURIComponent(lineId)), fields);
+  }
+
+  deleteBudgetLine(space: DriveSpace, lineId: string): Promise<void> {
+    return this.request("DELETE", spacePath(space, "budget/lines", encodeURIComponent(lineId)));
+  }
 
   listTrackerRows(space: DriveSpace): Promise<TrackerRow[]> {
     return this.request("GET", spacePath(space, "tracker"));
@@ -325,6 +353,35 @@ export class ApiClient {
 
   acceptInvite(token: string): Promise<JoinedByInvite> {
     return this.request("POST", "/invites/accept", { token });
+  }
+
+  /** The name of an app asking to connect, for the approve screen. */
+  connectingApp(clientId: string): Promise<{ name: string }> {
+    return this.request("GET", `/connections/clients/${encodeURIComponent(clientId)}`);
+  }
+
+  /** Approves a connection; answers where to send the browser back to. */
+  approveConnection(request: ConnectRequest): Promise<{ redirectTo: string }> {
+    return this.request("POST", "/connections/approve", request);
+  }
+
+  listConnections(): Promise<ClaudeConnection[]> {
+    return this.request("GET", "/connections");
+  }
+
+  /** Disconnects; its access stops at once. */
+  removeConnection(connectionId: string): Promise<void> {
+    return this.request("DELETE", `/connections/${encodeURIComponent(connectionId)}`);
+  }
+
+  /** Everything in the caller's own space, as JSON to keep (SECURITY.md, Your data). */
+  exportAccount(): Promise<unknown> {
+    return this.request("GET", "/account/export");
+  }
+
+  /** Deletes the caller's data and takes them off shared spaces; their sign-in is deleted after. */
+  deleteAccount(): Promise<void> {
+    return this.request("DELETE", "/account");
   }
 
   /** Joins whatever the caller's verified email was invited to; call after signing in. */

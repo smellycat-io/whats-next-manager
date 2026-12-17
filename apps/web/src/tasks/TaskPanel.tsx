@@ -1,4 +1,6 @@
 import { TASK_STATUSES, type Task, type TaskInput, type TaskStatus } from "life-dashboard-shared-types";
+import { MoneyField } from "../budget/MoneyField";
+import { useProgramsOf } from "../budget/useProgramsOf";
 import { AssigneePicker } from "../projects/AssigneePicker";
 import { AgentBadge } from "./AgentBadge";
 import { BlockerPicker } from "./BlockerPicker";
@@ -23,6 +25,7 @@ export function TaskPanel({ task, tasks, directory, onMove, onUpdate, onClose }:
   const { updates, error } = useTaskUpdates(task.id, hasActiveAgent(task), sharedProject?.id);
   const where = directory.filedUnder(task) || "Not sorted yet";
   const readOnly = !directory.canEdit(task);
+  const programs = useProgramsOf(task.projectId);
 
   return (
     <aside className="task-panel" aria-label="Task details">
@@ -100,6 +103,29 @@ export function TaskPanel({ task, tasks, directory, onMove, onUpdate, onClose }:
             value={task.deadline?.slice(0, 10) ?? ""}
             onChange={(event) => onUpdate(task.id, { deadline: event.target.value || null })}
           />
+        </dd>
+        {programs.length > 0 && (
+          <>
+            <dt>Program</dt>
+            <dd>
+              <select aria-label="Program" value={task.programId ?? ""} onChange={(event) => onUpdate(task.id, { programId: event.target.value || null })}>
+                <option value="">None</option>
+                {programs.map((program) => (
+                  <option key={program.id} value={program.id}>
+                    {program.cells.name}
+                  </option>
+                ))}
+              </select>
+            </dd>
+          </>
+        )}
+        <dt>Estimated cost</dt>
+        <dd>
+          <MoneyField label="Estimated cost" value={task.estimatedCost} onCommit={(estimatedCost) => onUpdate(task.id, { estimatedCost })} />
+        </dd>
+        <dt>Actual cost</dt>
+        <dd>
+          <MoneyField label="Actual cost" value={task.actualCost} onCommit={(actualCost) => onUpdate(task.id, { actualCost })} />
         </dd>
         {task.agentState && (
           <>

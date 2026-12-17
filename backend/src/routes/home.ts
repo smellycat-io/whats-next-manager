@@ -1,0 +1,24 @@
+import { Request, Router } from "express";
+import { requireUserId } from "../auth/current-user";
+import { notFound } from "../http/errors";
+import { spaceAccess } from "../lib/space-access";
+import type { SpaceAccess } from "../lib/spaces";
+import { chatsRouter, managerSettingsRouter } from "./chats";
+import { driveRouter } from "./drive";
+
+/**
+ * The person's Home (HOME.md), at /homes/me: its Documents and its
+ * manager, which works across all their spaces. No one else's Home is
+ * reachable, and agents acting for someone can't reach it (delegation.ts
+ * lists no /homes routes).
+ */
+function homeSpace(req: Request): Promise<SpaceAccess> {
+  if ((req.params as { homeId: string }).homeId !== "me") throw notFound("Home");
+  return spaceAccess(req.userId, "home", req.userId, "owner");
+}
+
+export const homesRouter = Router();
+homesRouter.use(requireUserId);
+homesRouter.use("/:homeId/drive", driveRouter(homeSpace));
+homesRouter.use("/:homeId/chats", chatsRouter(homeSpace));
+homesRouter.use("/:homeId/manager", managerSettingsRouter(homeSpace));

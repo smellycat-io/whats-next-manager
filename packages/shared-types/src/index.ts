@@ -58,6 +58,11 @@ export interface Task {
   agentHeartbeatAt: string | null;
   /** Why the dispatcher filed it where it did, until the user confirms or moves it ("Did I file this right?"). */
   filingReason: string | null;
+  /** What it's expected to cost and has cost, in dollars (BUDGETS.md). */
+  estimatedCost: number | null;
+  actualCost: number | null;
+  /** The program (a Programs row on its Project's tracker) it's part of. */
+  programId: string | null;
 }
 
 /** The fields a client may send when creating or updating a task. */
@@ -82,6 +87,9 @@ export type TaskInput = Partial<
     | "filingReason"
     /** Shared Projects only. */
     | "assignedToUserId"
+    | "estimatedCost"
+    | "actualCost"
+    | "programId"
   >
 >;
 
@@ -293,15 +301,18 @@ export interface ManagerChat {
  * changed, or a tracker it imported.
  */
 export interface ManagerAction {
-  kind: "task" | "note" | "project" | "tracker_row" | "tracker_import";
+  kind: "task" | "note" | "project" | "area" | "tracker_row" | "tracker_import";
   /**
    * A task: name, description?, deadline?, importance?, assigneeEmail?,
    * projectId? (on a Workspace). A note: name, body, folderId?. A Project:
-   * name. A tracker row: tab, name, change ("added" or "updated"),
-   * projectId? (a Workspace Project's tracker). A tracker import: document,
-   * rows, projectId?.
+   * name, personal? (1 for a personal project). An Area (from Home): name.
+   * A tracker row: tab, name, change ("added" or "updated"), projectId? (a
+   * Workspace Project's tracker). A tracker import: document, rows,
+   * projectId?.
    */
   fields: Record<string, string | number | undefined>;
+  /** Where it was done, when Home's manager did it in another space ("project:<id>"); its own space otherwise. */
+  where?: string;
   /**
    * done, or undone after someone undid it. "proposed" is left only on
    * replies from before the manager made changes itself, which wait for
@@ -457,3 +468,69 @@ export interface TrackerRow {
 }
 
 export type TrackerRowInput = Partial<Pick<TrackerRow, "tab" | "ledBy" | "position" | "cells" | "clientAnswer" | "taskId">>;
+
+/** Someone's own Claude, connected to What's Next (AGENT.md, Claude connector). */
+export interface ClaudeConnection {
+  id: string;
+  /** The name the app gave itself when it registered, like "Claude". */
+  clientName: string;
+  createdAt: string;
+  lastUsedAt: string | null;
+}
+
+/** What a connecting app asks for, carried from its sign-in request to the approve screen. */
+export interface ConnectRequest {
+  clientId: string;
+  redirectUri: string;
+  codeChallenge: string;
+  state?: string;
+}
+
+/** Money in or out (BUDGETS.md). */
+export const BUDGET_LINE_KINDS = ["income", "expense"] as const;
+export type BudgetLineKind = (typeof BUDGET_LINE_KINDS)[number];
+
+/** One line of a space's or program's budget. */
+export interface BudgetLine {
+  id: string;
+  kind: BudgetLineKind;
+  category: string;
+  budgeted: number;
+  /** Null until there's an actual figure. */
+  actual: number | null;
+  notes: string | null;
+  /** The program it's for, or null for the space's own. */
+  programId: string | null;
+  position: number;
+}
+
+export type BudgetLineInput = Partial<Pick<BudgetLine, "kind" | "category" | "budgeted" | "actual" | "notes" | "programId" | "position">>;
+
+export interface BudgetAmounts {
+  budgeted: number;
+  actual: number;
+}
+
+/** Income and expenses, budgeted and actual. Task costs count as expenses. */
+export interface BudgetTotals {
+  income: BudgetAmounts;
+  expense: BudgetAmounts;
+}
+
+/** Something under a budget whose total adds into it: a program, Project or task. */
+export interface BudgetPart {
+  kind: "program" | "project" | "task";
+  id: string;
+  name: string;
+  totals: BudgetTotals;
+}
+
+/**
+ * A dashboard's budget: its own lines, the parts under it, and everything
+ * added up (BUDGETS.md, Adding up).
+ */
+export interface Budget {
+  lines: BudgetLine[];
+  parts: BudgetPart[];
+  total: BudgetTotals;
+}

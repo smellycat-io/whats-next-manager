@@ -78,7 +78,7 @@ describe("a chat with the manager", () => {
     const context = (params.system as Anthropic.TextBlockParam[])[1].text;
     expect(context).toContain('life Area "Health"');
     expect(context).toContain("- Dr. Lee [note, edited 2026-12-01] id: lee");
-    expect(context).toContain("- Walk daily (Backlog)");
+    expect(context).toContain("- Walk daily (Backlog, id walk)");
     expect(params.messages).toEqual([{ role: "user", content: "What's on my plate?" }]);
   });
 
@@ -290,5 +290,51 @@ describe("chats on a shared space", () => {
     claude.mockResolvedValueOnce(calls("add_project", { name: "Gym" })).mockResolvedValueOnce(says("Can't here."));
     await ask("/areas/health", "Start a gym project");
     expect((claude.mock.calls[1][0].messages.at(-1)!.content as Anthropic.ToolResultBlockParam[])[0].is_error).toBe(true);
+  });
+});
+
+describe("Home's manager", () => {
+  it("sees every space, makes Areas and projects, files work into other spaces, and undoes it all", async () => {
+    putItem({ pk: me, sk: "PRIORITY_LEVEL#growth", type: "PRIORITY_LEVEL", name: "Growth", order: 3 });
+    putItem({ pk: me, sk: "WORKSPACE_MEMBERSHIP#pin", type: "WORKSPACE_MEMBERSHIP" });
+    claude
+      .mockResolvedValueOnce(
+        answer(
+          [
+            { type: "tool_use", id: "a", name: "add_area", input: { name: "My MBA", priority_level_id: "growth" } },
+            { type: "tool_use", id: "b", name: "add_personal_project", input: { name: "What's Next" } },
+            { type: "tool_use", id: "c", name: "add_task", input: { space: "project:maf", name: "Follow up with Daniel" } },
+            { type: "tool_use", id: "d", name: "add_note", input: { space: "home", name: "Meeting with Daniel", body: "Deferred to Feb" } },
+          ] as Anthropic.ContentBlock[],
+          "tool_use",
+        ),
+      )
+      .mockResolvedValueOnce(says("Filed it."));
+    const { chat, messages } = await ask("/homes/me", "Notes from my meeting with Daniel");
+
+    const context = (claude.mock.calls[0][0].system as { text: string }[]).map((block) => block.text).join("\n");
+    expect(context).toContain("This is the person's own");
+    expect(context).toContain("- Health [life]: area:health");
+    expect(context).toContain("- PIN (owner): workspace:pin");
+    expect(context).toContain("  - MAF: project:maf");
+    expect(context).toContain("- Growth: growth");
+
+    const area = allItems().find((item) => item.name === "My MBA");
+    expect(area).toMatchObject({ pk: me, type: "AREA", kind: "life", defaultPriorityLevelId: "growth" });
+    expect(allItems().find((item) => item.name === "What's Next")).toMatchObject({ pk: me, type: "PROJECT" });
+    expect(allItems().find((item) => item.name === "Follow up with Daniel")).toMatchObject({ pk: "PROJECT#maf" });
+    expect(allItems().find((item) => item.name === "Meeting with Daniel")?.sk).toMatch(/^DRIVE#home:/);
+
+    const [, reply] = await messagesOf("/homes/me", chat.id);
+    expect(reply.actions.map((action: { kind: string; where?: string }) => `${action.kind} ${action.where ?? ""}`.trim())).toEqual(["area", "project", "task project:maf", "note"]);
+
+    const undo = (index: number) => request(app).post(`/homes/me/chats/${chat.id}/messages/${messages[1].id}/undo`).send({ index });
+    for (const index of [0, 1, 2, 3]) await undo(index).expect(200);
+    expect(allItems().some((item) => ["My MBA", "What's Next", "Follow up with Daniel", "Meeting with Daniel"].includes(item.name as string))).toBe(false);
+  });
+
+  it("is only ever the caller's own", async () => {
+    expect((await request(app).get(`/homes/${ME}/chats`)).status).toBe(404);
+    expect((await request(app).get("/homes/me/chats").set(TEST_ACTOR_HEADER, "agent")).status).toBe(403);
   });
 });

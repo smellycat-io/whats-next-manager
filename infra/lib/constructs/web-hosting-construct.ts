@@ -35,7 +35,16 @@ export interface WebHostingConstructProps {
   domain?: CustomDomain;
   /** Origins the page may call besides its own: the API, Cognito and file storage (for uploads). */
   connectOrigins: string[];
+  /** The CLOUDFRONT-scope web ACL guarding the site (SECURITY.md, Firewall). */
+  webAclArn: string;
+  /** The API, which also serves the Claude connector's paths at the site's own address. */
+  api: { domainName: string; stagePath: string };
 }
+
+// The Claude connector's MCP endpoint and OAuth paths (AGENT.md, Claude
+// connector), served from the site's address so Claude connects to
+// https://<site>/mcp and finds its sign-in on the same origin.
+const CONNECTOR_PATHS = ["/mcp", "/oauth/*", "/.well-known/*"];
 
 /**
  * The built apps/web bundle in a private S3 bucket behind CloudFront, which
@@ -63,17 +72,28 @@ export class WebHostingConstruct extends Construct {
     });
 
     this.domainNames = props.domain?.names ?? [];
+    const apiBehavior: cloudfront.BehaviorOptions = {
+      origin: new origins.HttpOrigin(props.api.domainName, { originPath: props.api.stagePath }),
+      viewerProtocolPolicy: cloudfront.ViewerProtocolPolicy.HTTPS_ONLY,
+      allowedMethods: cloudfront.AllowedMethods.ALLOW_ALL,
+      cachePolicy: cloudfront.CachePolicy.CACHING_DISABLED,
+      // Everything but Host, which must be API Gateway's own.
+      originRequestPolicy: cloudfront.OriginRequestPolicy.ALL_VIEWER_EXCEPT_HOST_HEADER,
+      functionAssociations: [{ eventType: cloudfront.FunctionEventType.VIEWER_RESPONSE, function: this.restoreWwwAuthenticate() }],
+    };
     this.distribution = new cloudfront.Distribution(this, "Distribution", {
       defaultRootObject: "index.html",
       domainNames: props.domain?.names,
       certificate: props.domain && acm.Certificate.fromCertificateArn(this, "Certificate", props.domain.certificateArn),
       priceClass: cloudfront.PriceClass.PRICE_CLASS_100,
+      webAclId: props.webAclArn,
       defaultBehavior: {
         origin: origins.S3BucketOrigin.withOriginAccessControl(bucket),
         viewerProtocolPolicy: cloudfront.ViewerProtocolPolicy.REDIRECT_TO_HTTPS,
         cachePolicy: cloudfront.CachePolicy.CACHING_OPTIMIZED,
         responseHeadersPolicy: this.securityHeaders(props.connectOrigins),
       },
+      additionalBehaviors: Object.fromEntries(CONNECTOR_PATHS.map((pathPattern) => [pathPattern, apiBehavior])),
     });
 
     new s3deploy.BucketDeployment(this, "DeployAssets", {
@@ -137,6 +157,28 @@ export class WebHostingConstruct extends Construct {
         frameOptions: { frameOption: cloudfront.HeadersFrameOption.DENY, override: true },
         referrerPolicy: { referrerPolicy: cloudfront.HeadersReferrerPolicy.NO_REFERRER, override: true },
       },
+    });
+  }
+
+  /**
+   * API Gateway renames a Lambda's WWW-Authenticate header to
+   * x-amzn-remapped-www-authenticate, but Claude finds where to sign in
+   * from WWW-Authenticate on /mcp's 401 (AGENT.md, Claude connector), so
+   * this puts it back on the way out.
+   */
+  private restoreWwwAuthenticate(): cloudfront.Function {
+    return new cloudfront.Function(this, "RestoreWwwAuthenticate", {
+      runtime: cloudfront.FunctionRuntime.JS_2_0,
+      code: cloudfront.FunctionCode.fromInline(`
+function handler(event) {
+  var headers = event.response.headers;
+  var remapped = headers["x-amzn-remapped-www-authenticate"];
+  if (remapped) {
+    headers["www-authenticate"] = { value: remapped.value };
+    delete headers["x-amzn-remapped-www-authenticate"];
+  }
+  return event.response;
+}`),
     });
   }
 }

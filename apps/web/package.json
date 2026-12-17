@@ -15,11 +15,13 @@
     "life-dashboard-auth": "0.1.0",
     "life-dashboard-shared-types": "0.1.0",
     "life-dashboard-task-rules": "0.1.0",
+    "qrcode": "^1.5.4",
     "react": "19.3.0",
     "react-dom": "19.3.0"
   },
   "devDependencies": {
     "@types/node": "^22.20.7",
+    "@types/qrcode": "^1.5.6",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.0",

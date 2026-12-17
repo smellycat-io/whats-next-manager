@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import type { DriveSpace } from "life-dashboard-api-client";
 import type { TaskStatus } from "life-dashboard-shared-types";
+import { DashboardPage } from "../budget/DashboardPage";
 import { DrivePage } from "../drive/DrivePage";
 import { ManagerPage } from "../manager/ManagerPage";
 import { StartMeetingButton } from "../meetings/StartMeetingButton";
@@ -9,6 +10,7 @@ import { WorkspaceClients } from "../tracker/WorkspaceClients";
 import { YourWorkspaceTasks } from "./YourWorkspaceTasks";
 import { ProjectPanel } from "../projects/ProjectPanel";
 import { WorkspacePanel } from "../projects/WorkspacePanel";
+import { AddProjectToWorkspace } from "./AddProjectToWorkspace";
 import { AddTaskForm } from "./AddTaskForm";
 import { FilingCheck } from "./FilingCheck";
 import { filterTitle, hashFor, matchesFilter, type TaskFilter } from "./filter";
@@ -18,7 +20,7 @@ import { TaskList } from "./TaskList";
 import { TaskPanel } from "./TaskPanel";
 import type { TasksState } from "./useTasks";
 
-type View = "list" | "kanban" | "tracker" | "documents" | "manager";
+type View = "dashboard" | "list" | "kanban" | "tracker" | "documents" | "manager";
 
 interface TodosPageProps {
   tasksState: TasksState;
@@ -29,7 +31,7 @@ interface TodosPageProps {
 
 /** The To-Dos tab: add tasks, switch between List and Kanban, open one for its progress. */
 export function TodosPage({ tasksState, filter, currentUserId }: TodosPageProps) {
-  const { tasks, allTasks, directory, loading, error, addTask, updateTask, showProject, showWorkspace, refresh } = tasksState;
+  const { tasks, allTasks, directory, loading, error, addTask, updateTask, createProject, showProject, showWorkspace, refresh } = tasksState;
   const [view, setView] = useState<View>("kanban");
   const [adding, setAdding] = useState(false);
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
@@ -45,8 +47,9 @@ export function TodosPage({ tasksState, filter, currentUserId }: TodosPageProps)
   // A Workspace and its shared Projects have a project tracker (TRACKER.md), which their pages open on.
   const hasTracker = Boolean(workspace || project?.shared);
   useEffect(() => {
-    if (hasTracker) setView("tracker");
-    else setView((current) => ((current === "documents" || current === "manager") && !space) || current === "tracker" ? "kanban" : current);
+    if (workspace) setView("dashboard");
+    else if (hasTracker) setView("tracker");
+    else setView((current) => (["documents", "manager", "dashboard"].includes(current) && !space) || current === "tracker" ? "kanban" : current);
   }, [page, hasTracker]);
   // A shared Project's or Workspace's page shows all its tasks, by
   // in-project priority with no one's ladder (COLLABORATION.md); every
@@ -60,6 +63,7 @@ export function TodosPage({ tasksState, filter, currentUserId }: TodosPageProps)
   const canAdd = project?.role !== "viewer" && !workspace;
   // Members and owners change Documents and ask the manager; viewers read.
   const canContribute = project?.role !== "viewer" && workspace?.role !== "viewer";
+  const showingDashboard = view === "dashboard" && space !== null;
   const showingDocuments = view === "documents" && space !== null;
   const showingManager = view === "manager" && space !== null;
   const showingTracker = view === "tracker" && hasTracker && space !== null;
@@ -99,6 +103,11 @@ export function TodosPage({ tasksState, filter, currentUserId }: TodosPageProps)
           {workspace && workspace.role !== "viewer" && <StartMeetingButton workspaceId={workspace.id} />}
           {project?.workspaceId && project.role !== "viewer" && <StartMeetingButton workspaceId={project.workspaceId} projectId={project.id} />}
           <div className="view-switch" role="group" aria-label="View">
+            {space && (
+              <button type="button" aria-pressed={view === "dashboard"} onClick={() => setView("dashboard")}>
+                Dashboard
+              </button>
+            )}
             <button type="button" aria-pressed={view === "list"} onClick={() => setView("list")}>
               List
             </button>
@@ -122,7 +131,7 @@ export function TodosPage({ tasksState, filter, currentUserId }: TodosPageProps)
             )}
           </div>
         </header>
-        {showingDocuments || showingManager || showingTracker ? null : !canAdd ? null : adding ? (
+        {showingDashboard || showingDocuments || showingManager || showingTracker ? null : !canAdd ? null : adding ? (
           <AddTaskForm
             directory={directory}
             tasks={allTasks}
@@ -139,31 +148,37 @@ export function TodosPage({ tasksState, filter, currentUserId }: TodosPageProps)
             + Add to-do
           </button>
         )}
+        {workspace && workspace.role !== "viewer" && !showingDocuments && !showingManager && (
+          <AddProjectToWorkspace key={page} workspace={workspace} directory={directory} createProject={createProject} onMoved={() => void refresh()} />
+        )}
         {error && <p className="status error">{error}</p>}
-        {!showingDocuments && !showingManager && !showingTracker && <FilingCheck tasks={shownTasks} directory={directory} onUpdate={(taskId, fields) => void updateTask(taskId, fields)} />}
-        {showingTracker ? (
-          <>
+        {!showingDashboard && !showingDocuments && !showingManager && !showingTracker && <FilingCheck tasks={shownTasks} directory={directory} onUpdate={(taskId, fields) => void updateTask(taskId, fields)} />}
+        {showingDashboard ? (
+          <DashboardPage key={page} budgetSpace={space} tasks={shownTasks} canEdit={canContribute} onOpenTask={selectTask}>
             {workspace && (
-              <YourWorkspaceTasks
-                workspaceId={workspace.id}
-                tasks={allTasks}
-                directory={directory}
-                currentUserId={currentUserId}
-                selectedTaskId={selectedTaskId}
-                onSelect={selectTask}
-                onComplete={(taskId) => moveTask(taskId, "Done")}
-              />
+              <>
+                <YourWorkspaceTasks
+                  workspaceId={workspace.id}
+                  tasks={allTasks}
+                  directory={directory}
+                  currentUserId={currentUserId}
+                  selectedTaskId={selectedTaskId}
+                  onSelect={selectTask}
+                  onComplete={(taskId) => moveTask(taskId, "Done")}
+                />
+                <WorkspaceClients projects={directory.projectsInWorkspace(workspace.id)} />
+              </>
             )}
-            {workspace && <WorkspaceClients projects={directory.projectsInWorkspace(workspace.id)} />}
-            <TrackerPage
-              key={page}
-              space={space}
-              name={filterTitle(filter, directory)}
-              canEdit={canContribute}
-              taskProjectId={project?.shared ? project.id : undefined}
-              onTasksMade={() => void refresh()}
-            />
-          </>
+          </DashboardPage>
+        ) : showingTracker ? (
+          <TrackerPage
+            key={page}
+            space={space}
+            name={filterTitle(filter, directory)}
+            canEdit={canContribute}
+            taskProjectId={project?.shared ? project.id : undefined}
+            onTasksMade={() => void refresh()}
+          />
         ) : showingDocuments ? (
           <DrivePage key={page} space={space} canEdit={canContribute} />
         ) : showingManager ? (

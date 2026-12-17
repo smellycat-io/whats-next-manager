@@ -32,12 +32,16 @@ export interface ApiConstructProps {
  */
 export class ApiConstruct extends Construct {
   public readonly api: apigateway.RestApi;
+  /** Its Lambdas, the API's own first, for alarms. */
+  public readonly functions: lambda.NodejsFunction[];
   private readonly allowedOrigins: string[];
   private readonly handler: lambda.NodejsFunction;
+  private readonly envName: string;
 
   constructor(scope: Construct, id: string, props: ApiConstructProps) {
     super(scope, id);
     this.allowedOrigins = [...props.allowedOrigins];
+    this.envName = props.envName;
 
     const handler = (this.handler = backendFunction(this, "ApiHandler", {
       entry: "lambda.ts",
@@ -94,6 +98,7 @@ export class ApiConstruct extends Construct {
     anthropicKey.grantRead(managerReply);
     managerReply.grantInvoke(handler);
     handler.addEnvironment("MANAGER_REPLY_FUNCTION_NAME", managerReply.functionName);
+    this.functions = [handler, managerReply];
 
     // Google Meet (MEETINGS.md): the OAuth client and each Workspace's one
     // Google account that meetings are made as. Its value is set by
@@ -132,7 +137,18 @@ export class ApiConstruct extends Construct {
     // own unauthenticated resource. The root ANY + {proxy+} ANY pair below
     // has the same shape (and construct ids) LambdaRestApi creates.
     this.api = new apigateway.RestApi(this, "Api", {
-      deployOptions: { stageName: props.envName },
+      deployOptions: {
+        stageName: props.envName,
+        // Ceilings for each route across everyone, so a flood can't run up
+        // the bill; /mcp is lower, as anyone can call it. A setting names one
+        // real method (MCP sends everything by POST), never ANY or "*".
+        // /oauth/* is limited per address by WAF (SECURITY.md, Rate limits).
+        throttlingRateLimit: 200,
+        throttlingBurstLimit: 400,
+        methodOptions: {
+          "/mcp/POST": { throttlingRateLimit: 20, throttlingBurstLimit: 40 },
+        },
+      },
       defaultIntegration: integration,
     });
 
@@ -163,6 +179,14 @@ export class ApiConstruct extends Construct {
     const healthProxy = health.addProxy({ anyMethod: false });
     requireTokenForAnyMethod(healthProxy);
     allowUnauthenticatedPreflight(healthProxy);
+
+    // The Claude connector (AGENT.md, Claude connector) checks its own
+    // tokens: the MCP endpoint takes connector tokens, and OAuth's discovery,
+    // registration, authorize and token endpoints are public by design.
+    // Approving a connection stays behind the authorizer, at /connections.
+    this.api.root.addResource("mcp").addMethod("ANY", integration, noAuth);
+    this.api.root.addResource("oauth").addProxy({ anyMethod: false }).addMethod("ANY", integration, noAuth);
+    this.api.root.addResource(".well-known").addProxy({ anyMethod: false }).addMethod("GET", integration, noAuth);
 
     // A request the authorizer rejects (401, 403) never reaches the Lambda,
     // so its CORS middleware can't label the response, and the browser
@@ -208,7 +232,22 @@ export class ApiConstruct extends Construct {
 
   /** The API's https:// origin, without the stage path. */
   get origin(): string {
+    return `https://${this.domainName}`;
+  }
+
+  /** The API's host name, for CloudFront to send the connector's paths to. */
+  get domainName(): string {
     const stack = Stack.of(this);
-    return `https://${this.api.restApiId}.execute-api.${stack.region}.${stack.urlSuffix}`;
+    return `${this.api.restApiId}.execute-api.${stack.region}.${stack.urlSuffix}`;
+  }
+
+  /**
+   * The stage path the API is served under, e.g. /prod. Spelled from the
+   * env name rather than the stage resource, which CloudFront mustn't
+   * depend on: the stage waits on the handler, whose policy names the
+   * files bucket, whose CORS names the distribution.
+   */
+  get stagePath(): string {
+    return `/${this.envName}`;
   }
 }

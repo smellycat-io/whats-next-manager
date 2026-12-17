@@ -4,7 +4,6 @@ import { requireUserId } from "../auth/current-user";
 import {
   TableItem,
   deleteItem,
-  getItem,
   putItem,
   queryByPk,
   updateItem,
@@ -20,8 +19,10 @@ import {
   assertCanBecomeWorkArea,
   kindOf,
 } from "../lib/areas";
+import { spaceAccess } from "../lib/space-access";
 import { SpaceAccess, deleteSpaceContent, spaceFrom } from "../lib/spaces";
 import { chatsRouter, managerSettingsRouter } from "./chats";
+import { budgetRouter } from "./budget";
 import { driveRouter } from "./drive";
 
 interface AreaFields {
@@ -44,15 +45,14 @@ function toArea(item: TableItem) {
 }
 
 /** The Area as a space, once it's found among the caller's own. */
-async function areaSpace(req: Request): Promise<SpaceAccess> {
-  const areaId = (req.params as { areaId: string }).areaId;
-  if (!(await getItem(userPk(req.userId), sortKeys.area.for(areaId)))) throw notFound("Area");
-  return { space: spaceFrom({ kind: "area", id: areaId, ownerId: req.userId }), role: "owner" };
+function areaSpace(req: Request): Promise<SpaceAccess> {
+  return spaceAccess(req.userId, "area", (req.params as { areaId: string }).areaId, "owner");
 }
 
 export const areasRouter = Router();
 areasRouter.use(requireUserId);
 areasRouter.use("/:areaId/drive", driveRouter(areaSpace));
+areasRouter.use("/:areaId/budget", budgetRouter(areaSpace));
 areasRouter.use("/:areaId/chats", chatsRouter(areaSpace));
 areasRouter.use("/:areaId/manager", managerSettingsRouter(areaSpace));
 

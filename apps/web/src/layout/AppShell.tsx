@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type MouseEvent, type ReactNode } from "react";
 import type { Project } from "life-dashboard-shared-types";
 import { ALL_TASKS, MY_TASKS, hashFor, isSameFilter, type TaskFilter } from "../tasks/filter";
+import { HOME_HASH } from "../home/HomePage";
 import { NewAreaForm } from "../tasks/NewAreaForm";
 import { NewProjectForm } from "../tasks/NewProjectForm";
 import { NewWorkspaceForm } from "../tasks/NewWorkspaceForm";
@@ -30,6 +31,8 @@ export function AppShell({ tasksState, filter, onSignOut, children }: AppShellPr
   const [menuOpen, setMenuOpen] = useState(false);
   const closeMenu = useCallback(() => setMenuOpen(false), []);
   const swipe = useSwipeLeft(closeMenu);
+  // The shell re-renders as the address changes, with the page in it.
+  const onHome = window.location.hash === HOME_HASH;
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -68,7 +71,10 @@ export function AppShell({ tasksState, filter, onSignOut, children }: AppShellPr
       {menuOpen && <div className="menu-backdrop" onClick={closeMenu} aria-hidden="true" />}
       <nav id="main-nav" className="sidebar" aria-label="Main" onClick={closeOnLink} {...swipe}>
         <span className="brand">What's Next</span>
-        <NavItem target={ALL_TASKS} current={filter} label="All to-dos" />
+        <a className={`nav-item${onHome ? " active" : ""}`} aria-current={onHome ? "page" : undefined} href={HOME_HASH}>
+          Home
+        </a>
+        <NavItem target={ALL_TASKS} current={onHome ? undefined : filter} label="All to-dos" />
         {directory.projectsByName().some((project) => project.shared) && <NavItem target={MY_TASKS} current={filter} label="My tasks" />}
         <NavSection
           heading="Areas"
@@ -127,6 +133,12 @@ export function AppShell({ tasksState, filter, onSignOut, children }: AppShellPr
         >
           {projects.map((project) => projectLink(project))}
         </NavSection>
+        <a className="quiet nav-footer-link" href="#connections" onClick={closeMenu}>
+          Connect Claude
+        </a>
+        <a className="quiet nav-footer-link" href="#account" onClick={closeMenu}>
+          Account
+        </a>
         <button type="button" className="quiet sign-out" onClick={onSignOut}>
           Sign out
         </button>
@@ -172,7 +184,8 @@ function NavSection({ heading, singular, empty, newForm, children }: NavSectionP
 
 interface NavItemProps {
   target: TaskFilter;
-  current: TaskFilter;
+  /** The page's filter; none on a page that isn't a task list, like Home. */
+  current?: TaskFilter;
   label: string;
   /** Marks a shared Project. */
   shared?: boolean;
@@ -181,7 +194,7 @@ interface NavItemProps {
 }
 
 function NavItem({ target, current, label, shared = false, nested = false }: NavItemProps) {
-  const active = isSameFilter(target, current);
+  const active = current !== undefined && isSameFilter(target, current);
   return (
     <a
       className={`nav-item${active ? " active" : ""}${nested ? " nested" : ""}`}

@@ -41,7 +41,7 @@ export function ManagerPage({ space, shared, canAsk, canChooseModel, currentUser
       .getManagerSettings({ kind, id })
       .then((loaded) => current && setSettings(loaded))
       .catch(() => undefined);
-    if (shared && kind !== "area") {
+    if (shared && (kind === "project" || kind === "workspace")) {
       api
         .listMembers({ kind, id })
         .then((members) => current && setNames(new Map(members.map((member) => [member.userId, member.displayName ?? member.email ?? "Someone"]))))

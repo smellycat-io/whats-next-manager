@@ -24,15 +24,18 @@ import {
   createSharedProject,
   deleteSharedProject,
   listSharedProjects,
+  moveIntoWorkspace,
   renameWorkspaceListing,
   toSharedProject,
 } from "../lib/shared-projects";
 import { ProjectRole } from "../lib/project-roles";
-import { SpaceAccess, spaceFrom } from "../lib/spaces";
+import type { SpaceAccess } from "../lib/spaces";
 import { deletePersonalProject } from "../lib/personal-projects";
 import { shareProject, unshareProject } from "../lib/project-sharing";
 import { projectScope, workspaceScope } from "../lib/scopes";
+import { spaceAccess } from "../lib/space-access";
 import { chatsRouter, managerSettingsRouter } from "./chats";
+import { budgetRouter } from "./budget";
 import { driveRouter } from "./drive";
 import { trackerRouter } from "./tracker";
 import { inviteLinksRouter } from "./invite-links";
@@ -88,14 +91,8 @@ async function assertCanAddToWorkspace(req: Request, workspaceId: string | undef
 }
 
 /** A shared Project as a space, for someone on it with `minimum`, or the caller's own project. */
-async function projectSpace(req: Request, minimum: ProjectRole): Promise<SpaceAccess> {
-  const projectId = (req.params as { projectId: string }).projectId;
-  if (await isSharedProject(req, projectId)) {
-    const role = await requireProjectRole(req, projectId, minimum);
-    return { space: spaceFrom({ kind: "project", id: projectId, ownerId: null }), role };
-  }
-  if (!(await getItem(userPk(req.userId), sortKeys.project.for(projectId)))) throw notFound("Project");
-  return { space: spaceFrom({ kind: "project", id: projectId, ownerId: req.userId }), role: "owner" };
+function projectSpace(req: Request, minimum: ProjectRole): Promise<SpaceAccess> {
+  return spaceAccess(req.userId, "project", (req.params as { projectId: string }).projectId, minimum, { shared: !isDelegated(req) });
 }
 
 export const projectsRouter = Router();
@@ -106,6 +103,7 @@ projectsRouter.use("/:projectId/tasks", sharedProjectTasksRouter);
 projectsRouter.use("/:projectId/members", membersRouter(scopeOf));
 projectsRouter.use("/:projectId/invite-links", inviteLinksRouter(scopeOf));
 projectsRouter.use("/:projectId/drive", driveRouter(projectSpace));
+projectsRouter.use("/:projectId/budget", budgetRouter(projectSpace));
 projectsRouter.use("/:projectId/chats", chatsRouter(projectSpace));
 projectsRouter.use("/:projectId/manager", managerSettingsRouter(projectSpace));
 projectsRouter.use("/:projectId/tracker", trackerRouter(projectSpace));
@@ -203,6 +201,15 @@ projectsRouter.post("/:id/share", async (req, res) => {
   if (!personalCopy && (await isSharedProject(req, req.params.id))) throw conflict("The project is already shared");
   await assertCanAddToWorkspace(req, workspaceId);
   res.json(await shareProject(req.userId, await callerAccount(req), req.params.id, workspaceId));
+});
+
+// Puts a shared Project into a Workspace: its owner does, as a member or owner there.
+projectsRouter.post("/:id/workspace", async (req, res) => {
+  const { workspaceId } = bodyOf<ProjectFields>(req.body ?? {});
+  if (!workspaceId) throw badRequest("workspaceId is required");
+  await requireProjectRole(req, req.params.id, "owner");
+  await assertCanAddToWorkspace(req, workspaceId);
+  res.json(await moveIntoWorkspace(req.params.id, workspaceId, req.userId));
 });
 
 // Makes a shared Project personal again, once its owner is the only one on it.

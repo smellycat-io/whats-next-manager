@@ -12,8 +12,14 @@ export const TEST_USER_ID = "test-user";
 export const TEST_ACTOR_HEADER = "x-test-actor";
 export const TEST_USER_HEADER = "x-test-user";
 
+/** The verified user of an in-process call (connector/self-call.ts), as the real module reads it. */
+function claimedUserId(req: Request): string | undefined {
+  return (req as Request & { apiGateway?: { event?: { requestContext?: { authorizer?: { claims?: { sub?: string } } } } } }).apiGateway?.event?.requestContext?.authorizer?.claims?.sub;
+}
+
 export function requireUserId(req: Request, _res: Response, next: NextFunction) {
-  req.userId = req.get(TEST_USER_HEADER) ?? TEST_USER_ID;
+  req.userId = req.get(TEST_USER_HEADER) ?? claimedUserId(req) ?? TEST_USER_ID;
   req.actorUserId = req.get(TEST_ACTOR_HEADER) ?? req.userId;
   next();
 }
+
