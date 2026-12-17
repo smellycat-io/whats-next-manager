@@ -348,6 +348,16 @@ export class ApiClient {
     return this.request("DELETE", `/connections/${encodeURIComponent(connectionId)}`);
   }
 
+  /** Everything in the caller's own space, as JSON to keep (SECURITY.md, Your data). */
+  exportAccount(): Promise<unknown> {
+    return this.request("GET", "/account/export");
+  }
+
+  /** Deletes the caller's data and takes them off shared spaces; their sign-in is deleted after. */
+  deleteAccount(): Promise<void> {
+    return this.request("DELETE", "/account");
+  }
+
   /** Joins whatever the caller's verified email was invited to; call after signing in. */
   claimEmailInvites(): Promise<ClaimedInvite[]> {
     return this.request("POST", "/invites/claim");

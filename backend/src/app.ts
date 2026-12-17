@@ -8,6 +8,7 @@ import { contractsRouter } from "./routes/contracts";
 import { projectsRouter } from "./routes/projects";
 import { workspacesRouter } from "./routes/workspaces";
 import { tasksRouter } from "./routes/tasks";
+import { accountRouter } from "./routes/account";
 import { settingsRouter } from "./routes/settings";
 import { timeEntriesRouter } from "./routes/time-entries";
 import { usageRouter } from "./routes/usage";
@@ -46,6 +47,7 @@ export function createApp(): Express {
   app.use("/time-entries", timeEntriesRouter);
   app.use("/usage", usageRouter);
   app.use("/settings", settingsRouter);
+  app.use("/account", accountRouter);
   app.use("/manager", managerWorkerRouter);
   app.use(oauthRouter);
   app.use("/mcp", mcpRouter(app));

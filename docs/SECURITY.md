@@ -24,7 +24,8 @@ when the Claude connector was built (AGENT.md, Claude connector).
 `lib/audit.ts` writes one JSON line per security event to the Lambda's
 logs: `{ audit, at, userId, connectionId, … }`, never secrets or content.
 The events so far are `connection.approved`, `connection.revoked`,
-`connection.revoked_on_reuse` and `connector.tool`. Lambda logs are kept a year.
+`connection.revoked_on_reuse`, `connector.tool` and `account.deleted`.
+Lambda logs are kept a year.
 
 ## Retention
 
@@ -36,12 +37,62 @@ longer, to catch reuse), and apps nobody approved after a day.
 
 API Gateway caps each route across all callers: 200 requests a second
 (burst 400) by default, `/mcp` 20. API Gateway takes no setting on a
-`{proxy+}` path, so `/oauth/*` is limited per address by AWS WAF.
+`{proxy+}` path, so `/oauth/*` is limited per address by AWS WAF (below):
+100 requests in five minutes. Any other address is blocked past 2,000
+requests in five minutes to the site, or 1,500 to the API.
+
+## Firewall
+
+AWS WAF guards CloudFront and the API (`firewall-construct.ts`): the
+per-address limit above, AWS's list of known bad addresses, known exploit
+inputs, and its common rule set. The common rules' checks on request
+bodies only count, never block, since notes and pasted meeting notes are
+long and can look like code; their counts are in CloudWatch under each
+rule's name.
+
+## Two-step sign-in
+
+Anyone can turn on codes from an authenticator app under Account
+(Cognito TOTP; no SMS). Sign-in and password links answer the same
+whether or not an account exists, so nobody can find out who has one.
+
+## Your data
+
+Account → Download my data gives the person everything in their own
+partition as JSON. Delete my account takes them off every shared Project
+and Workspace, deletes their partition and personal files, then their
+Cognito user. It's refused while they're the last owner of a shared
+space. Deletion is the audit event `account.deleted`.
+
+## Backups
+
+Prod's table has point-in-time recovery (35 days). Uploaded files are
+versioned: a deleted or replaced file can be got back for 30 days.
+
+## Alarms
+
+`monitoring-construct.ts` alarms on 5+ API server errors or 200+ refused
+requests in five minutes, 3+ failures of a Lambda, and any
+`connection.revoked_on_reuse`. They go to an SNS topic that emails the
+`ALERT_EMAIL` repository variable, confirmed once from the first email.
+
+## Account-wide watchers
+
+The prod stack owns, for the whole AWS account: a multi-region CloudTrail
+trail with log file validation, into a versioned, encrypted bucket kept
+400 days; and GuardDuty threat detection. Its findings show in the
+GuardDuty console.
+
+## Dependencies and code scanning
+
+Dependabot opens weekly update PRs against stage, and security fixes as
+soon as they're published. CodeQL scans every PR and weekly.
 
 ## In place
 
-- Data in DynamoDB and S3 is encrypted at rest (AWS-managed keys); Google
-  tokens are encrypted with our own KMS key. Everything is over TLS 1.2+.
+- Data in DynamoDB and S3 is encrypted at rest (AWS-managed keys); the
+  Google Meet account's tokens and the Anthropic key are in Secrets
+  Manager. Everything is over TLS 1.2+.
 - Prod's table has point-in-time recovery and is kept if the stack goes.
 - The web app's Content-Security-Policy allows only its own scripts, and
   only the API, Cognito and file storage as destinations.
@@ -49,30 +100,18 @@ API Gateway caps each route across all callers: 200 requests a second
 - Sign-in is Cognito: passwords of 8+ characters with mixed case and digits.
 - Deploys run from GitHub Actions through OIDC, with no stored AWS keys.
 - The AWS root user has MFA.
+- The backend's shipped packages have no known vulnerabilities
+  (`npm audit --omit=dev`, 2026-12-17).
 
 ## Before a SOC 2 audit
 
-Found 2026-12-17. None is built yet.
+What's left, found 2026-12-17:
 
-**In the app and AWS:**
-
-1. **CloudTrail**: no trail records AWS API activity beyond the 90-day
-   event history. A multi-region trail to an encrypted, locked S3 bucket.
-   Pennies a month.
-2. **GuardDuty**: off. It watches the account for threats. About
-   $5–15 a month at this size.
-3. **MFA for app users**: Cognito MFA is off. Offer authenticator-app
-   MFA to everyone, and require it for Workspace owners.
-4. **AWS WAF** on CloudFront and the API: per-IP rate limits and AWS's
-   managed rules for common attacks. About $10–20 a month.
-5. **File storage versioning and backups**: the files bucket isn't
-   versioned, so a deleted or overwritten file is gone. Versioning, kept
-   30 days, plus AWS Backup for the table.
-6. **Alarms**: alerts on 5xx spikes, throttling, failed sign-ins and
-   `connection.revoked_on_reuse`, sent to email.
-7. **Account deletion and data export** for each person, which customers'
-   privacy reviews will ask for.
-8. **Dependency and code scanning**: Dependabot and CodeQL on GitHub.
+- **Require two-step sign-in** for Workspace owners, once people have
+  had a chance to turn it on.
+- **Cognito threat protection** (the Plus tier, about $0.02 a person a
+  month): blocks sign-ins with leaked passwords and unusual ones.
+- **AWS Backup** copies of the table to another region.
 
 **Outside the code** (an auditor checks these too):
 

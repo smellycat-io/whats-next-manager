@@ -9,6 +9,7 @@ import { useCurrentUserId } from "./auth/useCurrentUserId";
 import { AppShell } from "./layout/AppShell";
 import { CONNECTIONS_HASH, connectRequestFromHash } from "./connect/connect-link";
 import { ConnectionsPage } from "./connect/ConnectionsPage";
+import { ACCOUNT_HASH, AccountPage } from "./account/AccountPage";
 import { ConnectPage } from "./connect/ConnectPage";
 import { joinTokenFromHash } from "./projects/join-link";
 import { JoinPage } from "./projects/JoinPage";
@@ -47,10 +48,13 @@ export function App() {
   // Drops an emailed link's email and code from the address bar and history.
   const clearLinkFromAddress = () => window.history.replaceState(null, "", window.location.pathname);
 
+  // A new password was set on an account with two-step sign-in: the sign-in form takes it from there.
+  const [signedInAfterCode, setSignedInAfterCode] = useState(false);
+
   function finishPasswordLink() {
     clearLinkFromAddress();
     setPasswordLink(null);
-    setSignedIn(true);
+    setSignedIn(!signedInAfterCode);
   }
 
   function leaveVerifyLink(verified: boolean) {
@@ -66,7 +70,8 @@ export function App() {
         email={email}
         save={async (password) => {
           await authSession.setPassword(email, code, password);
-          await authSession.signIn(email, password);
+          // With two-step sign-in on, the sign-in form asks for the code next.
+          if ((await authSession.signIn(email, password)) === "code-needed") setSignedInAfterCode(true);
         }}
         onSignedIn={finishPasswordLink}
         sendNewLink={() => authSession.sendPasswordLink(email)}
@@ -83,7 +88,7 @@ export function App() {
         onSignUp={() => setSigningUp(true)}
         invited={joinToken !== null}
         initialEmail={verifiedEmail ?? undefined}
-        initialNotice={verifiedEmail ? "Your account is verified. Sign in to start." : undefined}
+        initialNotice={verifiedEmail ? "Your account is verified. Sign in to start." : signedInAfterCode ? "Password set. Sign in with it and your authenticator code." : undefined}
       />
     );
   }
@@ -136,7 +141,13 @@ function SignedInApp({ onSignOut, joinToken, onJoinDone }: SignedInAppProps) {
   }
   return (
     <AppShell tasksState={tasksState} filter={filter} onSignOut={onSignOut}>
-      {hash === CONNECTIONS_HASH ? <ConnectionsPage /> : <TodosPage tasksState={tasksState} filter={filter} currentUserId={currentUserId} />}
+      {hash === CONNECTIONS_HASH ? (
+        <ConnectionsPage />
+      ) : hash === ACCOUNT_HASH ? (
+        <AccountPage onDeleted={onSignOut} />
+      ) : (
+        <TodosPage tasksState={tasksState} filter={filter} currentUserId={currentUserId} />
+      )}
     </AppShell>
   );
 }
