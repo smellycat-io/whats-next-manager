@@ -301,11 +301,12 @@ export interface ManagerChat {
  * changed, or a tracker it imported.
  */
 export interface ManagerAction {
-  kind: "task" | "note" | "project" | "area" | "tracker_row" | "tracker_import";
+  kind: "task" | "note" | "project" | "area" | "workspace" | "tracker_row" | "tracker_import";
   /**
    * A task: name, description?, deadline?, importance?, assigneeEmail?,
    * projectId? (on a Workspace). A note: name, body, folderId?. A Project:
-   * name, personal? (1 for a personal project). An Area (from Home): name.
+   * name, personal? (1 for a personal project). An Area or Workspace
+   * (from Home): name.
    * A tracker row: tab, name, change ("added" or "updated"), projectId? (a
    * Workspace Project's tracker). A tracker import: document, rows,
    * projectId?.

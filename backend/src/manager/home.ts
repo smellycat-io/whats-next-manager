@@ -1,13 +1,14 @@
 import type Anthropic from "@anthropic-ai/sdk";
 import { randomUUID } from "crypto";
 import { TableItem, deleteItem, getItem, putItem, queryByPk, userPk } from "../db/client";
-import { sortKeys } from "../db/keys";
+import { SETTINGS_SK, sortKeys } from "../db/keys";
 import { AREA_KINDS, type AreaKind, assertAtMostOneWorkArea } from "../lib/areas";
 import { deletePersonalProject } from "../lib/personal-projects";
 import { listSharedProjects } from "../lib/shared-projects";
 import { spaceAccess } from "../lib/space-access";
 import { type Space, type SpaceKind, deleteSpaceContent, spaceFrom } from "../lib/spaces";
-import { listWorkspaces } from "../lib/workspaces";
+import { createWorkspace, deleteWorkspace, listWorkspaces } from "../lib/workspaces";
+import type { Account } from "../auth/account";
 import { conflict } from "../http/errors";
 import { type ActionContext, ToolInputError, addProject, asToolInput, record } from "./actions";
 import { type SpaceContext, spaceContext } from "./context";
@@ -23,9 +24,9 @@ export const HOME_INSTRUCTIONS = `This is the person's Home: their own private s
 From Home you work across everything they have:
 - The context lists their life Areas, projects, Workspaces (with their Projects) and priority levels, each with the id the tools take.
 - Every space tool takes a space: "home" for Home itself, or "area:<id>", "project:<id>", "workspace:<id>". Call open_space to see what a space holds before changing it.
-- add_area makes a life Area; add_personal_project makes a personal project (optionally under an Area); add_project makes a Project in one of their Workspaces. Check the lists first, and never make one that's already there under a similar name.
+- If something the notes need doesn't exist yet, make it, then file into it: add_area for a life Area, add_personal_project for a personal project (under an Area when one fits), add_workspace for a company or group, add_project for a Project in one of their Workspaces. Check the lists first and match similar names ("PIN" is "PIN project"), so you never make a second one of something that's there.
 - When notes mention work for a Workspace's Project, file it there (tasks, tracker rows, a note with what's relevant to it). Keep the full notes, and anything private, in Home.
-- When the person says something should be an Area or a project, make it.`;
+- Say at the end what you made, so the person can undo anything they didn't want.`;
 
 const SPACE = {
   type: "string",
@@ -60,6 +61,11 @@ const OWN_TOOLS: Anthropic.Tool[] = [
       properties: { name: { type: "string" }, area_id: { type: "string" } },
       required: ["name"],
     },
+  },
+  {
+    name: "add_workspace",
+    description: "Makes a Workspace (a company or group whose people share its Projects), with the person as its owner. Returns its id.",
+    input_schema: { type: "object", properties: { name: { type: "string" } }, required: ["name"] },
   },
   {
     name: "add_project",
@@ -144,6 +150,28 @@ export async function addWorkspaceProject(actions: ActionContext, input: Record<
 
 const today = () => new Date().toISOString().slice(0, 10);
 
+/**
+ * The person's email and name, kept on their settings each time they ask
+ * Home's manager something: a new Workspace's member list needs them, and
+ * the reply runs without their sign-in.
+ */
+export async function rememberAccount(userId: string, account: Account): Promise<void> {
+  const settings = await getItem(userPk(userId), SETTINGS_SK);
+  await putItem({ ...settings, pk: userPk(userId), sk: SETTINGS_SK, type: "SETTINGS", accountEmail: account.email, accountName: account.displayName ?? undefined });
+}
+
+export async function addWorkspace(actions: ActionContext, input: Record<string, unknown>): Promise<string> {
+  const userId = actions.space.ownerId as string;
+  const name = text(input, "name", true)!;
+  if ((await listWorkspaces(userId)).some((workspace) => String(workspace.name).toLowerCase() === name.toLowerCase())) throw new ToolInputError(`There's already a Workspace called ${name}`);
+  const settings = await getItem(userPk(userId), SETTINGS_SK);
+  const email = settings?.accountEmail as string | undefined;
+  if (!email) throw new ToolInputError("Can't make a Workspace yet: ask the person to send their message again");
+  const workspace = await createWorkspace(name, userId, { email, displayName: (settings?.accountName as string | undefined) ?? null });
+  record(actions, { kind: "workspace", fields: { name }, resultId: workspace.id });
+  return `Made the Workspace "${name}" (workspace:${workspace.id}).`;
+}
+
 /** An Area Home's manager made goes again, but only while nothing's filed under it. */
 export async function undoArea(userId: string, areaId: string): Promise<void> {
   const inArea = (item: TableItem) => ((item.areaIds as string[] | undefined) ?? []).includes(areaId);
@@ -152,6 +180,12 @@ export async function undoArea(userId: string, areaId: string): Promise<void> {
   if ([...tasks, ...projects, ...memberships].some(inArea)) throw conflict("That Area has things filed under it now; delete it from the sidebar instead");
   await deleteItem(pk, sortKeys.area.for(areaId));
   await deleteSpaceContent(spaceFrom({ kind: "area", id: areaId, ownerId: userId }));
+}
+
+/** A Workspace Home's manager made goes again, by its owner, while it has no Projects. */
+export async function undoWorkspace(userId: string, workspaceId: string): Promise<void> {
+  await spaceAccess(userId, "workspace", workspaceId, "owner");
+  await deleteWorkspace(workspaceId);
 }
 
 /** A personal project Home's manager made goes again, but only while it has no tasks. */

@@ -17,7 +17,7 @@ import { deleteTask } from "../lib/tasks";
 import { addTrackerRow, deleteTrackerRow, replaceTracker, trackerRows, updateTrackerRow } from "../lib/tracker";
 import { fileKey, readFile } from "../storage/files";
 import type { SpaceContext } from "./context";
-import { undoArea, undoPersonalProject } from "./home";
+import { undoArea, undoPersonalProject, undoWorkspace } from "./home";
 
 /**
  * The changes the manager makes itself (AI-MANAGER.md, What the manager
@@ -203,6 +203,7 @@ export async function undoAction(chatSpace: Space, action: StoredAction, userId:
   if (action.status !== "done" || !action.resultId) throw conflict("That can't be undone");
   // Home's own: Areas and personal projects it made (HOME.md).
   if (action.kind === "area") return undoArea(chatSpace.ownerId as string, action.resultId);
+  if (action.kind === "workspace") return undoWorkspace(userId, action.resultId);
   if (action.kind === "project" && action.fields.personal) return undoPersonalProject(chatSpace.ownerId as string, action.resultId);
   // Done by Home's manager in another space: undone there, by someone who can change it.
   const where = action.where ? /^(area|project|workspace):(.+)$/.exec(action.where) : null;

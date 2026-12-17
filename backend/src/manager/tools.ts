@@ -19,7 +19,7 @@ import {
   updateTrackerRows,
 } from "./actions";
 import { spaceContext } from "./context";
-import { addArea, addPersonalProject, addWorkspaceProject, homeTools, namedSpace } from "./home";
+import { addArea, addPersonalProject, addWorkspace, addWorkspaceProject, homeTools, namedSpace } from "./home";
 
 const IMAGE_TYPES = ["image/png", "image/jpeg", "image/gif", "image/webp"] as const;
 const WORD_TYPE = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
@@ -331,6 +331,7 @@ async function runHomeTool(tools: ToolContext, name: string, input: Record<strin
   if (name === "add_area") return addArea(tools, input);
   if (name === "add_personal_project") return addPersonalProject(tools, input);
   if (name === "add_project") return addWorkspaceProject(tools, input);
+  if (name === "add_workspace") return addWorkspace(tools, input);
   const space = await namedSpace(tools.space, input, HOME_READ_ONLY.has(name) ? "viewer" : "member");
   const elsewhere = space !== tools.space;
   const inSpace: ToolContext = { ...tools, space, context: elsewhere ? await spaceContext(space, new Date().toISOString().slice(0, 10)) : tools.context, actions: [] };

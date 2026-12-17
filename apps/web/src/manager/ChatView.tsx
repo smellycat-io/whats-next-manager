@@ -37,6 +37,8 @@ function actionLabel({ kind, fields }: ManagerAction): string {
       return `Made ${fields.personal ? "project" : "Project"}: ${fields.name}`;
     case "area":
       return `Made Area: ${fields.name}`;
+    case "workspace":
+      return `Made Workspace: ${fields.name}`;
     case "tracker_row":
       return `${fields.change === "added" ? "Added" : "Updated"} ${TRACKER_TEMPLATE[fields.tab as TrackerTab]?.label ?? "tracker"} row: ${fields.name}`;
     case "tracker_import":

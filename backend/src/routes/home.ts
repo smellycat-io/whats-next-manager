@@ -1,6 +1,8 @@
 import { Request, Router } from "express";
 import { requireUserId } from "../auth/current-user";
+import { callerAccount } from "../auth/account";
 import { notFound } from "../http/errors";
+import { rememberAccount } from "../manager/home";
 import { spaceAccess } from "../lib/space-access";
 import type { SpaceAccess } from "../lib/spaces";
 import { chatsRouter, managerSettingsRouter } from "./chats";
@@ -20,5 +22,10 @@ function homeSpace(req: Request): Promise<SpaceAccess> {
 export const homesRouter = Router();
 homesRouter.use(requireUserId);
 homesRouter.use("/:homeId/drive", driveRouter(homeSpace));
+// Each question keeps the person's email and name current for the manager (home.ts, rememberAccount).
+homesRouter.post(["/:homeId/chats", "/:homeId/chats/:chatId/messages"], async (req, _res, next) => {
+  await rememberAccount(req.userId, await callerAccount(req));
+  next();
+});
 homesRouter.use("/:homeId/chats", chatsRouter(homeSpace));
 homesRouter.use("/:homeId/manager", managerSettingsRouter(homeSpace));
