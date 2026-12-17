@@ -62,7 +62,7 @@ jobs:
       # infra/lib/constructs/cicd-construct.ts and ARCHITECTURE.md's CI/CD
       # section).
       - name: Configure AWS credentials via OIDC
-        uses: aws-actions/configure-aws-credentials@v4
+        uses: aws-actions/configure-aws-credentials@v5
         with:
           role-to-assume: arn:aws:iam::${{ env.AWS_ACCOUNT_ID }}:role/life-dashboard-github-actions-prod
           aws-region: ${{ env.AWS_REGION }}
