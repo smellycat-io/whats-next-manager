@@ -194,7 +194,7 @@ describe("chats on a shared space", () => {
     const { chat } = await ask("/workspaces/pin", "Hi team");
     expect(chat.visibility).toBe("public");
     expect(claude.mock.calls[0][0].messages).toEqual([{ role: "user", content: "me@example.com: Hi team" }]);
-    expect((await request(app).get("/workspaces/pin/chats").set(as("reader"))).body).toHaveLength(1);
+    expect((await request(app).get("/workspaces/pin/chats").set(as("sam"))).body).toHaveLength(1);
 
     expect((await request(app).put(`/workspaces/pin/chats/${chat.id}`).set(as("sam")).send({ visibility: "private" })).status).toBe(409);
     await request(app).put(`/workspaces/pin/chats/${chat.id}`).send({ visibility: "private", title: "Mine" }).expect(200);
@@ -202,8 +202,21 @@ describe("chats on a shared space", () => {
     expect((await request(app).get(`/workspaces/pin/chats/${chat.id}/messages`).set(as("sam"))).status).toBe(404);
   });
 
-  it("let viewers read but not ask", async () => {
-    expect((await request(app).post("/workspaces/pin/chats").set(as("reader")).send({ text: "Hi" })).status).toBe(403);
+  it("do only what the asker's role allows (PERMISSIONS.md)", async () => {
+    putItem({ pk: "WORKSPACE#pin", sk: "MEMBER#counter", type: "MEMBER", role: "finance", email: "counter@example.com" });
+    claude.mockResolvedValueOnce(calls("add_task", { name: "Pay the hall", project_id: "maf" })).mockResolvedValueOnce(says("I can't add tasks for you."));
+    await ask("/workspaces/pin", "Add a task to pay the hall", as("counter"));
+    const result = (claude.mock.calls[1][0].messages.at(-1)!.content as Anthropic.ToolResultBlockParam[])[0];
+    expect(result).toMatchObject({ is_error: true, content: "The person asking can't change tasks there" });
+    expect(allItems().some((item) => item.name === "Pay the hall")).toBe(false);
+  });
+
+  it("are out of viewers' and partners' reach (PERMISSIONS.md)", async () => {
+    putItem({ pk: "WORKSPACE#pin", sk: "MEMBER#daniel", type: "MEMBER", role: "partner", email: "daniel@example.com" });
+    for (const who of ["reader", "daniel"]) {
+      expect((await request(app).get("/workspaces/pin/chats").set(as(who))).status).toBe(404);
+      expect((await request(app).post("/workspaces/pin/chats").set(as(who)).send({ text: "Hi" })).status).toBe(404);
+    }
   });
 
   it("put a Workspace's tasks into its Projects, assigned", async () => {
@@ -263,7 +276,7 @@ describe("chats on a shared space", () => {
     expect(allItems().find((item) => item.sk === "TRACKER_ROW#row1")!.cells).toEqual({ name: "Carousel", notes: "Sources: 12/1." });
     await undo(1).expect(200);
     expect(allItems().some((item) => item.type === "TRACKER_ROW" && (item.cells as Record<string, string>).name === "Painting")).toBe(false);
-    expect((await request(app).post(`/workspaces/pin/chats/${chat.id}/messages/${messages[1].id}/undo`).set(as("reader")).send({ index: 0 })).status).toBe(403);
+    expect((await request(app).post(`/workspaces/pin/chats/${chat.id}/messages/${messages[1].id}/undo`).set(as("reader")).send({ index: 0 })).status).toBe(404);
   });
 
   it("import a tracker spreadsheet into an empty tracker, and read spreadsheets", async () => {

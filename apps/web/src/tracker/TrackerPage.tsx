@@ -16,6 +16,9 @@ interface TrackerPageProps {
   name: string;
   /** Members and owners, the client among them, edit and answer. */
   canEdit: boolean;
+  /** Whether the person sees, and changes, programs' budgets (PERMISSIONS.md). */
+  canSeeBudget: boolean;
+  canEditBudget: boolean;
   /** A shared Project's id, where tasks made from Operations rows go. */
   taskProjectId?: string;
   onTasksMade?: () => void;
@@ -27,7 +30,7 @@ type Editing = TrackerRow | { tab: TrackerTab; ledBy: string | null } | null;
  * A client's project tracker (TRACKER.md): Programs, Operations & To-Dos
  * and Assets, with every open question in one list to send the client.
  */
-export function TrackerPage({ space, name, canEdit, taskProjectId, onTasksMade }: TrackerPageProps) {
+export function TrackerPage({ space, name, canEdit, canSeeBudget, canEditBudget, taskProjectId, onTasksMade }: TrackerPageProps) {
   const tracker = useTracker(space);
   const [tab, setTab] = useState<TrackerTab>("programs");
   const [editing, setEditing] = useState<Editing>(null);
@@ -211,6 +214,7 @@ export function TrackerPage({ space, name, canEdit, taskProjectId, onTasksMade }
           row={editing}
           space={space}
           canEdit={canEdit}
+          budget={canSeeBudget ? { canEdit: canEditBudget } : null}
           onMakeTask={taskProjectId && editing.tab === "operations" ? (row) => void makeTask(row).then(() => setEditing(null)) : undefined}
           onSave={(fields) => ("id" in editing ? tracker.update(editing.id, fields) : tracker.add(fields))}
           onDelete={"id" in editing && canEdit ? () => void tracker.remove(editing.id).then((removed) => removed && setEditing(null)) : undefined}

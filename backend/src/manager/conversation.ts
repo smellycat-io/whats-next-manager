@@ -1,3 +1,5 @@
+import { roleInSpace } from "../lib/space-access";
+import { type ProjectRole, can } from "../lib/project-roles";
 import { type ManagerAttachment, TRACKER_TABS, TRACKER_TEMPLATE } from "life-dashboard-shared-types";
 import { TableItem } from "../db/client";
 import { chatMessages } from "../lib/chats";
@@ -92,12 +94,18 @@ function historyOf(messages: TableItem[], shared: boolean, emailOf: (userId: str
 }
 
 /** The space, its context, the chat up to the reply being written, and the question it answers. */
-export async function conversationFor(job: ReplyJob, reply: TableItem): Promise<{ space: Space; context: SpaceContext; history: Turn[]; question: TableItem }> {
+export async function conversationFor(
+  job: ReplyJob,
+  reply: TableItem,
+): Promise<{ space: Space; context: SpaceContext; history: Turn[]; question: TableItem; role: ProjectRole }> {
   const space = spaceFrom(job.space);
   const context = await spaceContext(space, new Date().toISOString().slice(0, 10));
   const emails = new Map(context.people.map((person) => [person.userId, person.email ?? "someone"]));
   const earlier = (await chatMessages(space, job.chatId)).filter((message) => message.sk < reply.sk);
   const question = earlier.at(-1);
   if (question?.role !== "user") throw new Error("A reply must follow a question");
-  return { space, context, history: historyOf(earlier, space.ownerId === null, (userId) => emails.get(userId) ?? "someone"), question };
+  // The asker's role now: the manager does only what they could (PERMISSIONS.md).
+  const role = await roleInSpace(space, question.sentBy as string);
+  if (!can(role, "manager", "edit")) throw new Error("The person asking can no longer use this space's manager");
+  return { space, context, history: historyOf(earlier, space.ownerId === null, (userId) => emails.get(userId) ?? "someone"), question, role: role! };
 }

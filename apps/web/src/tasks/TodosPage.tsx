@@ -8,6 +8,7 @@ import { StartMeetingButton } from "../meetings/StartMeetingButton";
 import { TrackerPage } from "../tracker/TrackerPage";
 import { WorkspaceClients } from "../tracker/WorkspaceClients";
 import { YourWorkspaceTasks } from "./YourWorkspaceTasks";
+import { accessFor } from "../projects/access";
 import { ProjectPanel } from "../projects/ProjectPanel";
 import { WorkspacePanel } from "../projects/WorkspacePanel";
 import { AddProjectToWorkspace } from "./AddProjectToWorkspace";
@@ -59,13 +60,13 @@ export function TodosPage({ tasksState, filter, currentUserId }: TodosPageProps)
       ? allTasks.filter((task) => matchesFilter(task, filter, directory)).map((task) => ({ ...task, priorityLevelId: null }))
       : tasks.filter((task) => matchesFilter(task, filter, directory));
   const selectedTask = allTasks.find((task) => task.id === selectedTaskId) ?? null;
+  // What the caller's role allows here, by section (PERMISSIONS.md); their own spaces allow everything.
+  const may = accessFor(workspace ? workspace.role : project?.shared ? project.role : null);
   // A Workspace's tasks are added on one of its Projects' pages.
-  const canAdd = project?.role !== "viewer" && !workspace;
-  // Members and owners change Documents and ask the manager; viewers read.
-  const canContribute = project?.role !== "viewer" && workspace?.role !== "viewer";
+  const canAdd = may("tasks", "edit") && !workspace;
   const showingDashboard = view === "dashboard" && space !== null;
   const showingDocuments = view === "documents" && space !== null;
-  const showingManager = view === "manager" && space !== null;
+  const showingManager = view === "manager" && space !== null && may("manager", "view");
   const showingTracker = view === "tracker" && hasTracker && space !== null;
   const projectPanelOpen = settingsOpen && project !== undefined;
   const workspacePanelOpen = settingsOpen && workspace !== undefined;
@@ -100,8 +101,8 @@ export function TodosPage({ tasksState, filter, currentUserId }: TodosPageProps)
               {workspace ? "Workspace settings" : "Project settings"}
             </button>
           )}
-          {workspace && workspace.role !== "viewer" && <StartMeetingButton workspaceId={workspace.id} />}
-          {project?.workspaceId && project.role !== "viewer" && <StartMeetingButton workspaceId={project.workspaceId} projectId={project.id} />}
+          {workspace && may("tasks", "edit") && <StartMeetingButton workspaceId={workspace.id} />}
+          {project?.workspaceId && may("tasks", "edit") && <StartMeetingButton workspaceId={project.workspaceId} projectId={project.id} />}
           <div className="view-switch" role="group" aria-label="View">
             {space && (
               <button type="button" aria-pressed={view === "dashboard"} onClick={() => setView("dashboard")}>
@@ -124,7 +125,7 @@ export function TodosPage({ tasksState, filter, currentUserId }: TodosPageProps)
                 Documents
               </button>
             )}
-            {space && (
+            {space && may("manager", "view") && (
               <button type="button" aria-pressed={view === "manager"} onClick={() => setView("manager")}>
                 Manager
               </button>
@@ -148,13 +149,13 @@ export function TodosPage({ tasksState, filter, currentUserId }: TodosPageProps)
             + Add to-do
           </button>
         )}
-        {workspace && workspace.role !== "viewer" && !showingDocuments && !showingManager && (
+        {workspace && may("projects", "edit") && !showingDocuments && !showingManager && (
           <AddProjectToWorkspace key={page} workspace={workspace} directory={directory} createProject={createProject} onMoved={() => void refresh()} />
         )}
         {error && <p className="status error">{error}</p>}
         {!showingDashboard && !showingDocuments && !showingManager && !showingTracker && <FilingCheck tasks={shownTasks} directory={directory} onUpdate={(taskId, fields) => void updateTask(taskId, fields)} />}
         {showingDashboard ? (
-          <DashboardPage key={page} budgetSpace={space} tasks={shownTasks} canEdit={canContribute} onOpenTask={selectTask}>
+          <DashboardPage key={page} budgetSpace={may("budget", "view") ? space : undefined} tasks={shownTasks} canEdit={may("budget", "edit")} onOpenTask={selectTask}>
             {workspace && (
               <>
                 <YourWorkspaceTasks
@@ -166,7 +167,7 @@ export function TodosPage({ tasksState, filter, currentUserId }: TodosPageProps)
                   onSelect={selectTask}
                   onComplete={(taskId) => moveTask(taskId, "Done")}
                 />
-                <WorkspaceClients projects={directory.projectsInWorkspace(workspace.id)} />
+                <WorkspaceClients projects={directory.projectsInWorkspace(workspace.id)} showBudgets={may("budget", "view")} />
               </>
             )}
           </DashboardPage>
@@ -175,19 +176,21 @@ export function TodosPage({ tasksState, filter, currentUserId }: TodosPageProps)
             key={page}
             space={space}
             name={filterTitle(filter, directory)}
-            canEdit={canContribute}
+            canEdit={may("programs", "edit")}
+            canSeeBudget={may("budget", "view")}
+            canEditBudget={may("budget", "edit")}
             taskProjectId={project?.shared ? project.id : undefined}
             onTasksMade={() => void refresh()}
           />
         ) : showingDocuments ? (
-          <DrivePage key={page} space={space} canEdit={canContribute} />
+          <DrivePage key={page} space={space} canEdit={may("documents", "edit")} />
         ) : showingManager ? (
           <ManagerPage
             key={page}
             space={space}
             shared={Boolean(project?.shared || workspace)}
-            canAsk={canContribute}
-            canChooseModel={project?.shared || workspace ? (project ?? workspace)?.role === "owner" : true}
+            canAsk={may("manager", "edit")}
+            canChooseModel={may("settings", "edit")}
             currentUserId={currentUserId}
             onChanged={() => void refresh()}
           />

@@ -34,13 +34,13 @@ export function chatsRouter(spaceOf: SpaceOf): Router {
   const chatId = (req: Request) => req.params.chatId as string;
 
   router.get("/", async (req, res) => {
-    const { space } = await spaceOf(req, "viewer");
+    const { space } = await spaceOf(req, "manager:view");
     res.json((await listChats(space, req.userId)).map((chat) => toChat(space, chat)));
   });
 
   // Starts a chat with its first question: { text?, attachmentIds? } → { chat, messages }.
   router.post("/", async (req, res) => {
-    const { space } = await spaceOf(req, "member");
+    const { space } = await spaceOf(req, "manager:edit");
     const settings = await managerSettings(space);
     const { chat, question, reply } = await startChat(space, req.userId, bodyOf<Question>(req.body), settings.engine);
     await queueReply({ space: refOf(space), chatId: space.chats.idOf(chat), replySk: reply.sk }, reply.messageId as string, settings);
@@ -48,25 +48,25 @@ export function chatsRouter(spaceOf: SpaceOf): Router {
   });
 
   router.put("/:chatId", async (req, res) => {
-    const { space } = await spaceOf(req, "member");
+    const { space } = await spaceOf(req, "manager:edit");
     res.json(toChat(space, await updateChat(space, chatId(req), req.userId, bodyOf(req.body))));
   });
 
   router.delete("/:chatId", async (req, res) => {
-    const { space } = await spaceOf(req, "member");
+    const { space } = await spaceOf(req, "manager:edit");
     await deleteChat(space, chatId(req), req.userId);
     res.status(204).send();
   });
 
   router.get("/:chatId/messages", async (req, res) => {
-    const { space } = await spaceOf(req, "viewer");
+    const { space } = await spaceOf(req, "manager:view");
     await chatFor(space, chatId(req), req.userId);
     res.json((await chatMessages(space, chatId(req))).map(toMessage));
   });
 
   // Asks a follow-up: { text?, attachmentIds? } → [question, reply]; the reply fills in as the manager writes it.
   router.post("/:chatId/messages", async (req, res) => {
-    const { space } = await spaceOf(req, "member");
+    const { space } = await spaceOf(req, "manager:edit");
     const settings = await managerSettings(space);
     const { question, reply } = await addQuestion(space, chatId(req), req.userId, bodyOf<Question>(req.body), settings.engine);
     await queueReply({ space: refOf(space), chatId: chatId(req), replySk: reply.sk }, reply.messageId as string, settings);
@@ -75,7 +75,7 @@ export function chatsRouter(spaceOf: SpaceOf): Router {
 
   // Undoes one of a reply's actions: { index } → the reply, with it marked undone.
   router.post("/:chatId/messages/:messageId/undo", async (req, res) => {
-    const { space } = await spaceOf(req, "member");
+    const { space } = await spaceOf(req, "manager:edit");
     const message = await chatMessage(space, chatId(req), req.params.messageId as string, req.userId);
     const { index } = bodyOf<{ index?: unknown }>(req.body);
     const action = typeof index === "number" ? actionsOf(message)[index] : undefined;
@@ -86,7 +86,7 @@ export function chatsRouter(spaceOf: SpaceOf): Router {
 
   // Home's proposals (HOME.md, Asking first): { index, always? } → the reply.
   router.post("/:chatId/messages/:messageId/approve", async (req, res) => {
-    const { space } = await spaceOf(req, "member");
+    const { space } = await spaceOf(req, "manager:edit");
     const message = await chatMessage(space, chatId(req), req.params.messageId as string, req.userId);
     const { index, always } = bodyOf<{ index?: unknown; always?: unknown }>(req.body);
     if (typeof index !== "number") throw badRequest("index must name one of the message's actions");
@@ -94,7 +94,7 @@ export function chatsRouter(spaceOf: SpaceOf): Router {
   });
 
   router.post("/:chatId/messages/:messageId/decline", async (req, res) => {
-    const { space } = await spaceOf(req, "member");
+    const { space } = await spaceOf(req, "manager:edit");
     const message = await chatMessage(space, chatId(req), req.params.messageId as string, req.userId);
     const { index } = bodyOf<{ index?: unknown }>(req.body);
     if (typeof index !== "number") throw badRequest("index must name one of the message's actions");
@@ -110,13 +110,13 @@ export function managerSettingsRouter(spaceOf: SpaceOf): Router {
   router.use((req, _res, next) => next(isDelegated(req) ? forbidden() : undefined));
 
   router.get("/", async (req, res) => {
-    const { space } = await spaceOf(req, "viewer");
+    const { space } = await spaceOf(req, "manager:view");
     res.json(await managerSettings(space));
   });
 
   // { engine: "ollama" | "claude" }
   router.put("/", async (req, res) => {
-    const { space } = await spaceOf(req, "owner");
+    const { space } = await spaceOf(req, "settings:edit");
     res.json(await setManagerEngine(space, bodyOf<{ engine?: unknown }>(req.body).engine, req.userId));
   });
 

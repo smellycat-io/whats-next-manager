@@ -10,6 +10,8 @@ interface TrackerRowPanelProps {
   /** The tracker's space, where a program's budget lives. */
   space: DriveSpace;
   canEdit: boolean;
+  /** A program's budget, for those who can see it (PERMISSIONS.md); null hides it. */
+  budget: { canEdit: boolean } | null;
   /** Makes a task from an Operations row, when the page has a Project to put it in. */
   onMakeTask?: (row: TrackerRow) => void;
   onSave: (fields: TrackerRowInput) => Promise<boolean>;
@@ -25,7 +27,7 @@ function fitToText(box: HTMLTextAreaElement | null) {
 }
 
 /** A tracker row's every column to read or edit, and the client's answer to its questions. */
-export function TrackerRowPanel({ row, space, canEdit, onMakeTask, onSave, onDelete, onClose }: TrackerRowPanelProps) {
+export function TrackerRowPanel({ row, space, canEdit, budget, onMakeTask, onSave, onDelete, onClose }: TrackerRowPanelProps) {
   const saved = "id" in row ? row : null;
   const [cells, setCells] = useState<Record<string, string>>(saved?.cells ?? {});
   const [answer, setAnswer] = useState(saved?.clientAnswer ?? "");
@@ -99,7 +101,7 @@ export function TrackerRowPanel({ row, space, canEdit, onMakeTask, onSave, onDel
         </div>
       )}
       {/* A program's dashboard: its budget, with its tasks' costs (BUDGETS.md). */}
-      {saved && saved.tab === "programs" && <BudgetSection space={space} programId={saved.id} canEdit={canEdit} />}
+      {saved && saved.tab === "programs" && budget && <BudgetSection space={space} programId={saved.id} canEdit={budget.canEdit} />}
     </aside>
   );
 }

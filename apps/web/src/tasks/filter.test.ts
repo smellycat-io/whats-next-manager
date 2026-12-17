@@ -10,10 +10,10 @@ const directory = new TaskDirectory({
   ],
   projects: [
     { id: "maf", name: "MAF engagement", areaIds: ["pin"], isWorkRole: true, marketRateMin: null, marketRateMax: null, shared: false, role: null, settings: null, workspaceId: null },
-    { id: "club", name: "Book club", areaIds: ["home"], isWorkRole: false, marketRateMin: null, marketRateMax: null, shared: true, role: "member", settings: null, workspaceId: null },
-    { id: "launch", name: "Launch", areaIds: [], isWorkRole: false, marketRateMin: null, marketRateMax: null, shared: true, role: "member", settings: null, workspaceId: "acme" },
+    { id: "club", name: "Book club", areaIds: ["home"], isWorkRole: false, marketRateMin: null, marketRateMax: null, shared: true, role: "staff", settings: null, workspaceId: null },
+    { id: "launch", name: "Launch", areaIds: [], isWorkRole: false, marketRateMin: null, marketRateMax: null, shared: true, role: "staff", settings: null, workspaceId: "acme" },
   ],
-  workspaces: [{ id: "acme", name: "Acme", role: "member" }],
+  workspaces: [{ id: "acme", name: "Acme", role: "staff" }],
 });
 
 const task = (fields: Partial<Task>) => ({ projectId: null, areaIds: [], ...fields }) as Task;

@@ -1,15 +1,17 @@
 import { TableItem, deleteItem, getItem, projectPk, putItem, queryByPk, updateItem, userPk } from "../db/client";
 import { METADATA_SK, sortKeys } from "../db/keys";
-import { conflict, notFound } from "../http/errors";
+import { badRequest, conflict, notFound } from "../http/errors";
 import type { Account } from "../auth/account";
-import { ProjectRole, canBeAssigned, projectRole } from "./project-roles";
+import { toRole } from "life-dashboard-shared-types";
+import { NO_ACCESS, type ProjectRole, canBeAssigned, directRole, projectRole } from "./project-roles";
 import { type Scope, projectScope, workspaceScope } from "./scopes";
 import { workspaceProjectIds } from "./workspace-projects";
 
 function toMember(scope: Scope, item: TableItem) {
   return {
     userId: sortKeys.member.idOf(item),
-    role: item.role as ProjectRole,
+    // "none": a Workspace member given no access to this Project (PERMISSIONS.md).
+    role: item.role === NO_ACCESS ? NO_ACCESS : (toRole(item.role) as ProjectRole),
     email: item.email ?? null,
     displayName: item.displayName ?? null,
     joinedAt: item.joinedAt ?? null,
@@ -30,16 +32,19 @@ export async function listMembers(scope: Scope) {
 /**
  * Everyone who reaches a shared Project: its own members, then its
  * Workspace's members who aren't on it directly, marked `via: "workspace"`.
- * Owners manage the latter on the Workspace.
+ * Owners and Managers can give the latter a role of their own here (PERMISSIONS.md).
  */
 export async function listProjectPeople(projectId: string) {
   const direct = await listMembers(projectScope(projectId));
   const metadata = await getItem(projectPk(projectId), METADATA_SK);
   const workspaceId = metadata?.workspaceId as string | undefined;
   if (!workspaceId) return direct;
+  const inWorkspace = await listMembers(workspaceScope(workspaceId));
+  const workspaceRoles = new Map(inWorkspace.map((member) => [member.userId, member.role]));
   const onProject = new Set(direct.map((member) => member.userId));
-  const throughWorkspace = (await listMembers(workspaceScope(workspaceId))).filter((member) => !onProject.has(member.userId));
-  return [...direct, ...throughWorkspace];
+  // Someone on both has their own role here, in place of the Workspace's (PERMISSIONS.md).
+  const withWorkspaceRoles = direct.map((member) => ({ ...member, workspaceRole: (workspaceRoles.get(member.userId) as ProjectRole | undefined) ?? null }));
+  return [...withWorkspaceRoles, ...inWorkspace.filter((member) => !onProject.has(member.userId))];
 }
 
 /** Refuses a change that would leave the Project or Workspace with no owner. */
@@ -79,16 +84,21 @@ async function affectedProjectIds(scope: Scope): Promise<string[]> {
 }
 
 /** How someone came to be on a Project or Workspace (COLLABORATION.md, Joining). */
-export type JoinedVia = "direct" | "email" | "link";
+/** "override": a Workspace member given their own role on one of its Projects (PERMISSIONS.md). */
+export type JoinedVia = "direct" | "email" | "link" | "override";
 
 /**
  * Puts someone on a Project or Workspace with `role`, or leaves them as
  * they are if they're already on it: joining never changes an existing
- * role. Returns their role either way.
+ * role, nor sets a Project role for someone its Workspace already gives
+ * one. Returns their role either way.
  */
 export async function join(scope: Scope, userId: string, account: Account, role: ProjectRole, joinedVia: JoinedVia): Promise<ProjectRole> {
   const existing = await getItem(scope.pk, sortKeys.member.for(userId));
-  if (existing) return existing.role as ProjectRole;
+  if (existing) return toRole(existing.role) ?? role;
+  // An invite to a Project never lowers what its Workspace gives them; making one does put its maker on it.
+  const throughWorkspace = scope.kind === "project" && joinedVia !== "direct" ? await projectRole(scope.id, userId) : undefined;
+  if (throughWorkspace) return throughWorkspace;
 
   await putItem({
     pk: scope.pk,
@@ -109,14 +119,38 @@ export async function join(scope: Scope, userId: string, account: Account, role:
   return role;
 }
 
-export async function changeRole(scope: Scope, userId: string, role: ProjectRole) {
-  const current = await getItem(scope.pk, sortKeys.member.for(userId));
+/**
+ * Changes someone's role. On a Project in a Workspace, a Workspace member
+ * not on the Project gets a role of their own there, higher or lower than
+ * their Workspace role, or "none" (PERMISSIONS.md).
+ */
+export async function changeRole(scope: Scope, userId: string, role: ProjectRole | typeof NO_ACCESS) {
+  const current = (await getItem(scope.pk, sortKeys.member.for(userId))) ?? (await workspaceMemberToOverride(scope, userId));
   if (!current) throw notFound("Member");
+  if (role === NO_ACCESS && current.joinedVia !== "override") throw badRequest("Only a Workspace member can be given no access to one of its Projects");
   if (current.role === "owner" && role !== "owner") await assertAnotherOwnerRemains(scope, userId);
 
-  const updated = await updateItem(scope.pk, sortKeys.member.for(userId), { role });
-  if (role === "viewer") await Promise.all((await affectedProjectIds(scope)).map((projectId) => handOffIfUnassignable(projectId, userId)));
-  return toMember(scope, updated as TableItem);
+  const updated = { ...current, role };
+  await putItem(updated);
+  if (!canBeAssigned(toRole(role))) await Promise.all((await affectedProjectIds(scope)).map((projectId) => handOffIfUnassignable(projectId, userId)));
+  return toMember(scope, updated);
+}
+
+/** A new Project member record for someone who reaches the Project through its Workspace. */
+async function workspaceMemberToOverride(scope: Scope, userId: string): Promise<TableItem | undefined> {
+  if (scope.kind !== "project") return undefined;
+  const workspaceId = (await getItem(scope.pk, METADATA_SK))?.workspaceId as string | undefined;
+  if (!workspaceId || !(await directRole(workspaceScope(workspaceId), userId))) return undefined;
+  const fromWorkspace = await getItem(workspaceScope(workspaceId).pk, sortKeys.member.for(userId));
+  return {
+    pk: scope.pk,
+    sk: sortKeys.member.for(userId),
+    type: "MEMBER",
+    email: fromWorkspace?.email,
+    displayName: fromWorkspace?.displayName,
+    joinedAt: new Date().toISOString(),
+    joinedVia: "override",
+  };
 }
 
 /** Takes someone off a Project or Workspace, whether they leave or an owner removes them. */

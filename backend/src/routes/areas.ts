@@ -46,7 +46,7 @@ function toArea(item: TableItem) {
 
 /** The Area as a space, once it's found among the caller's own. */
 function areaSpace(req: Request): Promise<SpaceAccess> {
-  return spaceAccess(req.userId, "area", (req.params as { areaId: string }).areaId, "owner");
+  return spaceAccess(req.userId, "area", (req.params as { areaId: string }).areaId, "settings:edit");
 }
 
 export const areasRouter = Router();

@@ -18,7 +18,7 @@ import { driveRouter } from "./drive";
  */
 function homeSpace(req: Request): Promise<SpaceAccess> {
   if ((req.params as { homeId: string }).homeId !== "me") throw notFound("Home");
-  return spaceAccess(req.userId, "home", req.userId, "owner");
+  return spaceAccess(req.userId, "home", req.userId, "settings:edit");
 }
 
 export const homesRouter = Router();

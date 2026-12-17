@@ -42,22 +42,26 @@ the order under Build order.
 
 ## Roles
 
-Three roles, the same on Projects and Workspaces:
+Six roles, the same on Projects and Workspaces: Owner, Manager, Staff,
+Finance, Partner and Viewer. Each gives none, view or edit on every
+section of a space (tasks, documents, the tracker's tabs, the budget,
+people, and so on). PERMISSIONS.md has the table. Staff were called
+members before; a stored `member` role reads as Staff.
 
-| Role | Can |
-|---|---|
-| Owner | Everything a member can, plus invite and remove people, change roles, create and revoke invite links, rename and delete the Project or Workspace |
-| Member | Create, edit, complete and delete tasks, assign tasks, post task updates |
-| Viewer | Read the Project and its tasks. Can't be assigned tasks |
-
-- A person's role on a Project is the higher of their Project role and
-  their role on the Project's Workspace. A Workspace owner is an owner of
-  every Project in it.
+- A person's role on a Project is their own role there, if they have
+  one, whether it's higher or lower than their Workspace role. That
+  includes "No access" (`none`). Otherwise their Workspace role applies.
+  A Workspace owner is an owner of every Project in it unless a Project
+  says otherwise.
+- Joining a Project by invite never lowers what its Workspace already
+  gives someone; an Owner or Manager sets a different Project role on
+  purpose, from its People.
 - A Project or Workspace always has at least one owner: the last owner
-  can't leave, be removed or be demoted.
-- Any member can leave on their own.
-- Creating a Project in a Workspace takes the member role on that
-  Workspace.
+  can't leave, be removed or be demoted. Managers never make, change or
+  remove owners.
+- Anyone can leave on their own.
+- Creating a Project in a Workspace takes the projects section's edit:
+  Owners, Managers and Staff.
 
 ## Joining
 
@@ -215,17 +219,18 @@ simply becomes one of the user's own projects.
 One check, `projectRole(userId, projectId)`, decides access for every
 shared-Project request:
 
-1. Read the caller's `MEMBER` record in the Project's partition.
-2. If the Project belongs to a Workspace, read their `MEMBER` record
-   there too.
-3. The higher role wins. Neither means no access: the API answers 404,
+1. Read the caller's `MEMBER` record in the Project's partition. If
+   there is one, it decides (`none` means no access).
+2. Otherwise, if the Project belongs to a Workspace, their `MEMBER`
+   record there decides. Neither means no access: the API answers 404,
    so a Project's existence isn't revealed.
 
-Routes state the lowest role they need (viewer to read, member to write
-tasks, owner to manage people) and call the check through one shared
-function, `requireProjectRole` in `backend/src/auth/project-access.ts`.
-A viewer asking to write gets 403; they already know the Project exists. Workspace
-routes use the same check against the Workspace alone.
+Routes state what they need as a section and level, like `tasks:view`
+or `budget:edit` (PERMISSIONS.md), and call the check through
+`requireProjectRole` / `requireRole` in `backend/src/auth/project-access.ts`
+or `spaceAccess`. Someone who can see a section but not change it gets
+403; someone who can't see it gets 404. Workspace routes use the same
+check against the Workspace alone.
 
 Agent workers' delegated access (`AGENT-WORKERS.md`) stays limited to the
 owner's personal partition; shared Projects aren't reachable through it,

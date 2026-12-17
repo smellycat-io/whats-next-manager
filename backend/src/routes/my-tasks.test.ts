@@ -15,7 +15,7 @@ const app = createApp();
 
 const ME = TEST_USER_ID;
 const settings = { showUnassignedToEveryone: true, unassignedPriorityCutoff: 3, includeUnassignedDueSoon: true, backupAssigneeUserId: null };
-const reach = { userId: ME, role: "member" as const, settings, windowEnd: "2026-12-21" };
+const reach = { userId: ME, role: "staff" as const, settings, windowEnd: "2026-12-21" };
 const task = (fields: Record<string, unknown>): TableItem => ({ pk: "PROJECT#p", sk: "TASK#t", name: "t", ...fields });
 
 describe("sprintWindowEnd", () => {
@@ -60,7 +60,7 @@ describe("GET /tasks/mine", () => {
       { pk: `USER#${ME}`, sk: "PROJECT_MEMBERSHIP#maf", areaIds: ["work"] },
       { pk: `USER#${ME}`, sk: "PROJECT_MEMBERSHIP#club", areaIds: [] },
       { pk: "PROJECT#maf", sk: "METADATA", name: "MAF" },
-      { pk: "PROJECT#maf", sk: `MEMBER#${ME}`, role: "member" },
+      { pk: "PROJECT#maf", sk: `MEMBER#${ME}`, role: "staff" },
       { pk: "PROJECT#maf", sk: "TASK#mine", name: "mine", projectId: "maf", assignedToUserId: ME },
       { pk: "PROJECT#maf", sk: "TASK#urgent", name: "urgent", projectId: "maf", importance: 1 },
       { pk: "PROJECT#maf", sk: "TASK#theirs", name: "theirs", projectId: "maf", assignedToUserId: "other", importance: 1 },

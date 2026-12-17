@@ -2,11 +2,11 @@ import { randomUUID } from "crypto";
 import { TableItem, deleteItem, getItem, putItem, queryByPk } from "../db/client";
 import { METADATA_SK, sortKeys } from "../db/keys";
 import { badRequest, gone, notFound } from "../http/errors";
-import type { ProjectRole } from "./project-roles";
+import { type ProjectRole, toRole } from "life-dashboard-shared-types";
 import { type Scope, scopeOf } from "./scopes";
 
-/** A link never makes someone an owner (COLLABORATION.md, Joining). */
-export const INVITE_LINK_ROLES = ["member", "viewer"] as const satisfies readonly ProjectRole[];
+/** A link never makes someone an owner or Manager (COLLABORATION.md, Joining; PERMISSIONS.md). */
+export const INVITE_LINK_ROLES = ["staff", "partner", "finance", "viewer"] as const satisfies readonly ProjectRole[];
 export type InviteLinkRole = (typeof INVITE_LINK_ROLES)[number];
 
 const SCOPE_KINDS: readonly string[] = ["project", "workspace"] satisfies Scope["kind"][];
@@ -25,7 +25,7 @@ function toInviteLink(scope: Scope, item: TableItem) {
   return {
     id: linkId,
     token: tokenFor(scope, linkId),
-    role: item.role as InviteLinkRole,
+    role: toRole(item.role) as InviteLinkRole,
     createdBy: item.createdBy,
     createdAt: item.createdAt,
     expiresAt: item.expiresAt ?? null,
@@ -85,5 +85,5 @@ export async function usableInviteLink(token: unknown): Promise<UsableInviteLink
   const [link, metadata] = await Promise.all([getItem(scope.pk, sortKeys.inviteLink.for(linkId)), getItem(scope.pk, METADATA_SK)]);
   if (!link || !metadata) throw notFound("Invite link");
   if (isExpired(link)) throw gone("This invite link has expired");
-  return { scope, metadata, role: link.role as InviteLinkRole };
+  return { scope, metadata, role: toRole(link.role) as InviteLinkRole };
 }
