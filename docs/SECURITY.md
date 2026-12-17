@@ -15,7 +15,7 @@ when the Claude connector was built (AGENT.md, Claude connector).
 | Tokens for another server, or ours used elsewhere | Tokens are only for this server's `/mcp`; an authorization request naming any other resource is refused (RFC 8707). |
 | Claude doing more than the person can | It acts as the person through the app's own routes, with their role in each space. There are no delete tools. Changing tools need member or owner. |
 | Instructions hidden in a document steering Claude | Claude asks before each tool unless the person allows it always; read-only tools are marked so. Changes show up in the app, and the manager's own changes have Undo. |
-| Flooding the public sign-in routes | API Gateway caps `/oauth/*` at 5 requests a second and `/mcp` at 20, across everyone. Apps nobody approves are deleted after a day. |
+| Flooding the public sign-in routes | API Gateway caps `/mcp` at 20 requests a second across everyone; `/oauth/*` is limited per address by the firewall. Apps nobody approves are deleted after a day. |
 | Clickjacking the Allow screen | The site can't be framed (`frame-ancestors 'none'`). Approving takes a signed-in bearer token, not a cookie, so cross-site requests can't approve. |
 | Untraceable actions | Every approval, disconnection, revocation on reuse, and tool call is an audit event (below). |
 
@@ -35,8 +35,8 @@ longer, to catch reuse), and apps nobody approved after a day.
 ## Rate limits
 
 API Gateway caps each route across all callers: 200 requests a second
-(burst 400) by default, `/mcp` 20, `/oauth/*` 5. Per-caller limits need
-AWS WAF (below).
+(burst 400) by default, `/mcp` 20. API Gateway takes no setting on a
+`{proxy+}` path, so `/oauth/*` is limited per address by AWS WAF.
 
 ## In place
 
