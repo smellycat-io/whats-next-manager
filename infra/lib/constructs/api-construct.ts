@@ -137,13 +137,13 @@ export class ApiConstruct extends Construct {
       deployOptions: {
         stageName: props.envName,
         // Ceilings for each route across everyone, so a flood can't run up
-        // the bill; /mcp is lower, as anyone can call it. API Gateway takes
-        // no setting on a {proxy+} path, so /oauth/* is limited per address
-        // by WAF instead (SECURITY.md, Rate limits).
+        // the bill; /mcp is lower, as anyone can call it. A setting names a
+        // method or "*", never ANY. /oauth/* is limited per address by WAF
+        // (SECURITY.md, Rate limits).
         throttlingRateLimit: 200,
         throttlingBurstLimit: 400,
         methodOptions: {
-          "/mcp/ANY": { throttlingRateLimit: 20, throttlingBurstLimit: 40 },
+          "/mcp/*": { throttlingRateLimit: 20, throttlingBurstLimit: 40 },
         },
       },
       defaultIntegration: integration,
