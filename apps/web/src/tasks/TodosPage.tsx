@@ -180,6 +180,7 @@ export function TodosPage({ tasksState, filter, currentUserId }: TodosPageProps)
             canSeeBudget={may("budget", "view")}
             canEditBudget={may("budget", "edit")}
             taskProjectId={project?.shared ? project.id : undefined}
+            moveProjects={workspace ? directory.projectsInWorkspace(workspace.id) : undefined}
             onTasksMade={() => void refresh()}
           />
         ) : showingDocuments ? (

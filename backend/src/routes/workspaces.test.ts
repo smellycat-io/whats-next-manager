@@ -237,7 +237,7 @@ describe("roles by section (PERMISSIONS.md)", () => {
   });
 
   it("let Partners work on tasks and see the tracker, but not change it", async () => {
-    seed([member(wsKey, "daniel", "partner"), { pk: projectKey, sk: "TRACKER_ROW#ops", type: "TRACKER_ROW", tab: "operations", cells: { name: "Trust" }, position: 1 }]);
+    seed([member(wsKey, "daniel", "partner"), { pk: projectKey, sk: "TRACKER_ROW#ops", type: "TRACKER_ROW", tab: "assets", cells: { name: "Trust" }, position: 1 }]);
     await request(app).post(`/projects/${PROJECT}/tasks`).set(as("daniel")).send({ name: "Intro to Oneday" }).expect(201);
     expect((await request(app).get(`/projects/${PROJECT}/tracker`).set(as("daniel"))).body).toHaveLength(1);
     expect((await request(app).put(`/projects/${PROJECT}/tracker/ops`).set(as("daniel")).send({ cells: { name: "x" } })).status).toBe(403);

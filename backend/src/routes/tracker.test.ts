@@ -29,7 +29,6 @@ describe("project tracker", () => {
           { tab: "assets", cells: { name: "Sole East art", value: "180000", ownership: "Promised" } },
           { tab: "programs", ledBy: "PIN", cells: { name: "Utah conference", progressNotes: "Artists not approached" } },
           { tab: "programs", cells: { name: "Grateful Dead big band", questions: "WHAT YEAR?" } },
-          { tab: "operations", cells: { name: "Charitable trust", deadlines: "11/24" } },
         ],
       });
     expect(imported.status).toBe(200);
@@ -37,9 +36,15 @@ describe("project tracker", () => {
     expect(listed.body.map((row: { cells: { name: string } }) => row.cells.name)).toEqual([
       "Grateful Dead big band",
       "Utah conference",
-      "Charitable trust",
       "Sole East art",
     ]);
+  });
+
+  it("keeps old Operations & To-Dos rows only to move to tasks or delete", async () => {
+    resetTable([...allItems(), { pk: allItems().find((item) => item.sk === "METADATA")!.pk, sk: "TRACKER_ROW#trust", type: "TRACKER_ROW", tab: "operations", cells: { name: "Charitable trust" }, position: 1 }]);
+    expect((await request(app).get(path).set(asReader)).body.map((row: { tab: string }) => row.tab)).toContain("operations");
+    expect((await request(app).put(`${path}/trust`).send({ cells: { name: "x" } })).status).toBe(400);
+    await request(app).delete(`${path}/trust`).expect(204);
   });
 
   it("merges cell edits, clears blanks, and takes the client's answer", async () => {
@@ -55,7 +60,8 @@ describe("project tracker", () => {
     await request(app).post(path).send({ tab: "programs", cells: { name: "Keep me" } });
     expect((await request(app).post(path).send({ tab: "programs", cells: { name: "x", value: "1" } })).status).toBe(400);
     expect((await request(app).post(path).send({ tab: "assets", cells: { name: "x", ownership: "Maybe" } })).status).toBe(400);
-    expect((await request(app).post(path).send({ tab: "operations", cells: {} })).status).toBe(400);
+    // To-dos are tasks now: the old Operations & To-Dos tab takes no new rows.
+    expect((await request(app).post(path).send({ tab: "operations", cells: { name: "x" } })).status).toBe(400);
     expect((await request(app).post(path).set(asReader).send({ tab: "programs", cells: { name: "x" } })).status).toBe(403);
     expect((await request(app).put(path).send({ rows: [{ tab: "assets", ledBy: "PIN", cells: { name: "x" } }] })).status).toBe(400);
     expect(allItems().filter((item) => item.type === "TRACKER_ROW").map((item) => (item.cells as { name: string }).name)).toEqual(["Keep me"]);

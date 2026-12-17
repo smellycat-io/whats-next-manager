@@ -33,22 +33,14 @@ Projects led by someone other than the client sit in their own section
 ("Led by PIN"). That section has **Progress notes** in place of Q's to
 fill in.
 
-**Operations & To-Dos.** Internal work such as legal formation, tax
-filings, the website, the budget, compensation policy, admin contracts,
-reimbursements and the fundraising campaign. Columns, in order:
-1. Name
-2. Deadlines (second, so it's in view)
-3. Q's to fill in
-4. Description
-5. People involved
-6. Funding needed
-7. Potential return
-8. Notes
-
-Rows are sorted by priority. Hard deadlines and blockers come first:
-anything other rows depend on, or that must be decided before a filing.
-Concept-stage items go last. On a Project, **Make tasks from To-Dos**
-turns each row into a task in that Project and links it to the row.
+**To-dos are tasks, not tracker rows.** Trackers used to have an
+Operations & To-Dos tab for internal work (legal formation, tax filings,
+the website, admin contracts). That work now lives in the task list, in
+List and Kanban, where it gets owners, dates and progress. Rows still on
+the old tab are kept until moved: the tracker shows how many there are and
+a **Move them to tasks** button that makes a task from each (in the
+Project, or a Project of the Workspace you pick) and removes the row. They
+can't be edited, and imports skip Operations and To-Do sheets.
 
 **Assets.** Everything the organization owns or has been promised, one
 row per asset. Columns:
@@ -126,8 +118,7 @@ drop meeting notes, transcripts or a tracker spreadsheet into a
 Workspace's or Project's Manager and it files them. It reads the tracker
 (`read_tracker`), imports a spreadsheet into an empty one
 (`import_tracker`), changes rows (`update_tracker_rows`), adds rows
-(`add_tracker_rows`) and adds tasks for action items, linked to their
-Operations rows. Its instructions carry the template, the conventions above
+(`add_tracker_rows`) and adds tasks for action items and internal work. Its instructions carry the template, the conventions above
 and these steps, condensed:
 
 1. **Collect every meeting record for the client:** recordings,
@@ -135,7 +126,7 @@ and these steps, condensed:
    about this client.
 2. **Read the AI summaries in full to build the inventory.** List every
    project, idea and commitment mentioned, then sort each into Programs,
-   Operations or Assets.
+   Assets or tasks.
 3. **Pull numbers and dates from the transcripts, not the summaries.**
    Search each transcript for dollar amounts, percentages, "million",
    "thousand", budgets, deadlines and dates, and read the surrounding
@@ -152,7 +143,7 @@ and these steps, condensed:
    suggestion.
 6. **Do a full verification pass.** Re-check every figure, date and name
    against the transcripts. Check that the tabs agree with each other: an
-   amount reimbursed on Operations should match the asset on Assets.
+   amount reimbursed in a task should match the asset on Assets.
 7. **Mark every gap for the client, then hand it over for review.** Fold
    the client's answers and corrections back in. Iterate; don't rebuild
    from scratch.

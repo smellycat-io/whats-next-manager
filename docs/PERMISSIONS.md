@@ -35,7 +35,6 @@ or **edit** (add, change, delete) on each:
 | Tasks | Tasks, comments, logged time |
 | Documents | Notes and files |
 | Programs | The tracker's Programs tab, with each program's dashboard |
-| Operations | The tracker's Operations tab |
 | Assets | The tracker's Assets tab |
 | Budget | Budget lines and totals, and tasks' costs |
 | People | Members, invites, invite links, roles |
@@ -43,14 +42,14 @@ or **edit** (add, change, delete) on each:
 
 ## Roles
 
-| Role | Tasks | Documents | Programs | Operations | Assets | Budget | People | Manager |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Owner | edit | edit | edit | edit | edit | edit | edit | yes |
-| Manager | edit | edit | edit | edit | edit | none | invite (not owners) | yes |
-| Staff | edit | edit | edit | edit | edit | none | view | yes |
-| Partner | edit | view | view | view | view | none | view | no |
-| Finance | view | view | view | view | view | edit | view | yes |
-| Viewer | view | view | view | view | view | none | view | no |
+| Role | Tasks | Documents | Programs | Assets | Budget | People | Manager |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Owner | edit | edit | edit | edit | edit | edit | yes |
+| Manager | edit | edit | edit | edit | none | invite (not owners) | yes |
+| Staff | edit | edit | edit | edit | none | view | yes |
+| Partner | edit | view | view | view | none | view | no |
+| Finance | view | view | view | view | edit | view | yes |
+| Viewer | view | view | view | view | none | view | no |
 
 Only owners rename or delete the space and change its manager model.
 Today's **member** role becomes **Staff**: the team doing the day-to-day

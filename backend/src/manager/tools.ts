@@ -110,7 +110,7 @@ export const MANAGER_TOOLS: Anthropic.Tool[] = [
           items: {
             type: "object",
             properties: {
-              tab: { type: "string", enum: ["programs", "operations", "assets"] },
+              tab: { type: "string", enum: ["programs", "assets"] },
               led_by: { type: "string", description: "Programs only: who leads it, for a row in a 'Led by …' section." },
               cells: { type: "object", additionalProperties: { type: "string" } },
             },
