@@ -297,3 +297,116 @@ export interface ManagerMessage {
   proposals: ManagerProposal[];
   createdAt: string;
 }
+
+// ---- Project trackers (TRACKER.md) ----
+
+/**
+ * A tracker holds everything on the table for a client: the work it puts
+ * on (Programs), what it has to get done internally (Operations), and what
+ * it owns or has been promised (Assets).
+ */
+export const TRACKER_TABS = ["programs", "operations", "assets"] as const;
+export type TrackerTab = (typeof TRACKER_TABS)[number];
+
+/**
+ * `questions` cells hold what only the client can answer, shown in bold
+ * red caps; `currency` cells hold an amount (or, while it's unknown, the
+ * ask in caps); `ownership` is Owned or Promised.
+ */
+export type TrackerColumnKind = "text" | "questions" | "currency" | "ownership";
+
+export interface TrackerColumn {
+  id: string;
+  label: string;
+  kind: TrackerColumnKind;
+}
+
+export const OWNERSHIP_OPTIONS = ["Owned", "Promised"] as const;
+export type Ownership = (typeof OWNERSHIP_OPTIONS)[number];
+
+export interface TrackerTabTemplate {
+  label: string;
+  /** What belongs on the tab. */
+  about: string;
+  columns: TrackerColumn[];
+  /** The columns of a section led by someone else (e.g. "Led by PIN"), when the tab has one. */
+  ledByColumns?: TrackerColumn[];
+}
+
+const text = (id: string, label: string): TrackerColumn => ({ id, label, kind: "text" });
+const NAME = text("name", "Name");
+const QUESTIONS: TrackerColumn = { id: "questions", label: "Q's to fill in", kind: "questions" };
+
+/** The tracker template: its tabs and their columns, in order (modeled on MAF's). */
+export const TRACKER_TEMPLATE: Record<TrackerTab, TrackerTabTemplate> = {
+  programs: {
+    label: "Programs",
+    about: "The work the organization puts on, commissions or funds. One row per project.",
+    columns: [
+      NAME,
+      QUESTIONS,
+      text("description", "Description"),
+      text("people", "People involved"),
+      text("fundingNeeded", "Funding needed"),
+      text("potentialReturn", "Potential return"),
+      text("deadlines", "Deadlines"),
+      text("notes", "Notes"),
+    ],
+    ledByColumns: [
+      NAME,
+      text("progressNotes", "Progress notes"),
+      text("description", "Description"),
+      text("people", "People involved"),
+      text("fundingNeeded", "Funding needed"),
+      text("potentialReturn", "Potential return"),
+      text("deadlines", "Deadlines"),
+      text("notes", "Notes"),
+    ],
+  },
+  operations: {
+    label: "Operations & To-Dos",
+    about: "Internal work, by priority: hard deadlines and blockers first, concept-stage items last.",
+    columns: [
+      NAME,
+      text("deadlines", "Deadlines"),
+      QUESTIONS,
+      text("description", "Description"),
+      text("people", "People involved"),
+      text("fundingNeeded", "Funding needed"),
+      text("potentialReturn", "Potential return"),
+      text("notes", "Notes"),
+    ],
+  },
+  assets: {
+    label: "Assets",
+    about: "Everything the organization owns or has been promised. Owned only once the transfer is documented.",
+    columns: [
+      { ...NAME, label: "Asset" },
+      QUESTIONS,
+      text("assetType", "Asset type"),
+      { id: "value", label: "Value", kind: "currency" },
+      text("source", "Source"),
+      { id: "ownership", label: "Owned or promised", kind: "ownership" },
+      text("notes", "Notes"),
+    ],
+  },
+};
+
+export interface TrackerRow {
+  id: string;
+  tab: TrackerTab;
+  /** Who leads it when it isn't the client (e.g. "PIN"); null for the client's own. */
+  ledBy: string | null;
+  /** Order within its tab and section, lowest first (Operations: by priority). */
+  position: number;
+  /** By column id; a missing column is blank. */
+  cells: Record<string, string>;
+  /** The client's reply to the row's questions, for the PM agent to fold in. */
+  clientAnswer: string | null;
+  /** The task made from this row, if any. */
+  taskId: string | null;
+  updatedAt: string;
+  updatedBy: string;
+}
+
+export type TrackerRowInput = Partial<Pick<TrackerRow, "tab" | "ledBy" | "position" | "cells" | "clientAnswer" | "taskId">>;

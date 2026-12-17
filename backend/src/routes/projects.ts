@@ -34,6 +34,7 @@ import { shareProject, unshareProject } from "../lib/project-sharing";
 import { projectScope, workspaceScope } from "../lib/scopes";
 import { chatsRouter, managerSettingsRouter } from "./chats";
 import { driveRouter } from "./drive";
+import { trackerRouter } from "./tracker";
 import { inviteLinksRouter } from "./invite-links";
 import { membersRouter } from "./members";
 import { sharedProjectTasksRouter } from "./tasks";
@@ -107,6 +108,7 @@ projectsRouter.use("/:projectId/invite-links", inviteLinksRouter(scopeOf));
 projectsRouter.use("/:projectId/drive", driveRouter(projectSpace));
 projectsRouter.use("/:projectId/chats", chatsRouter(projectSpace));
 projectsRouter.use("/:projectId/manager", managerSettingsRouter(projectSpace));
+projectsRouter.use("/:projectId/tracker", trackerRouter(projectSpace));
 
 projectsRouter.get("/", async (req, res) => {
   const personal = (await queryByPk(userPk(req.userId), sortKeys.project.prefix)).map(toProject);

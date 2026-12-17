@@ -11,6 +11,7 @@ import { workspaceScope } from "../lib/scopes";
 import { createWorkspace, deleteWorkspace, listWorkspaceProjects, listWorkspaces, renameWorkspace } from "../lib/workspaces";
 import { chatsRouter, managerSettingsRouter } from "./chats";
 import { driveRouter } from "./drive";
+import { trackerRouter } from "./tracker";
 import { inviteLinksRouter } from "./invite-links";
 import { meetingsRouter } from "./meetings";
 import { membersRouter } from "./members";
@@ -36,6 +37,7 @@ async function workspaceSpace(req: Request, minimum: ProjectRole) {
 workspacesRouter.use("/:workspaceId/drive", driveRouter(workspaceSpace));
 workspacesRouter.use("/:workspaceId/chats", chatsRouter(workspaceSpace));
 workspacesRouter.use("/:workspaceId/manager", managerSettingsRouter(workspaceSpace));
+workspacesRouter.use("/:workspaceId/tracker", trackerRouter(workspaceSpace));
 
 interface WorkspaceFields {
   name?: string;

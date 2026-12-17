@@ -21,6 +21,8 @@ import type {
   ProjectUpdate,
   Task,
   TaskInput,
+  TrackerRow,
+  TrackerRowInput,
   TaskStatus,
   TaskUpdate,
   Workspace,
@@ -187,6 +189,29 @@ export class ApiClient {
   /** Starts a Google Meet for a Workspace, optionally about one of its Projects. */
   startMeeting(workspaceId: string, fields: { title?: string; projectId?: string } = {}): Promise<Meeting> {
     return this.request("POST", workspacePath(workspaceId, "/meetings"), fields);
+  }
+
+  // A shared Project's or Workspace's project tracker (TRACKER.md).
+
+  listTrackerRows(space: DriveSpace): Promise<TrackerRow[]> {
+    return this.request("GET", spacePath(space, "tracker"));
+  }
+
+  addTrackerRow(space: DriveSpace, row: TrackerRowInput): Promise<TrackerRow> {
+    return this.request("POST", spacePath(space, "tracker"), row);
+  }
+
+  updateTrackerRow(space: DriveSpace, rowId: string, fields: TrackerRowInput): Promise<TrackerRow> {
+    return this.request("PUT", spacePath(space, "tracker", encodeURIComponent(rowId)), fields);
+  }
+
+  deleteTrackerRow(space: DriveSpace, rowId: string): Promise<void> {
+    return this.request("DELETE", spacePath(space, "tracker", encodeURIComponent(rowId)));
+  }
+
+  /** Replaces the whole tracker, as an import or the PM agent's draft does. */
+  replaceTracker(space: DriveSpace, rows: TrackerRowInput[]): Promise<TrackerRow[]> {
+    return this.request("PUT", spacePath(space, "tracker"), { rows });
   }
 
   // A space's Drive.

@@ -18,6 +18,7 @@
     "@aws-sdk/lib-dynamodb": "^3.600.0",
     "@aws-sdk/s3-request-presigner": "^3.1186.0",
     "express": "^5.1.0",
+    "life-dashboard-shared-types": "file:../packages/shared-types",
     "mammoth": "^1.13.1",
     "serverless-http": "^3.2.0"
   },
