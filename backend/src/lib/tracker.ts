@@ -2,6 +2,7 @@ import { randomUUID } from "crypto";
 import { OWNERSHIP_OPTIONS, TRACKER_TABS, TRACKER_TEMPLATE, type TrackerColumn, type TrackerRow, type TrackerRowInput, type TrackerTab } from "life-dashboard-shared-types";
 import { TableItem, deleteItem, getItem, putItem, queryByPk, updateItem } from "../db/client";
 import { badRequest, notFound } from "../http/errors";
+import { type ProjectRole, assertMeets, can } from "./project-roles";
 import { assertOneOf } from "../http/request-body";
 import { forgetPrograms } from "./budget";
 import type { Space } from "./spaces";
@@ -62,6 +63,19 @@ export function toTrackerRow(space: Space, item: TableItem): TrackerRow {
   };
 }
 
+/**
+ * Refuses a change to a tab the role can't edit (PERMISSIONS.md): each tab
+ * is a section. Someone who can't even see the tab is told it isn't there.
+ */
+export function assertCanEditTab(role: ProjectRole, tab: TrackerTab): void {
+  assertMeets(role, `${tab}:edit`);
+}
+
+/** The rows of the tabs the role can see. */
+export async function visibleTrackerRows(space: Space, role: ProjectRole): Promise<TrackerRow[]> {
+  return (await trackerRows(space)).filter((row) => can(role, row.tab, "view"));
+}
+
 /** Every row, by tab, then the client's own before others', then position. */
 export async function trackerRows(space: Space): Promise<TrackerRow[]> {
   const rows = (await queryByPk(space.pk, space.tracker.prefix)).map((item) => toTrackerRow(space, item));
@@ -91,7 +105,9 @@ function newRowItem(space: Space, userId: string, input: TrackerRowInput, positi
 }
 
 /** Adds a row at the end of its tab unless a position is given. */
-export async function addTrackerRow(space: Space, userId: string, input: TrackerRowInput): Promise<TrackerRow> {
+export async function addTrackerRow(space: Space, userId: string, input: TrackerRowInput, role: ProjectRole): Promise<TrackerRow> {
+  assertOneOf(input.tab, TRACKER_TABS, "tab");
+  if (input.tab) assertCanEditTab(role, input.tab);
   const existing = await trackerRows(space);
   const item = newRowItem(space, userId, input, Math.max(0, ...existing.filter((row) => row.tab === input.tab).map((row) => row.position)) + 1);
   await putItem(item);
@@ -103,7 +119,8 @@ export async function addTrackerRow(space: Space, userId: string, input: Tracker
  * or the PM agent's first draft comes in. Rows are checked before any is
  * deleted, so a bad import changes nothing.
  */
-export async function replaceTracker(space: Space, userId: string, inputs: TrackerRowInput[]): Promise<TrackerRow[]> {
+export async function replaceTracker(space: Space, userId: string, inputs: TrackerRowInput[], role: ProjectRole): Promise<TrackerRow[]> {
+  TRACKER_TABS.forEach((tab) => assertCanEditTab(role, tab));
   if (!Array.isArray(inputs) || inputs.length > MAX_IMPORT_ROWS) throw badRequest(`rows must be a list of at most ${MAX_IMPORT_ROWS}`);
   const items = inputs.map((input, index) => newRowItem(space, userId, input, index + 1));
   const old = await queryByPk(space.pk, space.tracker.prefix);
@@ -114,11 +131,12 @@ export async function replaceTracker(space: Space, userId: string, inputs: Track
 }
 
 /** Changes a row; `cells` merges, and a blank cell clears that column. */
-export async function updateTrackerRow(space: Space, userId: string, rowId: string, input: TrackerRowInput): Promise<TrackerRow> {
+export async function updateTrackerRow(space: Space, userId: string, rowId: string, input: TrackerRowInput, role: ProjectRole): Promise<TrackerRow> {
   const sk = space.tracker.for(rowId);
   const current = await getItem(space.pk, sk);
   if (!current) throw notFound("Tracker row");
   const tab = current.tab as TrackerTab;
+  assertCanEditTab(role, tab);
   const ledBy = input.ledBy !== undefined ? assertValidLedBy(tab, input.ledBy) : ((current.ledBy as string | undefined) ?? null);
   const updates: Record<string, unknown> = { updatedAt: new Date().toISOString(), updatedBy: userId, ledBy };
   if (input.cells !== undefined) {
@@ -139,7 +157,10 @@ export async function updateTrackerRow(space: Space, userId: string, rowId: stri
   return toTrackerRow(space, updated);
 }
 
-export async function deleteTrackerRow(space: Space, rowId: string): Promise<void> {
-  if (!(await deleteItem(space.pk, space.tracker.for(rowId)))) throw notFound("Tracker row");
+export async function deleteTrackerRow(space: Space, rowId: string, role: ProjectRole): Promise<void> {
+  const current = await getItem(space.pk, space.tracker.for(rowId));
+  if (!current) throw notFound("Tracker row");
+  assertCanEditTab(role, current.tab as TrackerTab);
+  await deleteItem(space.pk, space.tracker.for(rowId));
   await forgetPrograms(space, [rowId]);
 }

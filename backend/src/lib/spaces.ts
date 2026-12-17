@@ -3,7 +3,7 @@ import { deleteItem, projectPk, putItem, queryByPk, userPk, workspacePk } from "
 import { METADATA_SK, SETTINGS_SK, SortKey, sortKeys } from "../db/keys";
 import { Drive, deleteDrive, moveDrive, personalDrive, sharedDrive } from "./drive";
 import { deleteChats, moveChats } from "./chats";
-import { ProjectRole } from "./project-roles";
+import type { Need, ProjectRole } from "./project-roles";
 
 /**
  * Something with its own Drive and AI manager (AI-MANAGER.md): a life
@@ -72,8 +72,8 @@ export interface SpaceAccess {
   role: ProjectRole;
 }
 
-/** Finds the request's space, checking the caller has at least `minimum` there. */
-export type SpaceOf = (req: Request, minimum: ProjectRole) => Promise<SpaceAccess>;
+/** Finds the request's space, checking the caller's role there meets `need` (PERMISSIONS.md). */
+export type SpaceOf = (req: Request, need: Need) => Promise<SpaceAccess>;
 
 /** The items a space keeps under one sort-key prefix, moved and deleted with it as they are. */
 const KEYED_CONTENT = ["tracker", "budget"] as const;

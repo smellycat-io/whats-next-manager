@@ -8,10 +8,10 @@ export interface People {
   members: ProjectMember[];
   /** Only owners see invite links; empty for everyone else. */
   links: InviteLink[];
-  /** Emails invited and not yet signed in; owners only. */
+  /** Emails invited and not yet signed in; for those who manage people. */
   invites: EmailInvite[];
   error: string | null;
-  changeRole: (userId: string, role: ProjectRole) => Promise<void>;
+  changeRole: (userId: string, role: ProjectRole | "none") => Promise<void>;
   /** Resolves true once the person is off the Project. */
   remove: (userId: string) => Promise<boolean>;
   createLink: (role: InviteLinkRole, expiresAt?: string) => Promise<void>;
@@ -24,10 +24,10 @@ export interface People {
 /**
  * The people and invite links of a shared Project or a Workspace (or of
  * nothing, for a personal project), and the changes its panel can make to
- * them. `isOwner` loads the links too. `onPeopleChanged` runs after a role
+ * them. `canManage` (Owners and Managers) loads the links and invites too. `onPeopleChanged` runs after a role
  * change or a removal, which can hand tasks to the backup person.
  */
-export function usePeople(scope: PeopleScope | null, isOwner: boolean, onPeopleChanged: () => Promise<void>): People {
+export function usePeople(scope: PeopleScope | null, canManage: boolean, onPeopleChanged: () => Promise<void>): People {
   const [members, setMembers] = useState<ProjectMember[]>([]);
   const [links, setLinks] = useState<InviteLink[]>([]);
   const [invites, setInvites] = useState<EmailInvite[]>([]);
@@ -42,8 +42,8 @@ export function usePeople(scope: PeopleScope | null, isOwner: boolean, onPeopleC
     try {
       const [loadedMembers, loadedLinks, loadedInvites] = await Promise.all([
         api.listMembers({ kind, id }),
-        isOwner ? api.listInviteLinks({ kind, id }) : Promise.resolve([]),
-        isOwner ? api.listEmailInvites({ kind, id }) : Promise.resolve([]),
+        canManage ? api.listInviteLinks({ kind, id }) : Promise.resolve([]),
+        canManage ? api.listEmailInvites({ kind, id }) : Promise.resolve([]),
       ]);
       setMembers(loadedMembers);
       setLinks(loadedLinks);
@@ -52,7 +52,7 @@ export function usePeople(scope: PeopleScope | null, isOwner: boolean, onPeopleC
     } catch (loadError) {
       setError(`Couldn't load the people: ${messageOf(loadError)}`);
     }
-  }, [kind, id, isOwner]);
+  }, [kind, id, canManage]);
 
   useEffect(() => {
     void load();

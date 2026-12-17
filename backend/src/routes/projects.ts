@@ -28,7 +28,7 @@ import {
   renameWorkspaceListing,
   toSharedProject,
 } from "../lib/shared-projects";
-import { ProjectRole } from "../lib/project-roles";
+import type { Need } from "../lib/project-roles";
 import type { SpaceAccess } from "../lib/spaces";
 import { deletePersonalProject } from "../lib/personal-projects";
 import { shareProject, unshareProject } from "../lib/project-sharing";
@@ -85,14 +85,14 @@ async function isSharedProject(req: Request, projectId: string): Promise<boolean
   return (await getItem(projectPk(projectId), METADATA_SK)) !== undefined;
 }
 
-/** Checks the caller can add Projects to a Workspace: its members and owners can. */
+/** Checks the caller can add Projects to a Workspace: Owners, Managers and Staff can (PERMISSIONS.md). */
 async function assertCanAddToWorkspace(req: Request, workspaceId: string | undefined): Promise<void> {
-  if (workspaceId) await requireRole(req, workspaceScope(workspaceId), "member");
+  if (workspaceId) await requireRole(req, workspaceScope(workspaceId), "projects:edit");
 }
 
-/** A shared Project as a space, for someone on it with `minimum`, or the caller's own project. */
-function projectSpace(req: Request, minimum: ProjectRole): Promise<SpaceAccess> {
-  return spaceAccess(req.userId, "project", (req.params as { projectId: string }).projectId, minimum, { shared: !isDelegated(req) });
+/** A shared Project as a space, for someone on it whose role meets `need`, or the caller's own project. */
+function projectSpace(req: Request, need: Need): Promise<SpaceAccess> {
+  return spaceAccess(req.userId, "project", (req.params as { projectId: string }).projectId, need, { shared: !isDelegated(req) });
 }
 
 export const projectsRouter = Router();
@@ -154,7 +154,7 @@ projectsRouter.put("/:id", async (req, res) => {
   const projectId = req.params.id;
   const projectUpdates = pickDefinedFields(body, ["name", ...SETTINGS_FIELDS]);
   const changesProject = Object.keys(projectUpdates).length > 0;
-  const role = await requireProjectRole(req, projectId, changesProject ? "owner" : "viewer");
+  const role = await requireProjectRole(req, projectId, changesProject ? "settings:edit" : "settings:view");
   await assertValidSettings(projectId, projectUpdates);
 
   const metadata = await updateItem(projectPk(projectId), METADATA_SK, projectUpdates);
@@ -207,20 +207,20 @@ projectsRouter.post("/:id/share", async (req, res) => {
 projectsRouter.post("/:id/workspace", async (req, res) => {
   const { workspaceId } = bodyOf<ProjectFields>(req.body ?? {});
   if (!workspaceId) throw badRequest("workspaceId is required");
-  await requireProjectRole(req, req.params.id, "owner");
+  await requireProjectRole(req, req.params.id, "settings:edit");
   await assertCanAddToWorkspace(req, workspaceId);
   res.json(await moveIntoWorkspace(req.params.id, workspaceId, req.userId));
 });
 
 // Makes a shared Project personal again, once its owner is the only one on it.
 projectsRouter.post("/:id/unshare", async (req, res) => {
-  await requireProjectRole(req, req.params.id, "owner");
+  await requireProjectRole(req, req.params.id, "settings:edit");
   res.json(toProject(await unshareProject(req.userId, req.params.id)));
 });
 
 projectsRouter.delete("/:id", async (req, res) => {
   if (await isSharedProject(req, req.params.id)) {
-    await requireProjectRole(req, req.params.id, "owner");
+    await requireProjectRole(req, req.params.id, "settings:edit");
     await deleteSharedProject(req.params.id);
   } else {
     await deletePersonalProject(req.userId, req.params.id);

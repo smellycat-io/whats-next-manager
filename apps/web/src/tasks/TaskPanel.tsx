@@ -1,10 +1,19 @@
-import { TASK_STATUSES, type Task, type TaskInput, type TaskStatus } from "life-dashboard-shared-types";
+import {
+  TASK_STATUSES,
+  type Task,
+  type TaskInput,
+  type TaskStatus,
+} from "life-dashboard-shared-types";
 import { MoneyField } from "../budget/MoneyField";
 import { useProgramsOf } from "../budget/useProgramsOf";
 import { AssigneePicker } from "../projects/AssigneePicker";
 import { AgentBadge } from "./AgentBadge";
 import { BlockerPicker } from "./BlockerPicker";
-import { hasActiveAgent, type TaskDirectory, timeAgo } from "life-dashboard-task-rules";
+import {
+  hasActiveAgent,
+  type TaskDirectory,
+  timeAgo,
+} from "life-dashboard-task-rules";
 import { ImportanceSlider } from "./ImportanceSlider";
 import { SubtaskEditor } from "./SubtaskEditor";
 import { useTaskUpdates } from "./useTaskUpdates";
@@ -20,9 +29,20 @@ interface TaskPanelProps {
 }
 
 /** A task's details, editable, and its progress log from the dispatcher and agents. */
-export function TaskPanel({ task, tasks, directory, onMove, onUpdate, onClose }: TaskPanelProps) {
+export function TaskPanel({
+  task,
+  tasks,
+  directory,
+  onMove,
+  onUpdate,
+  onClose,
+}: TaskPanelProps) {
   const sharedProject = directory.sharedProjectOf(task);
-  const { updates, error } = useTaskUpdates(task.id, hasActiveAgent(task), sharedProject?.id);
+  const { updates, error } = useTaskUpdates(
+    task.id,
+    hasActiveAgent(task),
+    sharedProject?.id,
+  );
   const where = directory.filedUnder(task) || "Not sorted yet";
   const readOnly = !directory.canEdit(task);
   const programs = useProgramsOf(task.projectId);
@@ -31,126 +51,185 @@ export function TaskPanel({ task, tasks, directory, onMove, onUpdate, onClose }:
     <aside className="task-panel" aria-label="Task details">
       <header>
         <h2>{task.name}</h2>
-        <button type="button" className="quiet" onClick={onClose} aria-label="Close">
+        <button
+          type="button"
+          className="quiet"
+          onClick={onClose}
+          aria-label="Close"
+        >
           ×
         </button>
       </header>
       {task.description && <p className="description">{task.description}</p>}
-      {readOnly && <p className="hint">You can see this project's tasks but not change them.</p>}
+      {readOnly && (
+        <p className="hint">
+          You can see this project's tasks but not change them.
+        </p>
+      )}
 
       <fieldset className="task-fields" disabled={readOnly}>
-      <dl className="facts">
-        <dt>Status</dt>
-        <dd>
-          <select value={task.status} onChange={(event) => onMove(task.id, event.target.value as TaskStatus)}>
-            {TASK_STATUSES.map((status) => (
-              <option key={status}>{status}</option>
-            ))}
-          </select>
-        </dd>
-        <dt>Filed under</dt>
-        <dd>{where}</dd>
-        {sharedProject && (
-          <>
-            <dt>Assigned to</dt>
-            <dd>
-              <AssigneePicker
-                label="Assigned to"
-                members={directory.membersOf(sharedProject.id)}
-                value={task.assignedToUserId}
-                onChange={(assignedToUserId) => onUpdate(task.id, { assignedToUserId })}
-              />
-            </dd>
-          </>
-        )}
-        {directory.priorityName(task) && (
-          <>
-            <dt>Ladder level</dt>
-            <dd>{directory.priorityName(task)}</dd>
-          </>
-        )}
-        <dt>Priority</dt>
-        <dd>
-          <ImportanceSlider
-            label="Priority within its project"
-            value={task.importance}
-            onChange={(importance) => onUpdate(task.id, { importance })}
-          />
-        </dd>
-        <dt>Start</dt>
-        <dd>
-          <input
-            type="date"
-            aria-label="Start date"
-            value={task.startDate ?? ""}
-            onChange={(event) => onUpdate(task.id, { startDate: event.target.value || null })}
-          />
-        </dd>
-        <dt>Waits on</dt>
-        <dd>
-          <BlockerPicker
-            candidates={tasks.filter((other) => !other.completed && other.id !== task.id && directory.canWaitOn(task, other))}
-            tasks={tasks}
-            value={task.blockedByTaskIds}
-            onChange={(blockedByTaskIds) => onUpdate(task.id, { blockedByTaskIds })}
-          />
-        </dd>
-        <dt>Deadline</dt>
-        <dd>
-          <input
-            type="date"
-            aria-label="Deadline"
-            value={task.deadline?.slice(0, 10) ?? ""}
-            onChange={(event) => onUpdate(task.id, { deadline: event.target.value || null })}
-          />
-        </dd>
-        {programs.length > 0 && (
-          <>
-            <dt>Program</dt>
-            <dd>
-              <select aria-label="Program" value={task.programId ?? ""} onChange={(event) => onUpdate(task.id, { programId: event.target.value || null })}>
-                <option value="">None</option>
-                {programs.map((program) => (
-                  <option key={program.id} value={program.id}>
-                    {program.cells.name}
-                  </option>
-                ))}
-              </select>
-            </dd>
-          </>
-        )}
-        <dt>Estimated cost</dt>
-        <dd>
-          <MoneyField label="Estimated cost" value={task.estimatedCost} onCommit={(estimatedCost) => onUpdate(task.id, { estimatedCost })} />
-        </dd>
-        <dt>Actual cost</dt>
-        <dd>
-          <MoneyField label="Actual cost" value={task.actualCost} onCommit={(actualCost) => onUpdate(task.id, { actualCost })} />
-        </dd>
-        {task.agentState && (
-          <>
-            <dt>Agent</dt>
-            <dd>
-              <AgentBadge state={task.agentState} />
-              {task.agentClaimedBy && ` on ${task.agentClaimedBy}`}
-              {task.agentHeartbeatAt && hasActiveAgent(task) && `, last seen ${timeAgo(task.agentHeartbeatAt)}`}
-            </dd>
-          </>
-        )}
-      </dl>
+        <dl className="facts">
+          <dt>Status</dt>
+          <dd>
+            <select
+              value={task.status}
+              onChange={(event) =>
+                onMove(task.id, event.target.value as TaskStatus)
+              }
+            >
+              {TASK_STATUSES.map((status) => (
+                <option key={status}>{status}</option>
+              ))}
+            </select>
+          </dd>
+          <dt>Filed under</dt>
+          <dd>{where}</dd>
+          {sharedProject && (
+            <>
+              <dt>Assigned to</dt>
+              <dd>
+                <AssigneePicker
+                  label="Assigned to"
+                  members={directory.membersOf(sharedProject.id)}
+                  value={task.assignedToUserId}
+                  onChange={(assignedToUserId) =>
+                    onUpdate(task.id, { assignedToUserId })
+                  }
+                />
+              </dd>
+            </>
+          )}
+          {directory.priorityName(task) && (
+            <>
+              <dt>Ladder level</dt>
+              <dd>{directory.priorityName(task)}</dd>
+            </>
+          )}
+          <dt>Priority</dt>
+          <dd>
+            <ImportanceSlider
+              label="Priority within its project"
+              value={task.importance}
+              onChange={(importance) => onUpdate(task.id, { importance })}
+            />
+          </dd>
+          <dt>Start</dt>
+          <dd>
+            <input
+              type="date"
+              aria-label="Start date"
+              value={task.startDate ?? ""}
+              onChange={(event) =>
+                onUpdate(task.id, { startDate: event.target.value || null })
+              }
+            />
+          </dd>
+          <dt>Waits on</dt>
+          <dd>
+            <BlockerPicker
+              candidates={tasks.filter(
+                (other) =>
+                  !other.completed &&
+                  other.id !== task.id &&
+                  directory.canWaitOn(task, other),
+              )}
+              tasks={tasks}
+              value={task.blockedByTaskIds}
+              onChange={(blockedByTaskIds) =>
+                onUpdate(task.id, { blockedByTaskIds })
+              }
+            />
+          </dd>
+          <dt>Deadline</dt>
+          <dd>
+            <input
+              type="date"
+              aria-label="Deadline"
+              value={task.deadline?.slice(0, 10) ?? ""}
+              onChange={(event) =>
+                onUpdate(task.id, { deadline: event.target.value || null })
+              }
+            />
+          </dd>
+          {programs.length > 0 && (
+            <>
+              <dt>Program</dt>
+              <dd>
+                <select
+                  aria-label="Program"
+                  value={task.programId ?? ""}
+                  onChange={(event) =>
+                    onUpdate(task.id, { programId: event.target.value || null })
+                  }
+                >
+                  <option value="">None</option>
+                  {programs.map((program) => (
+                    <option key={program.id} value={program.id}>
+                      {program.cells.name}
+                    </option>
+                  ))}
+                </select>
+              </dd>
+            </>
+          )}
+          {task.agentState && (
+            <>
+              <dt>Agent</dt>
+              <dd>
+                <AgentBadge state={task.agentState} />
+                {task.agentClaimedBy && ` on ${task.agentClaimedBy}`}
+                {task.agentHeartbeatAt &&
+                  hasActiveAgent(task) &&
+                  `, last seen ${timeAgo(task.agentHeartbeatAt)}`}
+              </dd>
+            </>
+          )}
+        </dl>
 
-      <h3>Subtasks</h3>
-      <SubtaskEditor subtasks={task.subtasks} onChange={(subtasks) => onUpdate(task.id, { subtasks })} />
+        <h3>Subtasks</h3>
+        <SubtaskEditor
+          subtasks={task.subtasks}
+          onChange={(subtasks) => onUpdate(task.id, { subtasks })}
+        />
       </fieldset>
+      {/* Costs are part of the budget, outside the task's own fields: Finance changes them on tasks it only views (PERMISSIONS.md). */}
+      {directory.may(task, "budget", "view") && (
+        <dl className="facts">
+          <dt>Estimated cost</dt>
+          <dd>
+            <MoneyField
+              label="Estimated cost"
+              value={task.estimatedCost}
+              disabled={!directory.may(task, "budget", "edit")}
+              onCommit={(estimatedCost) => onUpdate(task.id, { estimatedCost })}
+            />
+          </dd>
+          <dt>Actual cost</dt>
+          <dd>
+            <MoneyField
+              label="Actual cost"
+              value={task.actualCost}
+              disabled={!directory.may(task, "budget", "edit")}
+              onCommit={(actualCost) => onUpdate(task.id, { actualCost })}
+            />
+          </dd>
+        </dl>
+      )}
 
       <h3>Progress</h3>
       {error && <p className="status error">{error}</p>}
-      {updates.length === 0 && !error && <p className="empty">No progress yet.</p>}
+      {updates.length === 0 && !error && (
+        <p className="empty">No progress yet.</p>
+      )}
       <ol className="updates">
         {updates.map((update) => (
           <li key={update.id} className={`update update-${update.kind}`}>
             <span className="update-when">
-              {update.kind !== "progress" && <strong>{update.kind === "result" ? "Result" : "Error"} · </strong>}
+              {update.kind !== "progress" && (
+                <strong>
+                  {update.kind === "result" ? "Result" : "Error"} ·{" "}
+                </strong>
+              )}
               {timeAgo(update.createdAt)}
             </span>
             <p>{update.text}</p>

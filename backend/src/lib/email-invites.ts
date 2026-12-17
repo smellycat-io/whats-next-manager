@@ -1,3 +1,4 @@
+import { toRole } from "life-dashboard-shared-types";
 import { TableItem, deleteItem, getItem, putItem, queryByPk } from "../db/client";
 import { METADATA_SK, sortKeys } from "../db/keys";
 import { badRequest, conflict } from "../http/errors";
@@ -30,7 +31,7 @@ export function normalizedEmail(email: unknown): string {
 function toEmailInvite(item: TableItem) {
   return {
     email: item.email as string,
-    role: item.role as ProjectRole,
+    role: toRole(item.role) as ProjectRole,
     invitedBy: item.invitedBy as string,
     invitedAt: item.invitedAt as string,
     emailed: item.emailed === true,
@@ -108,7 +109,7 @@ export async function claimEmailInvites(userId: string, account: Account): Promi
     const scope = scopeOf(invite.scopeKind as Scope["kind"], invite.scopeId as string);
     const metadata = await getItem(scope.pk, METADATA_SK);
     if (metadata) {
-      const role = await join(scope, userId, account, invite.role as ProjectRole, "email");
+      const role = await join(scope, userId, account, toRole(invite.role) as ProjectRole, "email");
       claimed.push({ kind: scope.kind, id: scope.id, name: metadata.name as string, role });
     }
     await deleteItem(invite.pk, invite.sk);

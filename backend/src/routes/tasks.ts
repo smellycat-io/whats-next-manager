@@ -9,10 +9,13 @@ import { assertIsoDate, bodyOf, pickDefinedFields } from "../http/request-body";
 import { sharedTasksFor } from "../lib/my-tasks";
 import { assertAtMostOneWorkArea } from "../lib/areas";
 import { assertValidFilingReason, listFilingLessons, recordFilingLesson, verdictOf } from "../lib/filing-lessons";
-import { TaskFields, deleteTask, normalizeSubtasks, toTask, validBlockers } from "../lib/tasks";
+import { TaskFields, deleteTask, normalizeSubtasks, toTask, validBlockers, withoutHiddenCosts } from "../lib/tasks";
 import { TaskTarget, assertFitsTarget, assertValidProgram, assertValidTaskFields, createTask } from "../lib/task-create";
 import { taskQueueRouter } from "./task-queue";
 import { taskUpdatesRouter } from "./task-updates";
+
+/** Shows a task as the caller may see it: without costs if their role can't see the budget. */
+const shownTo = (req: Request) => (item: TableItem) => toTask(withoutHiddenCosts(item, req.taskRole));
 
 /** Where the request's tasks live, and who's asking. */
 function taskTargetOf(req: Request): TaskTarget {
@@ -99,11 +102,11 @@ sharedProjectTasksRouter.use(useSharedProjectTasks, taskRoutes);
 taskRoutes.get("/", async (req, res) => {
   const filters = req.query as TaskListFilters;
   const items = await queryByPk(req.taskPk, sortKeys.task.prefix);
-  res.json(items.filter((item) => matchesFilters(item, filters)).map(toTask));
+  res.json(items.filter((item) => matchesFilters(item, filters)).map(shownTo(req)));
 });
 
 taskRoutes.post("/", async (req, res) => {
-  res.status(201).json(toTask(await createTask(taskTargetOf(req), bodyOf<TaskFields>(req.body))));
+  res.status(201).json(shownTo(req)(await createTask(taskTargetOf(req), bodyOf<TaskFields>(req.body))));
 });
 
 taskRoutes.put("/:id", async (req, res) => {
@@ -141,7 +144,7 @@ taskRoutes.put("/:id", async (req, res) => {
   const updated = await updateItem(req.taskPk, sk, updates);
   if (!updated) throw notFound("Task");
   if (verdict) await recordFilingLesson(req.taskPk, req.params.id, updated, verdict);
-  res.json(toTask(updated));
+  res.json(shownTo(req)(updated));
 });
 
 // Deletes the task's progress log with it, so no TASK_UPDATE items are

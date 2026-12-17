@@ -1,18 +1,24 @@
 import { Request, Router } from "express";
 import { requireRole } from "../auth/project-access";
 import { badRequest, notFound } from "../http/errors";
-import { assertOneOf, bodyOf } from "../http/request-body";
+import { bodyOf } from "../http/request-body";
+import { audit } from "../lib/audit";
+import { getItem } from "../db/client";
+import { sortKeys } from "../db/keys";
 import { callerAccount } from "../auth/account";
 import { inviteByEmail, listEmailInvites, withdrawEmailInvite } from "../lib/email-invites";
 import { changeRole, listMembers, listProjectPeople, removeMember } from "../lib/members";
-import { PROJECT_ROLES, ProjectRole } from "../lib/project-roles";
+import { NO_ACCESS, type ProjectRole } from "../lib/project-roles";
+import { forbidden } from "../http/errors";
+import { toRole } from "life-dashboard-shared-types";
 import type { Scope } from "../lib/scopes";
 
 /**
  * The people on a shared Project or a Workspace — see COLLABORATION.md.
  * Mounted at /projects/:id/members and /workspaces/:id/members, inside
  * routers that already authenticate the caller. `scopeOf` reads which
- * one from the merged route params.
+ * one from the merged route params. Owners and Managers manage people;
+ * Managers never make, change or remove owners (PERMISSIONS.md).
  */
 export function membersRouter(scopeOf: (req: Request) => Scope): Router {
   const router = Router({ mergeParams: true });
@@ -20,50 +26,72 @@ export function membersRouter(scopeOf: (req: Request) => Scope): Router {
   // On a Project, this also lists its Workspace's people, who can be assigned its tasks.
   router.get("/", async (req, res) => {
     const scope = scopeOf(req);
-    await requireRole(req, scope, "viewer");
+    await requireRole(req, scope, "settings:view");
     res.json(scope.kind === "project" ? await listProjectPeople(scope.id) : await listMembers(scope));
   });
 
-  // Invites by email: owners see, send and withdraw them (COLLABORATION.md, Joining).
+  // Invites by email: owners and Managers see, send and withdraw them (COLLABORATION.md, Joining).
   router.get("/invites", async (req, res) => {
     const scope = scopeOf(req);
-    await requireRole(req, scope, "owner");
+    await requireRole(req, scope, "people:edit");
     res.json(await listEmailInvites(scope));
   });
 
   router.post("/invites", async (req, res) => {
     const scope = scopeOf(req);
-    await requireRole(req, scope, "owner");
-    const { email, role } = bodyOf<{ email: string; role: ProjectRole }>(req.body);
-    if (!role) throw badRequest("role is required");
-    assertOneOf(role, PROJECT_ROLES, "role");
-    res.status(201).json(await inviteByEmail(scope, email, role, req.userId, await callerAccount(req)));
+    const callerRole = await requireRole(req, scope, "people:edit");
+    const role = roleFrom(req.body);
+    if (role === "owner" && callerRole !== "owner") throw forbidden();
+    const invite = await inviteByEmail(scope, bodyOf<{ email: string }>(req.body).email, role, req.userId, await callerAccount(req));
+    audit("people.invited", { by: req.userId, scope: `${scope.kind}:${scope.id}`, role });
+    res.status(201).json(invite);
   });
 
   router.delete("/invites/:email", async (req, res) => {
     const scope = scopeOf(req);
-    await requireRole(req, scope, "owner");
+    await requireRole(req, scope, "people:edit");
     if (!(await withdrawEmailInvite(scope, req.params.email))) throw notFound("Invite");
     res.status(204).send();
   });
 
+  // { role }: a new role. On a Project, also sets a Workspace member's
+  // role there, higher or lower, or "none" for no access (PERMISSIONS.md).
   router.put("/:userId", async (req, res) => {
     const scope = scopeOf(req);
-    await requireRole(req, scope, "owner");
-    const { role } = bodyOf<{ role: ProjectRole }>(req.body);
-    if (!role) throw badRequest("role is required");
-    assertOneOf(role, PROJECT_ROLES, "role");
-    res.json(await changeRole(scope, req.params.userId, role));
+    const callerRole = await requireRole(req, scope, "people:edit");
+    const { role: raw } = bodyOf<{ role?: unknown }>(req.body);
+    const role = scope.kind === "project" && raw === NO_ACCESS ? NO_ACCESS : roleFrom(req.body);
+    if (callerRole !== "owner" && (role === "owner" || (await isOwner(scope, req.params.userId)))) throw forbidden();
+    const changed = await changeRole(scope, req.params.userId, role);
+    audit("people.role_changed", { by: req.userId, scope: `${scope.kind}:${scope.id}`, userId: req.params.userId, role });
+    res.json(changed);
   });
 
-  // An owner removes someone, or anyone leaves on their own.
+  // An owner or Manager removes someone, or anyone leaves on their own.
+  // On a Project, removing a Workspace member's own role there puts them
+  // back on their Workspace role.
   router.delete("/:userId", async (req, res) => {
     const scope = scopeOf(req);
     const leaving = req.params.userId === req.userId;
-    await requireRole(req, scope, leaving ? "viewer" : "owner");
+    const callerRole = await requireRole(req, scope, leaving ? "settings:view" : "people:edit");
+    if (!leaving && callerRole !== "owner" && (await isOwner(scope, req.params.userId))) throw forbidden();
     await removeMember(scope, req.params.userId);
+    audit("people.removed", { by: req.userId, scope: `${scope.kind}:${scope.id}`, userId: req.params.userId });
     res.status(204).send();
   });
 
   return router;
+}
+
+/** The role a request names; "member", the old name for Staff, still counts. */
+function roleFrom(body: unknown): ProjectRole {
+  const { role } = bodyOf<{ role?: unknown }>(body);
+  if (!role) throw badRequest("role is required");
+  const known = toRole(role);
+  if (!known) throw badRequest("role must be owner, manager, staff, finance, partner or viewer");
+  return known;
+}
+
+async function isOwner(scope: Scope, userId: string): Promise<boolean> {
+  return (await getItem(scope.pk, sortKeys.member.for(userId)))?.role === "owner";
 }

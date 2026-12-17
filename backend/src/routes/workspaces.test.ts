@@ -107,16 +107,26 @@ describe("Projects in a Workspace", () => {
 
   it("reach every Workspace member with their Workspace role", async () => {
     const listed = (await request(app).get("/projects").set(as(COLLEAGUE))).body;
-    expect(listed).toEqual([expect.objectContaining({ id: PROJECT, shared: true, role: "member", workspaceId: WS, areaIds: [] })]);
+    expect(listed).toEqual([expect.objectContaining({ id: PROJECT, shared: true, role: "staff", workspaceId: WS, areaIds: [] })]);
     expect((await request(app).post(`/projects/${PROJECT}/tasks`).set(as(COLLEAGUE)).send({ name: "Brief" })).status).toBe(201);
     expect((await request(app).post(`/projects/${PROJECT}/tasks`).set(as(READER)).send({ name: "x" })).status).toBe(403);
     expect((await request(app).get(`/projects/${PROJECT}/tasks`).set(as(OUTSIDER))).status).toBe(404);
   });
 
-  it("give someone the higher of their Project and Workspace roles", async () => {
-    // The reader is a Workspace viewer, made a member of the Project itself.
-    seed([member(projectKey, READER, "member"), lookup(READER, "PROJECT", PROJECT)]);
+  it("give someone their Project role over their Workspace role, higher or lower (PERMISSIONS.md)", async () => {
+    // The reader is a Workspace viewer, made Staff on the Project itself.
+    seed([member(projectKey, READER, "staff"), lookup(READER, "PROJECT", PROJECT)]);
     expect((await request(app).post(`/projects/${PROJECT}/tasks`).set(as(READER)).send({ name: "x" })).status).toBe(201);
+
+    // The colleague is Workspace Staff; the Project's owner gives them less there, then none.
+    await request(app).put(`/projects/${PROJECT}/members/${COLLEAGUE}`).set(as(OWNER)).send({ role: "viewer" }).expect(200);
+    expect((await request(app).post(`/projects/${PROJECT}/tasks`).set(as(COLLEAGUE)).send({ name: "x" })).status).toBe(403);
+    await request(app).put(`/projects/${PROJECT}/members/${COLLEAGUE}`).set(as(OWNER)).send({ role: "none" }).expect(200);
+    expect((await request(app).get(`/projects/${PROJECT}/tasks`).set(as(COLLEAGUE))).status).toBe(404);
+    expect((await request(app).get(`/workspaces/${WS}/projects`).set(as(COLLEAGUE))).body).toEqual([]);
+    // Taking their Project role away puts them back on their Workspace role.
+    await request(app).delete(`/projects/${PROJECT}/members/${COLLEAGUE}`).set(as(OWNER)).expect(204);
+    expect((await request(app).post(`/projects/${PROJECT}/tasks`).set(as(COLLEAGUE)).send({ name: "y" })).status).toBe(201);
   });
 
   it("list their Workspace's people with the Project's own, who can all be assigned", async () => {
@@ -134,7 +144,7 @@ describe("Projects in a Workspace", () => {
   it("let a Workspace member file one under their own Areas, and show its tasks in My tasks", async () => {
     seed([{ pk: projectKey, sk: "TASK#urgent", name: "urgent", projectId: PROJECT, importance: 1 }]);
     const filed = await request(app).put(`/projects/${PROJECT}`).set(as(COLLEAGUE)).send({ areaIds: ["work"] });
-    expect(filed.body).toMatchObject({ areaIds: ["work"], role: "member" });
+    expect(filed.body).toMatchObject({ areaIds: ["work"], role: "staff" });
     const mine = await request(app).get("/tasks/mine?today=2026-12-07").set(as(COLLEAGUE));
     expect(mine.body.map((t: { name: string }) => t.name)).toEqual(["urgent"]);
   });
@@ -202,14 +212,36 @@ describe("Workspace invite links", () => {
     expect(link.body.token).toBe(`workspace:${WS}:${link.body.id}`);
 
     const preview = await request(app).post("/invites/preview").set(as(OUTSIDER)).send({ token: link.body.token });
-    expect(preview.body).toEqual({ kind: "workspace", name: "PIN", role: "member", currentRole: null });
+    expect(preview.body).toEqual({ kind: "workspace", name: "PIN", role: "staff", currentRole: null });
 
     const accepted = await request(app).post("/invites/accept").set(as(OUTSIDER)).send({ token: link.body.token });
-    expect(accepted.body).toEqual({ kind: "workspace", workspace: { id: WS, name: "PIN", role: "member" } });
+    expect(accepted.body).toEqual({ kind: "workspace", workspace: { id: WS, name: "PIN", role: "staff" } });
     expect((await request(app).get("/projects").set(as(OUTSIDER))).body.map((p: { id: string }) => p.id)).toEqual([PROJECT]);
   });
 
   it("are managed by the Workspace's owners only", async () => {
     expect((await request(app).post(`/workspaces/${WS}/invite-links`).set(as(COLLEAGUE)).send({ role: "member" })).status).toBe(403);
+  });
+});
+
+describe("roles by section (PERMISSIONS.md)", () => {
+  it("let Managers invite and change people, but never owners", async () => {
+    seed([member(wsKey, "boss", "manager")]);
+    await request(app).put(`/workspaces/${WS}/members/${READER}`).set(as("boss")).send({ role: "partner" }).expect(200);
+    expect((await request(app).put(`/workspaces/${WS}/members/${READER}`).set(as("boss")).send({ role: "owner" })).status).toBe(403);
+    expect((await request(app).put(`/workspaces/${WS}/members/${OWNER}`).set(as("boss")).send({ role: "viewer" })).status).toBe(403);
+    expect((await request(app).delete(`/workspaces/${WS}/members/${OWNER}`).set(as("boss"))).status).toBe(403);
+    expect((await request(app).post(`/workspaces/${WS}/invite-links`).set(as("boss")).send({ role: "partner" })).status).toBe(201);
+    expect((await request(app).post(`/workspaces/${WS}/invite-links`).set(as("boss")).send({ role: "manager" })).status).toBe(400);
+    expect((await request(app).put(`/workspaces/${WS}/members/${READER}`).set(as(COLLEAGUE)).send({ role: "staff" })).status).toBe(403);
+  });
+
+  it("let Partners work on tasks and see the tracker, but not change it", async () => {
+    seed([member(wsKey, "daniel", "partner"), { pk: projectKey, sk: "TRACKER_ROW#ops", type: "TRACKER_ROW", tab: "operations", cells: { name: "Trust" }, position: 1 }]);
+    await request(app).post(`/projects/${PROJECT}/tasks`).set(as("daniel")).send({ name: "Intro to Oneday" }).expect(201);
+    expect((await request(app).get(`/projects/${PROJECT}/tracker`).set(as("daniel"))).body).toHaveLength(1);
+    expect((await request(app).put(`/projects/${PROJECT}/tracker/ops`).set(as("daniel")).send({ cells: { name: "x" } })).status).toBe(403);
+    expect((await request(app).post(`/projects/${PROJECT}/drive`).set(as("daniel")).send({ kind: "note", name: "x" })).status).toBe(403);
+    expect((await request(app).post(`/workspaces/${WS}/projects`).set(as("daniel")).send({ name: "x" })).status).not.toBe(201);
   });
 });

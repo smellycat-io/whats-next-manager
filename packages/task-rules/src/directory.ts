@@ -1,4 +1,4 @@
-import type { Area, PriorityLevel, Project, ProjectMember, Task, Workspace } from "life-dashboard-shared-types";
+import { type Area, type PriorityLevel, type Project, type ProjectMember, type Section, type Task, type Workspace, can } from "life-dashboard-shared-types";
 import { memberName } from "./members";
 
 /** What a TaskDirectory knows; leave out what a caller doesn't need. */
@@ -69,7 +69,7 @@ export class TaskDirectory {
 
   /** The Workspaces the user can add Projects to: those they're a member or owner of. */
   workspacesToAddTo(): Workspace[] {
-    return this.workspacesByName().filter((workspace) => workspace.role !== "viewer");
+    return this.workspacesByName().filter((workspace) => can(workspace.role, "projects", "edit"));
   }
 
   workspace(id: string): Workspace | undefined {
@@ -100,9 +100,14 @@ export class TaskDirectory {
     return project?.shared ? project : undefined;
   }
 
-  /** Whether the user can change a task: a viewer of a shared Project only sees its tasks. */
+  /** Whether the user's role over a task's Project allows `level` on a section (PERMISSIONS.md); their own tasks allow everything. */
+  may(task: Pick<Task, "projectId">, section: Section, level: "view" | "edit"): boolean {
+    return can(this.sharedProjectOf(task)?.role ?? "owner", section, level);
+  }
+
+  /** Whether the user can change a task. */
   canEdit(task: Pick<Task, "projectId">): boolean {
-    return this.sharedProjectOf(task)?.role !== "viewer";
+    return this.may(task, "tasks", "edit");
   }
 
   /** Whether one task can wait on another: both personal, or both in the same shared Project. */

@@ -37,11 +37,11 @@ describe("inviting by email", () => {
   it("keeps the invite and emails it", async () => {
     const response = await invite({ email: " Curt@Example.com ", role: "member" });
     expect(response.status).toBe(201);
-    expect(response.body).toMatchObject({ email: "curt@example.com", role: "member", invitedBy: OWNER, emailed: true });
+    expect(response.body).toMatchObject({ email: "curt@example.com", role: "staff", invitedBy: OWNER, emailed: true });
     expect(sent).toHaveBeenCalledWith(
       expect.objectContaining({ to: "curt@example.com", subject: "Elise added you to PMI on What's Next", text: expect.stringContaining("https://whatsnext.example") }),
     );
-    expect(allItems().find((item) => item.pk === "INVITED_EMAIL#curt@example.com")).toMatchObject({ sk: "workspace#pmi", role: "member" });
+    expect(allItems().find((item) => item.pk === "INVITED_EMAIL#curt@example.com")).toMatchObject({ sk: "workspace#pmi", role: "staff" });
     expect((await request(app).get("/workspaces/pmi/members/invites")).body).toEqual([expect.objectContaining({ email: "curt@example.com" })]);
   });
 
@@ -71,8 +71,8 @@ describe("signing in with an invited email", () => {
     await invite({ email: "curt@example.com", role: "member" });
     Object.assign(account, { email: "Curt@example.com", displayName: "Curt" });
     const claimed = await request(app).post("/invites/claim").set(as(CURT));
-    expect(claimed.body).toEqual([{ kind: "workspace", id: "pmi", name: "PMI", role: "member" }]);
-    expect(allItems().find((item) => item.pk === workspace && item.sk === `MEMBER#${CURT}`)).toMatchObject({ role: "member", email: "Curt@example.com", joinedVia: "email" });
+    expect(claimed.body).toEqual([{ kind: "workspace", id: "pmi", name: "PMI", role: "staff" }]);
+    expect(allItems().find((item) => item.pk === workspace && item.sk === `MEMBER#${CURT}`)).toMatchObject({ role: "staff", email: "Curt@example.com", joinedVia: "email" });
     expect(allItems().find((item) => item.pk === `USER#${CURT}` && item.sk === "WORKSPACE_MEMBERSHIP#pmi")).toBeDefined();
     expect((await request(app).get("/workspaces/pmi/members/invites")).body).toEqual([]);
     expect((await request(app).post("/invites/claim").set(as(CURT))).body).toEqual([]);

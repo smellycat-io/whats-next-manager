@@ -342,7 +342,7 @@ export async function runHomeTool(tools: ToolContext, name: string, input: Recor
   const readOnly = HOME_READ_ONLY.has(name);
   const planned = plannedSpace(tools, input);
   if (planned) return readOnly ? "That's waiting for the person's OK, so it's empty for now." : propose(tools, name, input, planned);
-  const space = await namedSpace(tools.space, input, readOnly ? "viewer" : "member");
+  const { space, role } = await namedSpace(tools.space, input);
   const elsewhere = space !== tools.space;
   const where = elsewhere ? `${space.kind}:${space.id}` : undefined;
   const whereName = elsewhere ? await nameOf(space) : undefined;
@@ -350,7 +350,7 @@ export async function runHomeTool(tools: ToolContext, name: string, input: Recor
     const { ask, area } = await askFirst(tools.space, space);
     if (ask) return propose(tools, name, input, { where, whereName, area });
   }
-  const inSpace: ToolContext = { ...tools, space, context: elsewhere ? await spaceContext(space, new Date().toISOString().slice(0, 10)) : tools.context, actions: [] };
+  const inSpace: ToolContext = { ...tools, space, role, context: elsewhere ? await spaceContext(space, new Date().toISOString().slice(0, 10)) : tools.context, actions: [] };
   if (name === "open_space") return inSpace.context.text;
   const { space: _named, ...rest } = input;
   const result = await runSpaceTool(inSpace, { id: name, name, input: rest });
@@ -363,7 +363,7 @@ export async function runHomeTool(tools: ToolContext, name: string, input: Recor
 async function workspaceNamed(tools: ToolContext, input: Record<string, unknown>): Promise<{ where: string; whereName?: string }> {
   const planned = plannedSpace(tools, input);
   if (planned) return planned;
-  const workspace = await namedSpace(tools.space, { space: `workspace:${stringField(input, "workspace_id", true)}` }, "member");
+  const { space: workspace } = await namedSpace(tools.space, { space: `workspace:${stringField(input, "workspace_id", true)}` });
   return { where: `workspace:${workspace.id}`, whereName: await nameOf(workspace) };
 }
 

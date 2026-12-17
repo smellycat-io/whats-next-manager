@@ -1,3 +1,4 @@
+import { can } from "life-dashboard-shared-types";
 import { useState } from "react";
 import type { Workspace } from "life-dashboard-shared-types";
 import { api } from "../api";
@@ -29,7 +30,9 @@ interface WorkspacePanelProps {
  */
 export function WorkspacePanel({ workspace, directory, currentUserId, onSaved, onChanged, onClose }: WorkspacePanelProps) {
   const isOwner = workspace.role === "owner";
-  const people = usePeople({ kind: "workspace", id: workspace.id }, isOwner, onChanged);
+  // Owners and Managers manage people (PERMISSIONS.md).
+  const canManage = can(workspace.role, "people", "edit");
+  const people = usePeople({ kind: "workspace", id: workspace.id }, canManage, onChanged);
   const [error, setError] = useState<string | null>(null);
   const projects = directory.projectsInWorkspace(workspace.id);
 
@@ -84,9 +87,9 @@ export function WorkspacePanel({ workspace, directory, currentUserId, onSaved, o
           ))}
         </ul>
       </section>
-      <PeopleSection people={people} currentUserId={currentUserId} isOwner={isOwner} scopeKind="workspace" />
-      {isOwner && <InviteByEmail people={people} />}
-      {isOwner && <InviteLinks people={people} />}
+      <PeopleSection people={people} currentUserId={currentUserId} callerRole={workspace.role} canManage={canManage} scopeKind="workspace" />
+      {canManage && <InviteByEmail people={people} callerRole={workspace.role} />}
+      {canManage && <InviteLinks people={people} />}
       <section className="panel-section" aria-label="Leaving">
         {currentUserId && (
           <ConfirmButton confirmLabel="Leave for good" onConfirm={() => void goAway(() => api.removeMember({ kind: "workspace", id: workspace.id }, currentUserId), "Couldn't leave")}>

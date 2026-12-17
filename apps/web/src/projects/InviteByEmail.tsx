@@ -1,18 +1,17 @@
 import { useState, type FormEvent } from "react";
 import type { ProjectRole } from "life-dashboard-shared-types";
 import { ConfirmButton } from "./ConfirmButton";
-import { ROLE_LABELS } from "./members";
+import { ROLE_HINTS, ROLE_LABELS, rolesGivenBy } from "./members";
 import type { People } from "./usePeople";
 
-const ROLES: ProjectRole[] = ["member", "viewer", "owner"];
-
 /**
- * An owner adds people by email: the app emails them, and whenever they
- * sign in with that email, now or after making an account, they're on.
+ * An Owner or Manager adds people by email: the app emails them, and
+ * whenever they sign in with that email, now or after making an account,
+ * they're on. Managers can't make owners (PERMISSIONS.md).
  */
-export function InviteByEmail({ people }: { people: People }) {
+export function InviteByEmail({ people, callerRole }: { people: People; callerRole: ProjectRole | null }) {
   const [email, setEmail] = useState("");
-  const [role, setRole] = useState<ProjectRole>("member");
+  const [role, setRole] = useState<ProjectRole>("staff");
   const [notice, setNotice] = useState<string | null>(null);
 
   async function send(event: FormEvent) {
@@ -35,7 +34,7 @@ export function InviteByEmail({ people }: { people: People }) {
       <form className="invite-link-form" onSubmit={(event) => void send(event)}>
         <input type="email" required aria-label="Email" placeholder="name@example.com" value={email} onChange={(event) => setEmail(event.target.value)} />
         <select aria-label="Role" value={role} onChange={(event) => setRole(event.target.value as ProjectRole)}>
-          {ROLES.map((option) => (
+          {rolesGivenBy(callerRole).map((option) => (
             <option key={option} value={option}>
               {ROLE_LABELS[option]}
             </option>
@@ -45,6 +44,7 @@ export function InviteByEmail({ people }: { people: People }) {
           Invite
         </button>
       </form>
+      <p className="hint">{ROLE_LABELS[role]}: {ROLE_HINTS[role]}.</p>
       {notice && <p className="hint">{notice}</p>}
       {people.invites.length > 0 && (
         <ul className="invite-links">

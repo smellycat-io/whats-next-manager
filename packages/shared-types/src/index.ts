@@ -115,9 +115,63 @@ export interface Area {
   sharedWorkspaceId: string | null;
 }
 
-/** Roles on a shared Project or Workspace, lowest first (COLLABORATION.md). */
-export const PROJECT_ROLES = ["viewer", "member", "owner"] as const;
+/**
+ * Roles on a shared Project or Workspace, most access first
+ * (PERMISSIONS.md). Each gives none, view or edit on every section.
+ */
+export const PROJECT_ROLES = ["owner", "manager", "staff", "finance", "partner", "viewer"] as const;
 export type ProjectRole = (typeof PROJECT_ROLES)[number];
+
+/**
+ * A space's parts, each with its own access. The tracker's tabs
+ * (programs, operations, assets) are sections by the same names. people: members and
+ * invites. projects: making Projects in a Workspace. manager: asking the
+ * AI manager. settings: renaming, deleting and the manager's model; view
+ * is just being on the space.
+ */
+export const SECTIONS = ["tasks", "documents", "programs", "operations", "assets", "budget", "people", "projects", "manager", "settings"] as const;
+export type Section = (typeof SECTIONS)[number];
+export type AccessLevel = "none" | "view" | "edit";
+
+const row = (tasks: AccessLevel, documents: AccessLevel, tracker: [AccessLevel, AccessLevel, AccessLevel], budget: AccessLevel, rest: Partial<Record<Section, AccessLevel>>) => ({
+  tasks,
+  documents,
+  programs: tracker[0],
+  operations: tracker[1],
+  assets: tracker[2],
+  budget,
+  people: "view" as AccessLevel,
+  projects: "view" as AccessLevel,
+  manager: "edit" as AccessLevel,
+  settings: "view" as AccessLevel,
+  ...rest,
+});
+
+/** What each role can do in each section (PERMISSIONS.md, Roles). */
+export const ROLE_ACCESS: Record<ProjectRole, Record<Section, AccessLevel>> = {
+  owner: row("edit", "edit", ["edit", "edit", "edit"], "edit", { people: "edit", projects: "edit", settings: "edit" }),
+  // Managers invite people, but never make or change owners.
+  manager: row("edit", "edit", ["edit", "edit", "edit"], "none", { people: "edit", projects: "edit" }),
+  staff: row("edit", "edit", ["edit", "edit", "edit"], "none", { projects: "edit" }),
+  finance: row("view", "view", ["view", "view", "view"], "edit", {}),
+  partner: row("edit", "view", ["view", "view", "view"], "none", { manager: "none" }),
+  viewer: row("view", "view", ["view", "view", "view"], "none", { manager: "none" }),
+};
+
+/** Whether a role gives at least `level` on a section. */
+export function can(role: ProjectRole | null | undefined, section: Section, level: "view" | "edit"): boolean {
+  const has = role ? ROLE_ACCESS[role][section] : "none";
+  return has === "edit" || (level === "view" && has === "view");
+}
+
+/**
+ * A role as stored: "member" is what Staff were called before
+ * PERMISSIONS.md, and is still read (and accepted) as staff.
+ */
+export function toRole(stored: unknown): ProjectRole | undefined {
+  if (stored === "member") return "staff";
+  return PROJECT_ROLES.includes(stored as ProjectRole) ? (stored as ProjectRole) : undefined;
+}
 
 /** A shared Project's settings; its owners change them. */
 export interface SharedProjectSettings {
@@ -168,7 +222,13 @@ export type ProjectUpdate = Partial<Pick<Project, "name" | "areaIds"> & SharedPr
 /** Someone on a shared Project or Workspace. */
 export interface ProjectMember {
   userId: string;
-  role: ProjectRole;
+  /** "none": a Workspace member given no access to this Project (PERMISSIONS.md). */
+  role: ProjectRole | "none";
+  /**
+   * On a Project in a Workspace: their Workspace role, when they have one.
+   * Set alongside a Project role of their own, which then replaces it there.
+   */
+  workspaceRole?: ProjectRole | null;
   email: string | null;
   displayName: string | null;
   joinedAt: string | null;
@@ -176,8 +236,8 @@ export interface ProjectMember {
   via: "project" | "workspace";
 }
 
-/** A link never makes someone an owner. */
-export type InviteLinkRole = Exclude<ProjectRole, "owner">;
+/** Anyone with the link joins with this role; never owner (or manager, who can invite). */
+export type InviteLinkRole = Exclude<ProjectRole, "owner" | "manager">;
 
 /** An invite sent to an email; whoever signs in with that email joins (COLLABORATION.md, Joining). */
 export interface EmailInvite {

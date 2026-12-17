@@ -1,5 +1,7 @@
 import { NextFunction, Request, Response } from "express";
 import { projectPk, userPk } from "../db/client";
+import { type ProjectRole, assertMeets } from "../lib/project-roles";
+import { COST_FIELDS } from "../lib/tasks";
 import { requireProjectRole } from "./project-access";
 
 declare module "express-serve-static-core" {
@@ -12,22 +14,32 @@ declare module "express-serve-static-core" {
     taskPk: string;
     /** Set when the tasks belong to a shared Project rather than the caller. */
     sharedProjectId?: string;
+    /** The caller's role over these tasks: owner of their own, or their role on the shared Project. */
+    taskRole: ProjectRole;
   }
 }
 
 /** For /tasks: the tasks are the user's own. Runs after requireUserId. */
 export function usePersonalTasks(req: Request, _res: Response, next: NextFunction) {
   req.taskPk = userPk(req.userId);
+  req.taskRole = "owner";
   next();
 }
 
 /**
- * For /projects/:projectId/tasks: the shared Project's tasks. Members and
- * owners can change them; viewers can only read.
+ * For /projects/:projectId/tasks: the shared Project's tasks, read with
+ * the tasks section's view and changed with its edit (PERMISSIONS.md).
+ * Their costs belong to the Budget section: changing only those takes the
+ * budget's edit instead (so Finance can), and changing them at all needs it.
  */
 export async function useSharedProjectTasks(req: Request, _res: Response, next: NextFunction) {
   const { projectId } = req.params as { projectId: string };
-  await requireProjectRole(req, projectId, req.method === "GET" ? "viewer" : "member");
+  const body = (req.body ?? {}) as Record<string, unknown>;
+  const touchesCosts = req.method !== "GET" && COST_FIELDS.some((field) => body[field] !== undefined);
+  const onlyCosts = touchesCosts && req.method === "PUT" && Object.keys(body).every((field) => (COST_FIELDS as readonly string[]).includes(field));
+  const role = await requireProjectRole(req, projectId, req.method === "GET" ? "tasks:view" : onlyCosts ? "budget:edit" : "tasks:edit");
+  if (touchesCosts) assertMeets(role, "budget:edit");
+  req.taskRole = role;
   req.taskPk = projectPk(projectId);
   req.sharedProjectId = projectId;
   next();
