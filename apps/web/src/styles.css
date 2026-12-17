@@ -1254,3 +1254,158 @@ button.danger {
   flex: 1 1 15rem;
   min-width: 0;
 }
+
+/* Project tracker (TRACKER.md) */
+.tracker {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+}
+.tracker.with-panel {
+  grid-template-columns: minmax(0, 1fr) minmax(18rem, 26rem);
+}
+.tracker-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.5rem;
+}
+.tracker-toolbar .count {
+  opacity: 0.7;
+}
+.tracker-table-wrap {
+  overflow-x: auto;
+  border: 1px solid #dedad2;
+  border-radius: 8px;
+}
+.tracker-table {
+  border-collapse: collapse;
+  min-width: 70rem;
+  font-size: 0.875rem;
+  background: #ffffff;
+}
+.tracker-table th,
+.tracker-table td {
+  text-align: left;
+  vertical-align: top;
+  padding: 0.5rem 0.625rem;
+  border-bottom: 1px solid #eeece7;
+  max-width: 22rem;
+}
+.tracker-table thead th {
+  background: #eeece7;
+  font-weight: 600;
+  white-space: nowrap;
+  position: sticky;
+  top: 0;
+}
+.tracker-table tbody tr {
+  cursor: pointer;
+}
+.tracker-table tbody tr:hover,
+.tracker-table tbody tr[aria-selected="true"] {
+  background: #f6f5f2;
+}
+.tracker-table tbody th {
+  font-weight: 600;
+  min-width: 12rem;
+}
+.tracker-section h3 {
+  margin: 1.25rem 0 0.5rem;
+  font-size: 1rem;
+}
+.ask {
+  color: #b3261e;
+  font-weight: 700;
+}
+.ask-input {
+  color: #b3261e;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+.ownership {
+  display: inline-block;
+  padding: 0.1rem 0.5rem;
+  border-radius: 999px;
+  font-weight: 600;
+}
+.ownership.owned {
+  background: #d9efe3;
+  color: #1f5c3f;
+}
+.ownership.promised {
+  background: #fdf3d6;
+  color: #7a5c00;
+}
+.answered {
+  display: block;
+  font-size: 0.75rem;
+  font-weight: 400;
+  color: #1d5fa8;
+}
+.tracker-totals {
+  margin-top: 0.75rem;
+}
+.tracker-questions {
+  background: #ffffff;
+  border: 1px solid #dedad2;
+  border-radius: 10px;
+  padding: 0.75rem 1rem;
+  margin-bottom: 1rem;
+}
+.tracker-questions-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+.tracker-questions h2 {
+  margin: 0;
+  font-size: 1rem;
+}
+.tracker-questions ul {
+  list-style: none;
+  margin: 0.5rem 0 0;
+  padding: 0;
+}
+.tracker-questions li {
+  padding: 0.5rem 0;
+  border-top: 1px solid #eeece7;
+}
+.tracker-row-panel .panel-actions {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  margin-top: 0.75rem;
+}
+.tracker-row-panel textarea {
+  width: 100%;
+  box-sizing: border-box;
+}
+.workspace-clients {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+  gap: 0.75rem;
+  margin-bottom: 1.25rem;
+}
+.client-card {
+  display: block;
+  background: #ffffff;
+  border: 1px solid #dedad2;
+  border-radius: 10px;
+  padding: 0.75rem 1rem;
+  color: inherit;
+  text-decoration: none;
+}
+.client-card:hover {
+  border-color: #2f6f5e;
+}
+.client-card h3 {
+  margin: 0 0 0.25rem;
+}
+.client-card p {
+  margin: 0.25rem 0 0;
+  font-size: 0.875rem;
+}
