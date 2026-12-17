@@ -24,6 +24,7 @@ import {
   createSharedProject,
   deleteSharedProject,
   listSharedProjects,
+  moveIntoWorkspace,
   renameWorkspaceListing,
   toSharedProject,
 } from "../lib/shared-projects";
@@ -198,6 +199,15 @@ projectsRouter.post("/:id/share", async (req, res) => {
   if (!personalCopy && (await isSharedProject(req, req.params.id))) throw conflict("The project is already shared");
   await assertCanAddToWorkspace(req, workspaceId);
   res.json(await shareProject(req.userId, await callerAccount(req), req.params.id, workspaceId));
+});
+
+// Puts a shared Project into a Workspace: its owner does, as a member or owner there.
+projectsRouter.post("/:id/workspace", async (req, res) => {
+  const { workspaceId } = bodyOf<ProjectFields>(req.body ?? {});
+  if (!workspaceId) throw badRequest("workspaceId is required");
+  await requireProjectRole(req, req.params.id, "owner");
+  await assertCanAddToWorkspace(req, workspaceId);
+  res.json(await moveIntoWorkspace(req.params.id, workspaceId, req.userId));
 });
 
 // Makes a shared Project personal again, once its owner is the only one on it.

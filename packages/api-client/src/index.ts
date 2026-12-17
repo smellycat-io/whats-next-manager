@@ -147,6 +147,11 @@ export class ApiClient {
     return this.request("POST", projectPath(id, "/share"), workspaceId ? { workspaceId } : undefined);
   }
 
+  /** Puts a shared Project that's in no Workspace into one; its owner does. */
+  moveProjectIntoWorkspace(id: string, workspaceId: string): Promise<Project> {
+    return this.request("POST", projectPath(id, "/workspace"), { workspaceId });
+  }
+
   /** Makes a shared Project personal again, once its owner is the only one on it. */
   unshareProject(id: string): Promise<Project> {
     return this.request("POST", projectPath(id, "/unshare"));
