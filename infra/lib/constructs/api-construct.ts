@@ -138,8 +138,8 @@ export class ApiConstruct extends Construct {
         stageName: props.envName,
         // Ceilings for each route across everyone, so a flood can't run up
         // the bill; /mcp is lower, as anyone can call it. A setting names one
-        // real method (MCP sends everything by POST), never ANY or "*". /oauth/* is limited per address by WAF
-        // (SECURITY.md, Rate limits).
+        // real method (MCP sends everything by POST), never ANY or "*".
+        // /oauth/* is limited per address by WAF (SECURITY.md, Rate limits).
         throttlingRateLimit: 200,
         throttlingBurstLimit: 400,
         methodOptions: {
