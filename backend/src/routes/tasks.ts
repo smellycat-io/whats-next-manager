@@ -2,14 +2,14 @@ import { Request, Router } from "express";
 import { requireUserId } from "../auth/current-user";
 import { isDelegated } from "../auth/delegation";
 import { usePersonalTasks, useSharedProjectTasks } from "../auth/task-partition";
-import { TableItem, deleteItem, getItem, queryByPk, updateItem } from "../db/client";
+import { TableItem, getItem, queryByPk, updateItem } from "../db/client";
 import { sortKeys } from "../db/keys";
 import { notFound } from "../http/errors";
 import { assertIsoDate, bodyOf, pickDefinedFields } from "../http/request-body";
 import { sharedTasksFor } from "../lib/my-tasks";
 import { assertAtMostOneWorkArea } from "../lib/areas";
 import { assertValidFilingReason, listFilingLessons, recordFilingLesson, verdictOf } from "../lib/filing-lessons";
-import { TaskFields, normalizeSubtasks, taskUpdatesPrefix, toTask, validBlockers } from "../lib/tasks";
+import { TaskFields, deleteTask, normalizeSubtasks, toTask, validBlockers } from "../lib/tasks";
 import { TaskTarget, assertFitsTarget, assertValidTaskFields, createTask } from "../lib/task-create";
 import { taskQueueRouter } from "./task-queue";
 import { taskUpdatesRouter } from "./task-updates";
@@ -137,11 +137,6 @@ taskRoutes.put("/:id", async (req, res) => {
 // Deletes the task's progress log with it, so no TASK_UPDATE items are
 // left behind for a task that no longer exists.
 taskRoutes.delete("/:id", async (req, res) => {
-  const pk = req.taskPk;
-  const deleted = await deleteItem(pk, sortKeys.task.for(req.params.id));
-  if (!deleted) throw notFound("Task");
-
-  const updates = await queryByPk(pk, taskUpdatesPrefix(req.params.id));
-  await Promise.all(updates.map((update) => deleteItem(pk, update.sk)));
+  await deleteTask(req.taskPk, req.params.id);
   res.status(204).send();
 });

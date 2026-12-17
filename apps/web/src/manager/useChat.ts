@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { DriveSpace } from "life-dashboard-api-client";
-import type { ManagerMessage } from "life-dashboard-shared-types";
+import type { ManagerMessage, ManagerQuestion } from "life-dashboard-shared-types";
 import { api } from "../api";
 import { messageOf } from "../errors";
 
@@ -12,9 +12,12 @@ export function isAnswering(messages: ManagerMessage[]): boolean {
   return state === "queued" || state === "working";
 }
 
-/** One chat's messages, checked again every couple of seconds while the manager is answering. */
-/** `onMade` runs after a proposal is carried out, to reload what it added. */
-export function useChat(space: DriveSpace, chatId: string, firstMessages: ManagerMessage[] = [], onMade?: () => void) {
+/**
+ * One chat's messages, checked again every couple of seconds while the
+ * manager is answering. `onChanged` runs once a reply that changed things
+ * is done, and after an undo, to reload the tasks, Projects and tracker.
+ */
+export function useChat(space: DriveSpace, chatId: string, firstMessages: ManagerMessage[] = [], onChanged?: () => void) {
   const { kind, id } = space;
   const [messages, setMessages] = useState<ManagerMessage[]>(firstMessages);
   const [error, setError] = useState<string | null>(null);
@@ -41,6 +44,13 @@ export function useChat(space: DriveSpace, chatId: string, firstMessages: Manage
     return () => clearTimeout(timer);
   }, [answering, messages, load]);
 
+  // A reply that just finished having changed things.
+  const wasAnswering = useRef(answering);
+  useEffect(() => {
+    if (wasAnswering.current && !answering && (messages.at(-1)?.actions.length ?? 0) > 0) onChanged?.();
+    wasAnswering.current = answering;
+  }, [answering, messages, onChanged]);
+
   async function attempt<T>(change: () => Promise<T>, failure: string): Promise<T | null> {
     setError(null);
     try {
@@ -51,18 +61,18 @@ export function useChat(space: DriveSpace, chatId: string, firstMessages: Manage
     }
   }
 
-  async function ask(text: string): Promise<boolean> {
-    const added = await attempt(() => api.askManager(space, chatId, text), "Couldn't send that");
+  async function ask(question: ManagerQuestion): Promise<boolean> {
+    const added = await attempt(() => api.askManager(space, chatId, question), "Couldn't send that");
     if (added) setMessages((all) => [...all, ...added]);
     return added !== null;
   }
 
-  async function confirm(messageId: string, index: number) {
-    const updated = await attempt(() => api.confirmProposal(space, chatId, messageId, index), "Couldn't make it");
+  async function undo(messageId: string, index: number) {
+    const updated = await attempt(() => api.undoManagerAction(space, chatId, messageId, index), "Couldn't undo it");
     if (!updated) return;
     setMessages((all) => all.map((message) => (message.id === updated.id ? updated : message)));
-    onMade?.();
+    onChanged?.();
   }
 
-  return { messages, error, answering, ask, confirm };
+  return { messages, error, answering, ask, undo };
 }

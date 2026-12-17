@@ -4,12 +4,11 @@ import { requireUserId } from "../auth/current-user";
 import { TableItem, getItem, updateItem } from "../db/client";
 import { badRequest, conflict, notFound } from "../http/errors";
 import { bodyOf } from "../http/request-body";
-import type { Proposal } from "../lib/chats";
+import { actionsOf } from "../lib/chats";
 import { spaceFrom } from "../lib/spaces";
 import { INSTRUCTIONS, ReplyJob, conversationFor } from "../manager/conversation";
-import { spaceContext } from "../manager/context";
 import { dequeueReply, messageIdOf, queuedReplies, queuedReply } from "../manager/queue";
-import { MANAGER_TOOLS, runTool } from "../manager/tools";
+import { MANAGER_TOOLS, type ToolContext, runTool } from "../manager/tools";
 
 /**
  * The Ollama queue for the user's Mac worker (AI-MANAGER.md; second-brain's
@@ -75,22 +74,17 @@ managerWorkerRouter.post("/messages/:messageId/heartbeat", async (req, res) => {
 
 /**
  * Runs one of the manager's tools: { workerId, name, input } → { content,
- * images (base64), isError }. Proposals are kept on the reply as they come.
+ * images (base64), isError }. What the tools did is kept on the reply as it happens.
  */
 managerWorkerRouter.post("/messages/:messageId/tools", async (req, res) => {
   const { job, reply } = await claimedReply(req);
   const { name, input } = bodyOf<{ name?: string; input?: unknown }>(req.body);
   if (!name) throw badRequest("name is required");
-  const space = spaceFrom(job.space);
-  const tools = {
-    space,
-    context: await spaceContext(space, new Date().toISOString().slice(0, 10)),
-    proposals: (reply.proposals as Proposal[] | undefined) ?? [],
-    readsPdfs: false,
-  };
+  const { space, context, question } = await conversationFor(job, reply);
+  const tools: ToolContext = { space, context, askedBy: question.sentBy as string, actions: actionsOf(reply), readsPdfs: false };
   const call = { type: "tool_use", id: "local", name, input: input ?? {} } as Anthropic.ToolUseBlock;
   const result = await runTool(tools, call);
-  await updateItem(space.pk, job.replySk, { proposals: tools.proposals, ...beat() });
+  await updateItem(space.pk, job.replySk, { actions: tools.actions, ...beat() });
 
   const blocks = typeof result.content === "string" ? [{ type: "text" as const, text: result.content }] : (result.content ?? []);
   const text = blocks.map((block) => (block.type === "text" ? block.text : "")).join("\n").trim();

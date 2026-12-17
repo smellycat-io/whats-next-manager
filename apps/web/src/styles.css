@@ -1409,3 +1409,40 @@ button.danger {
   margin: 0.25rem 0 0;
   font-size: 0.875rem;
 }
+
+.chat-composer-box {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.chat-composer.dragging .chat-composer-box textarea {
+  border-color: var(--accent);
+  outline: 2px dashed var(--accent);
+}
+
+.chat-attachments {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  list-style: none;
+  margin: 0.35rem 0 0;
+  padding: 0;
+}
+
+.chat-attachments li {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.15rem 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface-sunk);
+  font-size: 0.8rem;
+}
+
+.chat-proposals li.undone span:first-child {
+  text-decoration: line-through;
+  color: var(--muted);
+}

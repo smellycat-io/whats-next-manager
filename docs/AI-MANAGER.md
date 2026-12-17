@@ -9,7 +9,8 @@ notes into tasks, with the space's documents and tasks as its context.
 
 Status: steps 1 to 4 of the build order are built: folders, notes and
 uploaded files (each space's **Documents** view), and the manager on
-Ollama and Claude (each space's **Manager** view). Google Drive links are
+Ollama and Claude (each space's **Manager** view), which makes changes
+itself and files whatever is dropped into it. Google Drive links are
 designed.
 
 ## Spaces
@@ -79,29 +80,53 @@ One manager per space, used in a chat panel on the space's page.
   mean a big bill. A `search_documents` tool matches words in names and
   extracts.
 - **Does:** answers questions ("what did we agree with MAF last week?"),
-  summarizes, and proposes changes — new tasks from a meeting note's action
-  items, deadlines, assignees on a shared Project, a new note. Proposals
-  follow `AGENT.md`'s confirm-before-acting rule: it shows the change and
-  writes nothing until confirmed, unless the user has turned on
-  `agentAutoExecute` (not built yet). On a shared Project, only someone
-  who could make the change themselves (a member or owner) can confirm it.
-  The manager proposes with three tools: `propose_task` (name, description,
-  deadline, importance; an assignee on a shared space; the Project, on a
-  Workspace), `propose_note` (name, Markdown body, folder) and, on a
-  Workspace, `propose_project` (a name) for new work none of its Projects
-  covers. A task can go into a Project proposed in the same reply, named
-  `proposal:<index>`; it can't be added until that Project is made, and then
-  names it. A Project made this way is owned by whoever confirmed it. Bad input
-  goes back to the model as a tool error to fix. Each proposal is
-  confirmed on its own: a task goes into an Area tagged with it, into the
-  personal project, or into the shared Project; a note into the Drive; a
-  Project into the Workspace.
-- **Writes through the same endpoints as the app,** as the person
-  confirming, so roles and the audit trail apply unchanged
-  (`actionsTaken`, as in `AGENT.md`).
+  summarizes, and makes changes itself, right away, as the person who
+  asked (decided 2026-12-16: no confirm step). Its changing tools:
+  `add_task` (name, description, deadline, importance; an assignee on a
+  shared space; the Project, on a Workspace; the tracker row it carries
+  out), `add_note` (name, Markdown body, folder), `add_project` (on a
+  Workspace; returns its id, so the same reply can fill it), and the
+  tracker tools (TRACKER.md): `read_tracker`, `add_tracker_rows`,
+  `update_tracker_rows` and `import_tracker` (an empty tracker only, from
+  an .xlsx in Documents). Each runs with the asker's role: on a Workspace,
+  a Project's tasks and tracker need them to be a member of that Project.
+  Bad input, or a change the app refuses, goes back to the model as a tool
+  error to fix.
+- **Records what it did** on the reply, as it goes (`actions`), so the
+  chat lists every change with an **Undo**. Undo deletes a task, note or
+  added tracker row; puts an updated row's cells back; and deletes a
+  Project it made, but only while nothing's been put in it. An import
+  can't be undone. Members and owners undo, and on a Workspace's Project,
+  only its members. Replies from before this keep their unconfirmed
+  `proposals`, shown as not added.
+- **Writes through the same functions as the app,** as the person who
+  asked, so roles and the audit trail apply unchanged.
 - **Relation to the Journal agent:** the same engine. The Journal agent is
   the manager of the user's whole life (every Area, no single space); a
   space's manager is that engine scoped to one space's context.
+
+### Dropping things in
+
+The Manager's box takes files as well as text: **Attach**, or drag them
+onto it. They're saved to the space's Documents first (top level), then
+the question names them, and the manager reads them with `read_document`
+(Word and .xlsx files as text, PDFs and images as they are). A paste too
+long for a message (over 20,000 characters) is saved as a note, "Pasted
+notes <date>", and attached the same way. A question can be just
+attachments; its chat is then titled "Attached <names>".
+
+Given meeting notes, transcripts or a tracker spreadsheet, the manager
+files them (its instructions, `manager/conversation.ts`): reads every
+attachment; picks or makes the Project; reads its tracker, importing an
+attached spreadsheet into an empty one; updates and adds rows following
+TRACKER.md's conventions; adds tasks for action items that belong to
+people on the space; and ends with what it changed and anything that
+looked wrong.
+
+A dump (anything attached, or a message over 2,000 characters) runs on
+Sonnet 5.5 with up to 30 rounds of tool calls; other questions run on
+Haiku 5.5 with up to 8 (`manager/model.ts`). Roughly $0.20 to $0.60 for a
+two-hour meeting's notes and transcript.
 
 ### Choosing the model: Claude or Ollama
 
@@ -115,12 +140,13 @@ Built.
 - **Claude** runs in AWS (built). Asking stores the question and an
   unfinished reply (`replyState: queued`), then invokes the
   `ManagerReply` Lambda asynchronously, so a long answer never meets API
-  Gateway's 29-second limit. That Lambda runs the model with its tools,
-  up to 8 rounds of tool calls, and writes the reply. The app checks
+  Gateway's 29-second limit. That Lambda runs the model with its tools
+  (streamed, up to 15 minutes), saving what it's done and a heartbeat
+  after each round, and writes the reply. The app checks
   every 2 seconds until the reply is done. A reply still unfinished after
   5 minutes shows as failed. The documents it reads are sent to
-  Anthropic's API. The model is Haiku 5.5, chosen for cost (`AGENT.md`).
-  Changing it is one line, `MANAGER_MODEL` in
+  Anthropic's API. Questions use Haiku 5.5, chosen for cost
+  (`AGENT.md`); dumps use Sonnet 5.5 (Dropping things in). Both are set in
   `backend/src/manager/model.ts`.
 - **Ollama** runs on a Mac through the agent worker (`second-brain-work`
   in `second-brain`; `AGENT-WORKERS.md`). The reply is stored with
@@ -220,7 +246,7 @@ Drive.
 | `USER#<id>` | `DRIVE#<area\|project>:<spaceId>#<itemId>` | `DRIVE_ITEM` | kind (folder/note/file/link), name, parentId (null at the root), createdBy, createdAt, updatedBy, updatedAt; note: body or bodyKey; file: mimeType, size, uploadState (uploading/ready); link: googleFileId, googleMimeType, linkedBy, googleAccount (the address it was linked from), webViewLink; extract or extractKey, extractedAt, extractTruncated |
 | `PROJECT#<id>`, `WORKSPACE#<id>` | `DRIVE#<itemId>` | `DRIVE_ITEM` | as above |
 | space partition | `CHAT#<spaceKey>#<chatId>` | `MANAGER_CHAT` | title, startedBy, visibility (public/private), createdAt, lastMessageAt |
-| space partition | `CHAT_MESSAGE#<chatId>#<timestamp>#<messageId>` | `MANAGER_MESSAGE` | chatId, messageId, role (user/manager), sentBy, text, engine (ollama/claude), model, replyState (queued/working/done/failed, on replies), claimedBy, heartbeatAt, proposals (kind task/note/project, fields, status, resultId, confirmedBy), usage |
+| space partition | `CHAT_MESSAGE#<chatId>#<timestamp>#<messageId>` | `MANAGER_MESSAGE` | chatId, messageId, role (user/manager), sentBy, text, engine (ollama/claude), model, replyState (queued/working/done/failed, on replies), claimedBy, heartbeatAt, attachments (on questions: id, name), actions (kind task/note/project/tracker_row/tracker_import, fields, status done/undone, resultId, confirmedBy, previous cells for a row update; older replies: proposals), usage |
 | `USER#<id>` | `MANAGER_QUEUE#<messageId>` | `MANAGER_QUEUE` | job (space, chatId, replySk), queuedAt: an Ollama reply for this user's Mac |
 | `USER#<id>` | `MANAGER_USAGE#<date>` | `MANAGER_USAGE` | replies (that UTC day's count) |
 | `USER#<id>` | `GOOGLE_ACCOUNT#<address>` | `GOOGLE_ACCOUNT` | refreshToken (KMS-encrypted), scopes, connectedAt; one per connected Google account |
@@ -254,14 +280,15 @@ Under each space: `/areas/:id`, `/projects/:id`, `/workspaces/:id`.
 - `GET .../drive/:itemId/download` — `{ url }`, a presigned GET URL.
   Viewers too. Built.
 - `GET .../chats` — the chats the caller can see, latest first. `POST
-  .../chats` — `{ text }` → `{ chat, messages }`, the question and the
+  .../chats` — `{ text?, attachmentIds? }` (one or both; attachments are
+  Documents items) → `{ chat, messages }`, the question and the
   unfinished reply. `PUT .../chats/:chatId` — `{ title?, visibility? }`;
   `DELETE .../chats/:chatId`. `GET .../chats/:chatId/messages`; `POST
-  .../chats/:chatId/messages` — `{ text }` → the question and the
-  unfinished reply (409 while a reply is unfinished). `POST
-  .../chats/:chatId/messages/:messageId/confirm` — `{ index }` makes that
-  proposal and returns the reply with it marked done (409 if already
-  done). Viewers read; members and owners ask and confirm. Built.
+  .../chats/:chatId/messages` — `{ text?, attachmentIds? }` → the question
+  and the unfinished reply (409 while a reply is unfinished). `POST
+  .../chats/:chatId/messages/:messageId/undo` — `{ index }` undoes that
+  action and returns the reply with it marked undone (409 if it can't be).
+  Viewers read; members and owners ask and undo. Built.
 - `GET .../manager` — `{ engine, answeredBy }`, to everyone on the space;
   `PUT .../manager` — `{ engine }`, owners only. Built.
 - `GET /google/connect` + `POST /google/connect` — the OAuth code

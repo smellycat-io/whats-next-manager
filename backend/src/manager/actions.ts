@@ -1,0 +1,239 @@
+import { inflateRawSync } from "zlib";
+import { TRACKER_TABS, TRACKER_TEMPLATE, type TrackerRowInput, type TrackerTab } from "life-dashboard-shared-types";
+import { columnsOf, readXlsxSheets, trackerRowsFromSheets } from "life-dashboard-task-rules";
+import { projectPk, queryByPk, userPk } from "../db/client";
+import { METADATA_SK, sortKeys } from "../db/keys";
+import { HttpError, badRequest, conflict, forbidden } from "../http/errors";
+import type { StoredAction } from "../lib/chats";
+import { createDriveItem, deleteDriveItem, driveItems } from "../lib/drive";
+import { listMembers, listProjectPeople } from "../lib/members";
+import { hasRole, roleIn } from "../lib/project-roles";
+import { projectScope, workspaceScope } from "../lib/scopes";
+import { createSharedProject, deleteSharedProject } from "../lib/shared-projects";
+import { type Space, spaceFrom } from "../lib/spaces";
+import { TaskTarget, createTask } from "../lib/task-create";
+import { deleteTask } from "../lib/tasks";
+import { addTrackerRow, deleteTrackerRow, replaceTracker, trackerRows, updateTrackerRow } from "../lib/tracker";
+import { fileKey, readFile } from "../storage/files";
+import type { SpaceContext } from "./context";
+
+/**
+ * The changes the manager makes itself (AI-MANAGER.md, What the manager
+ * changes): tasks, notes, Workspace Projects and tracker rows. Each is made
+ * as the person who asked, through the same functions as the app, so their
+ * role on the space (and on a Workspace's Project) decides what it may do.
+ * Each is recorded on the reply so it can be undone.
+ */
+
+const XLSX_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+
+/** Who the manager is working for, where, and what it has done so far in this reply. */
+export interface ActionContext {
+  space: Space;
+  context: SpaceContext;
+  /** The person whose question this reply answers. */
+  askedBy: string;
+  actions: StoredAction[];
+}
+
+/** A request the model can fix: its message goes back to it as a tool error. */
+export class ToolInputError extends Error {}
+
+/** Turns the app's own 4xx refusals (a bad cell, a missing row) into errors the model can fix. */
+export async function asToolInput<T>(work: () => Promise<T>): Promise<T> {
+  try {
+    return await work();
+  } catch (error) {
+    if (error instanceof HttpError && error.statusCode < 500) throw new ToolInputError(error.message);
+    throw error;
+  }
+}
+
+function record(actions: ActionContext, action: Omit<StoredAction, "status" | "confirmedBy">): void {
+  actions.actions.push({ ...action, status: "done", confirmedBy: actions.askedBy });
+}
+
+/** A Workspace Project's space, which the asker must be a member of; or the space itself. */
+async function targetSpace(actions: ActionContext, projectId: string | undefined): Promise<Space> {
+  const { space, context } = actions;
+  if (!projectId) return space;
+  if (space.kind !== "workspace") throw new ToolInputError("project_id is only for a Workspace's Projects");
+  if (!context.projects.some((project) => project.id === projectId)) throw new ToolInputError("project_id must be one of the Workspace's Projects");
+  const role = await roleIn(projectScope(projectId), actions.askedBy);
+  if (!role || !hasRole(role, "member")) throw new ToolInputError("The person asking can't change that Project");
+  return spaceFrom({ kind: "project", id: projectId, ownerId: null });
+}
+
+/** The tracker a tool reads or changes: a Workspace's, a shared Project's, or one of a Workspace's Projects'. */
+async function trackerSpace(actions: ActionContext, projectId: string | undefined): Promise<Space> {
+  const space = await targetSpace(actions, projectId);
+  if (space.ownerId) throw new ToolInputError("Only Workspaces and shared Projects have trackers");
+  return space;
+}
+
+// ---- Tasks, notes and Projects ----
+
+export interface TaskInput {
+  name: string;
+  description?: string;
+  deadline?: string;
+  importance?: number;
+  assigneeEmail?: string;
+  projectId?: string;
+  trackerRowId?: string;
+}
+
+export async function addTask(actions: ActionContext, input: TaskInput): Promise<string> {
+  const { space } = actions;
+  const task = { name: input.name, description: input.description, deadline: input.deadline, importance: input.importance };
+  if (space.ownerId) {
+    if (input.assigneeEmail) throw new ToolInputError("Tasks in a personal space have no assignee");
+    if (input.trackerRowId) throw new ToolInputError("A personal space has no tracker");
+    const target: TaskTarget = { pk: userPk(space.ownerId), userId: space.ownerId, actorUserId: actions.askedBy };
+    const placed = space.kind === "area" ? { areaIds: [space.id] } : { projectId: space.id };
+    const taskId = sortKeys.task.idOf(await asToolInput(() => createTask(target, { ...task, ...placed })));
+    record(actions, { kind: "task", fields: { name: input.name, deadline: input.deadline }, resultId: taskId });
+    return taskId;
+  }
+  if (space.kind === "workspace" && !input.projectId) throw new ToolInputError("On a Workspace, project_id says which Project the task goes into");
+  const project = await targetSpace(actions, input.projectId);
+  const email = input.assigneeEmail?.toLowerCase();
+  const assignee = email ? (await listProjectPeople(project.id)).find((person) => (person.email as string | null)?.toLowerCase() === email) : undefined;
+  if (email && !assignee) throw new ToolInputError(`${input.assigneeEmail} isn't on that Project`);
+  const target: TaskTarget = { pk: project.pk, sharedProjectId: project.id, userId: actions.askedBy, actorUserId: actions.askedBy };
+  const taskId = sortKeys.task.idOf(await asToolInput(() => createTask(target, { ...task, assignedToUserId: assignee?.userId })));
+  if (input.trackerRowId) await asToolInput(() => updateTrackerRow(project, actions.askedBy, input.trackerRowId!, { taskId }));
+  record(actions, { kind: "task", fields: { name: input.name, deadline: input.deadline, assigneeEmail: input.assigneeEmail, projectId: input.projectId }, resultId: taskId });
+  return taskId;
+}
+
+export async function addProject(actions: ActionContext, name: string): Promise<string> {
+  const { space, context } = actions;
+  if (space.kind !== "workspace") throw new ToolInputError("Only a Workspace can have new Projects");
+  if (context.projects.some((project) => project.name.toLowerCase() === name.toLowerCase())) throw new ToolInputError(`The Workspace already has a Project called ${name}`);
+  const member = (await listMembers(workspaceScope(space.id))).find((person) => person.userId === actions.askedBy);
+  if (!member) throw forbidden();
+  const owner = { email: (member.email as string | null) ?? "", displayName: (member.displayName as string | null | undefined) ?? null };
+  const project = await createSharedProject({ name, ownerId: actions.askedBy, owner, areaIds: [], workspaceId: space.id });
+  // Later tools in this reply can put tasks and rows into it.
+  context.projects.push({ id: project.id, name });
+  record(actions, { kind: "project", fields: { name }, resultId: project.id });
+  return project.id;
+}
+
+export async function addNote(actions: ActionContext, input: { name: string; body: string; folderId?: string }): Promise<string> {
+  const { drive } = actions.space;
+  const note = await asToolInput(() => createDriveItem(drive, actions.askedBy, { kind: "note", name: input.name, body: input.body, parentId: input.folderId ?? null }));
+  const noteId = drive.items.idOf(note);
+  record(actions, { kind: "note", fields: { name: input.name, folderId: input.folderId }, resultId: noteId });
+  return noteId;
+}
+
+// ---- Trackers ----
+
+/** A tracker as text for the model: each row's id, tab, section and cells. */
+export async function readTracker(actions: ActionContext, projectId: string | undefined): Promise<string> {
+  const rows = await trackerRows(await trackerSpace(actions, projectId));
+  if (rows.length === 0) return "The tracker is empty.";
+  return TRACKER_TABS.map((tab) => {
+    const lines = rows
+      .filter((row) => row.tab === tab)
+      .map((row) => {
+        const cells = columnsOf(row)
+          .filter((column) => row.cells[column.id])
+          .map((column) => `  ${column.id}: ${row.cells[column.id]}`);
+        const extras = [row.ledBy && `  (section: led by ${row.ledBy})`, row.clientAnswer && `  client's answer: ${row.clientAnswer}`, row.taskId && `  task: ${row.taskId}`].filter(Boolean);
+        return [`- row_id ${row.id}`, ...extras, ...cells].join("\n");
+      });
+    return [`## ${TRACKER_TEMPLATE[tab].label} (tab: ${tab})`, ...(lines.length ? lines : ["(no rows)"])].join("\n");
+  }).join("\n\n");
+}
+
+export interface NewRow {
+  tab: string;
+  ledBy?: string;
+  cells: Record<string, string>;
+}
+
+export async function addTrackerRows(actions: ActionContext, projectId: string | undefined, rows: NewRow[]): Promise<string> {
+  const space = await trackerSpace(actions, projectId);
+  const added: string[] = [];
+  for (const row of rows) {
+    if (!(TRACKER_TABS as readonly string[]).includes(row.tab)) throw new ToolInputError(`tab must be one of ${TRACKER_TABS.join(", ")}`);
+    const made = await asToolInput(() => addTrackerRow(space, actions.askedBy, { tab: row.tab as TrackerTab, ledBy: row.ledBy ?? null, cells: row.cells }));
+    record(actions, { kind: "tracker_row", fields: { tab: made.tab, name: made.cells.name, change: "added", projectId }, resultId: made.id });
+    added.push(`"${made.cells.name}" row_id ${made.id}`);
+  }
+  return `Added ${added.length} row${added.length === 1 ? "" : "s"}: ${added.join("; ")}.`;
+}
+
+export async function updateTrackerRows(actions: ActionContext, projectId: string | undefined, rows: { rowId: string; cells: Record<string, string> }[]): Promise<string> {
+  const space = await trackerSpace(actions, projectId);
+  const current = new Map((await trackerRows(space)).map((row) => [row.id, row]));
+  for (const { rowId, cells } of rows) {
+    const before = current.get(rowId);
+    if (!before) throw new ToolInputError(`The tracker has no row ${rowId}`);
+    const after = await asToolInput(() => updateTrackerRow(space, actions.askedBy, rowId, { cells }));
+    record(actions, { kind: "tracker_row", fields: { tab: after.tab, name: after.cells.name, change: "updated", projectId }, resultId: rowId, previous: before.cells });
+  }
+  return `Updated ${rows.length} row${rows.length === 1 ? "" : "s"}.`;
+}
+
+/** Fills an empty tracker from a tracker spreadsheet in the space's Documents. */
+export async function importTracker(actions: ActionContext, projectId: string | undefined, documentId: string): Promise<string> {
+  const space = await trackerSpace(actions, projectId);
+  if ((await trackerRows(space)).length > 0) throw new ToolInputError("That tracker already has rows; add or update rows instead of importing over them");
+  const { drive } = actions.space;
+  const item = (await driveItems(drive)).find((candidate) => drive.items.idOf(candidate) === documentId);
+  if (!item || item.mimeType !== XLSX_TYPE || item.uploadState !== "ready") throw new ToolInputError("document_id must be an uploaded .xlsx in Documents");
+  const sheets = await readXlsxSheets(await readFile(fileKey(documentId)), async (bytes) => new Uint8Array(inflateRawSync(bytes)));
+  const rows: TrackerRowInput[] = trackerRowsFromSheets(sheets);
+  if (rows.length === 0) throw new ToolInputError("That spreadsheet has no Programs, Operations or Assets sheets with rows");
+  await asToolInput(() => replaceTracker(space, actions.askedBy, rows));
+  record(actions, { kind: "tracker_import", fields: { document: item.name as string, rows: rows.length, projectId } });
+  return `Imported ${rows.length} rows from "${item.name}". Call read_tracker to see them with their row ids.`;
+}
+
+// ---- Undo ----
+
+/** Reverses one of a reply's actions, as `userId`, who must be able to make that change themselves. */
+export async function undoAction(space: Space, action: StoredAction, userId: string): Promise<void> {
+  if (action.status !== "done" || !action.resultId) throw conflict("That can't be undone");
+  const projectId = action.fields.projectId as string | undefined;
+  const target = projectId ? spaceFrom({ kind: "project", id: projectId, ownerId: null }) : space;
+  if (projectId) {
+    const role = await roleIn(projectScope(projectId), userId);
+    if (!role || !hasRole(role, "member")) throw forbidden();
+  }
+  switch (action.kind) {
+    case "task":
+      return deleteTask(space.ownerId ? userPk(space.ownerId) : target.pk, action.resultId);
+    case "note":
+      return deleteDriveItem(space.drive, action.resultId);
+    case "project":
+      return undoProject(action.resultId);
+    case "tracker_row":
+      if (action.fields.change === "added") return deleteTrackerRow(target, action.resultId);
+      return undoRowUpdate(target, userId, action);
+    default:
+      throw conflict("That can't be undone");
+  }
+}
+
+/** A Project the manager made goes again, but only while nothing's been put in it. */
+async function undoProject(projectId: string): Promise<void> {
+  const items = await queryByPk(projectPk(projectId));
+  const holdsWork = items.some((item) => item.sk !== METADATA_SK && !item.sk.startsWith(sortKeys.member.prefix));
+  if (holdsWork) throw conflict("That Project has work in it now; delete it from its settings instead");
+  await deleteSharedProject(projectId);
+}
+
+/** Puts a row's cells back as they were; columns it didn't have are cleared. */
+async function undoRowUpdate(space: Space, userId: string, action: StoredAction): Promise<void> {
+  const previous = action.previous ?? {};
+  const rows = await trackerRows(space);
+  const row = rows.find((candidate) => candidate.id === action.resultId);
+  if (!row) throw badRequest("That row is gone");
+  const cells = Object.fromEntries(columnsOf(row).map((column) => [column.id, previous[column.id] ?? ""]));
+  await updateTrackerRow(space, userId, row.id, { cells });
+}
