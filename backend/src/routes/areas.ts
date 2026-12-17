@@ -22,6 +22,7 @@ import {
 import { spaceAccess } from "../lib/space-access";
 import { SpaceAccess, deleteSpaceContent, spaceFrom } from "../lib/spaces";
 import { chatsRouter, managerSettingsRouter } from "./chats";
+import { budgetRouter } from "./budget";
 import { driveRouter } from "./drive";
 
 interface AreaFields {
@@ -51,6 +52,7 @@ function areaSpace(req: Request): Promise<SpaceAccess> {
 export const areasRouter = Router();
 areasRouter.use(requireUserId);
 areasRouter.use("/:areaId/drive", driveRouter(areaSpace));
+areasRouter.use("/:areaId/budget", budgetRouter(areaSpace));
 areasRouter.use("/:areaId/chats", chatsRouter(areaSpace));
 areasRouter.use("/:areaId/manager", managerSettingsRouter(areaSpace));
 

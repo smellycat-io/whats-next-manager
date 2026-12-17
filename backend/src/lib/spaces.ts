@@ -1,10 +1,9 @@
 import { Request } from "express";
-import { projectPk, userPk, workspacePk } from "../db/client";
+import { deleteItem, projectPk, putItem, queryByPk, userPk, workspacePk } from "../db/client";
 import { METADATA_SK, SortKey, sortKeys } from "../db/keys";
 import { Drive, deleteDrive, moveDrive, personalDrive, sharedDrive } from "./drive";
 import { deleteChats, moveChats } from "./chats";
 import { ProjectRole } from "./project-roles";
-import { deleteTracker, moveTracker } from "./tracker";
 
 /**
  * Something with its own Drive and AI manager (AI-MANAGER.md): a life
@@ -29,6 +28,8 @@ export interface Space extends SpaceRef {
   chats: SortKey;
   /** Its project tracker's rows (TRACKER.md). */
   tracker: SortKey;
+  /** Its budget's lines, its programs' included (BUDGETS.md). */
+  budget: SortKey;
 }
 
 export function spaceFrom(ref: SpaceRef): Space {
@@ -42,10 +43,19 @@ export function spaceFrom(ref: SpaceRef): Space {
       drive: personalDrive(ref.ownerId, ref.kind, ref.id),
       chats: new SortKey(`CHAT#${ref.kind}:${ref.id}#`),
       tracker: new SortKey(`TRACKER_ROW#${ref.kind}:${ref.id}#`),
+      budget: new SortKey(`BUDGET_LINE#${ref.kind}:${ref.id}#`),
     };
   }
   const pk = ref.kind === "project" ? projectPk(ref.id) : workspacePk(ref.id);
-  return { ...ref, pk, recordSk: METADATA_SK, drive: sharedDrive(pk), chats: new SortKey("CHAT#"), tracker: new SortKey("TRACKER_ROW#") };
+  return {
+    ...ref,
+    pk,
+    recordSk: METADATA_SK,
+    drive: sharedDrive(pk),
+    chats: new SortKey("CHAT#"),
+    tracker: new SortKey("TRACKER_ROW#"),
+    budget: new SortKey("BUDGET_LINE#"),
+  };
 }
 
 /** Just the names, to hand to the reply function. */
@@ -62,16 +72,30 @@ export interface SpaceAccess {
 /** Finds the request's space, checking the caller has at least `minimum` there. */
 export type SpaceOf = (req: Request, minimum: ProjectRole) => Promise<SpaceAccess>;
 
-/** Deletes a space's Drive, chats and tracker, when it goes. */
+/** The items a space keeps under one sort-key prefix, moved and deleted with it as they are. */
+const KEYED_CONTENT = ["tracker", "budget"] as const;
+
+async function deleteKeyed(space: Space, key: SortKey): Promise<void> {
+  const items = await queryByPk(space.pk, key.prefix);
+  await Promise.all(items.map((item) => deleteItem(item.pk, item.sk)));
+}
+
+async function moveKeyed(from: Space, fromKey: SortKey, to: Space, toKey: SortKey): Promise<void> {
+  const items = await queryByPk(from.pk, fromKey.prefix);
+  await Promise.all(items.map((item) => putItem({ ...item, pk: to.pk, sk: toKey.for(fromKey.idOf(item)) })));
+  await Promise.all(items.map((item) => deleteItem(item.pk, item.sk)));
+}
+
+/** Deletes a space's Drive, chats, tracker and budget, when it goes. */
 export async function deleteSpaceContent(space: Space): Promise<void> {
   await deleteDrive(space.drive);
   await deleteChats(space);
-  await deleteTracker(space);
+  for (const content of KEYED_CONTENT) await deleteKeyed(space, space[content]);
 }
 
-/** Moves a space's Drive, chats and tracker, as a project is shared or made personal; ids stay the same. */
+/** Moves a space's Drive, chats, tracker and budget, as a project is shared or made personal; ids stay the same. */
 export async function moveSpaceContent(from: Space, to: Space): Promise<void> {
   await moveDrive(from.drive, to.drive);
   await moveChats(from, to);
-  await moveTracker(from, to);
+  for (const content of KEYED_CONTENT) await moveKeyed(from, from[content], to, to[content]);
 }

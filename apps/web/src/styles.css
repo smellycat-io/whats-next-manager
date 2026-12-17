@@ -1613,3 +1613,117 @@ button.danger {
   gap: 0.5rem;
   flex-wrap: wrap;
 }
+
+/* Dashboards (BUDGETS.md): task counts, what's due next, and the budget. */
+.dashboard {
+  display: grid;
+  gap: 1.5rem;
+  max-width: 60rem;
+}
+.dashboard-stats {
+  display: flex;
+  gap: 1rem;
+  margin: 0;
+}
+.dashboard-stats div {
+  min-width: 6rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.dashboard-stats dt {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+.dashboard-stats dd {
+  margin: 0;
+  font-size: 1.5rem;
+  font-weight: 600;
+}
+.dashboard-stats .overdue dd {
+  color: var(--error);
+}
+.dashboard-due {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  gap: 0.35rem;
+}
+.dashboard-due li {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+}
+.budget {
+  display: grid;
+  gap: 0.75rem;
+}
+.budget-totals {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.25rem 1rem;
+  margin: 0;
+}
+.budget-totals dt {
+  font-weight: 600;
+}
+.budget-totals dd {
+  margin: 0;
+}
+.budget-totals .negative {
+  color: var(--error);
+}
+.budget-lines {
+  width: 100%;
+  border-collapse: collapse;
+}
+.budget-lines caption {
+  text-align: left;
+  font-weight: 600;
+  padding: 0.25rem 0;
+}
+.budget-lines th {
+  text-align: left;
+  color: var(--muted);
+  font-weight: 500;
+  font-size: 0.85rem;
+}
+.budget-lines td {
+  padding: 0.2rem 0.4rem 0.2rem 0;
+}
+.budget-lines td input {
+  width: 100%;
+}
+.money-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+}
+.money-field input {
+  width: 7rem;
+}
+.budget-new-line {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+.budget-parts {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  gap: 0.35rem;
+}
+.budget-parts li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: baseline;
+}
+.budget-part-amounts {
+  display: flex;
+  gap: 1rem;
+  margin-left: auto;
+}
+.tracker-row-panel .budget {
+  margin-top: 1.5rem;
+}

@@ -2,8 +2,9 @@ import { randomUUID } from "crypto";
 import { TableItem, getItem, putItem, userPk } from "../db/client";
 import { sortKeys } from "../db/keys";
 import { badRequest } from "../http/errors";
-import { assertIsoDate, assertOneOf } from "../http/request-body";
+import { assertIsoDate, assertNonNegativeNumber, assertOneOf } from "../http/request-body";
 import { assertAtMostOneWorkArea } from "./areas";
+import { spaceFrom } from "./spaces";
 import { resolveHighestUrgencyPriorityLevelId } from "./priority-resolution";
 import { canBeAssigned, projectRole } from "./project-roles";
 import {
@@ -39,7 +40,18 @@ export function assertValidTaskFields(body: Partial<TaskFields>): void {
   assertIsoDate(body.deadline ?? undefined, "deadline");
   assertIsoDate(body.startDate ?? undefined, "startDate");
   assertValidImportance(body.importance);
+  assertNonNegativeNumber(body.estimatedCost ?? undefined, "estimatedCost");
+  assertNonNegativeNumber(body.actualCost ?? undefined, "actualCost");
   if (body.agentState === "claimed") throw badRequest(CLAIM_ONLY_MESSAGE);
+}
+
+/** Checks a task's program is a Programs row on its project's tracker (BUDGETS.md). */
+export async function assertValidProgram(target: TaskTarget, programId: unknown, projectId: unknown): Promise<void> {
+  if (programId === undefined || programId === null) return;
+  if (typeof programId !== "string" || typeof projectId !== "string") throw badRequest("A task needs a project to be in one of its programs");
+  const space = spaceFrom({ kind: "project", id: projectId, ownerId: target.sharedProjectId ? null : target.userId });
+  const row = await getItem(space.pk, space.tracker.for(programId));
+  if (row?.tab !== "programs") throw badRequest("programId must be a program on the project's tracker");
 }
 
 const LADDER_FIELDS = ["priorityLevelId", "areaIds"] as const;
@@ -95,6 +107,7 @@ export async function createTask(target: TaskTarget, body: Partial<TaskFields>):
   assertValidTaskFields(body);
   await assertFitsTarget(target, body);
   const projectId = target.sharedProjectId ?? body.projectId;
+  await assertValidProgram(target, body.programId, projectId);
   const priorityLevelId = target.sharedProjectId
     ? undefined
     : (body.priorityLevelId ?? (await resolveDefaultPriorityLevelId(target.userId, body)));
@@ -121,6 +134,9 @@ export async function createTask(target: TaskTarget, body: Partial<TaskFields>):
     // An agent can't pass its tasks off as the user's own.
     source: target.actorUserId !== target.userId ? "agent" : body.source,
     agentState: body.agentState,
+    estimatedCost: body.estimatedCost ?? undefined,
+    actualCost: body.actualCost ?? undefined,
+    programId: body.programId ?? undefined,
     createdAt: now,
     updatedAt: now,
     createdBy: target.actorUserId,
