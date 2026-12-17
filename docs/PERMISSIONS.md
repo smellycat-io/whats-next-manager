@@ -147,5 +147,9 @@ from its own setting and its folders'.
 - Partners see everything in the space (all tasks, documents and the
   whole tracker) except the budget, which stays with Owners and Finance.
   Decided 2026-12-17.
+
+
+## Open
+
 - Should Finance's view of Tasks include logged hours (for billing)? For
   now it does.
