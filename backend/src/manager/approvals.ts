@@ -14,6 +14,7 @@ import { type ToolContext, runHomeTool } from "./tools";
  * Area from then on, and approves its other proposals in the same reply.
  */
 export async function approveAction(space: Space, message: TableItem, index: number, userId: string, always: boolean): Promise<TableItem> {
+  assertReplyDone(message);
   const actions = actionsOf(message);
   const chosen = proposalAt(space, actions, index);
   const area = always ? chosen.alwaysAllowArea : undefined;
@@ -41,9 +42,18 @@ export async function approveAction(space: Space, message: TableItem, index: num
 }
 
 export async function declineAction(space: Space, message: TableItem, index: number): Promise<TableItem> {
+  assertReplyDone(message);
   const actions = actionsOf(message);
   proposalAt(space, actions, index);
   return setActions(message, actions.map((action, at) => (at === index ? { ...action, status: "declined" as const } : action)));
+}
+
+/**
+ * The reply must be finished: while the manager is still writing it, it
+ * saves its list of actions every round, which would undo the decision.
+ */
+function assertReplyDone(message: TableItem): void {
+  if (message.replyState === "queued" || message.replyState === "working") throw conflict("The manager is still working on this reply; decide once it's done");
 }
 
 function proposalAt(space: Space, actions: StoredAction[], index: number): StoredAction {

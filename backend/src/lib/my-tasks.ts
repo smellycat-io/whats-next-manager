@@ -16,12 +16,15 @@ interface Reach {
 
 /**
  * Whether a shared task reaches this person's own views (COLLABORATION.md,
- * Which shared tasks reach each person): it's assigned to them, or it's
- * open, unassigned and needs someone — at or above the priority cutoff, or
- * due within the sprint window — and they're someone who can take it.
+ * Which shared tasks reach each person): it's assigned to them; it's open,
+ * unassigned and they made it (or their manager did for them), so it
+ * doesn't drop out of sight; or it's open, unassigned and needs someone —
+ * at or above the priority cutoff, or due within the sprint window — and
+ * they're someone who can take it.
  */
 export function reachesMember(task: TableItem, { userId, role, settings, windowEnd }: Reach): boolean {
   if (task.assignedToUserId === userId) return true;
+  if (!task.assignedToUserId && !task.completed && task.createdBy === userId) return true;
   if (task.assignedToUserId || task.completed || !canBeAssigned(role) || !settings.showUnassignedToEveryone) return false;
 
   const importance = task.importance as number | undefined;

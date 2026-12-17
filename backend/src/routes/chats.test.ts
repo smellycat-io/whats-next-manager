@@ -423,3 +423,16 @@ describe("Home's manager", () => {
     expect((await request(app).get("/homes/me/chats").set(TEST_ACTOR_HEADER, "agent")).status).toBe(403);
   });
 });
+
+describe("decisions on Home's proposals", () => {
+  it("wait until the reply is finished, so the manager's saving can't undo them", async () => {
+    putItem({ pk: me, sk: "PRIORITY_LEVEL#growth", type: "PRIORITY_LEVEL", name: "Growth", order: 3 });
+    claude.mockResolvedValueOnce(calls("add_area", { name: "My MBA", priority_level_id: "growth" })).mockResolvedValueOnce(says("Waiting on you."));
+    const { chat, messages } = await ask("/homes/me", "Make my MBA an Area");
+    const reply = allItems().find((item) => item.messageId === messages[1].id)!;
+    putItem({ ...reply, replyState: "working" });
+    expect((await request(app).post(`/homes/me/chats/${chat.id}/messages/${messages[1].id}/approve`).send({ index: 0 })).status).toBe(409);
+    putItem({ ...reply, replyState: "done" });
+    await request(app).post(`/homes/me/chats/${chat.id}/messages/${messages[1].id}/approve`).send({ index: 0 }).expect(200);
+  });
+});
