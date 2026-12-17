@@ -89,8 +89,9 @@ export async function startSharedProject(projectId: string, { name, ownerId, own
   return toSharedProject(projectId, metadata, "owner", membership);
 }
 
-export async function createSharedProject(project: NewSharedProject) {
-  return startSharedProject(randomUUID(), project);
+/** A new shared Project; Home's manager names its id when it proposes one (HOME.md). */
+export async function createSharedProject(project: NewSharedProject, projectId: string = randomUUID()) {
+  return startSharedProject(projectId, project);
 }
 
 /**

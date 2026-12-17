@@ -347,6 +347,24 @@ export class ApiClient {
     return this.request("POST", chatsPath(space, `${encodeURIComponent(chatId)}/messages/${encodeURIComponent(messageId)}/undo`), { index });
   }
 
+  /** Does what Home's manager proposed; `always` stops it asking for that Area (HOME.md). */
+  approveManagerAction(space: DriveSpace, chatId: string, messageId: string, index: number, always = false): Promise<ManagerMessage> {
+    return this.request("POST", chatsPath(space, `${encodeURIComponent(chatId)}/messages/${encodeURIComponent(messageId)}/approve`), { index, always });
+  }
+
+  declineManagerAction(space: DriveSpace, chatId: string, messageId: string, index: number): Promise<ManagerMessage> {
+    return this.request("POST", chatsPath(space, `${encodeURIComponent(chatId)}/messages/${encodeURIComponent(messageId)}/decline`), { index });
+  }
+
+  /** The Areas Home's manager changes without asking. */
+  homeAllowedAreas(): Promise<{ id: string; name: string }[]> {
+    return this.request("GET", "/homes/me/allowed-areas");
+  }
+
+  stopAllowingArea(areaId: string): Promise<void> {
+    return this.request("DELETE", `/homes/me/allowed-areas/${encodeURIComponent(areaId)}`);
+  }
+
   previewInvite(token: string): Promise<InvitePreview> {
     return this.request("POST", "/invites/preview", { token });
   }

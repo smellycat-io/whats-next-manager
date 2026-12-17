@@ -17,7 +17,7 @@ import { deleteTask } from "../lib/tasks";
 import { addTrackerRow, deleteTrackerRow, replaceTracker, trackerRows, updateTrackerRow } from "../lib/tracker";
 import { fileKey, readFile } from "../storage/files";
 import type { SpaceContext } from "./context";
-import { undoArea, undoPersonalProject } from "./home";
+import { undoArea, undoPersonalProject, undoWorkspace } from "./home";
 
 /**
  * The changes the manager makes itself (AI-MANAGER.md, What the manager
@@ -109,14 +109,14 @@ export async function addTask(actions: ActionContext, input: TaskInput): Promise
   return taskId;
 }
 
-export async function addProject(actions: ActionContext, name: string): Promise<string> {
+export async function addProject(actions: ActionContext, name: string, id?: string): Promise<string> {
   const { space, context } = actions;
   if (space.kind !== "workspace") throw new ToolInputError("Only a Workspace can have new Projects");
   if (context.projects.some((project) => project.name.toLowerCase() === name.toLowerCase())) throw new ToolInputError(`The Workspace already has a Project called ${name}`);
   const member = (await listMembers(workspaceScope(space.id))).find((person) => person.userId === actions.askedBy);
   if (!member) throw forbidden();
   const owner = { email: (member.email as string | null) ?? "", displayName: (member.displayName as string | null | undefined) ?? null };
-  const project = await createSharedProject({ name, ownerId: actions.askedBy, owner, areaIds: [], workspaceId: space.id });
+  const project = await createSharedProject({ name, ownerId: actions.askedBy, owner, areaIds: [], workspaceId: space.id }, id);
   // Later tools in this reply can put tasks and rows into it.
   context.projects.push({ id: project.id, name });
   record(actions, { kind: "project", fields: { name }, resultId: project.id });
@@ -203,6 +203,7 @@ export async function undoAction(chatSpace: Space, action: StoredAction, userId:
   if (action.status !== "done" || !action.resultId) throw conflict("That can't be undone");
   // Home's own: Areas and personal projects it made (HOME.md).
   if (action.kind === "area") return undoArea(chatSpace.ownerId as string, action.resultId);
+  if (action.kind === "workspace") return undoWorkspace(userId, action.resultId);
   if (action.kind === "project" && action.fields.personal) return undoPersonalProject(chatSpace.ownerId as string, action.resultId);
   // Done by Home's manager in another space: undone there, by someone who can change it.
   const where = action.where ? /^(area|project|workspace):(.+)$/.exec(action.where) : null;

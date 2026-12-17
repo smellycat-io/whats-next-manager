@@ -74,5 +74,19 @@ export function useChat(space: DriveSpace, chatId: string, firstMessages: Manage
     onChanged?.();
   }
 
-  return { messages, error, answering, ask, undo };
+  /** Approves or declines one of Home's proposals. */
+  async function decide(messageId: string, index: number, decision: "approve" | "always" | "decline") {
+    const updated = await attempt(
+      () =>
+        decision === "decline"
+          ? api.declineManagerAction(space, chatId, messageId, index)
+          : api.approveManagerAction(space, chatId, messageId, index, decision === "always"),
+      decision === "decline" ? "Couldn't skip it" : "Couldn't do it",
+    );
+    if (!updated) return;
+    setMessages((all) => all.map((message) => (message.id === updated.id ? updated : message)));
+    if (decision !== "decline") onChanged?.();
+  }
+
+  return { messages, error, answering, ask, undo, decide };
 }

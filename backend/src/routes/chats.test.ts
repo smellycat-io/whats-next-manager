@@ -294,22 +294,26 @@ describe("chats on a shared space", () => {
 });
 
 describe("Home's manager", () => {
-  it("sees every space, makes Areas and projects, files work into other spaces, and undoes it all", async () => {
+  beforeEach(() => {
     putItem({ pk: me, sk: "PRIORITY_LEVEL#growth", type: "PRIORITY_LEVEL", name: "Growth", order: 3 });
     putItem({ pk: me, sk: "WORKSPACE_MEMBERSHIP#pin", type: "WORKSPACE_MEMBERSHIP" });
+  });
+  const replyWith = (calls: { name: string; input: Record<string, unknown> }[]) =>
     claude
-      .mockResolvedValueOnce(
-        answer(
-          [
-            { type: "tool_use", id: "a", name: "add_area", input: { name: "My MBA", priority_level_id: "growth" } },
-            { type: "tool_use", id: "b", name: "add_personal_project", input: { name: "What's Next" } },
-            { type: "tool_use", id: "c", name: "add_task", input: { space: "project:maf", name: "Follow up with Daniel" } },
-            { type: "tool_use", id: "d", name: "add_note", input: { space: "home", name: "Meeting with Daniel", body: "Deferred to Feb" } },
-          ] as Anthropic.ContentBlock[],
-          "tool_use",
-        ),
-      )
-      .mockResolvedValueOnce(says("Filed it."));
+      .mockResolvedValueOnce(answer(calls.map((call, at) => ({ type: "tool_use", id: `t${at}`, ...call })) as Anthropic.ContentBlock[], "tool_use"))
+      .mockResolvedValueOnce(says("Done, and some of it is waiting for you."));
+  const approve = (chatId: string, messageId: string, index: number, always = false) =>
+    request(app).post(`/homes/me/chats/${chatId}/messages/${messageId}/approve`).send({ index, always });
+  const named = (name: string) => allItems().find((item) => item.name === name);
+
+  it("sees every space, and asks before making spaces or changing shared ones", async () => {
+    replyWith([
+      { name: "add_area", input: { name: "My MBA", priority_level_id: "growth" } },
+      { name: "add_personal_project", input: { name: "What's Next" } },
+      { name: "add_task", input: { space: "project:maf", name: "Follow up with Daniel" } },
+      { name: "add_note", input: { space: "home", name: "Meeting with Daniel", body: "Deferred to Feb" } },
+      { name: "add_workspace", input: { name: "Oneday" } },
+    ]);
     const { chat, messages } = await ask("/homes/me", "Notes from my meeting with Daniel");
 
     const context = (claude.mock.calls[0][0].system as { text: string }[]).map((block) => block.text).join("\n");
@@ -319,18 +323,86 @@ describe("Home's manager", () => {
     expect(context).toContain("  - MAF: project:maf");
     expect(context).toContain("- Growth: growth");
 
-    const area = allItems().find((item) => item.name === "My MBA");
-    expect(area).toMatchObject({ pk: me, type: "AREA", kind: "life", defaultPriorityLevelId: "growth" });
-    expect(allItems().find((item) => item.name === "What's Next")).toMatchObject({ pk: me, type: "PROJECT" });
-    expect(allItems().find((item) => item.name === "Follow up with Daniel")).toMatchObject({ pk: "PROJECT#maf" });
-    expect(allItems().find((item) => item.name === "Meeting with Daniel")?.sk).toMatch(/^DRIVE#home:/);
-
+    // Only Home's own note is made; the rest waits.
+    expect(named("Meeting with Daniel")?.sk).toMatch(/^DRIVE#home:/);
+    for (const waiting of ["My MBA", "What's Next", "Follow up with Daniel", "Oneday"]) expect(named(waiting)).toBeUndefined();
     const [, reply] = await messagesOf("/homes/me", chat.id);
-    expect(reply.actions.map((action: { kind: string; where?: string }) => `${action.kind} ${action.where ?? ""}`.trim())).toEqual(["area", "project", "task project:maf", "note"]);
+    expect(reply.actions.map((action: { kind: string; status: string }) => `${action.kind} ${action.status}`)).toEqual([
+      "area proposed",
+      "project proposed",
+      "task proposed",
+      "note done",
+      "workspace proposed",
+    ]);
+    expect(reply.actions[0]).toMatchObject({ approvable: true });
+    expect(reply.actions[0].tool).toBeUndefined();
+
+    for (const index of [0, 1, 2, 4]) await approve(chat.id, messages[1].id, index).expect(200);
+    expect(named("My MBA")).toMatchObject({ pk: me, type: "AREA", kind: "life", defaultPriorityLevelId: "growth" });
+    expect(named("What's Next")).toMatchObject({ pk: me, type: "PROJECT" });
+    expect(named("Follow up with Daniel")).toMatchObject({ pk: "PROJECT#maf" });
+    const oneday = named("Oneday");
+    expect(oneday).toMatchObject({ type: "WORKSPACE", createdBy: ME });
+    expect(allItems().find((item) => item.pk === oneday?.pk && item.sk === `MEMBER#${ME}`)).toMatchObject({ role: "owner", email: "me@example.com" });
+    await approve(chat.id, messages[1].id, 0).expect(409);
 
     const undo = (index: number) => request(app).post(`/homes/me/chats/${chat.id}/messages/${messages[1].id}/undo`).send({ index });
-    for (const index of [0, 1, 2, 3]) await undo(index).expect(200);
-    expect(allItems().some((item) => ["My MBA", "What's Next", "Follow up with Daniel", "Meeting with Daniel"].includes(item.name as string))).toBe(false);
+    for (const index of [0, 1, 2, 3, 4]) await undo(index).expect(200);
+    expect(allItems().some((item) => ["My MBA", "What's Next", "Follow up with Daniel", "Meeting with Daniel", "Oneday"].includes(item.name as string))).toBe(false);
+  });
+
+  it("files into a space it proposed, once that's approved first", async () => {
+    claude
+      .mockResolvedValueOnce(calls("add_area", { name: "My MBA", priority_level_id: "growth" }))
+      // The model files into the Area it was promised, by the id the tool result gave it.
+      .mockImplementationOnce(async (request) => {
+        const promised = JSON.stringify(request.messages.at(-1)!.content);
+        return calls("add_task", { space: /area:[\w-]+/.exec(promised)![0], name: "Email Oneday about February" });
+      })
+      .mockResolvedValueOnce(says("Both wait for your OK."));
+    const { chat, messages } = await ask("/homes/me", "Make my MBA an Area and remind me to email Oneday");
+    const [, reply] = await messagesOf("/homes/me", chat.id);
+    expect(reply.actions.map((action: { kind: string; status: string }) => `${action.kind} ${action.status}`)).toEqual(["area proposed", "task proposed"]);
+    // The task waits on the Area.
+    expect((await approve(chat.id, messages[1].id, 1)).status).toBe(409);
+    await approve(chat.id, messages[1].id, 0).expect(200);
+    await approve(chat.id, messages[1].id, 1).expect(200);
+    const area = named("My MBA")!;
+    expect(named("Email Oneday about February")).toMatchObject({ pk: me, areaIds: [(area.sk as string).replace("AREA#", "")] });
+  });
+
+  it("asks before changing an Area until the person always allows it", async () => {
+    replyWith([
+      { name: "add_task", input: { space: "area:health", name: "Book physio" } },
+      { name: "add_task", input: { space: "area:health", name: "Buy vitamins" } },
+    ]);
+    const { chat, messages } = await ask("/homes/me", "Health stuff");
+    const [, reply] = await messagesOf("/homes/me", chat.id);
+    expect(reply.actions[0]).toMatchObject({ status: "proposed", alwaysAllowArea: { id: "health", name: "Health" } });
+
+    // Always allowing one approves the Area's other proposals in the reply too.
+    const approved = (await approve(chat.id, messages[1].id, 0, true).expect(200)).body;
+    expect(approved.actions.map((action: { status: string }) => action.status)).toEqual(["done", "done"]);
+    expect((await request(app).get("/homes/me/allowed-areas")).body).toEqual([{ id: "health", name: "Health" }]);
+
+    replyWith([{ name: "add_task", input: { space: "area:health", name: "Stretch" } }]);
+    await ask("/homes/me", "More health stuff");
+    expect(named("Stretch")).toMatchObject({ areaIds: ["health"] });
+
+    await request(app).delete("/homes/me/allowed-areas/health").expect(204);
+    replyWith([{ name: "add_task", input: { space: "area:health", name: "Sleep early" } }]);
+    await ask("/homes/me", "And one more");
+    expect(named("Sleep early")).toBeUndefined();
+  });
+
+  it("never stops asking for a Workspace, and can be told no", async () => {
+    replyWith([{ name: "add_task", input: { space: "workspace:pin", name: "Draft PEN budget" } }]);
+    const { chat, messages } = await ask("/homes/me", "PEN budget");
+    const [, reply] = await messagesOf("/homes/me", chat.id);
+    expect(reply.actions[0].alwaysAllowArea).toBeUndefined();
+    const declined = (await request(app).post(`/homes/me/chats/${chat.id}/messages/${messages[1].id}/decline`).send({ index: 0 }).expect(200)).body;
+    expect(declined.actions[0]).toMatchObject({ status: "declined", approvable: false });
+    expect(named("Draft PEN budget")).toBeUndefined();
   });
 
   it("is only ever the caller's own", async () => {

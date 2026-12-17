@@ -1,14 +1,15 @@
 import type Anthropic from "@anthropic-ai/sdk";
-import { randomUUID } from "crypto";
-import { TableItem, deleteItem, getItem, putItem, queryByPk, userPk } from "../db/client";
-import { sortKeys } from "../db/keys";
+import { TableItem, deleteItem, getItem, putItem, queryByPk, updateItem, userPk } from "../db/client";
+import { SETTINGS_SK, sortKeys } from "../db/keys";
 import { AREA_KINDS, type AreaKind, assertAtMostOneWorkArea } from "../lib/areas";
 import { deletePersonalProject } from "../lib/personal-projects";
 import { listSharedProjects } from "../lib/shared-projects";
 import { spaceAccess } from "../lib/space-access";
 import { type Space, type SpaceKind, deleteSpaceContent, spaceFrom } from "../lib/spaces";
-import { listWorkspaces } from "../lib/workspaces";
+import { createWorkspace, deleteWorkspace, listWorkspaces } from "../lib/workspaces";
+import type { Account } from "../auth/account";
 import { conflict } from "../http/errors";
+import type { StoredAction } from "../lib/chats";
 import { type ActionContext, ToolInputError, addProject, asToolInput, record } from "./actions";
 import { type SpaceContext, spaceContext } from "./context";
 
@@ -23,9 +24,10 @@ export const HOME_INSTRUCTIONS = `This is the person's Home: their own private s
 From Home you work across everything they have:
 - The context lists their life Areas, projects, Workspaces (with their Projects) and priority levels, each with the id the tools take.
 - Every space tool takes a space: "home" for Home itself, or "area:<id>", "project:<id>", "workspace:<id>". Call open_space to see what a space holds before changing it.
-- add_area makes a life Area; add_personal_project makes a personal project (optionally under an Area); add_project makes a Project in one of their Workspaces. Check the lists first, and never make one that's already there under a similar name.
+- If something the notes need doesn't exist yet, make it, then file into it: add_area for a life Area, add_personal_project for a personal project (under an Area when one fits), add_workspace for a company or group, add_project for a Project in one of their Workspaces. Check the lists first and match similar names ("PIN" is "PIN project"), so you never make a second one of something that's there.
 - When notes mention work for a Workspace's Project, file it there (tasks, tracker rows, a note with what's relevant to it). Keep the full notes, and anything private, in Home.
-- When the person says something should be an Area or a project, make it.`;
+- The person approves changes outside Home before they happen: making an Area, project or Workspace always waits for their OK, and so does any change in a Workspace or its Projects, or in an Area they haven't allowed. A tool tells you when something is waiting; carry on as if it will happen.
+- Say at the end what you did and what's waiting for their OK.`;
 
 const SPACE = {
   type: "string",
@@ -60,6 +62,11 @@ const OWN_TOOLS: Anthropic.Tool[] = [
       properties: { name: { type: "string" }, area_id: { type: "string" } },
       required: ["name"],
     },
+  },
+  {
+    name: "add_workspace",
+    description: "Makes a Workspace (a company or group whose people share its Projects), with the person as its owner. Returns its id.",
+    input_schema: { type: "object", properties: { name: { type: "string" } }, required: ["name"] },
   },
   {
     name: "add_project",
@@ -102,7 +109,7 @@ export async function namedSpace(home: Space, input: Record<string, unknown>, mi
   return (await asToolInput(() => spaceAccess(home.ownerId as string, match[1] as SpaceKind, match[2], minimum))).space;
 }
 
-export async function addArea(actions: ActionContext, input: Record<string, unknown>): Promise<string> {
+export async function addArea(actions: ActionContext, input: Record<string, unknown>, id: string): Promise<string> {
   const userId = actions.space.ownerId as string;
   const name = text(input, "name", true)!;
   const kind = (text(input, "kind") ?? "life") as AreaKind;
@@ -112,13 +119,12 @@ export async function addArea(actions: ActionContext, input: Record<string, unkn
   const areas = await queryByPk(userPk(userId), sortKeys.area.prefix);
   if (areas.some((area) => (area.name as string).toLowerCase() === name.toLowerCase())) throw new ToolInputError(`There's already an Area called ${name}`);
   if (kind === "work" && areas.some((area) => area.kind === "work")) throw new ToolInputError("There's already a work Area");
-  const id = randomUUID();
   await putItem({ pk: userPk(userId), sk: sortKeys.area.for(id), type: "AREA", name, kind, defaultPriorityLevelId: levelId });
   record(actions, { kind: "area", fields: { name }, resultId: id });
   return `Made the Area "${name}" (area:${id}).`;
 }
 
-export async function addPersonalProject(actions: ActionContext, input: Record<string, unknown>): Promise<string> {
+export async function addPersonalProject(actions: ActionContext, input: Record<string, unknown>, id: string): Promise<string> {
   const userId = actions.space.ownerId as string;
   const name = text(input, "name", true)!;
   const areaId = text(input, "area_id");
@@ -126,23 +132,44 @@ export async function addPersonalProject(actions: ActionContext, input: Record<s
   if (areaId) await asToolInput(() => assertAtMostOneWorkArea(userId, [areaId]));
   const projects = await queryByPk(userPk(userId), sortKeys.project.prefix);
   if (projects.some((project) => (project.name as string).toLowerCase() === name.toLowerCase())) throw new ToolInputError(`There's already a project called ${name}`);
-  const id = randomUUID();
   await putItem({ pk: userPk(userId), sk: sortKeys.project.for(id), type: "PROJECT", name, areaIds: areaId ? [areaId] : [] });
   record(actions, { kind: "project", fields: { name, personal: 1 }, resultId: id });
   return `Made the personal project "${name}" (project:${id}).`;
 }
 
 /** A Project in one of the person's Workspaces, made as the Workspace's own manager would. */
-export async function addWorkspaceProject(actions: ActionContext, input: Record<string, unknown>): Promise<string> {
+export async function addWorkspaceProject(actions: ActionContext, input: Record<string, unknown>, id: string): Promise<string> {
   const workspace = await namedSpace(actions.space, { space: `workspace:${text(input, "workspace_id", true)}` }, "member");
   const inWorkspace: ActionContext = { ...actions, space: workspace, context: await spaceContext(workspace, today()), actions: [] };
   const name = text(input, "name", true)!;
-  const id = await addProject(inWorkspace, name);
-  actions.actions.push(...inWorkspace.actions.map((action) => ({ ...action, where: `workspace:${workspace.id}` })));
+  await addProject(inWorkspace, name, id);
+  actions.actions.push(...inWorkspace.actions.map((action) => ({ ...action, where: `workspace:${workspace.id}`, whereName: inWorkspace.context.name })));
   return `Made the Project "${name}" in that Workspace (project:${id}).`;
 }
 
 const today = () => new Date().toISOString().slice(0, 10);
+
+/**
+ * The person's email and name, kept on their settings each time they ask
+ * Home's manager something: a new Workspace's member list needs them, and
+ * the reply runs without their sign-in.
+ */
+export async function rememberAccount(userId: string, account: Account): Promise<void> {
+  const settings = await getItem(userPk(userId), SETTINGS_SK);
+  await putItem({ ...settings, pk: userPk(userId), sk: SETTINGS_SK, type: "SETTINGS", accountEmail: account.email, accountName: account.displayName ?? undefined });
+}
+
+export async function addWorkspace(actions: ActionContext, input: Record<string, unknown>, id: string): Promise<string> {
+  const userId = actions.space.ownerId as string;
+  const name = text(input, "name", true)!;
+  if ((await listWorkspaces(userId)).some((workspace) => String(workspace.name).toLowerCase() === name.toLowerCase())) throw new ToolInputError(`There's already a Workspace called ${name}`);
+  const settings = await getItem(userPk(userId), SETTINGS_SK);
+  const email = settings?.accountEmail as string | undefined;
+  if (!email) throw new ToolInputError("Can't make a Workspace yet: ask the person to send their message again");
+  const workspace = await createWorkspace(name, userId, { email, displayName: (settings?.accountName as string | undefined) ?? null }, id);
+  record(actions, { kind: "workspace", fields: { name }, resultId: workspace.id });
+  return `Made the Workspace "${name}" (workspace:${workspace.id}).`;
+}
 
 /** An Area Home's manager made goes again, but only while nothing's filed under it. */
 export async function undoArea(userId: string, areaId: string): Promise<void> {
@@ -152,6 +179,12 @@ export async function undoArea(userId: string, areaId: string): Promise<void> {
   if ([...tasks, ...projects, ...memberships].some(inArea)) throw conflict("That Area has things filed under it now; delete it from the sidebar instead");
   await deleteItem(pk, sortKeys.area.for(areaId));
   await deleteSpaceContent(spaceFrom({ kind: "area", id: areaId, ownerId: userId }));
+}
+
+/** A Workspace Home's manager made goes again, by its owner, while it has no Projects. */
+export async function undoWorkspace(userId: string, workspaceId: string): Promise<void> {
+  await spaceAccess(userId, "workspace", workspaceId, "owner");
+  await deleteWorkspace(workspaceId);
 }
 
 /** A personal project Home's manager made goes again, but only while it has no tasks. */
@@ -192,4 +225,76 @@ export async function homeContext(space: Space, base: Omit<SpaceContext, "text">
   const byOrder = [...levels].sort((a, b) => (a.order as number) - (b.order as number));
   sections.push("## Priority levels (most urgent first)", ...byOrder.map((level) => `- ${level.name}: ${sortKeys.priorityLevel.idOf(level)}`));
   return { ...base, text: sections.join("\n") };
+}
+
+/* Asking first (HOME.md, Asking first). */
+
+/** Home's tools that make a new space: they always wait for the person's OK. */
+export const CREATING_TOOLS = new Set(["add_area", "add_personal_project", "add_workspace", "add_project"]);
+
+const KIND_OF: Record<string, StoredAction["kind"]> = {
+  add_area: "area",
+  add_personal_project: "project",
+  add_workspace: "workspace",
+  add_project: "project",
+  add_task: "task",
+  add_note: "note",
+  add_tracker_rows: "tracker_row",
+  update_tracker_rows: "tracker_row",
+  import_tracker: "tracker_import",
+};
+
+/** The Areas whose changes the person allowed without being asked. */
+export async function allowedAreaIds(userId: string): Promise<string[]> {
+  return ((await getItem(userPk(userId), SETTINGS_SK))?.homeAllowedAreaIds as string[] | undefined) ?? [];
+}
+
+export async function setAllowedAreaIds(userId: string, areaIds: string[]): Promise<void> {
+  await updateItem(userPk(userId), SETTINGS_SK, { homeAllowedAreaIds: [...new Set(areaIds)] });
+}
+
+/**
+ * Whether a change in this space waits for the person's OK, and the Area
+ * they could allow from then on. Home's own space never waits; an Area, or
+ * a personal project filed under one, waits until they allow that Area;
+ * Workspaces and shared Projects always wait.
+ */
+export async function askFirst(home: Space, space: Space): Promise<{ ask: boolean; area?: { id: string; name: string } }> {
+  if (space === home) return { ask: false };
+  if (!space.ownerId) return { ask: true };
+  const userId = home.ownerId as string;
+  const areaIds =
+    space.kind === "area" ? [space.id] : (((await getItem(userPk(userId), sortKeys.project.for(space.id)))?.areaIds as string[] | undefined) ?? []);
+  const allowed = await allowedAreaIds(userId);
+  if (areaIds.some((id) => allowed.includes(id))) return { ask: false };
+  const area = areaIds[0] ? await getItem(userPk(userId), sortKeys.area.for(areaIds[0])) : undefined;
+  return { ask: true, area: area ? { id: areaIds[0], name: area.name as string } : undefined };
+}
+
+/** A space this reply proposed making, named by a later tool call: changes in it wait too. */
+export function plannedSpace(actions: ActionContext, input: Record<string, unknown>): { where: string; whereName?: string } | undefined {
+  const named = typeof input.space === "string" ? input.space : typeof input.workspace_id === "string" ? `workspace:${input.workspace_id}` : "";
+  const match = /^(area|project|workspace):(.+)$/.exec(named);
+  const planned = match && actions.actions.find((action) => action.status === "proposed" && action.plannedId === match[2] && action.kind === match[1]);
+  return planned ? { where: named, whereName: planned.fields.name as string | undefined } : undefined;
+}
+
+/** Records a change for the person to approve, and tells the model so. */
+export function propose(
+  actions: ActionContext,
+  name: string,
+  input: Record<string, unknown>,
+  { where, whereName, plannedId, area }: { where?: string; whereName?: string; plannedId?: string; area?: { id: string; name: string } },
+): string {
+  const rows = Array.isArray(input.rows) ? input.rows.length : 0;
+  const fields: StoredAction["fields"] = {
+    name: (input.name as string | undefined) ?? (rows ? `${rows} row${rows === 1 ? "" : "s"}` : (input.document_id as string | undefined)),
+    deadline: input.deadline as string | undefined,
+    personal: name === "add_personal_project" ? 1 : undefined,
+    change: name === "add_tracker_rows" ? "added" : name === "update_tracker_rows" ? "updated" : undefined,
+  };
+  const kind = KIND_OF[name] ?? "task";
+  actions.actions.push({ kind, fields, where, whereName, status: "proposed", tool: { name, input }, plannedId, alwaysAllowArea: area });
+  if (plannedId) return `Waiting for the person's OK. Once they give it, it will be ${kind}:${plannedId}: you can file things into it now, and they'll wait for the OK too.`;
+  return "Waiting for the person's OK: it isn't done yet.";
 }

@@ -14,8 +14,7 @@ export function toWorkspace(workspaceId: string, metadata: TableItem, role: Proj
 }
 
 /** Creates a Workspace with its creator as owner (COLLABORATION.md). */
-export async function createWorkspace(name: string, creatorId: string, creator: Account) {
-  const workspaceId = randomUUID();
+export async function createWorkspace(name: string, creatorId: string, creator: Account, workspaceId: string = randomUUID()) {
   const metadata: TableItem = {
     pk: workspacePk(workspaceId),
     sk: METADATA_SK,

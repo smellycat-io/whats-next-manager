@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { AllowedAreas } from "./AllowedAreas";
 import type { DriveSpace } from "life-dashboard-api-client";
 import { MY_TASKS, matchesFilter } from "life-dashboard-task-rules";
 import { DashboardPage } from "../budget/DashboardPage";
@@ -39,7 +40,11 @@ export function HomePage({ tasksState, currentUserId }: { tasksState: TasksState
         </header>
         {view === "manager" && (
           <>
-            <p className="hint">Drop in notes, even personal ones: they stay here, and your manager files what belongs elsewhere into your Areas, projects and Workspaces.</p>
+            <p className="hint">
+              Drop in notes, even personal ones: they stay here, and your manager files what belongs elsewhere into your Areas, projects and Workspaces. It asks
+              before making anything new or changing a Workspace, and before changing an Area until you always allow it.
+            </p>
+            <AllowedAreas />
             <ManagerPage space={HOME} shared={false} canAsk canChooseModel currentUserId={currentUserId} onChanged={() => void refresh()} />
           </>
         )}
