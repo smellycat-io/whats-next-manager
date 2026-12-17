@@ -1,3 +1,4 @@
+import { can } from "life-dashboard-shared-types";
 import { useState } from "react";
 import type { Project, ProjectUpdate } from "life-dashboard-shared-types";
 import { api } from "../api";
@@ -27,7 +28,9 @@ interface ProjectPanelProps {
 /** A project's settings panel: details for every project, and sharing, settings and people for shared ones. */
 export function ProjectPanel({ project, directory, currentUserId, onSaved, onMoved, onClose }: ProjectPanelProps) {
   const isOwner = project.role === "owner";
-  const people = usePeople(project.shared ? { kind: "project", id: project.id } : null, isOwner, onMoved);
+  // Owners and Managers manage people (PERMISSIONS.md).
+  const canManage = can(project.role, "people", "edit");
+  const people = usePeople(project.shared ? { kind: "project", id: project.id } : null, canManage, onMoved);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -89,9 +92,9 @@ export function ProjectPanel({ project, directory, currentUserId, onSaved, onMov
       {project.shared && project.settings && (
         <>
           <SharedSettings settings={project.settings} members={people.members} editable={isOwner} onSave={save} />
-          <PeopleSection people={people} currentUserId={currentUserId} isOwner={isOwner} scopeKind="project" />
-          {isOwner && <InviteByEmail people={people} />}
-          {isOwner && <InviteLinks people={people} />}
+          <PeopleSection people={people} currentUserId={currentUserId} callerRole={project.role} canManage={canManage} scopeKind="project" />
+          {canManage && <InviteByEmail people={people} callerRole={project.role} />}
+          {canManage && <InviteLinks people={people} />}
         </>
       )}
       {(!project.shared || isOwner) && (

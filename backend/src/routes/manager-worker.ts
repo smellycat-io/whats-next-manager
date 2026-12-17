@@ -80,8 +80,8 @@ managerWorkerRouter.post("/messages/:messageId/tools", async (req, res) => {
   const { job, reply } = await claimedReply(req);
   const { name, input } = bodyOf<{ name?: string; input?: unknown }>(req.body);
   if (!name) throw badRequest("name is required");
-  const { space, context, question } = await conversationFor(job, reply);
-  const tools: ToolContext = { space, context, askedBy: question.sentBy as string, actions: actionsOf(reply), readsPdfs: false };
+  const { space, context, question, role } = await conversationFor(job, reply);
+  const tools: ToolContext = { space, context, askedBy: question.sentBy as string, role, actions: actionsOf(reply), readsPdfs: false };
   const call = { type: "tool_use", id: "local", name, input: input ?? {} } as Anthropic.ToolUseBlock;
   const result = await runTool(tools, call);
   await updateItem(space.pk, job.replySk, { actions: tools.actions, ...beat() });

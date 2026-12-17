@@ -1,3 +1,4 @@
+import { type ProjectRole, can } from "./project-roles";
 import { randomUUID } from "crypto";
 import { TableItem, deleteItem, getItem, queryByPk } from "../db/client";
 import { sortKeys } from "../db/keys";
@@ -193,6 +194,16 @@ function toSubtask(item: Partial<Subtask>): Subtask {
     importance: item.importance ?? null,
     deadline: item.deadline ?? null,
   };
+}
+
+/** A task's costs, which belong to the Budget section (PERMISSIONS.md). */
+export const COST_FIELDS = ["estimatedCost", "actualCost"] as const;
+
+/** The task as someone with `role` may see it: its costs only if they can see the budget. */
+export function withoutHiddenCosts(item: TableItem, role: ProjectRole | undefined): TableItem {
+  if (can(role, "budget", "view")) return item;
+  const { estimatedCost: _estimated, actualCost: _actual, ...rest } = item;
+  return rest as TableItem;
 }
 
 export function toTask(item: TableItem) {

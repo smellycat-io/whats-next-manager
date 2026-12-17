@@ -11,6 +11,8 @@ vi.mock("../db/client", () => import("../test-support/fake-table"));
 const app = createApp();
 const ME = TEST_USER_ID;
 const asReader = { [TEST_USER_HEADER]: "reader" };
+const asFinance = { [TEST_USER_HEADER]: "counter" };
+const asStaff = { [TEST_USER_HEADER]: "sam" };
 const money = (incomeBudgeted: number, incomeActual: number, expenseBudgeted: number, expenseActual: number) => ({
   income: { budgeted: incomeBudgeted, actual: incomeActual },
   expense: { budgeted: expenseBudgeted, actual: expenseActual },
@@ -25,6 +27,9 @@ beforeEach(() =>
     { pk: "WORKSPACE#pmi", sk: "METADATA", type: "WORKSPACE", name: "PMI" },
     { pk: "WORKSPACE#pmi", sk: `MEMBER#${ME}`, type: "MEMBER", role: "owner" },
     { pk: "WORKSPACE#pmi", sk: "MEMBER#reader", type: "MEMBER", role: "viewer" },
+    { pk: "WORKSPACE#pmi", sk: "MEMBER#counter", type: "MEMBER", role: "finance" },
+    // Staff as stored before PERMISSIONS.md.
+    { pk: "WORKSPACE#pmi", sk: "MEMBER#sam", type: "MEMBER", role: "member" },
     { pk: "WORKSPACE#pmi", sk: "PROJECT#maf", type: "WORKSPACE_PROJECT", name: "MAF" },
     { pk: "PROJECT#maf", sk: "METADATA", type: "PROJECT", name: "MAF", workspaceId: "pmi" },
     { pk: "PROJECT#maf", sk: "TRACKER_ROW#wolf", type: "TRACKER_ROW", tab: "programs", cells: { name: "Peter and the Wolf" }, position: 1 },
@@ -45,17 +50,17 @@ describe("budgets", () => {
     await request(app).post("/projects/maf/budget/lines").send({ kind: "expense", category: "Admin", budgeted: 800 });
     await request(app).post("/workspaces/pmi/budget/lines").send({ kind: "expense", category: "PMI overhead", budgeted: 100, actual: 100 });
 
-    const program = await request(app).get("/projects/maf/budget").query({ program: "wolf" }).set(asReader);
+    const program = await request(app).get("/projects/maf/budget").query({ program: "wolf" }).set(asFinance);
     expect(program.body.lines.map((line: { category: string }) => line.category)).toEqual(["Grant"]);
     expect(program.body.parts).toEqual([{ kind: "task", id: "hall", name: "Book the hall", totals: money(0, 0, 4000, 3500) }]);
     expect(program.body.total).toEqual(money(10000, 5000, 4000, 3500));
 
-    const project = await request(app).get("/projects/maf/budget").set(asReader);
+    const project = await request(app).get("/projects/maf/budget").set(asFinance);
     expect(project.body.lines.map((line: { category: string }) => line.category)).toEqual(["Admin"]);
     expect(project.body.parts.map((part: { kind: string; name: string }) => `${part.kind} ${part.name}`)).toEqual(["program Peter and the Wolf", "task Website"]);
     expect(project.body.total).toEqual(money(10000, 5000, 6000, 3500));
 
-    const workspace = await request(app).get("/workspaces/pmi/budget").set(asReader);
+    const workspace = await request(app).get("/workspaces/pmi/budget").set(asFinance);
     expect(workspace.body.parts).toEqual([{ kind: "project", id: "maf", name: "MAF", totals: money(10000, 5000, 6000, 3500) }]);
     expect(workspace.body.total).toEqual(money(10000, 5000, 6100, 3600));
   });
@@ -67,8 +72,13 @@ describe("budgets", () => {
     expect(area.body.total).toEqual(money(5000, 0, 300, 50));
   });
 
-  it("let members change lines, not viewers, and check every figure", async () => {
-    expect((await request(app).post("/workspaces/pmi/budget/lines").set(asReader).send({ kind: "income", category: "x", budgeted: 1 })).status).toBe(403);
+  it("are for owners and Finance only (PERMISSIONS.md), and check every figure", async () => {
+    const line = { kind: "income", category: "x", budgeted: 1 };
+    await request(app).post("/workspaces/pmi/budget/lines").set(asFinance).send(line).expect(201);
+    for (const other of [asStaff, asReader]) {
+      expect((await request(app).get("/workspaces/pmi/budget").set(other)).status).toBe(404);
+      expect((await request(app).post("/workspaces/pmi/budget/lines").set(other).send(line)).status).toBe(404);
+    }
     for (const bad of [
       { kind: "loan", category: "x", budgeted: 1 },
       { kind: "income", category: "x", budgeted: -1 },
@@ -77,10 +87,24 @@ describe("budgets", () => {
     ]) {
       expect((await request(app).post("/projects/maf/budget/lines").send(bad)).status).toBe(400);
     }
-    const line = await request(app).post("/projects/maf/budget/lines").send({ kind: "expense", category: "Print", budgeted: 200 });
-    const changed = await request(app).put(`/projects/maf/budget/lines/${line.body.id}`).send({ actual: 180, notes: "Two quotes" });
+    const print = await request(app).post("/projects/maf/budget/lines").send({ kind: "expense", category: "Print", budgeted: 200 });
+    const changed = await request(app).put(`/projects/maf/budget/lines/${print.body.id}`).send({ actual: 180, notes: "Two quotes" });
     expect(changed.body).toMatchObject({ category: "Print", budgeted: 200, actual: 180, notes: "Two quotes" });
-    expect((await request(app).delete(`/projects/maf/budget/lines/${line.body.id}`)).status).toBe(204);
+    expect((await request(app).delete(`/projects/maf/budget/lines/${print.body.id}`)).status).toBe(204);
+  });
+
+  it("hide tasks' costs from those who can't see the budget, and let only them change costs", async () => {
+    const costs = async (who: Record<string, string>) =>
+      ((await request(app).get("/projects/maf/tasks").set(who)).body as { id: string; estimatedCost: number | null }[]).find((task) => task.id === "hall")?.estimatedCost;
+    expect(await costs(asFinance)).toBe(4000);
+    expect(await costs(asStaff)).toBeNull();
+    expect(await costs(asReader)).toBeNull();
+    // Finance changes costs only; Staff change everything else.
+    await request(app).put("/projects/maf/tasks/hall").set(asFinance).send({ actualCost: 3600 }).expect(200);
+    expect((await request(app).put("/projects/maf/tasks/hall").set(asFinance).send({ name: "Hall" })).status).toBe(403);
+    expect((await request(app).put("/projects/maf/tasks/hall").set(asStaff).send({ actualCost: 1 })).status).toBe(404);
+    await request(app).put("/projects/maf/tasks/hall").set(asStaff).send({ name: "Book the big hall" }).expect(200);
+    expect(allItems().find((item) => item.sk === "TASK#hall")).toMatchObject({ name: "Book the big hall", actualCost: 3600 });
   });
 
   it("drops a deleted program's lines and leaves its tasks in the project", async () => {

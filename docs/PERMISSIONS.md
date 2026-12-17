@@ -1,6 +1,7 @@
 # Permissions in shared Workspaces (design)
 
-Status: design, fully decided 2026-12-17. Not built yet.
+Status: decided 2026-12-17. Roles are built (steps 1–4 and the audit
+log); sharing documents and files (steps 5 and 6) is next.
 
 Today a shared Workspace or Project has three roles: owner, member and
 viewer. A role covers everything in the space, and a person's Project
@@ -55,8 +56,8 @@ Only owners rename or delete the space and change its manager model.
 Today's **member** role becomes **Staff**: the team doing the day-to-day
 work. Stored `member` records are read as `staff`, and are rewritten
 when someone's role next changes, so no migration is needed. One thing
-changes for Staff: they stop seeing budgets and tasks' costs. Owners and
-viewers keep their names and access. "Member" still means anyone with a
+changes for Staff: they stop seeing budgets and tasks' costs. Viewers
+stop seeing the AI manager's chats. Owners keep everything. "Member" still means anyone with a
 role on a space, whatever the role.
 
 ## Sharing documents and files
@@ -131,8 +132,7 @@ from its own setting and its folders'.
 
 ## Build order
 
-1. Role table and `can()`. Map today's three roles onto it; nothing
-   changes for owners or viewers.
+1. Role table and `can()`. Map today's three roles onto it.
 2. API checks by section, and filtering task costs.
 3. Manager context and tools by the asker's role, and the connector.
 4. Web and phone: role picker with the table above, Project overrides,

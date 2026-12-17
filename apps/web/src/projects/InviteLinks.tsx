@@ -5,7 +5,8 @@ import { joinLinkFor } from "./join-link";
 import { ROLE_LABELS } from "./members";
 import type { People } from "./usePeople";
 
-const LINK_ROLES: InviteLinkRole[] = ["member", "viewer"];
+/** A link never makes an owner or Manager (PERMISSIONS.md). */
+const LINK_ROLES: InviteLinkRole[] = ["staff", "partner", "finance", "viewer"];
 
 /** The end of a local calendar day, as the API's ISO time, so a link works through the date picked. */
 function endOfDay(date: string): string {
@@ -13,9 +14,9 @@ function endOfDay(date: string): string {
   return new Date(year, month - 1, day, 23, 59, 59).toISOString();
 }
 
-/** An owner's invite links: make one, copy it to send, turn it off. */
+/** Invite links, for Owners and Managers: make one, copy it to send, turn it off. */
 export function InviteLinks({ people }: { people: People }) {
-  const [role, setRole] = useState<InviteLinkRole>("member");
+  const [role, setRole] = useState<InviteLinkRole>("staff");
   const [expiresOn, setExpiresOn] = useState("");
   const [copiedId, setCopiedId] = useState<string | null>(null);
 

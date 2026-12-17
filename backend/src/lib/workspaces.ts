@@ -1,3 +1,4 @@
+import { projectRole } from "./project-roles";
 import { randomUUID } from "crypto";
 import { TableItem, deleteItem, getItem, putItem, queryByPk, updateItem, userPk, workspacePk } from "../db/client";
 import { METADATA_SK, sortKeys } from "../db/keys";
@@ -48,9 +49,12 @@ export async function renameWorkspace(workspaceId: string, name: string, role: P
 }
 
 /** A Workspace's Projects, by name, from its listing. */
-export async function listWorkspaceProjects(workspaceId: string) {
+/** A Workspace's Projects, leaving out any the user has been given no access to (PERMISSIONS.md). */
+export async function listWorkspaceProjects(workspaceId: string, userId: string) {
   const listings = await queryByPk(workspacePk(workspaceId), sortKeys.project.prefix);
+  const reachable = await Promise.all(listings.map(async (listing) => (await projectRole(sortKeys.project.idOf(listing), userId)) !== undefined));
   return listings
+    .filter((_listing, index) => reachable[index])
     .map((listing) => ({ id: sortKeys.project.idOf(listing), name: listing.name as string }))
     .sort((a, b) => a.name.localeCompare(b.name));
 }

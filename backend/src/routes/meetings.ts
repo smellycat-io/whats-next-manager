@@ -19,14 +19,14 @@ export function meetingsRouter(scopeOf: (req: Request) => Scope): Router {
 
   router.get("/", async (req, res) => {
     const scope = scopeOf(req);
-    await requireRole(req, scope, "viewer");
+    await requireRole(req, scope, "settings:view");
     res.json({ account: await meetAccountFor(scope.id), meetings: await listMeetings(scope.id) });
   });
 
   // { title?, projectId? } → the meeting, with its link.
   router.post("/", async (req, res) => {
     const scope = scopeOf(req);
-    await requireRole(req, scope, "member");
+    await requireRole(req, scope, "tasks:edit");
     const { title, projectId } = bodyOf<{ title?: unknown; projectId?: unknown }>(req.body ?? {});
     if (title !== undefined && (typeof title !== "string" || title.length > TITLE_MAX)) throw badRequest(`title must be text of at most ${TITLE_MAX} characters`);
     if (projectId !== undefined && projectId !== null && (typeof projectId !== "string" || !(await workspaceProjectIds(scope.id)).includes(projectId))) {

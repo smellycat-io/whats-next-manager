@@ -16,7 +16,7 @@ interface ClientSummary {
  * (programs, open questions, assets) and its budget, each linking to that
  * Project's own.
  */
-export function WorkspaceClients({ projects }: { projects: Project[] }) {
+export function WorkspaceClients({ projects, showBudgets }: { projects: Project[]; showBudgets: boolean }) {
   const [summaries, setSummaries] = useState<ClientSummary[]>(projects.map((project) => ({ project, rows: null, budget: null })));
   const ids = projects.map((project) => project.id).join(",");
 
@@ -26,14 +26,14 @@ export function WorkspaceClients({ projects }: { projects: Project[] }) {
     void Promise.all(
       projects.map(async (project) => {
         const space = { kind: "project", id: project.id } as const;
-        const [rows, budget] = await Promise.all([api.listTrackerRows(space).catch(() => []), api.budget(space).then((loaded) => loaded.total, () => null)]);
+        const [rows, budget] = await Promise.all([api.listTrackerRows(space).catch(() => []), showBudgets ? api.budget(space).then((loaded) => loaded.total, () => null) : Promise.resolve(null)]);
         return { project, rows, budget };
       }),
     ).then((loaded) => current && setSummaries(loaded));
     return () => {
       current = false;
     };
-  }, [ids]);
+  }, [ids, showBudgets]);
 
   if (projects.length === 0) return null;
   return (

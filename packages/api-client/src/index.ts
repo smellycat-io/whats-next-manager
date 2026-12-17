@@ -169,7 +169,8 @@ export class ApiClient {
     return this.request("GET", scopePath(scope, "/members"));
   }
 
-  changeMemberRole(scope: PeopleScope, userId: string, role: ProjectRole): Promise<ProjectMember> {
+  /** On a Project, also gives a Workspace member a role of their own there, or "none" (PERMISSIONS.md). */
+  changeMemberRole(scope: PeopleScope, userId: string, role: ProjectRole | "none"): Promise<ProjectMember> {
     return this.request("PUT", scopePath(scope, `/members/${encodeURIComponent(userId)}`), { role });
   }
 

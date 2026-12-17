@@ -199,7 +199,7 @@ async function updateTask({ app, userId }: Caller, input: Record<string, unknown
   }
   if (!Object.keys(change).length) throw new ToolInputError("Say what to change");
   // A shared Project's tasks live with it; a personal project's are the person's own, at /tasks.
-  const shared = projectId !== undefined && (await spaceAccess(userId, "project", projectId, "member").catch(inputError)).space.ownerId === null;
+  const shared = projectId !== undefined && (await spaceAccess(userId, "project", projectId, "tasks:edit").catch(inputError)).space.ownerId === null;
   const path = shared ? `/projects/${encodeURIComponent(projectId)}/tasks/${encodeURIComponent(taskId)}` : `/tasks/${encodeURIComponent(taskId)}`;
   const updated = await callAs<TaskRow>(app, userId, "PUT", path, change);
   return `Updated "${updated.name}" (${updated.status}${updated.deadline ? `, due ${updated.deadline}` : ""}).`;
@@ -220,11 +220,12 @@ async function logTime({ app, userId }: Caller, input: Record<string, unknown>):
 /** Runs one of the manager's tools in the space Claude named, with the role it needs there. */
 async function runInSpace({ userId }: Caller, name: string, input: Record<string, unknown>): Promise<string | McpContent[]> {
   const { kind, id } = spaceArg(input);
-  const { space } = await spaceAccess(userId, kind, id, READ_ONLY.has(name) ? "viewer" : "member").catch(inputError);
+  // Each tool checks the section it changes against the person's role there (PERMISSIONS.md).
+  const { space, role } = await spaceAccess(userId, kind, id, "settings:view").catch(inputError);
   const context = await spaceContext(space, new Date().toISOString().slice(0, 10));
   if (name === "open_space") return context.text;
   const { space: _space, ...rest } = input;
-  const result = await runTool({ space, context, askedBy: userId, actions: [], readsPdfs: false }, { id: name, name, input: rest });
+  const result = await runTool({ space, context, askedBy: userId, role, actions: [], readsPdfs: false }, { id: name, name, input: rest });
   if (result.is_error) throw new ToolInputError(typeof result.content === "string" ? result.content : "That didn't work");
   return asMcpContent(result.content);
 }

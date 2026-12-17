@@ -150,7 +150,7 @@ describe("Project members", () => {
   it("lists everyone on the Project with their role", async () => {
     const response = await request(app).get(`/projects/${PROJECT}/members`).set(as(VIEWER));
     expect(response.body.map((m: { userId: string; role: string }) => [m.userId, m.role])).toEqual([
-      [MEMBER, "member"],
+      [MEMBER, "staff"],
       [OWNER, "owner"],
       [VIEWER, "viewer"],
     ]);

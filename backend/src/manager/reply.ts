@@ -32,10 +32,10 @@ const streamed = (tools: Anthropic.Tool[]): Anthropic.Tool[] => tools.map((tool)
  * it did and the tokens used. Each round is a sign of life for the reply.
  */
 async function converse(job: ReplyJob, reply: TableItem, saveProgress: (tools: ToolContext) => Promise<void>): Promise<{ text: string; tools: ToolContext; usage: Usage; choice: ModelChoice }> {
-  const { space, context, history, question } = await conversationFor(job, reply);
+  const { space, context, history, question, role } = await conversationFor(job, reply);
   const choice = modelFor(question);
   const messages: Anthropic.MessageParam[] = history;
-  const tools: ToolContext = { space, context, askedBy: question.sentBy as string, actions: [], readsPdfs: true };
+  const tools: ToolContext = { space, context, askedBy: question.sentBy as string, role, actions: [], readsPdfs: true };
   const usage: Usage = { inputTokens: 0, outputTokens: 0, cacheWriteTokens: 0, cacheReadTokens: 0 };
   for (let round = 0; ; round++) {
     const response = await askClaude({

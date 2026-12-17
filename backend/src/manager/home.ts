@@ -5,7 +5,7 @@ import { AREA_KINDS, type AreaKind, assertAtMostOneWorkArea } from "../lib/areas
 import { deletePersonalProject } from "../lib/personal-projects";
 import { listSharedProjects } from "../lib/shared-projects";
 import { spaceAccess } from "../lib/space-access";
-import { type Space, type SpaceKind, deleteSpaceContent, spaceFrom } from "../lib/spaces";
+import { type Space, type SpaceAccess, type SpaceKind, deleteSpaceContent, spaceFrom } from "../lib/spaces";
 import { createWorkspace, deleteWorkspace, listWorkspaces } from "../lib/workspaces";
 import type { Account } from "../auth/account";
 import { conflict } from "../http/errors";
@@ -101,12 +101,13 @@ function text(input: Record<string, unknown>, name: string, required = false): s
 }
 
 /** The space a Home tool names, which the person must be able to use at `minimum`. */
-export async function namedSpace(home: Space, input: Record<string, unknown>, minimum: "viewer" | "member"): Promise<Space> {
+export async function namedSpace(home: Space, input: Record<string, unknown>): Promise<SpaceAccess> {
   const named = text(input, "space", true)!;
-  if (named === "home") return home;
+  if (named === "home") return { space: home, role: "owner" };
   const match = /^(area|project|workspace):(.+)$/.exec(named);
   if (!match) throw new ToolInputError('space must be "home", "area:<id>", "project:<id>" or "workspace:<id>"');
-  return (await asToolInput(() => spaceAccess(home.ownerId as string, match[1] as SpaceKind, match[2], minimum))).space;
+  // Each tool then checks its section against the person's role there (PERMISSIONS.md).
+  return asToolInput(() => spaceAccess(home.ownerId as string, match[1] as SpaceKind, match[2], "settings:view"));
 }
 
 export async function addArea(actions: ActionContext, input: Record<string, unknown>, id: string): Promise<string> {
@@ -139,8 +140,8 @@ export async function addPersonalProject(actions: ActionContext, input: Record<s
 
 /** A Project in one of the person's Workspaces, made as the Workspace's own manager would. */
 export async function addWorkspaceProject(actions: ActionContext, input: Record<string, unknown>, id: string): Promise<string> {
-  const workspace = await namedSpace(actions.space, { space: `workspace:${text(input, "workspace_id", true)}` }, "member");
-  const inWorkspace: ActionContext = { ...actions, space: workspace, context: await spaceContext(workspace, today()), actions: [] };
+  const { space: workspace, role } = await namedSpace(actions.space, { space: `workspace:${text(input, "workspace_id", true)}` });
+  const inWorkspace: ActionContext = { ...actions, space: workspace, role, context: await spaceContext(workspace, today()), actions: [] };
   const name = text(input, "name", true)!;
   await addProject(inWorkspace, name, id);
   actions.actions.push(...inWorkspace.actions.map((action) => ({ ...action, where: `workspace:${workspace.id}`, whereName: inWorkspace.context.name })));
@@ -183,7 +184,7 @@ export async function undoArea(userId: string, areaId: string): Promise<void> {
 
 /** A Workspace Home's manager made goes again, by its owner, while it has no Projects. */
 export async function undoWorkspace(userId: string, workspaceId: string): Promise<void> {
-  await spaceAccess(userId, "workspace", workspaceId, "owner");
+  await spaceAccess(userId, "workspace", workspaceId, "settings:edit");
   await deleteWorkspace(workspaceId);
 }
 
