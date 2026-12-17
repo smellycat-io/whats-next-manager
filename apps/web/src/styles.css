@@ -1262,7 +1262,8 @@ button.danger {
   gap: 1rem;
 }
 .tracker.with-panel {
-  grid-template-columns: minmax(0, 1fr) minmax(18rem, 26rem);
+  grid-template-columns: minmax(0, 1fr) minmax(22rem, 34rem);
+  align-items: start;
 }
 .tracker-toolbar {
   display: flex;
@@ -1374,15 +1375,56 @@ button.danger {
   padding: 0.5rem 0;
   border-top: 1px solid var(--border);
 }
+/* The row being edited: room between fields, small headings, boxes that fit their text. */
+.tracker-row-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 1.1rem;
+  position: sticky;
+  top: 1rem;
+  max-height: calc(100vh - 2rem);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.tracker-row-panel .field {
+  gap: 0.35rem;
+}
+.tracker-row-panel .field > span {
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.tracker-row-panel textarea,
+.tracker-row-panel select {
+  width: 100%;
+  box-sizing: border-box;
+  line-height: 1.45;
+}
+.tracker-row-panel textarea {
+  resize: vertical;
+  max-height: 22rem;
+}
 .tracker-row-panel .panel-actions {
   display: flex;
   gap: 0.5rem;
   flex-wrap: wrap;
-  margin-top: 0.75rem;
+  position: sticky;
+  bottom: -1.5rem;
+  margin: 0 -1.5rem -1.5rem;
+  padding: 0.75rem 1.5rem;
+  background: var(--surface);
+  border-top: 1px solid var(--border);
 }
-.tracker-row-panel textarea {
-  width: 100%;
-  box-sizing: border-box;
+@media (max-width: 900px) {
+  .tracker.with-panel {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .tracker-row-panel {
+    position: static;
+    max-height: none;
+  }
 }
 .workspace-clients {
   display: grid;
