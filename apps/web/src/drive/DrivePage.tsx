@@ -2,7 +2,7 @@ import { useRef, useState, type FormEvent } from "react";
 import type { DriveSpace } from "life-dashboard-api-client";
 import type { DriveItemInput } from "life-dashboard-shared-types";
 import { childrenOf, pathTo } from "./drive-tree";
-import { DriveRow } from "./DriveRow";
+import { DriveRow, dropInto } from "./DriveRow";
 import { NoteEditor } from "./NoteEditor";
 import { useDrive } from "./useDrive";
 
@@ -20,6 +20,7 @@ export function DrivePage({ space, canEdit }: DrivePageProps) {
   const [adding, setAdding] = useState<DriveItemInput["kind"] | null>(null);
   const [newName, setNewName] = useState("");
   const filePicker = useRef<HTMLInputElement>(null);
+  const [dropping, setDropping] = useState(false);
 
   if (openNoteId) {
     return <NoteEditor space={space} noteId={openNoteId} drive={drive} canEdit={canEdit} onBack={() => setOpenNoteId(null)} />;
@@ -39,15 +40,44 @@ export function DrivePage({ space, canEdit }: DrivePageProps) {
   const shown = childrenOf(drive.items, folderId);
 
   return (
-    <section className="drive" aria-label="Documents">
+    <section
+      className={`drive${dropping ? " dropping" : ""}`}
+      aria-label="Documents"
+      onDragOver={(event) => {
+        if (!canEdit) return;
+        event.preventDefault();
+        setDropping(true);
+      }}
+      onDragLeave={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDropping(false);
+      }}
+      onDrop={(event) => {
+        setDropping(false);
+        if (canEdit) dropInto(drive, folderId, event);
+      }}
+    >
       <nav className="drive-path" aria-label="Folder">
-        <button type="button" className="quiet" aria-current={folderId === null ? "page" : undefined} onClick={() => setFolderId(null)}>
+        <button
+          type="button"
+          className="quiet"
+          aria-current={folderId === null ? "page" : undefined}
+          onClick={() => setFolderId(null)}
+          onDragOver={(event) => event.preventDefault()}
+          onDrop={(event) => canEdit && dropInto(drive, null, event)}
+        >
           Documents
         </button>
         {path.map((folder) => (
           <span key={folder.id}>
             {" / "}
-            <button type="button" className="quiet" aria-current={folder.id === folderId ? "page" : undefined} onClick={() => setFolderId(folder.id)}>
+            <button
+              type="button"
+              className="quiet"
+              aria-current={folder.id === folderId ? "page" : undefined}
+              onClick={() => setFolderId(folder.id)}
+              onDragOver={(event) => event.preventDefault()}
+              onDrop={(event) => canEdit && dropInto(drive, folder.id, event)}
+            >
               {folder.name}
             </button>
           </span>
@@ -81,6 +111,7 @@ export function DrivePage({ space, canEdit }: DrivePageProps) {
             <button type="button" className="quiet" onClick={() => filePicker.current?.click()}>
               Upload files
             </button>
+            <span className="hint">or drag files here</span>
             <input
               ref={filePicker}
               type="file"
@@ -98,7 +129,7 @@ export function DrivePage({ space, canEdit }: DrivePageProps) {
       {drive.loading ? (
         <p className="empty">Loading…</p>
       ) : shown.length === 0 ? (
-        <p className="empty">{folderId ? "This folder is empty." : "No documents yet. Notes and files here give the space's AI manager its context."}</p>
+        <p className="empty">{folderId ? "This folder is empty." : "No documents yet. Drag files here, or add a note. Notes and files here give the space's AI manager its context."}</p>
       ) : (
         <ul className="drive-list">
           {shown.map((item) => (
