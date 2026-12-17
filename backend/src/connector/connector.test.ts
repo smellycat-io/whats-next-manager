@@ -9,6 +9,8 @@ vi.mock("../auth/current-user", () => import("../test-support/fake-auth"));
 vi.mock("../db/client", () => import("../test-support/fake-table"));
 vi.mock("../storage/files", () => import("../test-support/fake-files"));
 vi.mock("../auth/account", () => ({ callerAccount: async () => ({ email: "me@example.com", displayName: null }) }));
+const sent = vi.hoisted(() => vi.fn(async () => true));
+vi.mock("../lib/mailer", () => ({ sendEmail: sent }));
 
 /** Connecting someone's own Claude through OAuth, and its MCP tools — AGENT.md, Claude connector. */
 const app = createApp();
@@ -77,7 +79,12 @@ describe("connecting Claude", () => {
     expect(sent.status).toBe(302);
     expect(sent.headers.location).toMatch(/^https:\/\/whatsnext\.example\/#connect\?client_id=/);
     expect((await request(app).get("/oauth/authorize").query({ ...query, redirect_uri: "https://evil.example/cb" })).status).toBe(401);
-    expect((await request(app).post("/oauth/register").send({ redirect_uris: ["http://evil.example/cb"] })).body.error).toBe("invalid_redirect_uri");
+    for (const elsewhere of ["http://evil.example/cb", "https://evil.example/cb", "https://claude.ai.evil.example/cb", "https://user@claude.ai/cb"]) {
+      expect((await request(app).post("/oauth/register").send({ redirect_uris: [elsewhere] })).body.error).toBe("invalid_redirect_uri");
+    }
+    expect((await request(app).post("/oauth/register").send({ redirect_uris: ["http://localhost:33418/callback"] })).status).toBe(201);
+    expect((await request(app).get("/oauth/authorize").query({ ...query, resource: "https://other.example/mcp" })).status).toBe(400);
+    expect((await request(app).get("/oauth/authorize").query({ ...query, resource: "https://whatsnext.example/mcp" })).status).toBe(302);
     expect((await request(app).get(`/connections/clients/${clientId}`)).body).toEqual({ name: "Claude" });
   });
 
@@ -94,8 +101,20 @@ describe("connecting Claude", () => {
     const { tokens } = connected;
     const refreshed = await request(app).post("/oauth/token").type("form").send({ grant_type: "refresh_token", refresh_token: tokens.refresh_token, client_id: connected.clientId });
     expect(refreshed.body.access_token).toBeDefined();
-    expect((await request(app).post("/oauth/token").type("form").send({ grant_type: "refresh_token", refresh_token: tokens.refresh_token })).body.error).toBe("invalid_grant");
     expect(allItems().some((item) => JSON.stringify(item).includes(tokens.access_token))).toBe(false);
+
+    // Using the spent refresh token again ends the connection: someone else has a copy.
+    expect((await request(app).post("/oauth/token").type("form").send({ grant_type: "refresh_token", refresh_token: tokens.refresh_token })).body.error).toBe("invalid_grant");
+    expect((await rpc(refreshed.body.access_token, "ping")).status).toBe(401);
+    expect((await request(app).post("/oauth/token").type("form").send({ grant_type: "refresh_token", refresh_token: refreshed.body.refresh_token })).body.error).toBe("invalid_grant");
+  });
+
+  it("forgets apps nobody approves, and tells the person about a new connection", async () => {
+    const unused = await register();
+    expect(allItems().find((item) => item.pk === `OAUTH_CLIENT#${unused}`)?.ttl).toEqual(expect.any(Number));
+    const { clientId } = await connect();
+    expect(allItems().find((item) => item.pk === `OAUTH_CLIENT#${clientId}`)?.ttl).toBeUndefined();
+    expect(sent).toHaveBeenCalledWith(expect.objectContaining({ to: "me@example.com", subject: "Claude was connected to your What's Next" }));
   });
 
   it("lists connections, and a removed one stops working", async () => {

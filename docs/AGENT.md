@@ -140,8 +140,10 @@ it reads and changes, and it's for every user.
   opens the web app at `#connect?…`. Signed in, they see the app's name
   and where it returns to, and Allow (`POST /connections/approve`) or
   don't. The one-time code is swapped for tokens at `POST /oauth/token`
-  with PKCE (S256). Access tokens last an hour, refresh tokens 90 days and
-  are replaced at each use. Tokens and codes are random and stored only as
+  with PKCE (S256). Access tokens last an hour, and refresh tokens
+  are replaced at each use (refresh tokens last 30 days; reusing a spent
+  one ends the connection). Only Claude's return addresses (claude.ai,
+  claude.com, or localhost) can register. Tokens and codes are random and stored only as
   SHA-256 hashes (`OAUTH_TOKEN#<hash>`, `OAUTH_CODE#<hash>`); clients are
   `OAUTH_CLIENT#<id>`.
 - **Connections**: each approval is a `CONNECTION#<id>` in the person's

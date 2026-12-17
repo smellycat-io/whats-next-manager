@@ -4,7 +4,10 @@ import { isDelegated } from "../auth/delegation";
 import { forbidden, notFound } from "../http/errors";
 import { bodyOf } from "../http/request-body";
 import { FILING_GUIDE } from "../manager/conversation";
-import { OAuthError, approve, assertAuthorizationFields, checkAuthorization, exchange, getClient, listConnections, registerClient, revokeConnection, userOfAccessToken } from "./oauth";
+import { callerAccount } from "../auth/account";
+import { audit } from "../lib/audit";
+import { sendEmail } from "../lib/mailer";
+import { OAuthError, approve, assertAuthorizationFields, checkAuthorization, exchange, getClient, listConnections, mcpResource, registerClient, revokeConnection, userOfAccessToken, webOrigin } from "./oauth";
 import { CONNECTOR_TOOLS, callTool } from "./tools";
 
 /**
@@ -15,7 +18,7 @@ import { CONNECTOR_TOOLS, callTool } from "./tools";
  */
 
 /** The address people see and Claude connects to; the web app's, where these paths are served. */
-const origin = () => process.env.WEB_ORIGIN ?? "http://localhost:5173";
+const origin = webOrigin;
 
 const SUPPORTED_VERSIONS = ["2025-06-18", "2025-03-26", "2024-11-05"];
 
@@ -33,7 +36,7 @@ export const oauthRouter = Router();
 oauthRouter.use(express.urlencoded({ extended: false }));
 
 const protectedResource = (_req: Request, res: Response) =>
-  res.json({ resource: `${origin()}/mcp`, authorization_servers: [origin()], bearer_methods_supported: ["header"], resource_name: "What's Next" });
+  res.json({ resource: mcpResource(), authorization_servers: [origin()], bearer_methods_supported: ["header"], resource_name: "What's Next" });
 oauthRouter.get("/.well-known/oauth-protected-resource", protectedResource);
 oauthRouter.get("/.well-known/oauth-protected-resource/mcp", protectedResource);
 
@@ -66,7 +69,7 @@ oauthRouter.post("/oauth/register", async (req, res) => {
 oauthRouter.get("/oauth/authorize", async (req, res) => {
   const query = req.query as Record<string, string | undefined>;
   if (query.response_type !== "code") throw new OAuthError("invalid_request", "response_type must be code");
-  await checkAuthorization({ clientId: query.client_id, redirectUri: query.redirect_uri, codeChallenge: query.code_challenge, codeChallengeMethod: query.code_challenge_method });
+  await checkAuthorization({ clientId: query.client_id, redirectUri: query.redirect_uri, codeChallenge: query.code_challenge, codeChallengeMethod: query.code_challenge_method, resource: query.resource });
   const params = new URLSearchParams({ client_id: query.client_id!, redirect_uri: query.redirect_uri!, code_challenge: query.code_challenge!, ...(query.state ? { state: query.state } : {}) });
   res.redirect(302, `${origin()}/#connect?${params}`);
 });
@@ -124,7 +127,9 @@ export function mcpRouter(app: Express): Router {
         const name = message.params?.name;
         if (typeof name !== "string") return void fail(-32602, "params.name is required");
         const input = (message.params?.arguments ?? {}) as Record<string, unknown>;
-        answer(await callTool({ app, userId: caller.userId }, name, input));
+        const result = await callTool({ app, userId: caller.userId }, name, input);
+        audit("connector.tool", { userId: caller.userId, connectionId: caller.connectionId, tool: name, ok: !result.isError });
+        answer(result);
         return;
       }
       default:
@@ -157,8 +162,25 @@ connectionsRouter.get("/clients/:clientId", async (req, res) => {
 });
 
 connectionsRouter.post("/approve", async (req, res) => {
-  res.json({ redirectTo: await approve(req.userId, assertAuthorizationFields(bodyOf(req.body))) });
+  const request = assertAuthorizationFields(bodyOf(req.body));
+  const redirectTo = await approve(req.userId, request);
+  await tellAboutConnection(req, (await getClient(request.clientId))?.clientName ?? "An app");
+  res.json({ redirectTo });
 });
+
+/** Emails the person that an app was connected, so one they didn't make doesn't go unnoticed. */
+async function tellAboutConnection(req: Request, appName: string): Promise<void> {
+  const { email } = await callerAccount(req);
+  if (!email) return;
+  const page = `${origin()}/#connections`;
+  const escape = (text: string) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  await sendEmail({
+    to: email,
+    subject: `${appName} was connected to your What's Next`,
+    text: `${appName} can now use What's Next as you. If that wasn't you, disconnect it at ${page} and change your password.\n`,
+    html: `<p><strong>${escape(appName)}</strong> can now use What's Next as you.</p><p>If that wasn't you, <a href="${escape(page)}">disconnect it</a> and change your password.</p>`,
+  });
+}
 
 connectionsRouter.delete("/:connectionId", async (req, res) => {
   await revokeConnection(req.userId, req.params.connectionId);

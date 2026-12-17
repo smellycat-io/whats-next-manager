@@ -2,6 +2,7 @@ import { Construct } from "constructs";
 import { Duration } from "aws-cdk-lib";
 import * as lambda from "aws-cdk-lib/aws-lambda-nodejs";
 import { Runtime } from "aws-cdk-lib/aws-lambda";
+import { RetentionDays } from "aws-cdk-lib/aws-logs";
 import * as path from "path";
 
 // backend/ is a sibling npm project, not a subdirectory of infra/ — its
@@ -33,6 +34,11 @@ export function backendFunction(scope: Construct, id: string, props: BackendFunc
     timeout: props.timeout,
     memorySize: props.memorySize,
     environment: props.environment,
+    // Logs, audit events included, are kept a year (SECURITY.md, Audit
+    // logging). logRetention is deprecated in favor of an owned logGroup,
+    // but these functions' log groups already exist, and CloudFormation
+    // can't take over an existing one; this sets retention on them instead.
+    logRetention: RetentionDays.ONE_YEAR,
     bundling: {
       // The runtime provides the SDK's clients and libs, so they stay out of
       // the bundle (NodejsFunction's default leaves out all of @aws-sdk/*).

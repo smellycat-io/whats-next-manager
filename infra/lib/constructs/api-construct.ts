@@ -134,7 +134,18 @@ export class ApiConstruct extends Construct {
     // own unauthenticated resource. The root ANY + {proxy+} ANY pair below
     // has the same shape (and construct ids) LambdaRestApi creates.
     this.api = new apigateway.RestApi(this, "Api", {
-      deployOptions: { stageName: props.envName },
+      deployOptions: {
+        stageName: props.envName,
+        // Ceilings for each route across everyone, so a flood can't run up
+        // the bill; the public connector routes are lower, as anyone can call
+        // them. Per-caller limits need WAF (SECURITY.md, Rate limits).
+        throttlingRateLimit: 200,
+        throttlingBurstLimit: 400,
+        methodOptions: {
+          "/mcp/ANY": { throttlingRateLimit: 20, throttlingBurstLimit: 40 },
+          "/oauth/{proxy+}/ANY": { throttlingRateLimit: 5, throttlingBurstLimit: 10 },
+        },
+      },
       defaultIntegration: integration,
     });
 
