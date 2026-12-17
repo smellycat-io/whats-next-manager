@@ -6,6 +6,7 @@ import { ManagerPage } from "../manager/ManagerPage";
 import { StartMeetingButton } from "../meetings/StartMeetingButton";
 import { TrackerPage } from "../tracker/TrackerPage";
 import { WorkspaceClients } from "../tracker/WorkspaceClients";
+import { YourWorkspaceTasks } from "./YourWorkspaceTasks";
 import { ProjectPanel } from "../projects/ProjectPanel";
 import { WorkspacePanel } from "../projects/WorkspacePanel";
 import { AddTaskForm } from "./AddTaskForm";
@@ -142,6 +143,17 @@ export function TodosPage({ tasksState, filter, currentUserId }: TodosPageProps)
         {!showingDocuments && !showingManager && !showingTracker && <FilingCheck tasks={shownTasks} directory={directory} onUpdate={(taskId, fields) => void updateTask(taskId, fields)} />}
         {showingTracker ? (
           <>
+            {workspace && (
+              <YourWorkspaceTasks
+                workspaceId={workspace.id}
+                tasks={allTasks}
+                directory={directory}
+                currentUserId={currentUserId}
+                selectedTaskId={selectedTaskId}
+                onSelect={selectTask}
+                onComplete={(taskId) => moveTask(taskId, "Done")}
+              />
+            )}
             {workspace && <WorkspaceClients projects={directory.projectsInWorkspace(workspace.id)} />}
             <TrackerPage
               key={page}
