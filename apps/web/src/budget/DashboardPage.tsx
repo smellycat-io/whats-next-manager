@@ -5,7 +5,8 @@ import { dueLabel, localToday } from "life-dashboard-task-rules";
 import { BudgetSection } from "./BudgetSection";
 
 interface DashboardPageProps {
-  space: DriveSpace;
+  /** Where its budget is; Home has none of its own. */
+  budgetSpace?: DriveSpace;
   /** The tasks this space shows. */
   tasks: Task[];
   canEdit: boolean;
@@ -17,10 +18,10 @@ interface DashboardPageProps {
 const UPCOMING = 5;
 
 /**
- * A space's dashboard (BUDGETS.md): where its tasks stand, what's due
- * next, and its budget, added up from everything under it.
+ * A space's dashboard (BUDGETS.md), or Home's (HOME.md): where its tasks
+ * stand, what's due next, and its budget, added up from everything under it.
  */
-export function DashboardPage({ space, tasks, canEdit, onOpenTask, children }: DashboardPageProps) {
+export function DashboardPage({ budgetSpace, tasks, canEdit, onOpenTask, children }: DashboardPageProps) {
   const today = localToday();
   const open = tasks.filter((task) => !task.completed);
   const labelled = open.filter((task) => task.deadline).map((task) => ({ task, due: dueLabel(task.deadline as string, today) }));
@@ -61,7 +62,7 @@ export function DashboardPage({ space, tasks, canEdit, onOpenTask, children }: D
         )}
       </section>
       {children}
-      <BudgetSection space={space} canEdit={canEdit} onOpenTask={onOpenTask} />
+      {budgetSpace && <BudgetSection space={budgetSpace} canEdit={canEdit} onOpenTask={onOpenTask} />}
     </div>
   );
 }

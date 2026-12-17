@@ -28,8 +28,8 @@ const SHOWN_INLINE = /^(image\/(png|jpeg|gif|webp)|application\/pdf|text\/plain)
 /** DynamoDB items cap at 400 KB; a note's body stays well under it. */
 export const NOTE_MAX_BYTES = 300_000;
 
-/** An Area's or personal project's Drive, in the user's partition beside their other spaces'. */
-export function personalDrive(userId: string, space: "area" | "project", spaceId: string): Drive {
+/** An Area's, personal project's or Home's Drive, in the user's partition beside their other spaces'. */
+export function personalDrive(userId: string, space: "area" | "project" | "home", spaceId: string): Drive {
   return { pk: userPk(userId), items: new SortKey(`DRIVE#${space}:${spaceId}#`) };
 }
 

@@ -9,6 +9,7 @@ import { projectsRouter } from "./routes/projects";
 import { workspacesRouter } from "./routes/workspaces";
 import { tasksRouter } from "./routes/tasks";
 import { accountRouter } from "./routes/account";
+import { homesRouter } from "./routes/home";
 import { settingsRouter } from "./routes/settings";
 import { timeEntriesRouter } from "./routes/time-entries";
 import { usageRouter } from "./routes/usage";
@@ -38,6 +39,7 @@ export function createApp(): Express {
   app.use("/health", healthRouter);
   app.use("/priority-levels", priorityLevelsRouter);
   app.use("/areas", areasRouter);
+  app.use("/homes", homesRouter);
   app.use("/projects", projectsRouter);
   app.use("/invites", invitesRouter);
   app.use("/workspaces", workspacesRouter);

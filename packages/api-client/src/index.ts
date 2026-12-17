@@ -54,8 +54,9 @@ export interface PeopleScope {
 }
 
 /** A space with a Drive and an AI manager: an Area, a project (personal or shared) or a Workspace (AI-MANAGER.md). */
+/** A space with Documents and a manager; the person's Home is { kind: "home", id: "me" } (HOME.md). */
 export interface DriveSpace {
-  kind: "area" | "project" | "workspace";
+  kind: "area" | "project" | "workspace" | "home";
   id: string;
 }
 

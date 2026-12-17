@@ -6,11 +6,15 @@ import { projectScope, workspaceScope } from "./scopes";
 import { type SpaceAccess, type SpaceKind, spaceFrom } from "./spaces";
 
 /**
- * Finds a space for a user with at least `minimum` there: their own Area
- * or project (as owner), or a shared Project or Workspace they're on.
+ * Finds a space for a user with at least `minimum` there: their own Home,
+ * Area or project (as owner), or a shared Project or Workspace they're on.
  * `shared: false` leaves shared ones out, for agents acting for someone.
  */
 export async function spaceAccess(userId: string, kind: SpaceKind, id: string, minimum: ProjectRole, { shared = true } = {}): Promise<SpaceAccess> {
+  if (kind === "home") {
+    if (id !== userId) throw notFound("Home");
+    return { space: spaceFrom({ kind, id, ownerId: userId }), role: "owner" };
+  }
   if (kind === "area") {
     if (!(await getItem(userPk(userId), sortKeys.area.for(id)))) throw notFound("Area");
     return { space: spaceFrom({ kind, id, ownerId: userId }), role: "owner" };
