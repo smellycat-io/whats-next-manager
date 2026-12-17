@@ -1,7 +1,7 @@
 import { randomUUID } from "crypto";
 import { TableItem, deleteItem, getItem, projectPk, putItem, queryByPk, updateItem, userPk, workspacePk } from "../db/client";
 import { METADATA_SK, sortKeys } from "../db/keys";
-import { badRequest } from "../http/errors";
+import { badRequest, conflict, notFound } from "../http/errors";
 import type { Account } from "../auth/account";
 import { join } from "./members";
 import { ProjectRole, canBeAssigned, projectRole } from "./project-roles";
@@ -91,6 +91,19 @@ export async function startSharedProject(projectId: string, { name, ownerId, own
 
 export async function createSharedProject(project: NewSharedProject) {
   return startSharedProject(randomUUID(), project);
+}
+
+/**
+ * Puts a shared Project that isn't in a Workspace into one: its people
+ * stay on it, and the Workspace's people reach it too (COLLABORATION.md).
+ */
+export async function moveIntoWorkspace(projectId: string, workspaceId: string, userId: string) {
+  const metadata = await getItem(projectPk(projectId), METADATA_SK);
+  if (!metadata) throw notFound("Project");
+  if (metadata.workspaceId) throw conflict("The Project is already in a Workspace");
+  const updated = (await updateItem(projectPk(projectId), METADATA_SK, { workspaceId })) as TableItem;
+  await putItem({ pk: workspacePk(workspaceId), sk: sortKeys.project.for(projectId), type: "WORKSPACE_PROJECT", name: metadata.name });
+  return toSharedProject(projectId, updated, "owner", await getItem(userPk(userId), sortKeys.projectMembership.for(projectId)));
 }
 
 /** Renames a shared Project's listing in its Workspace, to match the Project. */

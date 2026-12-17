@@ -144,6 +144,24 @@ describe("Projects in a Workspace", () => {
     expect(find(wsKey, `PROJECT#${PROJECT}`)?.name).toBe("MAF 2027");
   });
 
+  it("can be moved in by their owner, if they're in no Workspace yet", async () => {
+    seed([
+      { pk: "PROJECT#solo", sk: "METADATA", type: "PROJECT", name: "Solo" },
+      member("PROJECT#solo", COLLEAGUE, "owner"),
+      member("PROJECT#solo", OUTSIDER, "member"),
+      lookup(COLLEAGUE, "PROJECT", "solo"),
+    ]);
+    // Only the Project's owner, and only as a member of the Workspace.
+    expect((await request(app).post("/projects/solo/workspace").set(as(OUTSIDER)).send({ workspaceId: WS })).status).toBe(403);
+    const moved = await request(app).post("/projects/solo/workspace").set(as(COLLEAGUE)).send({ workspaceId: WS });
+    expect(moved.status).toBe(200);
+    expect(moved.body.workspaceId).toBe(WS);
+    expect(find(wsKey, "PROJECT#solo")?.name).toBe("Solo");
+    // The Workspace's people reach it now.
+    expect((await request(app).get("/projects/solo/tasks").set(as(READER))).status).toBe(200);
+    expect((await request(app).post("/projects/maf/workspace").set(as(OWNER)).send({ workspaceId: WS })).status).toBe(409);
+  });
+
   it("can't be made personal", async () => {
     resetTable(allItems().filter((item) => item.sk !== `MEMBER#${CLIENT}`));
     const response = await request(app).post(`/projects/${PROJECT}/unshare`);

@@ -9,6 +9,7 @@ import { WorkspaceClients } from "../tracker/WorkspaceClients";
 import { YourWorkspaceTasks } from "./YourWorkspaceTasks";
 import { ProjectPanel } from "../projects/ProjectPanel";
 import { WorkspacePanel } from "../projects/WorkspacePanel";
+import { AddProjectToWorkspace } from "./AddProjectToWorkspace";
 import { AddTaskForm } from "./AddTaskForm";
 import { FilingCheck } from "./FilingCheck";
 import { filterTitle, hashFor, matchesFilter, type TaskFilter } from "./filter";
@@ -29,7 +30,7 @@ interface TodosPageProps {
 
 /** The To-Dos tab: add tasks, switch between List and Kanban, open one for its progress. */
 export function TodosPage({ tasksState, filter, currentUserId }: TodosPageProps) {
-  const { tasks, allTasks, directory, loading, error, addTask, updateTask, showProject, showWorkspace, refresh } = tasksState;
+  const { tasks, allTasks, directory, loading, error, addTask, updateTask, createProject, showProject, showWorkspace, refresh } = tasksState;
   const [view, setView] = useState<View>("kanban");
   const [adding, setAdding] = useState(false);
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
@@ -138,6 +139,9 @@ export function TodosPage({ tasksState, filter, currentUserId }: TodosPageProps)
           <button type="button" className="add-task-toggle" onClick={() => setAdding(true)}>
             + Add to-do
           </button>
+        )}
+        {workspace && workspace.role !== "viewer" && !showingDocuments && !showingManager && (
+          <AddProjectToWorkspace key={page} workspace={workspace} directory={directory} createProject={createProject} onMoved={() => void refresh()} />
         )}
         {error && <p className="status error">{error}</p>}
         {!showingDocuments && !showingManager && !showingTracker && <FilingCheck tasks={shownTasks} directory={directory} onUpdate={(taskId, fields) => void updateTask(taskId, fields)} />}

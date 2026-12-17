@@ -182,6 +182,16 @@ Along the way:
 The copies are written before the originals are deleted, so a share that
 fails partway can be retried and carries on.
 
+## Adding a Project to a Workspace
+
+A Workspace page's **+ Add project** starts a new Project in it, or moves
+in one of the caller's own that's in no Workspace yet. A personal project
+is shared into it as above. A shared Project moves in with
+`POST /projects/:id/workspace { workspaceId }`: its owner does, as a
+member or owner of the Workspace. Its people stay on it, and the
+Workspace's people reach it with their Workspace role. Moving a Project
+out of a Workspace, or between them, isn't built.
+
 ## Moving a Project back
 
 Once the owner is the only person left on a shared Project, they can
