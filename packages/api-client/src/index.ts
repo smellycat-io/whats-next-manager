@@ -11,6 +11,8 @@ import type {
   ManagerSettings,
   Meeting,
   ClaimedInvite,
+  ClaudeConnection,
+  ConnectRequest,
   EmailInvite,
   InviteLink,
   InviteLinkRole,
@@ -325,6 +327,25 @@ export class ApiClient {
 
   acceptInvite(token: string): Promise<JoinedByInvite> {
     return this.request("POST", "/invites/accept", { token });
+  }
+
+  /** The name of an app asking to connect, for the approve screen. */
+  connectingApp(clientId: string): Promise<{ name: string }> {
+    return this.request("GET", `/connections/clients/${encodeURIComponent(clientId)}`);
+  }
+
+  /** Approves a connection; answers where to send the browser back to. */
+  approveConnection(request: ConnectRequest): Promise<{ redirectTo: string }> {
+    return this.request("POST", "/connections/approve", request);
+  }
+
+  listConnections(): Promise<ClaudeConnection[]> {
+    return this.request("GET", "/connections");
+  }
+
+  /** Disconnects; its access stops at once. */
+  removeConnection(connectionId: string): Promise<void> {
+    return this.request("DELETE", `/connections/${encodeURIComponent(connectionId)}`);
   }
 
   /** Joins whatever the caller's verified email was invited to; call after signing in. */

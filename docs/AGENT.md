@@ -123,3 +123,50 @@ changes).
 (none remaining — see `ARCHITECTURE.md` and `DATA-MODEL.md` for
 deferred-phase items like Plaid specifics, which are separate from this
 agent's design)
+## Claude connector
+
+Built 2026-12-17. Anyone with a What's Next account can connect their own
+Claude (claude.ai, desktop or phone, or Claude Code) as a custom connector
+at `https://<site>/mcp`, and use What's Next from there. Decided
+2026-12-17: it reaches shared Workspaces and Projects with the person's
+own role (unlike delegated agents, which stop at the person's own data),
+it reads and changes, and it's for every user.
+
+- **Connecting** (OAuth 2.1, `connector/oauth.ts`): Claude finds the
+  sign-in through `/.well-known/oauth-protected-resource` and
+  `/.well-known/oauth-authorization-server`, registers itself
+  (`POST /oauth/register`, RFC 7591), and sends the person to
+  `/oauth/authorize`, which checks the app and its return address and
+  opens the web app at `#connect?…`. Signed in, they see the app's name
+  and where it returns to, and Allow (`POST /connections/approve`) or
+  don't. The one-time code is swapped for tokens at `POST /oauth/token`
+  with PKCE (S256). Access tokens last an hour, refresh tokens 90 days and
+  are replaced at each use. Tokens and codes are random and stored only as
+  SHA-256 hashes (`OAUTH_TOKEN#<hash>`, `OAUTH_CODE#<hash>`); clients are
+  `OAUTH_CLIENT#<id>`.
+- **Connections**: each approval is a `CONNECTION#<id>` in the person's
+  partition. The web app's sidebar **Connect Claude** page shows how to
+  connect, lists connections with when they were last used, and
+  disconnects them (`DELETE /connections/:id`); every use checks the
+  connection still stands, so that's immediate.
+- **The MCP server** (`connector/routes.ts`): Streamable HTTP, stateless,
+  one JSON answer per request. Its instructions are the manager's filing
+  guide and tracker conventions. Tools (`connector/tools.ts`):
+  `list_spaces`, `open_space` (the manager's context for a space: its
+  documents, open tasks with ids, people, Projects), `my_tasks`,
+  `update_task`, `log_time`, and the manager's own tools (`read_document`,
+  `search_documents`, `add_task`, `add_project`, `add_note`, the tracker
+  tools), each taking the space it works in. Changing tools need member
+  or owner there.
+- **Acting as the person**: tools call the app's own routes in-process
+  through serverless-http, as the event API Gateway would send for the
+  verified person (`connector/self-call.ts`), so the same checks, roles and
+  audit fields apply as in the web app. The manager's tools run with the
+  space found the same way (`lib/space-access.ts`).
+- **Hosting**: CloudFront serves `/mcp`, `/oauth/*` and `/.well-known/*`
+  from the API (no caching, every header but Host), so the connector and
+  its sign-in share the site's address. These API Gateway routes skip the
+  Cognito authorizer; the MCP endpoint checks its own tokens, and
+  approving stays behind Cognito at `/connections`.
+- **Not yet**: PDFs aren't readable through the connector (Word, Excel,
+  text and images are); no per-connection read-only mode.

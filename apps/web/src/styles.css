@@ -1551,3 +1551,35 @@ button.danger {
   font-weight: normal;
   color: var(--muted);
 }
+
+/* Connect Claude (AGENT.md, Claude connector): a sidebar link above Sign out, and its page. */
+.connect-claude {
+  margin-top: auto;
+  padding: 0.25rem 0.5rem;
+  color: var(--muted);
+  text-decoration: none;
+}
+.connect-claude:hover {
+  color: var(--text);
+}
+.connect-claude + .sign-out {
+  margin-top: 0;
+}
+.connections {
+  max-width: 44rem;
+  display: grid;
+  gap: 0.75rem;
+}
+.connections ol {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  padding-left: 1.25rem;
+}
+.connections code {
+  padding: 0.1rem 0.35rem;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--surface-sunk);
+  word-break: break-all;
+}

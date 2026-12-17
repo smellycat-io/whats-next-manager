@@ -127,6 +127,9 @@ export function AppShell({ tasksState, filter, onSignOut, children }: AppShellPr
         >
           {projects.map((project) => projectLink(project))}
         </NavSection>
+        <a className="quiet connect-claude" href="#connections" onClick={closeMenu}>
+          Connect Claude
+        </a>
         <button type="button" className="quiet sign-out" onClick={onSignOut}>
           Sign out
         </button>

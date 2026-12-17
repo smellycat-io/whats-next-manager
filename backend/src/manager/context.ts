@@ -61,6 +61,7 @@ function taskLine({ task, project }: { task: TableItem; project?: string }, peop
     task.importance && `priority ${task.importance} of 10`,
     task.assignedToUserId && `assigned to ${people.find((person) => person.userId === task.assignedToUserId)?.email ?? "someone"}`,
     project && `in ${project}`,
+    `id ${sortKeys.task.idOf(task)}`,
   ].filter(Boolean);
   return `- ${task.name} (${details.join(", ")})`;
 }
@@ -105,7 +106,7 @@ export async function spaceContext(space: Space, today: string): Promise<SpaceCo
   const tasks = (await tasksOf(space, projects)).filter(({ task }) => !task.completed);
   const kindLabel = { area: "life Area", project: space.ownerId ? "personal project" : "shared Project", workspace: "Workspace" }[space.kind];
   const sections = [
-    `Today is ${today}. You're the AI manager of the ${kindLabel} "${name}".`,
+    `Today is ${today}. This is the ${kindLabel} "${name}".`,
     "## Documents",
     ...((await outlineOf(space)).join("\n") || "None yet.").split("\n"),
     `## Open tasks (${tasks.length})`,

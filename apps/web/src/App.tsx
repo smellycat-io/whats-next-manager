@@ -7,6 +7,9 @@ import { SignUpForm } from "./auth/SignUpForm";
 import { VerifyAccount } from "./auth/VerifyAccount";
 import { useCurrentUserId } from "./auth/useCurrentUserId";
 import { AppShell } from "./layout/AppShell";
+import { CONNECTIONS_HASH, connectRequestFromHash } from "./connect/connect-link";
+import { ConnectionsPage } from "./connect/ConnectionsPage";
+import { ConnectPage } from "./connect/ConnectPage";
 import { joinTokenFromHash } from "./projects/join-link";
 import { JoinPage } from "./projects/JoinPage";
 import { hashFor } from "./tasks/filter";
@@ -28,6 +31,8 @@ export function App() {
   const [verifiedEmail, setVerifiedEmail] = useState<string | null>(null);
   // Kept across signing in, so an invite opened while signed out still lands.
   const [joinToken, setJoinToken] = useState(() => joinTokenFromHash(window.location.hash));
+  // Likewise a connecting app's request, which waits for sign-in.
+  const [connectRequest, setConnectRequest] = useState(() => connectRequestFromHash(window.location.hash));
   const [signingUp, setSigningUp] = useState(false);
 
   useEffect(() => {
@@ -82,6 +87,17 @@ export function App() {
       />
     );
   }
+  if (connectRequest) {
+    return (
+      <ConnectPage
+        request={connectRequest}
+        onCancel={() => {
+          clearLinkFromAddress();
+          setConnectRequest(null);
+        }}
+      />
+    );
+  }
   return <SignedInApp onSignOut={signOut} joinToken={joinToken} onJoinDone={() => setJoinToken(null)} />;
 }
 
@@ -97,6 +113,7 @@ function SignedInApp({ onSignOut, joinToken, onJoinDone }: SignedInAppProps) {
   const tasksState = useTasks();
   const filter = useTaskFilter();
   const currentUserId = useCurrentUserId();
+  const hash = useHash();
 
   if (joinToken) {
     return (
@@ -119,7 +136,18 @@ function SignedInApp({ onSignOut, joinToken, onJoinDone }: SignedInAppProps) {
   }
   return (
     <AppShell tasksState={tasksState} filter={filter} onSignOut={onSignOut}>
-      <TodosPage tasksState={tasksState} filter={filter} currentUserId={currentUserId} />
+      {hash === CONNECTIONS_HASH ? <ConnectionsPage /> : <TodosPage tasksState={tasksState} filter={filter} currentUserId={currentUserId} />}
     </AppShell>
   );
+}
+
+/** The address's fragment, kept current as it changes. */
+function useHash(): string {
+  const [hash, setHash] = useState(window.location.hash);
+  useEffect(() => {
+    const update = () => setHash(window.location.hash);
+    window.addEventListener("hashchange", update);
+    return () => window.removeEventListener("hashchange", update);
+  }, []);
+  return hash;
 }

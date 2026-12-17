@@ -34,10 +34,12 @@ export class ApiConstruct extends Construct {
   public readonly api: apigateway.RestApi;
   private readonly allowedOrigins: string[];
   private readonly handler: lambda.NodejsFunction;
+  private readonly envName: string;
 
   constructor(scope: Construct, id: string, props: ApiConstructProps) {
     super(scope, id);
     this.allowedOrigins = [...props.allowedOrigins];
+    this.envName = props.envName;
 
     const handler = (this.handler = backendFunction(this, "ApiHandler", {
       entry: "lambda.ts",
@@ -164,6 +166,14 @@ export class ApiConstruct extends Construct {
     requireTokenForAnyMethod(healthProxy);
     allowUnauthenticatedPreflight(healthProxy);
 
+    // The Claude connector (AGENT.md, Claude connector) checks its own
+    // tokens: the MCP endpoint takes connector tokens, and OAuth's discovery,
+    // registration, authorize and token endpoints are public by design.
+    // Approving a connection stays behind the authorizer, at /connections.
+    this.api.root.addResource("mcp").addMethod("ANY", integration, noAuth);
+    this.api.root.addResource("oauth").addProxy({ anyMethod: false }).addMethod("ANY", integration, noAuth);
+    this.api.root.addResource(".well-known").addProxy({ anyMethod: false }).addMethod("GET", integration, noAuth);
+
     // A request the authorizer rejects (401, 403) never reaches the Lambda,
     // so its CORS middleware can't label the response, and the browser
     // would hide the real status from the web app behind a CORS error.
@@ -208,7 +218,22 @@ export class ApiConstruct extends Construct {
 
   /** The API's https:// origin, without the stage path. */
   get origin(): string {
+    return `https://${this.domainName}`;
+  }
+
+  /** The API's host name, for CloudFront to send the connector's paths to. */
+  get domainName(): string {
     const stack = Stack.of(this);
-    return `https://${this.api.restApiId}.execute-api.${stack.region}.${stack.urlSuffix}`;
+    return `${this.api.restApiId}.execute-api.${stack.region}.${stack.urlSuffix}`;
+  }
+
+  /**
+   * The stage path the API is served under, e.g. /prod. Spelled from the
+   * env name rather than the stage resource, which CloudFront mustn't
+   * depend on: the stage waits on the handler, whose policy names the
+   * files bucket, whose CORS names the distribution.
+   */
+  get stagePath(): string {
+    return `/${this.envName}`;
   }
 }

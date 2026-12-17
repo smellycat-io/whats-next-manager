@@ -100,6 +100,7 @@ export class LifeDashboardStack extends Stack {
         webClientId: auth.webClient.userPoolClientId,
       },
       connectOrigins: [api.origin, `https://cognito-idp.${this.region}.${this.urlSuffix}`, storage.filesOrigin],
+      api: { domainName: api.domainName, stagePath: api.stagePath },
     });
     web.origins.forEach((origin) => api.allowOrigin(origin));
     storage.allowBrowserUploadsFrom([...web.origins, ...(ALLOWED_ORIGINS_BY_ENV[props.envName] ?? [])]);
