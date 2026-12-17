@@ -10,12 +10,14 @@ import { listMembers, listProjectPeople } from "../lib/members";
 import { hasRole, roleIn } from "../lib/project-roles";
 import { projectScope, workspaceScope } from "../lib/scopes";
 import { createSharedProject, deleteSharedProject } from "../lib/shared-projects";
-import { type Space, spaceFrom } from "../lib/spaces";
+import { spaceAccess } from "../lib/space-access";
+import { type Space, type SpaceKind, spaceFrom } from "../lib/spaces";
 import { TaskTarget, createTask } from "../lib/task-create";
 import { deleteTask } from "../lib/tasks";
 import { addTrackerRow, deleteTrackerRow, replaceTracker, trackerRows, updateTrackerRow } from "../lib/tracker";
 import { fileKey, readFile } from "../storage/files";
 import type { SpaceContext } from "./context";
+import { undoArea, undoPersonalProject } from "./home";
 
 /**
  * The changes the manager makes itself (AI-MANAGER.md, What the manager
@@ -49,7 +51,7 @@ export async function asToolInput<T>(work: () => Promise<T>): Promise<T> {
   }
 }
 
-function record(actions: ActionContext, action: Omit<StoredAction, "status" | "confirmedBy">): void {
+export function record(actions: ActionContext, action: Omit<StoredAction, "status" | "confirmedBy">): void {
   actions.actions.push({ ...action, status: "done", confirmedBy: actions.askedBy });
 }
 
@@ -197,8 +199,14 @@ export async function importTracker(actions: ActionContext, projectId: string | 
 // ---- Undo ----
 
 /** Reverses one of a reply's actions, as `userId`, who must be able to make that change themselves. */
-export async function undoAction(space: Space, action: StoredAction, userId: string): Promise<void> {
+export async function undoAction(chatSpace: Space, action: StoredAction, userId: string): Promise<void> {
   if (action.status !== "done" || !action.resultId) throw conflict("That can't be undone");
+  // Home's own: Areas and personal projects it made (HOME.md).
+  if (action.kind === "area") return undoArea(chatSpace.ownerId as string, action.resultId);
+  if (action.kind === "project" && action.fields.personal) return undoPersonalProject(chatSpace.ownerId as string, action.resultId);
+  // Done by Home's manager in another space: undone there, by someone who can change it.
+  const where = action.where ? /^(area|project|workspace):(.+)$/.exec(action.where) : null;
+  const space = where ? (await spaceAccess(userId, where[1] as SpaceKind, where[2], "member")).space : chatSpace;
   const projectId = action.fields.projectId as string | undefined;
   const target = projectId ? spaceFrom({ kind: "project", id: projectId, ownerId: null }) : space;
   if (projectId) {

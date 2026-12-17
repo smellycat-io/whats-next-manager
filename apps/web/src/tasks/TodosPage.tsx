@@ -154,7 +154,7 @@ export function TodosPage({ tasksState, filter, currentUserId }: TodosPageProps)
         {error && <p className="status error">{error}</p>}
         {!showingDashboard && !showingDocuments && !showingManager && !showingTracker && <FilingCheck tasks={shownTasks} directory={directory} onUpdate={(taskId, fields) => void updateTask(taskId, fields)} />}
         {showingDashboard ? (
-          <DashboardPage key={page} space={space} tasks={shownTasks} canEdit={canContribute} onOpenTask={selectTask}>
+          <DashboardPage key={page} budgetSpace={space} tasks={shownTasks} canEdit={canContribute} onOpenTask={selectTask}>
             {workspace && (
               <>
                 <YourWorkspaceTasks

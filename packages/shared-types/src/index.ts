@@ -301,15 +301,18 @@ export interface ManagerChat {
  * changed, or a tracker it imported.
  */
 export interface ManagerAction {
-  kind: "task" | "note" | "project" | "tracker_row" | "tracker_import";
+  kind: "task" | "note" | "project" | "area" | "tracker_row" | "tracker_import";
   /**
    * A task: name, description?, deadline?, importance?, assigneeEmail?,
    * projectId? (on a Workspace). A note: name, body, folderId?. A Project:
-   * name. A tracker row: tab, name, change ("added" or "updated"),
-   * projectId? (a Workspace Project's tracker). A tracker import: document,
-   * rows, projectId?.
+   * name, personal? (1 for a personal project). An Area (from Home): name.
+   * A tracker row: tab, name, change ("added" or "updated"), projectId? (a
+   * Workspace Project's tracker). A tracker import: document, rows,
+   * projectId?.
    */
   fields: Record<string, string | number | undefined>;
+  /** Where it was done, when Home's manager did it in another space ("project:<id>"); its own space otherwise. */
+  where?: string;
   /**
    * done, or undone after someone undid it. "proposed" is left only on
    * replies from before the manager made changes itself, which wait for

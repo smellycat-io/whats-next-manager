@@ -10,6 +10,7 @@ import { AppShell } from "./layout/AppShell";
 import { CONNECTIONS_HASH, connectRequestFromHash } from "./connect/connect-link";
 import { ConnectionsPage } from "./connect/ConnectionsPage";
 import { ACCOUNT_HASH, AccountPage } from "./account/AccountPage";
+import { HOME_HASH, HomePage } from "./home/HomePage";
 import { ConnectPage } from "./connect/ConnectPage";
 import { joinTokenFromHash } from "./projects/join-link";
 import { JoinPage } from "./projects/JoinPage";
@@ -141,7 +142,9 @@ function SignedInApp({ onSignOut, joinToken, onJoinDone }: SignedInAppProps) {
   }
   return (
     <AppShell tasksState={tasksState} filter={filter} onSignOut={onSignOut}>
-      {hash === CONNECTIONS_HASH ? (
+      {hash === HOME_HASH ? (
+        <HomePage tasksState={tasksState} currentUserId={currentUserId} />
+      ) : hash === CONNECTIONS_HASH ? (
         <ConnectionsPage />
       ) : hash === ACCOUNT_HASH ? (
         <AccountPage onDeleted={onSignOut} />

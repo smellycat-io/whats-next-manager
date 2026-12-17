@@ -5,6 +5,7 @@ import { listMembers, listProjectPeople } from "../lib/members";
 import { workspaceScope } from "../lib/scopes";
 import type { Space } from "../lib/spaces";
 import { workspaceProjectIds } from "../lib/workspace-projects";
+import { homeContext } from "./home";
 
 /** Enough to keep the context small however big a space gets; the manager reads documents on demand. */
 const MAX_OUTLINE_ITEMS = 300;
@@ -27,6 +28,7 @@ export interface SpaceContext {
 }
 
 async function nameOf(space: Space): Promise<string> {
+  if (space.kind === "home") return "Home";
   if (space.ownerId) {
     const sortKey = space.kind === "area" ? sortKeys.area : sortKeys.project;
     return ((await getItem(userPk(space.ownerId), sortKey.for(space.id)))?.name as string | undefined) ?? "(deleted)";
@@ -41,7 +43,8 @@ async function tasksOf(space: Space, projects: { id: string; name: string }[]): 
     return perProject.flat();
   }
   const tasks = await queryByPk(space.pk, sortKeys.task.prefix);
-  if (!space.ownerId) return tasks.map((task) => ({ task }));
+  // Home sees all the person's own tasks; shared ones are in their spaces.
+  if (!space.ownerId || space.kind === "home") return tasks.map((task) => ({ task }));
   if (space.kind === "project") return tasks.filter((task) => task.projectId === space.id).map((task) => ({ task }));
   // An Area's tasks: those tagged with it, or untagged in a project tagged with it.
   const projectAreas = new Map((await queryByPk(space.pk, sortKeys.project.prefix)).map((project) => [sortKeys.project.idOf(project), (project.areaIds as string[] | undefined) ?? []]));
@@ -104,7 +107,7 @@ export async function spaceContext(space: Space, today: string): Promise<SpaceCo
       : [];
 
   const tasks = (await tasksOf(space, projects)).filter(({ task }) => !task.completed);
-  const kindLabel = { area: "life Area", project: space.ownerId ? "personal project" : "shared Project", workspace: "Workspace" }[space.kind];
+  const kindLabel = { area: "life Area", project: space.ownerId ? "personal project" : "shared Project", workspace: "Workspace", home: "person's own" }[space.kind];
   const sections = [
     `Today is ${today}. This is the ${kindLabel} "${name}".`,
     "## Documents",
@@ -114,5 +117,6 @@ export async function spaceContext(space: Space, today: string): Promise<SpaceCo
   ];
   if (people.length) sections.push("## People", ...people.map((person) => `- ${person.email ?? person.userId}`));
   if (projects.length) sections.push("## Projects (a new task goes into one of these)", ...projects.map((project) => `- ${project.name} id: ${project.id}`));
+  if (space.kind === "home") return homeContext(space, { name, people, projects }, sections);
   return { name, people, projects, text: sections.join("\n") };
 }

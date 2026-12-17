@@ -1,15 +1,16 @@
 import { Request } from "express";
 import { deleteItem, projectPk, putItem, queryByPk, userPk, workspacePk } from "../db/client";
-import { METADATA_SK, SortKey, sortKeys } from "../db/keys";
+import { METADATA_SK, SETTINGS_SK, SortKey, sortKeys } from "../db/keys";
 import { Drive, deleteDrive, moveDrive, personalDrive, sharedDrive } from "./drive";
 import { deleteChats, moveChats } from "./chats";
 import { ProjectRole } from "./project-roles";
 
 /**
  * Something with its own Drive and AI manager (AI-MANAGER.md): a life
- * Area, a project (personal or shared) or a Workspace.
+ * Area, a project (personal or shared), a Workspace, or the person's Home
+ * (HOME.md), whose id is their user id.
  */
-export type SpaceKind = "area" | "project" | "workspace";
+export type SpaceKind = "area" | "project" | "workspace" | "home";
 
 /** Names a space, for work done outside the request that found it (the manager's replies). */
 export interface SpaceRef {
@@ -22,7 +23,7 @@ export interface SpaceRef {
 /** Where a space's record, Drive and chats live. */
 export interface Space extends SpaceRef {
   pk: string;
-  /** The space's own item: its AREA or PROJECT, or a shared space's METADATA. */
+  /** The space's own item: its AREA or PROJECT, a shared space's METADATA, or Home's owner's SETTINGS. */
   recordSk: string;
   drive: Drive;
   chats: SortKey;
@@ -35,17 +36,19 @@ export interface Space extends SpaceRef {
 export function spaceFrom(ref: SpaceRef): Space {
   if (ref.ownerId) {
     if (ref.kind === "workspace") throw new Error("A Workspace is never personal");
+    if (ref.kind === "home" && ref.id !== ref.ownerId) throw new Error("A Home is its owner's");
     // One partition holds the user's every Area and project, so the space is in the key.
     return {
       ...ref,
       pk: userPk(ref.ownerId),
-      recordSk: (ref.kind === "area" ? sortKeys.area : sortKeys.project).for(ref.id),
+      recordSk: ref.kind === "home" ? SETTINGS_SK : (ref.kind === "area" ? sortKeys.area : sortKeys.project).for(ref.id),
       drive: personalDrive(ref.ownerId, ref.kind, ref.id),
       chats: new SortKey(`CHAT#${ref.kind}:${ref.id}#`),
       tracker: new SortKey(`TRACKER_ROW#${ref.kind}:${ref.id}#`),
       budget: new SortKey(`BUDGET_LINE#${ref.kind}:${ref.id}#`),
     };
   }
+  if (ref.kind === "home") throw new Error("A Home is always personal");
   const pk = ref.kind === "project" ? projectPk(ref.id) : workspacePk(ref.id);
   return {
     ...ref,
