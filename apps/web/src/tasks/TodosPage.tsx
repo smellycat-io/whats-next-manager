@@ -223,7 +223,9 @@ export function TodosPage({ tasksState, filter, currentUserId }: TodosPageProps)
           onClose={() => setSettingsOpen(false)}
         />
       )}
-      {areaPanelOpen && <AreaPanel key={area.id} area={area} directory={directory} onSaved={showArea} onClose={() => setSettingsOpen(false)} />}
+      {areaPanelOpen && (
+        <AreaPanel key={area.id} area={area} directory={directory} onSaved={showArea} onArchived={refresh} onClose={() => setSettingsOpen(false)} />
+      )}
       {selectedTask && (
         <TaskPanel
           task={selectedTask}

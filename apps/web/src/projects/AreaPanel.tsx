@@ -1,9 +1,11 @@
 import { useState } from "react";
-import type { Area, AreaInput, AreaKind } from "life-dashboard-shared-types";
+import type { Area, AreaInput, AreaKind, ArchivedDocuments } from "life-dashboard-shared-types";
 import type { TaskDirectory } from "life-dashboard-task-rules";
 import { api } from "../api";
 import { messageOf } from "../errors";
 import { AREA_KIND_LABELS } from "../tasks/placement";
+import { hashFor } from "../tasks/filter";
+import { ConfirmButton } from "./ConfirmButton";
 import { NameField } from "./NameField";
 
 interface AreaPanelProps {
@@ -11,6 +13,8 @@ interface AreaPanelProps {
   directory: TaskDirectory;
   /** Shows a saved change to this Area. */
   onSaved: (area: Area) => void;
+  /** Reloads everything, once the Area is archived. */
+  onArchived: () => Promise<void>;
   onClose: () => void;
 }
 
@@ -19,9 +23,23 @@ interface AreaPanelProps {
  * one Work Area, ARCHITECTURE.md) and its default priority level, which
  * its tasks and projects take unless they have their own.
  */
-export function AreaPanel({ area, directory, onSaved, onClose }: AreaPanelProps) {
+export function AreaPanel({ area, directory, onSaved, onArchived, onClose }: AreaPanelProps) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [documents, setDocuments] = useState<ArchivedDocuments>("keep");
+
+  async function archive() {
+    setBusy(true);
+    try {
+      await api.archiveArea(area.id, documents);
+      window.location.hash = hashFor({ kind: "all" });
+      await onArchived();
+      onClose();
+    } catch (archiveError) {
+      setError(`Couldn't archive it: ${messageOf(archiveError)}`);
+      setBusy(false);
+    }
+  }
 
   async function save(fields: Partial<AreaInput>) {
     setBusy(true);
@@ -36,7 +54,7 @@ export function AreaPanel({ area, directory, onSaved, onClose }: AreaPanelProps)
   }
 
   return (
-    <aside className="task-panel project-panel" aria-label="Area settings">
+    <aside className="task-panel project-panel area-panel" aria-label="Area settings">
       <header>
         <h2>{area.name}</h2>
         <button type="button" className="quiet" onClick={onClose} aria-label="Close">
@@ -67,6 +85,23 @@ export function AreaPanel({ area, directory, onSaved, onClose }: AreaPanelProps)
         </select>
       </label>
       <p className="hint">Work time can be billed. You can have one Work Area.</p>
+      <section className="panel-section" aria-label="Archiving">
+        <h3>Archive</h3>
+        <p className="hint">Hides this Area and the tasks filed only under it. Its projects stay. You can restore it from Account.</p>
+        <fieldset className="choice-list" disabled={busy}>
+          <legend>Its Documents</legend>
+          <label>
+            <input type="radio" name="archived-documents" checked={documents === "keep"} onChange={() => setDocuments("keep")} /> Keep them with the Area
+          </label>
+          <label>
+            <input type="radio" name="archived-documents" checked={documents === "home"} onChange={() => setDocuments("home")} /> Move them to a “{area.name}” folder in
+            your Documents
+          </label>
+        </fieldset>
+        <ConfirmButton disabled={busy} confirmLabel="Archive it" onConfirm={() => void archive()}>
+          Archive this Area
+        </ConfirmButton>
+      </section>
     </aside>
   );
 }

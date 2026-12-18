@@ -871,6 +871,45 @@ button.nav-add[aria-expanded="true"] {
   border-top: 0;
 }
 
+/* An Area's settings has fields above its one section. */
+.area-panel .panel-section {
+  border-top: 1px solid var(--border);
+}
+
+.choice-list {
+  display: grid;
+  gap: 0.35rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.choice-list legend {
+  margin-bottom: 0.25rem;
+  font-size: 0.85rem;
+}
+
+.choice-list label {
+  display: flex;
+  gap: 0.5rem;
+  align-items: baseline;
+}
+
+.archived-areas {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0 0 1rem;
+  padding: 0;
+  list-style: none;
+}
+
+.archived-areas li {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+  justify-content: space-between;
+}
+
 .panel-section h3 {
   margin: 0;
   font-size: 0.8rem;

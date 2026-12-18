@@ -1,6 +1,7 @@
 import type {
   Area,
   AreaInput,
+  ArchivedDocuments,
   Budget,
   BudgetLine,
   BudgetLineInput,
@@ -123,8 +124,9 @@ export class ApiClient {
     return this.request("GET", `/tasks/mine?today=${today}`);
   }
 
-  listAreas(): Promise<Area[]> {
-    return this.request("GET", "/areas");
+  /** The person's Areas; archived ones too when `archived` is true. */
+  listAreas({ archived = false } = {}): Promise<Area[]> {
+    return this.request("GET", archived ? "/areas?archived=true" : "/areas");
   }
 
   createArea(fields: AreaInput): Promise<Area> {
@@ -134,6 +136,15 @@ export class ApiClient {
   /** Renames an Area, or changes its kind or default priority level. */
   updateArea(id: string, fields: Partial<AreaInput>): Promise<Area> {
     return this.request("PUT", `/areas/${encodeURIComponent(id)}`, fields);
+  }
+
+  /** Hides an Area and the tasks filed only under it; its Documents stay or move to Home's. */
+  archiveArea(id: string, documents: ArchivedDocuments): Promise<Area> {
+    return this.request("POST", `/areas/${encodeURIComponent(id)}/archive`, { documents });
+  }
+
+  restoreArea(id: string): Promise<Area> {
+    return this.request("POST", `/areas/${encodeURIComponent(id)}/restore`);
   }
 
   listProjects(): Promise<Project[]> {

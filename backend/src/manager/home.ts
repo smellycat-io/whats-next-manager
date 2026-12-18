@@ -1,7 +1,7 @@
 import type Anthropic from "@anthropic-ai/sdk";
 import { TableItem, deleteItem, getItem, putItem, queryByPk, updateItem, userPk } from "../db/client";
 import { SETTINGS_SK, sortKeys } from "../db/keys";
-import { AREA_KINDS, type AreaKind, assertAtMostOneWorkArea } from "../lib/areas";
+import { AREA_KINDS, type AreaKind, activeAreas, assertAtMostOneWorkArea } from "../lib/areas";
 import { deletePersonalProject } from "../lib/personal-projects";
 import { listSharedProjects } from "../lib/shared-projects";
 import { spaceAccess } from "../lib/space-access";
@@ -200,7 +200,7 @@ export async function homeContext(space: Space, base: Omit<SpaceContext, "text">
   const userId = space.ownerId as string;
   const pk = userPk(userId);
   const [areas, personal, shared, workspaces, levels] = await Promise.all([
-    queryByPk(pk, sortKeys.area.prefix),
+    activeAreas(userId),
     queryByPk(pk, sortKeys.project.prefix),
     listSharedProjects(userId),
     listWorkspaces(userId),
