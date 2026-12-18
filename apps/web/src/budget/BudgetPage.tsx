@@ -29,9 +29,10 @@ export function budgetScopeFromHash(hash: string): BudgetScope | undefined {
 /**
  * The Budget page (BUDGETS.md, Budget page): totals for income, expenses
  * and left over, where it comes from, and every line, for everything the
- * person can see or one space.
+ * person can see or one space. `embedded` shows one space's, without the
+ * page header and scope chips, as that space's Budget view.
  */
-export function BudgetPage({ scope, tasksState }: { scope: BudgetScope; tasksState: TasksState }) {
+export function BudgetPage({ scope, tasksState, embedded = false }: { scope: BudgetScope; tasksState: TasksState; embedded?: boolean }) {
   const { directory } = tasksState;
   const choices = budgetScopes(directory);
   const chosen = scope && choices.find((choice) => choice.scope.kind === scope.kind && choice.scope.id === scope.id);
@@ -70,31 +71,37 @@ export function BudgetPage({ scope, tasksState }: { scope: BudgetScope; tasksSta
     }
   }
 
+  const addButton = (chosen?.canEdit || (!scope && editable.length > 0)) && (
+    <button type="button" className="primary" onClick={() => setAdding((open) => !open)} aria-expanded={adding}>
+      Add a line
+    </button>
+  );
   const today = new Date();
-  return (
-    <div className="todos">
-      <div className="todos-main budget-page">
-        <header className="page-header">
-          <div>
-            <p className="hint">{today.toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })}</p>
-            <h1>Budget</h1>
-          </div>
-          {(chosen?.canEdit || (!scope && editable.length > 0)) && (
-            <button type="button" className="primary" onClick={() => setAdding((open) => !open)} aria-expanded={adding}>
-              Add a line
-            </button>
-          )}
-        </header>
-        <nav className="scope-chips" aria-label="What the budget covers">
-          <a className="chip" href={budgetHash(null)} aria-current={scope === null ? "page" : undefined}>
-            Everything
-          </a>
-          {choices.map((choice) => (
-            <a key={`${choice.scope.kind}/${choice.scope.id}`} className="chip" href={budgetHash(choice.scope)} aria-current={chosen === choice ? "page" : undefined}>
-              {choice.name}
-            </a>
-          ))}
-        </nav>
+  const body = (
+    <>
+        {embedded ? (
+          addButton && <div className="view-toolbar">{addButton}</div>
+        ) : (
+          <>
+            <header className="page-header">
+              <div>
+                <p className="hint">{today.toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })}</p>
+                <h1>Budget</h1>
+              </div>
+              {addButton}
+            </header>
+            <nav className="scope-chips" aria-label="What the budget covers">
+              <a className="chip" href={budgetHash(null)} aria-current={scope === null ? "page" : undefined}>
+                Everything
+              </a>
+              {choices.map((choice) => (
+                <a key={`${choice.scope.kind}/${choice.scope.id}`} className="chip" href={budgetHash(choice.scope)} aria-current={chosen === choice ? "page" : undefined}>
+                  {choice.name}
+                </a>
+              ))}
+            </nav>
+          </>
+        )}
         {adding && (
           <div className="dash-card">
             {!scope && (
@@ -125,7 +132,12 @@ export function BudgetPage({ scope, tasksState }: { scope: BudgetScope; tasksSta
             <LinesTable title="Expenses" rows={budget.placed.filter((row) => row.kind === "expense" && !row.costUnknown)} leftLabel="Left" />
           </>
         )}
-      </div>
+    </>
+  );
+  if (embedded) return <div className="budget-page">{body}</div>;
+  return (
+    <div className="todos">
+      <div className="todos-main budget-page">{body}</div>
     </div>
   );
 }

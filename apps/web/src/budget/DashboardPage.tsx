@@ -1,34 +1,16 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import type { DriveSpace } from "life-dashboard-api-client";
 import type { Budget } from "life-dashboard-shared-types";
-import {
-  contextOf,
-  type DashboardScope,
-  dueLabel,
-  localToday,
-  type OpenQuestion,
-  programsOf,
-  projectCards,
-  questionGroups,
-  spaceItems,
-  sprintLists,
-  sprintTasks,
-  statusChange,
-  tasksInScope,
-  trackerOf,
-  trackerSpaces,
-  withAnswer,
-} from "life-dashboard-task-rules";
+import { contextOf, dueLabel, localToday, projectCards, spaceItems, sprintLists, sprintTasks, statusChange } from "life-dashboard-task-rules";
 import { api } from "../api";
-import { messageOf } from "../errors";
 import { BudgetPreview } from "../dashboard/BudgetPreview";
 import { CalendarCard } from "../dashboard/CalendarCard";
 import { ManagerPrompt } from "../dashboard/ManagerPrompt";
-import { OpenQuestions } from "../dashboard/OpenQuestions";
+import { QuestionsPreview } from "../dashboard/OpenQuestions";
+import { type CardsOf, useSpaceQuestions } from "../dashboard/useSpaceQuestions";
 import { ProjectCards } from "../dashboard/ProjectCards";
 import { SpacesMenu } from "../dashboard/SpacesMenu";
 import { SprintCard } from "../dashboard/SprintCard";
-import { useTrackers } from "../dashboard/useTrackers";
 import type { TasksState } from "../tasks/useTasks";
 import { budgetHash } from "./BudgetPage";
 import { BudgetSection } from "./BudgetSection";
@@ -36,7 +18,6 @@ import { BudgetComingSoonCard } from "./ComingSoon";
 import { usePreview } from "../previews/Previews";
 
 /** Whose dashboard: Home, a Workspace, a Project, or an Area (which keeps the simpler one). */
-type CardsOf = { kind: "home" } | { kind: "workspace"; id: string } | { kind: "project"; id: string };
 export type DashboardOf = CardsOf | { kind: "area"; id: string };
 
 interface DashboardPageProps {
@@ -48,6 +29,8 @@ interface DashboardPageProps {
   onOpenTask: (taskId: string) => void;
   /** Opens the space's Manager view, with every chat. */
   onOpenChats: () => void;
+  /** Opens the space's Questions view. */
+  onOpenQuestions: () => void;
 }
 
 /**
@@ -63,35 +46,13 @@ export function DashboardPage(props: DashboardPageProps) {
   return <SpaceDashboard {...props} of={of} />;
 }
 
-function SpaceDashboard({ of, tasksState, currentUserId, canSeeBudget, onOpenTask, onOpenChats }: DashboardPageProps & { of: CardsOf }) {
-  const { allTasks, directory, updateTask, removeTask, refresh } = tasksState;
-  const [error, setError] = useState<string | null>(null);
+function SpaceDashboard({ of, tasksState, currentUserId, canSeeBudget, onOpenTask, onOpenChats, onOpenQuestions }: DashboardPageProps & { of: CardsOf }) {
+  const { allTasks, directory, updateTask, refresh } = tasksState;
   const today = localToday();
   const space: DriveSpace = of.kind === "home" ? { kind: "home", id: "me" } : of;
-  const ofId = of.kind === "home" ? "" : of.id;
-
-  const spaces = useMemo(() => trackerSpaces(of, directory), [of.kind, ofId, directory]);
-  const { trackers, reload: reloadTrackers } = useTrackers(spaces);
-
-  const programs = useMemo(() => programsOf(trackerOf(trackers, of.kind === "project" ? of.id : undefined)), [trackers, of.kind, ofId]);
-  const scope: DashboardScope = of.kind === "project" ? { kind: "project", id: of.id, programs } : of;
-  const tasks = tasksInScope(allTasks, scope, directory);
+  const { scope, tasks, trackers, groups, error } = useSpaceQuestions(of, tasksState);
   const budgetOn = usePreview("budget");
   const budget = useSpaceBudget(space, budgetOn && canSeeBudget);
-
-  async function answerTracker(where: DriveSpace, question: OpenQuestion, answer: string): Promise<boolean> {
-    const row = trackers.find((tracker) => tracker.space.kind === where.kind && tracker.space.id === where.id)?.rows.find((each) => each.id === question.rowId);
-    try {
-      // The row's one place for the client's answers; the manager folds them in (TRACKER.md).
-      await api.updateTrackerRow(where, question.rowId, { clientAnswer: withAnswer(row, question, answer) });
-      await reloadTrackers();
-      setError(null);
-      return true;
-    } catch (answerError) {
-      setError(`Couldn't save the answer: ${messageOf(answerError)}`);
-      return false;
-    }
-  }
 
   return (
     <div className="dashboard-grid">
@@ -108,15 +69,8 @@ function SpaceDashboard({ of, tasksState, currentUserId, canSeeBudget, onOpenTas
           onOpenTask={onOpenTask}
           onComplete={(taskId) => void updateTask(taskId, statusChange("Done"))}
         />
+        <QuestionsPreview groups={groups} directory={directory} onOpen={onOpenQuestions} />
         <ProjectCards title={of.kind === "project" ? "Programs" : "Projects"} cards={projectCards(scope, tasks, trackers, directory, today)} today={today} />
-        <OpenQuestions
-          groups={questionGroups(scope, tasks, trackers, today, { costs: budgetOn })}
-          directory={directory}
-          today={today}
-          onUpdateTask={(taskId, fields) => void updateTask(taskId, fields)}
-          onRemoveTask={(taskId) => void removeTask(taskId)}
-          onAnswerTracker={answerTracker}
-        />
       </div>
       <div className="dashboard-side">
         <CalendarCard tasks={tasks} today={today} onOpenTask={onOpenTask} />

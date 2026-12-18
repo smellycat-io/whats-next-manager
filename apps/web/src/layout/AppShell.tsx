@@ -3,7 +3,6 @@ import type { Project } from "life-dashboard-shared-types";
 import { ALL_TASKS, MY_TASKS, hashFor, isSameFilter, type TaskFilter } from "../tasks/filter";
 import { BUDGET_HASH, budgetScopeFromHash } from "../budget/BudgetPage";
 import { HOME_HASH } from "../home/HomePage";
-import { LADDER_HASH } from "../ladder/LadderPage";
 import { NewAreaForm } from "../tasks/NewAreaForm";
 import { NewProjectForm } from "../tasks/NewProjectForm";
 import { NewWorkspaceForm } from "../tasks/NewWorkspaceForm";
@@ -37,8 +36,8 @@ export function AppShell({ tasksState, filter, onSignOut, children }: AppShellPr
   const hash = window.location.hash;
   const onHome = hash === HOME_HASH;
   const onBudget = budgetScopeFromHash(hash) !== undefined;
-  // Pages that aren't a task list leave every list unhighlighted.
-  const listFilter = onHome || onBudget || hash === LADDER_HASH ? undefined : filter;
+  // Only a task list's own address highlights it: Account, Previews and the like highlight nothing (or their own link).
+  const listFilter = hash === "" || hash === hashFor(filter) ? filter : undefined;
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -142,10 +141,10 @@ export function AppShell({ tasksState, filter, onSignOut, children }: AppShellPr
         >
           {projects.map((project) => projectLink(project))}
         </NavSection>
-        <a className="quiet nav-footer-link" href="#connections" onClick={closeMenu}>
+        <a className="quiet nav-footer-link" href="#connections" aria-current={hash === "#connections" ? "page" : undefined} onClick={closeMenu}>
           Connect Claude
         </a>
-        <a className="quiet nav-footer-link" href="#account" onClick={closeMenu}>
+        <a className="quiet nav-footer-link" href="#account" aria-current={hash === "#account" ? "page" : undefined} onClick={closeMenu}>
           Account
         </a>
         <button type="button" className="quiet sign-out" onClick={onSignOut}>

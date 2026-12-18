@@ -424,21 +424,63 @@ button.nav-add[aria-expanded="true"] {
   gap: 0.75rem;
 }
 
-.page-header .view-switch {
-  margin-left: auto;
+/* A space's header (wireframes): breadcrumb, then name, kind badge and
+   settings link, then its views as one pill-shaped switch. */
+.space-header {
+  display: grid;
+  gap: var(--space-sm, 0.5rem);
+}
+
+.breadcrumb {
+  margin: 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.breadcrumb a {
+  color: inherit;
+}
+
+.space-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.space-title h1 {
+  margin: 0;
+}
+
+.kind-badge {
+  padding: 0.1rem 0.55rem;
+  border-radius: var(--radius-pill);
+  background: var(--surface-sunk);
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 600;
 }
 
 .view-switch {
-  display: inline-flex;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  overflow: hidden;
+  display: flex;
+  gap: 2px;
+  justify-self: start;
+  max-width: 100%;
+  padding: 4px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-sunk);
+  overflow-x: auto;
+  scrollbar-width: none;
 }
 
 .view-switch button {
-  background: var(--surface);
-  border: 0;
+  flex: none;
   padding: 0.35rem 0.9rem;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: none;
+  color: var(--text);
+  font-size: 13px;
   cursor: pointer;
 }
 
@@ -446,6 +488,11 @@ button.nav-add[aria-expanded="true"] {
   background: var(--accent);
   color: var(--accent-text);
   font-weight: 600;
+}
+
+.view-toolbar {
+  display: flex;
+  justify-content: flex-end;
 }
 
 .add-task {
@@ -2496,4 +2543,133 @@ button.calendar-item {
 
 .button-link:hover {
   border-color: var(--accent);
+}
+
+/* Open questions: the dashboard's preview and the Questions view. */
+.source-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.source-chips .chip {
+  padding: 2px var(--space-sm);
+  border-radius: var(--radius-pill);
+  background: var(--surface-sunk);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.question-list .question-source {
+  margin: 0 0 2px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.question-list.preview li:first-child {
+  border-top: 0;
+}
+
+.question-parts {
+  margin: 0 0 var(--space-sm);
+  padding-left: 1.1rem;
+  list-style: circle;
+}
+
+.question-parts li {
+  padding: 1px 0;
+  border: 0;
+}
+
+.answer-form {
+  display: grid;
+  gap: var(--space-sm);
+}
+
+.answer-form label {
+  display: grid;
+  gap: var(--space-xs);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.answer-form textarea {
+  width: 100%;
+  resize: vertical;
+}
+
+.outline-button {
+  padding: 0.5rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  color: var(--text);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.outline-button.small {
+  padding: 0.3rem 0.9rem;
+}
+
+.outline-button:hover {
+  border-color: var(--accent);
+}
+
+.question-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-md);
+}
+
+.questions-view {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 17rem;
+  gap: var(--space-lg);
+  align-items: start;
+}
+
+.questions-view > :only-child {
+  grid-column: 1 / -1;
+}
+
+.by-program ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.by-program button {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  width: 100%;
+  padding: var(--space-sm);
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  background: none;
+  color: var(--text);
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.by-program button[aria-pressed="true"] {
+  border-radius: var(--radius);
+  background: var(--surface-sunk);
+  font-weight: 600;
+}
+
+@media (max-width: 900px) {
+  .questions-view {
+    grid-template-columns: 1fr;
+  }
+}
+
+.nav-footer-link[aria-current="page"] {
+  color: var(--text);
+  font-weight: 600;
 }
