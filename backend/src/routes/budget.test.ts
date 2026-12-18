@@ -162,4 +162,11 @@ describe("task costs and programs", () => {
     expect((await request(app).put("/projects/maf/tasks/call").send({ actualCost: -5 })).status).toBe(400);
     expect((await request(app).put("/tasks/course").send({ programId: "wolf" })).status).toBe(400);
   });
+
+  it("can be marked unknown, which an estimate answers", async () => {
+    const unknown = await request(app).put("/projects/maf/tasks/call").send({ costUnknown: true });
+    expect(unknown.body).toMatchObject({ costUnknown: true, estimatedCost: null });
+    expect((await request(app).put("/projects/maf/tasks/call").send({ estimatedCost: 450 })).body).toMatchObject({ costUnknown: false, estimatedCost: 450 });
+    expect((await request(app).put("/projects/maf/tasks/call").send({ costUnknown: "maybe" })).status).toBe(400);
+  });
 });

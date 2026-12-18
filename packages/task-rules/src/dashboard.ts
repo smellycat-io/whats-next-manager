@@ -208,13 +208,14 @@ export function spacesByMostUsed(items: SpaceItem[], visits: Record<string, numb
 export type TaskQuestion =
   | { kind: "filing"; task: Task }
   | { kind: "unfiled"; task: Task }
+  | { kind: "cost"; task: Task }
   | { kind: "overdue"; task: Task }
   | { kind: "stale"; task: Task };
 
 /**
  * What's Next's questions about the scope's tasks: filing guesses to
  * confirm, personal tasks with no project or Area (where do they go?),
- * overdue tasks (reassign or move), and tasks no one has changed in
+ * tasks whose cost is marked unknown (how much?), overdue tasks (reassign or move), and tasks no one has changed in
  * STALE_DAYS (keep or remove). Each task is asked about once.
  */
 export function taskQuestions(tasks: Task[], today: string = localToday()): TaskQuestion[] {
@@ -225,6 +226,7 @@ export function taskQuestions(tasks: Task[], today: string = localToday()): Task
   return [
     ...once(tasksToCheck(open).map((task) => ({ kind: "filing" as const, task }))),
     ...once(open.filter((task) => !task.projectId && task.areaIds.length === 0).map((task) => ({ kind: "unfiled" as const, task }))),
+    ...once(open.filter((task) => task.costUnknown).map((task) => ({ kind: "cost" as const, task }))),
     ...once(open.filter((task) => task.deadline !== null && task.deadline.slice(0, 10) < today).map((task) => ({ kind: "overdue" as const, task }))),
     ...once(open.filter((task) => task.updatedAt !== null && task.updatedAt.slice(0, 10) < staleBefore).map((task) => ({ kind: "stale" as const, task }))),
   ];

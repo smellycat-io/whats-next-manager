@@ -91,6 +91,7 @@ function task(id: string, fields: Partial<Task> = {}): Task {
     filingReason: null,
     estimatedCost: null,
     actualCost: null,
+    costUnknown: false,
     programId: null,
     ...fields,
   };
@@ -177,19 +178,20 @@ describe("areas, workspaces and projects", () => {
 });
 
 describe("open questions and progress", () => {
-  it("asks about filing guesses, unfiled tasks, overdue tasks and stale ones, each task once", () => {
+  it("asks about filing guesses, unfiled tasks, unknown costs, overdue tasks and stale ones, each task once", () => {
     const questions = taskQuestions(
       [
         task("guess", { filingReason: "Sounds like Studio", deadline: "2026-12-01", areaIds: ["household"] }),
         task("lenses"),
         task("late", { deadline: "2026-12-16", areaIds: ["household"] }),
+        task("insurance", { costUnknown: true, deadline: "2026-12-10", areaIds: ["household"] }),
         task("gate", { updatedAt: "2026-11-20T10:00:00Z", areaIds: ["household"] }),
         task("fresh", { updatedAt: "2026-12-01T10:00:00Z", areaIds: ["household"] }),
         task("done-late", { deadline: "2026-12-01", completed: true }),
       ],
       TODAY,
     );
-    expect(questions.map((question) => `${question.kind} ${question.task.id}`)).toEqual(["filing guess", "unfiled lenses", "overdue late", "stale gate"]);
+    expect(questions.map((question) => `${question.kind} ${question.task.id}`)).toEqual(["filing guess", "unfiled lenses", "cost insurance", "overdue late", "stale gate"]);
   });
 
   it("counts done, overdue and the next deadline", () => {

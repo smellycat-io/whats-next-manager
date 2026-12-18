@@ -61,6 +61,8 @@ export interface Task {
   /** What it's expected to cost and has cost, in dollars (BUDGETS.md). */
   estimatedCost: number | null;
   actualCost: number | null;
+  /** Its cost isn't known yet: an open question until someone gives an estimate (BUDGETS.md). */
+  costUnknown: boolean;
   /** The program (a Programs row on its Project's tracker) it's part of. */
   programId: string | null;
 }
@@ -89,6 +91,8 @@ export type TaskInput = Partial<
     | "assignedToUserId"
     | "estimatedCost"
     | "actualCost"
+    /** Giving an estimatedCost clears it. */
+    | "costUnknown"
     | "programId"
   >
 >;
