@@ -164,7 +164,7 @@ function TaskQuestionRow({ question, directory, today, onUpdateTask, onRemoveTas
 }
 
 /** An estimate for a task whose cost was unknown; saving it answers the question. */
-function CostAnswer({ taskName, onSave }: { taskName: string; onSave: (amount: number) => void }) {
+export function CostAnswer({ taskName, onSave }: { taskName: string; onSave: (amount: number) => void }) {
   const [text, setText] = useState("");
   const amount = Number(text.replace(/[$,\s]/g, ""));
   const valid = text.trim() !== "" && Number.isFinite(amount) && amount >= 0;

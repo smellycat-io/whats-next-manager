@@ -105,8 +105,11 @@ space with the row's id as `programId`. Tasks carry an estimated and an
 actual cost, and on a project with a tracker, the program they're part of
 (`programId`). A task's costs count as an expense. When its cost
 isn't known yet, the estimate can be marked **Unknown** (`costUnknown`):
-the task is asked about in Open questions until someone gives an
-estimate, which clears it.
+the task is asked about in Open questions, and listed under **Questions
+to be answered** on the Budget page (as a placed row with `costUnknown`
+and no amounts), until someone gives an estimate, which clears it. The AI
+manager can add a task with `estimated_cost` or `cost_unknown`; either
+needs budget edit on that space.
 
 ## Adding up
 

@@ -371,6 +371,7 @@ export interface ManagerAction {
   kind: "task" | "note" | "folder" | "move" | "project" | "area" | "workspace" | "tracker_row" | "tracker_import";
   /**
    * A task: name, description?, deadline?, importance?, assigneeEmail?,
+   * estimatedCost?, costUnknown? (1 when its cost is unknown),
    * projectId? (on a Workspace). A note: name, body, folderId?. A folder:
    * name, parentName?. A move: name, folderName (null for the top). A Project:
    * name, personal? (1 for a personal project). An Area or Workspace
@@ -612,6 +613,8 @@ export interface PlacedBudgetLine {
   where: BudgetPlace;
   /** Set when the row is a task's costs rather than a budget line. */
   taskId?: string;
+  /** A task whose cost isn't known yet: no amounts, a question to answer. */
+  costUnknown?: boolean;
 }
 
 /**

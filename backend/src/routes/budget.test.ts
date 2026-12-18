@@ -169,4 +169,18 @@ describe("task costs and programs", () => {
     expect((await request(app).put("/projects/maf/tasks/call").send({ estimatedCost: 450 })).body).toMatchObject({ costUnknown: false, estimatedCost: 450 });
     expect((await request(app).put("/projects/maf/tasks/call").send({ costUnknown: "maybe" })).status).toBe(400);
   });
+
+  it("show in every budget above them as questions, with no amounts, until answered", async () => {
+    resetTable([...allItems(), { pk: `USER#${ME}`, sk: "WORKSPACE_MEMBERSHIP#pmi", type: "WORKSPACE_MEMBERSHIP" }]);
+    await request(app).put("/projects/maf/tasks/call").send({ costUnknown: true }).expect(200);
+    const unknownIn = async (path: string) =>
+      ((await request(app).get(path)).body.placed as { category: string; costUnknown?: boolean; budgeted: number }[]).filter((row) => row.costUnknown);
+    for (const path of ["/projects/maf/budget", "/workspaces/pmi/budget", "/homes/me/budget"]) {
+      expect(await unknownIn(path)).toEqual([expect.objectContaining({ taskId: "call", budgeted: 0, actual: null })]);
+    }
+    const before = (await request(app).get("/projects/maf/budget")).body.total;
+    await request(app).put("/projects/maf/tasks/call").send({ estimatedCost: 450 }).expect(200);
+    expect(await unknownIn("/projects/maf/budget")).toEqual([]);
+    expect((await request(app).get("/projects/maf/budget")).body.total.expense.budgeted).toBe(before.expense.budgeted + 450);
+  });
 });

@@ -293,6 +293,8 @@ export function propose(
   const fields: StoredAction["fields"] = {
     name: (input.name as string | undefined) ?? (rows ? `${rows} row${rows === 1 ? "" : "s"}` : (input.document_id as string | undefined)),
     deadline: input.deadline as string | undefined,
+    estimatedCost: typeof input.estimated_cost === "number" ? input.estimated_cost : undefined,
+    costUnknown: input.cost_unknown === true && typeof input.estimated_cost !== "number" ? 1 : undefined,
     personal: name === "add_personal_project" ? 1 : undefined,
     change: name === "add_tracker_rows" ? "added" : name === "update_tracker_rows" ? "updated" : undefined,
   };
