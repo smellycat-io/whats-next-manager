@@ -9,11 +9,11 @@ const directory = new TaskDirectory({
     { id: "home", name: "Home", kind: "life", defaultPriorityLevelId: "love", sharedWorkspaceId: null },
   ],
   projects: [
-    { id: "maf", name: "MAF engagement", areaIds: ["pin"], isWorkRole: true, marketRateMin: null, marketRateMax: null, shared: false, role: null, settings: null, workspaceId: null },
-    { id: "club", name: "Book club", areaIds: ["home"], isWorkRole: false, marketRateMin: null, marketRateMax: null, shared: true, role: "staff", settings: null, workspaceId: null },
-    { id: "launch", name: "Launch", areaIds: [], isWorkRole: false, marketRateMin: null, marketRateMax: null, shared: true, role: "staff", settings: null, workspaceId: "acme" },
+    { id: "maf", name: "MAF engagement", areaIds: ["pin"], isWorkRole: true, marketRateMin: null, marketRateMax: null, shared: false, role: null, settings: null, workspaceId: null, priorityLevelId: null },
+    { id: "club", name: "Book club", areaIds: ["home"], isWorkRole: false, marketRateMin: null, marketRateMax: null, shared: true, role: "staff", settings: null, workspaceId: null, priorityLevelId: null },
+    { id: "launch", name: "Launch", areaIds: [], isWorkRole: false, marketRateMin: null, marketRateMax: null, shared: true, role: "staff", settings: null, workspaceId: "acme", priorityLevelId: null },
   ],
-  workspaces: [{ id: "acme", name: "Acme", role: "staff" }],
+  workspaces: [{ id: "acme", name: "Acme", role: "staff", priorityLevelId: null }],
 });
 
 const task = (fields: Partial<Task>) => ({ projectId: null, areaIds: [], ...fields }) as Task;

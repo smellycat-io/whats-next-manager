@@ -5,7 +5,7 @@ import { ALL_TASKS, UNSORTED_TASKS, byMostVisited, filterKey, filterTitle, match
 
 const directory = new TaskDirectory({
   areas: [{ id: "life", name: "Personal" } as Area, { id: "build", name: "Building" } as Area],
-  workspaces: [{ id: "pmi", name: "PMI", role: "owner" }],
+  workspaces: [{ id: "pmi", name: "PMI", role: "owner", priorityLevelId: null }],
 });
 
 describe("swipeable lists", () => {

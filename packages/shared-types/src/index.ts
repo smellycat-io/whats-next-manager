@@ -199,6 +199,8 @@ export interface Project {
   settings: SharedProjectSettings | null;
   /** The Workspace a shared Project is in, if any. */
   workspaceId: string | null;
+  /** The caller's own place for it on their Priority Ladder, if they've given one. */
+  priorityLevelId: string | null;
 }
 
 /** A named group, such as a company, whose people reach every Project in it (COLLABORATION.md). */
@@ -207,6 +209,8 @@ export interface Workspace {
   name: string;
   /** The caller's role. */
   role: ProjectRole;
+  /** The caller's own place for it on their Priority Ladder, if they've given one. */
+  priorityLevelId: string | null;
 }
 
 /** The fields a client sends to create an Area. */
@@ -216,7 +220,7 @@ export type AreaInput = Pick<Area, "name" | "kind" | "defaultPriorityLevelId">;
 export type ProjectInput = Pick<Project, "name" | "areaIds"> & { shared?: boolean; workspaceId?: string };
 
 /** The fields a client may change on a project; settings only on a shared one. */
-export type ProjectUpdate = Partial<Pick<Project, "name" | "areaIds"> & SharedProjectSettings>;
+export type ProjectUpdate = Partial<Pick<Project, "name" | "areaIds" | "priorityLevelId"> & SharedProjectSettings>;
 
 /** Someone on a shared Project or Workspace. */
 export interface ProjectMember {
@@ -577,12 +581,33 @@ export interface BudgetTotals {
   expense: BudgetAmounts;
 }
 
-/** Something under a budget whose total adds into it: a program, Project or task. */
+/** Something under a budget whose total adds into it: a program, Project or task; on Home, an Area or Workspace too. */
 export interface BudgetPart {
-  kind: "program" | "project" | "task";
+  kind: "program" | "project" | "task" | "area" | "workspace";
   id: string;
   name: string;
   totals: BudgetTotals;
+}
+
+/** Where a line sits, for the Budget page's "Where" column. */
+export interface BudgetPlace {
+  kind: "area" | "project" | "workspace" | "program";
+  id: string;
+  name: string;
+}
+
+/**
+ * One line of a budget, or one costed task, anywhere under it, with where
+ * it sits: the rows of the Budget page's Income and Expenses tables.
+ */
+export interface PlacedBudgetLine {
+  kind: BudgetLineKind;
+  category: string;
+  budgeted: number;
+  actual: number | null;
+  where: BudgetPlace;
+  /** Set when the row is a task's costs rather than a budget line. */
+  taskId?: string;
 }
 
 /**
@@ -593,4 +618,6 @@ export interface Budget {
   lines: BudgetLine[];
   parts: BudgetPart[];
   total: BudgetTotals;
+  /** Every line and costed task under it, its own included, with where each sits. */
+  placed: PlacedBudgetLine[];
 }

@@ -1,7 +1,7 @@
 # Dashboards and budgets
 
 Home, every Workspace and every Project has a dashboard, the space's
-**Dashboard** view. Home's and a Workspace's page opens on it. An Area
+**Dashboard** view, which their pages open on. An Area
 keeps the simpler dashboard: its open, overdue and done counts, what's
 due next, and its budget. A program's dashboard (a Programs row on a
 tracker, TRACKER.md) is in the row's panel.
@@ -33,7 +33,11 @@ for everyone for now; gating it to the paid plan comes later.
   Each item also shows its level.
 
 The current space is highlighted. **Edit ladder** opens the Priority
-Ladder screen, where levels are renamed and reordered.
+Ladder screen (`#ladder`), where levels are renamed and reordered and
+each Workspace and project is placed on one. Placing them is
+`PUT /workspaces/:id/level` and `PUT /projects/:id` with
+`priorityLevelId`; the level is kept on the person's own lookup (or a
+personal project's item).
 
 **Two-week sprint.** Tasks due in the next 14 days, plus overdue ones,
 in the usual order (ARCHITECTURE.md, Sprint deadlines come before
@@ -69,7 +73,12 @@ one group per Project, switched like the sprint's lists:
 - a task no one has changed in 21 days: keep it, or remove it;
 - a tracker's open questions (TRACKER.md, `openQuestions`).
 
-Answering updates the task or the tracker row straight from the card.
+Answering updates the task or the tracker row straight from the card:
+confirming or moving a filing, filing a task, giving an overdue task to
+someone else or moving it to tomorrow, keeping a stale task (which counts
+as touching it) or deleting it. A typed answer to a tracker question is
+added to the row's client answer, as "<column>: <answer>", for the
+manager to fold into the row.
 
 ## Budget page
 
