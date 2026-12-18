@@ -5,16 +5,22 @@ with its own manager: Accounting and Organization for PMI; Trust
 formation, Administration and Marketing for MAF. Each desk says what it
 covers. Its manager reads the space, writes reports, finds what's missing
 and keeps the desk's tasks moving. From the Dec 17 wireframes (pages 2,
-5, 8, 11 and 23 to 24). **Designed, not built.** The open questions are at
-the end.
+5, 8, 11 and 23 to 24). **Designed, not built.**
 
 Decided (Dec 17): they're called Desks. Each dashboard shows only its own
 desks. Build order: desktop, then Android, then iOS.
 
+Decided (Dec 18):
+- **Who makes desks:** owners and managers (`settings:edit`).
+- **A Workspace's desks take tasks from any of its Projects.**
+- **Gaps are checked only when someone taps Check for gaps.**
+- **Desk reports can search the web.** Ordinary chat questions can't.
+- **Desks are on Workspaces and projects, shared or personal.** Areas have none.
+
 ## Where desks show
 
-- **A desk belongs to one Workspace or one shared Project,** and never
-  shows anywhere else. A Workspace's desks don't show on its Projects'
+- **A desk belongs to one Workspace or one project** (shared or personal),
+  and never shows anywhere else. Areas have no desks. A Workspace's desks don't show on its Projects'
   dashboards, and a Project's don't show on its Workspace's.
 - **Dashboards:** Workspace and Project dashboards show **Desks** where
   Home shows the spaces menu ("Research, reports and drafts for MAF. Each
@@ -87,16 +93,21 @@ search (below).
   task (`TASK_UPDATE` kind `report`, with the note's id and a line on what
   it answers), shown in the task panel and as "Report attached".
 - **Gaps:** checking for gaps is a manager run that compares "What this
-  desk covers" with the space's Documents and the desk's tasks. It returns
+  desk covers" with the space's Documents and the desk's tasks. It runs
+  only when someone taps **Check for gaps**: never on a timer and never
+  after a report, so a quiet desk costs nothing. It returns
   short findings, each a `research` gap (nothing written on it) or a
   `task` gap (nothing planned for it). They're kept on the desk with the
   time of the check. **Research it** opens a desk chat asking for a report
   on that gap. **Add a task** opens Add a task with the gap's text, on this
   desk. Either one marks the gap handled.
 - **Tasks on a desk:** a task gets `deskId`. A desk's tasks must belong to
-  its space: a Project desk takes that Project's tasks. Which tasks a
-  Workspace desk can take is open question 2. Moving a task to another
-  Project leaves its desk.
+  its space. A project desk takes that project's tasks. A Workspace desk
+  takes tasks from any of its Projects (PMI's Accounting desk can hold
+  MAF's bookkeeping tasks). Each person sees only the tasks of Projects
+  they're on, and putting a task on a Workspace desk needs `tasks:edit`
+  on that task's Project. Moving a task out of the desk's space leaves
+  its desk.
 
 ## Data model
 
@@ -129,7 +140,9 @@ one:
 - **Seeing** desks, their reports and gaps: `manager:view`.
 - **Asking** a desk's manager, checking for gaps, **Research it**:
   `manager:edit`.
-- **New desk**, renaming, editing what it covers, deleting: open question 1.
+- **New desk**, renaming, editing what it covers, deleting: `settings:edit`
+  (owners and managers), since what a desk covers steers its manager. On
+  a personal project, its owner.
 - **Putting a task on a desk**, **Add a task**, **Do it**: `tasks:edit`.
 - Reports are notes, so changing or deleting one is `documents:edit`.
 
@@ -140,11 +153,13 @@ reply, usually several document reads (about $0.10 to $0.60 on Sonnet).
 A gap check reads more and costs a little more. Both count toward the
 manager's daily cap, and each report shows its cost.
 
-**Outside research.** Today the manager reads only the space. Claude's
-API has a web search tool, so desk reports could cite outside sources,
-such as state trust law. It's billed per search on top of tokens, works
-with Claude only (not Ollama), and needs no new infrastructure. Whether
-to turn it on is open question 4.
+**Outside research.** Desk reports may search the web (Claude's web
+search tool), so a report can cite outside sources such as state trust
+law. Ordinary chat questions can't. It's billed at $10 per 1,000 searches
+(1¢ each), plus the pages it reads as input tokens. It works with Claude
+only: on Ollama a report uses the space alone and says so. It needs no
+new infrastructure. Each report lists the web pages it used, and its
+cost includes the searches.
 
 ## Build order
 
@@ -156,26 +171,5 @@ to turn it on is open question 4.
    latest report on the desk page with sources and cost.
 3. Attaching a report to a task (Do it / Skip).
 4. Gaps: the check, the list, Research it and Add a task.
-5. Web search, if decided.
+5. Web search for reports.
 6. The phone: Android, then iPhone.
-
-## Open questions
-
-1. **Who makes desks?** New desk, renaming, editing what it covers and
-   deleting. Proposed: `settings:edit` (owners and managers), since what a
-   desk covers steers its manager.
-2. **A Workspace's desks:** which tasks can they take? Options:
-   - any task in the Workspace's Projects (PMI's Accounting desk takes
-     MAF's bookkeeping tasks), which needs the asker to be on that
-     Project;
-   - or only tasks filed on the Workspace itself.
-   The wireframe's "Expense categories for the PMI LLC — PMI ·
-   Accounting" fits either.
-3. **When are gaps checked?** Proposed: on demand (a **Check for gaps**
-   button) and once after each report. No scheduled checks, which would
-   need infrastructure and run up cost on quiet desks.
-4. **Web search for desk research?** Claude only, billed per search plus
-   tokens. Proposed: on for reports, off for ordinary chat questions, and
-   each report lists the web pages it used.
-5. **Desks on personal projects and Areas?** The wireframes put them on
-   Workspaces and Projects only. Proposed: shared spaces only for now.
