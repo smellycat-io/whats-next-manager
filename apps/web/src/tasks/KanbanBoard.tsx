@@ -1,21 +1,31 @@
 import { useState, type DragEvent } from "react";
 import { TASK_STATUSES, type Task, type TaskStatus } from "life-dashboard-shared-types";
-import { groupByStatus, type TaskDirectory, waitingLookup } from "life-dashboard-task-rules";
+import { recentlyDone, type TaskDirectory, waitingLookup } from "life-dashboard-task-rules";
 import { TASK_ID_DRAG_TYPE, TaskCard } from "./TaskCard";
 
 interface KanbanBoardProps {
+  /** Tasks, already narrowed and sorted. */
   tasks: Task[];
   directory: TaskDirectory;
+  today: string;
   selectedTaskId: string | null;
   onSelect: (taskId: string) => void;
   onMove: (taskId: string, status: TaskStatus) => void;
+  onPriority: (taskId: string, importance: number | null) => void;
 }
 
-/** One column per status; drag a card to another column to change its status. */
-export function KanbanBoard({ tasks, directory, selectedTaskId, onSelect, onMove }: KanbanBoardProps) {
-  const columns = groupByStatus(tasks, directory);
+/**
+ * One column per status; drag a card to another column to change its
+ * status. Done holds what was finished in the last two weeks.
+ */
+export function KanbanBoard({ tasks, directory, today, selectedTaskId, onSelect, onMove, onPriority }: KanbanBoardProps) {
   const waitingOn = waitingLookup(tasks);
   const [dropTarget, setDropTarget] = useState<TaskStatus | null>(null);
+  const done = recentlyDone(
+    tasks.filter((task) => task.status === "Done"),
+    today,
+  );
+  const columnOf = (status: TaskStatus) => (status === "Done" ? done.recent : tasks.filter((task) => task.status === status));
 
   function allowDrop(event: DragEvent, status: TaskStatus) {
     if (!event.dataTransfer.types.includes(TASK_ID_DRAG_TYPE)) return;
@@ -32,32 +42,43 @@ export function KanbanBoard({ tasks, directory, selectedTaskId, onSelect, onMove
   }
 
   return (
-    <div className="kanban">
-      {TASK_STATUSES.map((status) => (
-        <section
-          key={status}
-          className={`kanban-column${dropTarget === status ? " drop-target" : ""}`}
-          onDragOver={(event) => allowDrop(event, status)}
-          onDragLeave={() => setDropTarget(null)}
-          onDrop={(event) => drop(event, status)}
-        >
-          <h2>
-            {status} <span className="count">{columns[status].length}</span>
-          </h2>
-          {columns[status].map((task) => (
-            <TaskCard
-              showStatus={false}
-              key={task.id}
-              task={task}
-              directory={directory}
-              waiting={waitingOn(task)}
-              selected={task.id === selectedTaskId}
-              onSelect={onSelect}
-              draggable
-            />
-          ))}
-        </section>
-      ))}
-    </div>
+    <>
+      <div className="kanban">
+        {TASK_STATUSES.map((status) => (
+          <section
+            key={status}
+            className={`kanban-column${dropTarget === status ? " drop-target" : ""}`}
+            aria-label={status}
+            onDragOver={(event) => allowDrop(event, status)}
+            onDragLeave={() => setDropTarget(null)}
+            onDrop={(event) => drop(event, status)}
+          >
+            <h2>
+              {status} <span className="count">{columnOf(status).length}</span>
+            </h2>
+            {columnOf(status).map((task) => (
+              <TaskCard
+                key={task.id}
+                layout="card"
+                task={task}
+                directory={directory}
+                today={today}
+                waiting={waitingOn(task)}
+                selected={task.id === selectedTaskId}
+                onSelect={onSelect}
+                onPriority={onPriority}
+              />
+            ))}
+            {status === "Done" && (
+              <p className="hint">
+                Finished in the last 2 weeks
+                {done.older > 0 && ` · ${done.older} older`}
+              </p>
+            )}
+          </section>
+        ))}
+      </div>
+      <p className="hint">Drag a card to change its status.</p>
+    </>
   );
 }
