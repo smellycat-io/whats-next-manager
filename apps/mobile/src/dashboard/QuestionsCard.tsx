@@ -72,6 +72,14 @@ function TaskQuestionRow({ question, directory, today, onUpdateTask, onRemoveTas
       </View>
     );
   }
+  if (question.kind === "cost") {
+    return (
+      <View style={styles.question}>
+        <Text style={styles.text}>How much will “{task.name}” cost?</Text>
+        <CostAnswer taskName={task.name} onSave={(estimatedCost) => onUpdateTask(task, { estimatedCost, costUnknown: false })} />
+      </View>
+    );
+  }
   if (question.kind === "overdue") {
     const shared = directory.sharedProjectOf(task);
     const others = shared ? directory.membersOf(shared.id).filter((member) => member.role !== "none" && member.userId !== task.assignedToUserId) : [];
@@ -95,6 +103,19 @@ function TaskQuestionRow({ question, directory, today, onUpdateTask, onRemoveTas
         <Pill label="Remove it" onPress={() => onRemoveTask(task)} />
       </View>
     </View>
+  );
+}
+
+/** An estimate for a task whose cost was unknown; saving it answers the question. */
+function CostAnswer({ taskName, onSave }: { taskName: string; onSave: (amount: number) => void }) {
+  const [text, setText] = useState("");
+  const amount = Number(text.replace(/[$,\s]/g, ""));
+  const valid = text.trim() !== "" && Number.isFinite(amount) && amount >= 0;
+  return (
+    <>
+      <TextField accessibilityLabel={`Estimated cost of "${taskName}"`} placeholder="$ Estimate" keyboardType="decimal-pad" value={text} onChangeText={setText} />
+      <Button label="Save estimate" disabled={!valid} onPress={() => onSave(amount)} />
+    </>
   );
 }
 
