@@ -61,6 +61,8 @@ export interface Task {
   /** What it's expected to cost and has cost, in dollars (BUDGETS.md). */
   estimatedCost: number | null;
   actualCost: number | null;
+  /** Its cost isn't known yet: an open question until someone gives an estimate (BUDGETS.md). */
+  costUnknown: boolean;
   /** The program (a Programs row on its Project's tracker) it's part of. */
   programId: string | null;
 }
@@ -89,6 +91,8 @@ export type TaskInput = Partial<
     | "assignedToUserId"
     | "estimatedCost"
     | "actualCost"
+    /** Giving an estimatedCost clears it. */
+    | "costUnknown"
     | "programId"
   >
 >;
@@ -367,6 +371,7 @@ export interface ManagerAction {
   kind: "task" | "note" | "folder" | "move" | "project" | "area" | "workspace" | "tracker_row" | "tracker_import";
   /**
    * A task: name, description?, deadline?, importance?, assigneeEmail?,
+   * estimatedCost?, costUnknown? (1 when its cost is unknown),
    * projectId? (on a Workspace). A note: name, body, folderId?. A folder:
    * name, parentName?. A move: name, folderName (null for the top). A Project:
    * name, personal? (1 for a personal project). An Area or Workspace
@@ -608,6 +613,8 @@ export interface PlacedBudgetLine {
   where: BudgetPlace;
   /** Set when the row is a task's costs rather than a budget line. */
   taskId?: string;
+  /** A task whose cost isn't known yet: no amounts, a question to answer. */
+  costUnknown?: boolean;
 }
 
 /**

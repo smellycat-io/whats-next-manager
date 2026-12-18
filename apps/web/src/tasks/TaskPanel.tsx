@@ -197,12 +197,26 @@ export function TaskPanel({
         <dl className="facts">
           <dt>Estimated cost</dt>
           <dd>
-            <MoneyField
-              label="Estimated cost"
-              value={task.estimatedCost}
-              disabled={!directory.may(task, "budget", "edit")}
-              onCommit={(estimatedCost) => onUpdate(task.id, { estimatedCost })}
-            />
+            {task.costUnknown ? (
+              <span className="hint">Unknown, asked in Open questions</span>
+            ) : (
+              <MoneyField
+                label="Estimated cost"
+                value={task.estimatedCost}
+                disabled={!directory.may(task, "budget", "edit")}
+                onCommit={(estimatedCost) => onUpdate(task.id, { estimatedCost, costUnknown: false })}
+              />
+            )}
+            {directory.may(task, "budget", "edit") && (
+              <label className="cost-unknown">
+                <input
+                  type="checkbox"
+                  checked={task.costUnknown}
+                  onChange={(event) => onUpdate(task.id, event.target.checked ? { costUnknown: true, estimatedCost: null } : { costUnknown: false })}
+                />
+                Unknown
+              </label>
+            )}
           </dd>
           <dt>Actual cost</dt>
           <dd>

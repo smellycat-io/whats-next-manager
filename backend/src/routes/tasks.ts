@@ -120,6 +120,9 @@ taskRoutes.put("/:id", async (req, res) => {
   await assertFitsTarget(taskTargetOf(req), body);
   const updates = pickDefinedFields(body, UPDATABLE_FIELDS);
   if (body.subtasks !== undefined) updates.subtasks = normalizeSubtasks(body.subtasks);
+  // Kept only while true; an estimate answers the question.
+  if (body.costUnknown !== undefined) updates.costUnknown = body.costUnknown ? true : null;
+  if (typeof body.estimatedCost === "number" && !body.costUnknown) updates.costUnknown = null;
   if (body.blockedByTaskIds !== undefined) {
     updates.blockedByTaskIds = await validBlockers(req.taskPk, req.params.id, body.blockedByTaskIds);
   }

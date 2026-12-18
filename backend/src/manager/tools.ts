@@ -65,6 +65,8 @@ export const MANAGER_TOOLS: Anthropic.Tool[] = [
         deadline: { type: "string", description: "YYYY-MM-DD, only if there's a real date." },
         importance: { type: "integer", minimum: 1, maximum: 10, description: "1 is most important. Always give one: your best guess from deadlines, money, people waiting, and the space's other tasks." },
         assignee_email: { type: "string", description: "Shared spaces only: one of the space's people." },
+        estimated_cost: { type: "number", minimum: 0, description: "What it will cost in dollars, only if the conversation gives an amount." },
+        cost_unknown: { type: "boolean", description: "True when it will cost money but nobody knows how much yet (insurance, a venue, a repair). It's then asked about in open questions until someone gives an estimate." },
         project_id: { type: "string", description: "Workspaces only (required there): the Project the task goes into." },
         tracker_row_id: { type: "string", description: "Shared spaces only: the tracker row this task carries out, to link them." },
       },
@@ -298,6 +300,15 @@ function importanceOf(input: Record<string, unknown>): number | undefined {
   return value as number;
 }
 
+/** A task's estimated cost, or that it's unknown; an amount wins over unknown. */
+function costOf(input: Record<string, unknown>): { estimatedCost?: number; costUnknown?: boolean } {
+  const { estimated_cost: amount, cost_unknown: unknown } = input;
+  if (amount !== undefined && amount !== null && (typeof amount !== "number" || !Number.isFinite(amount) || amount < 0)) throw new ToolInputError("estimated_cost must be a number of dollars, 0 or more");
+  if (unknown !== undefined && unknown !== null && typeof unknown !== "boolean") throw new ToolInputError("cost_unknown must be true or false");
+  if (typeof amount === "number") return { estimatedCost: amount };
+  return unknown ? { costUnknown: true } : {};
+}
+
 /** The changing tools, which act at once as the person asking. */
 const ACTIONS: Record<string, (tools: ToolContext, input: Record<string, unknown>) => Promise<string>> = {
   async add_task(tools, input) {
@@ -310,6 +321,7 @@ const ACTIONS: Record<string, (tools: ToolContext, input: Record<string, unknown
       deadline,
       importance: importanceOf(input),
       assigneeEmail: stringField(input, "assignee_email"),
+      ...costOf(input),
       projectId: stringField(input, "project_id"),
       trackerRowId: stringField(input, "tracker_row_id"),
     });

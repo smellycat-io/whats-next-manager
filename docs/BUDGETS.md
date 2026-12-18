@@ -69,6 +69,7 @@ dashboard.
 one group per Project, switched like the sprint's lists:
 - a filing guess to confirm ("I filed X under Studio. Is that right?"),
   or a task with nowhere to go (AGENT-WORKERS.md, Filing checks);
+- a task whose cost is marked unknown: give an estimate;
 - an overdue task: reassign it, or move it to tomorrow;
 - a task no one has changed in 21 days: keep it, or remove it;
 - a tracker's open questions (TRACKER.md, `openQuestions`).
@@ -102,7 +103,13 @@ A budget is income and expense lines: a category, a budgeted amount, an
 actual amount once there is one, and notes. A program's lines sit in its
 space with the row's id as `programId`. Tasks carry an estimated and an
 actual cost, and on a project with a tracker, the program they're part of
-(`programId`). A task's costs count as an expense.
+(`programId`). A task's costs count as an expense. When its cost
+isn't known yet, the estimate can be marked **Unknown** (`costUnknown`):
+the task is asked about in Open questions, and listed under **Questions
+to be answered** on the Budget page (as a placed row with `costUnknown`
+and no amounts), until someone gives an estimate, which clears it. The AI
+manager can add a task with `estimated_cost` or `cost_unknown`; either
+needs budget edit on that space.
 
 ## Adding up
 

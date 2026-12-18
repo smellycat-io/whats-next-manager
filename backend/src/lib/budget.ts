@@ -150,15 +150,19 @@ function taskParts(tasks: TableItem[]): BudgetPart[] {
 const placeLines = (lines: BudgetLine[], where: BudgetPlace): PlacedBudgetLine[] =>
   lines.map(({ kind, category, budgeted, actual }) => ({ kind, category, budgeted, actual, where }));
 
+/** Each task with a cost, and each whose cost is unknown (no amounts, for the Budget page's questions). */
 const placeTasks = (tasks: TableItem[], where: BudgetPlace): PlacedBudgetLine[] =>
-  tasks.filter(hasCost).map((task) => ({
-    kind: "expense",
-    category: task.name as string,
-    budgeted: (task.estimatedCost as number | undefined) ?? 0,
-    actual: (task.actualCost as number | undefined) ?? null,
-    where,
-    taskId: sortKeys.task.idOf(task),
-  }));
+  tasks
+    .filter((task) => hasCost(task) || task.costUnknown === true)
+    .map((task) => ({
+      kind: "expense",
+      category: task.name as string,
+      budgeted: (task.estimatedCost as number | undefined) ?? 0,
+      actual: (task.actualCost as number | undefined) ?? null,
+      where,
+      taskId: sortKeys.task.idOf(task),
+      ...(task.costUnknown === true && { costUnknown: true }),
+    }));
 
 function budgetOf(lines: BudgetLine[], parts: BudgetPart[], placed: PlacedBudgetLine[]): Budget {
   return { lines, parts, total: sum([linesTotal(lines), ...parts.map((part) => part.totals)]), placed };

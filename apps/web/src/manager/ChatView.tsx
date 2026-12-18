@@ -30,7 +30,12 @@ function actionLabel({ kind, fields }: ManagerAction): string {
   };
   switch (kind) {
     case "task":
-      return `Added task: ${fields.name}${details([fields.deadline && `due ${fields.deadline}`, fields.assigneeEmail && `for ${fields.assigneeEmail}`])}`;
+      return `Added task: ${fields.name}${details([
+        fields.deadline && `due ${fields.deadline}`,
+        fields.assigneeEmail && `for ${fields.assigneeEmail}`,
+        typeof fields.estimatedCost === "number" && `costs $${fields.estimatedCost}`,
+        fields.costUnknown && "cost unknown",
+      ])}`;
     case "note":
       return `Saved note: ${fields.name}`;
     case "folder":

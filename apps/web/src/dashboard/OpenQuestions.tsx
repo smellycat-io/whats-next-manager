@@ -117,6 +117,14 @@ function TaskQuestionRow({ question, directory, today, onUpdateTask, onRemoveTas
       </li>
     );
   }
+  if (question.kind === "cost") {
+    return (
+      <li>
+        <p>How much will “{task.name}” cost?</p>
+        <CostAnswer taskName={task.name} onSave={(estimatedCost) => onUpdateTask(task.id, { estimatedCost, costUnknown: false })} />
+      </li>
+    );
+  }
   if (question.kind === "overdue") {
     const members = shared ? directory.membersOf(shared.id).filter((member) => member.role !== "none" && member.userId !== task.assignedToUserId) : [];
     return (
@@ -152,6 +160,29 @@ function TaskQuestionRow({ question, directory, today, onUpdateTask, onRemoveTas
         </button>
       </div>
     </li>
+  );
+}
+
+/** An estimate for a task whose cost was unknown; saving it answers the question. */
+export function CostAnswer({ taskName, onSave }: { taskName: string; onSave: (amount: number) => void }) {
+  const [text, setText] = useState("");
+  const amount = Number(text.replace(/[$,\s]/g, ""));
+  const valid = text.trim() !== "" && Number.isFinite(amount) && amount >= 0;
+  return (
+    <form
+      className="question-actions"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (valid) onSave(amount);
+      }}
+    >
+      <span className="money-field">
+        $<input aria-label={`Estimated cost of "${taskName}"`} inputMode="decimal" placeholder="Estimate" value={text} onChange={(event) => setText(event.target.value)} />
+      </span>
+      <button type="submit" disabled={!valid}>
+        Save estimate
+      </button>
+    </form>
   );
 }
 
