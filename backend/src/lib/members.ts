@@ -6,6 +6,8 @@ import { toRole } from "life-dashboard-shared-types";
 import { NO_ACCESS, type ProjectRole, canBeAssigned, directRole, projectRole } from "./project-roles";
 import { type Scope, projectScope, workspaceScope } from "./scopes";
 import { workspaceProjectIds } from "./workspace-projects";
+import { forgetChannelReads } from "./channels";
+import { leaveWorkspaceChats } from "./private-chats";
 
 function toMember(scope: Scope, item: TableItem) {
   return {
@@ -160,7 +162,11 @@ export async function removeMember(scope: Scope, userId: string): Promise<void> 
   if (current.role === "owner") await assertAnotherOwnerRemains(scope, userId);
 
   await deleteItem(scope.pk, sortKeys.member.for(userId));
-  if (scope.kind === "workspace") await deleteItem(userPk(userId), scope.membership.for(scope.id));
+  if (scope.kind === "workspace") {
+    await deleteItem(userPk(userId), scope.membership.for(scope.id));
+    await leaveWorkspaceChats(scope.id, userId);
+    await forgetChannelReads(scope.id, [userId]);
+  }
   await Promise.all(
     (await affectedProjectIds(scope)).map(async (projectId) => {
       // Their private Areas for a Project go once they can't reach it at all.

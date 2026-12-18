@@ -6,7 +6,8 @@ manager reads the main channel: when people talk about new work, it makes
 the Project, adds its tasks, and saves what it learns to the Workspace's
 Documents so later answers have that context. It doesn't wait to be asked.
 
-Status: designed, building step 1. Elise asked for it on 2026-12-15; her
+Status: step 1 built (#general and private chats, API and web, with
+polling); the rest designed. Elise asked for it on 2026-12-15; her
 notes on the Dec 17 wireframes settled the open questions (Decided, below).
 
 ## Conversations
@@ -14,7 +15,8 @@ notes on the Dec 17 wireframes settled the open questions (Decided, below).
 - **Main channel.** Every Workspace has one, `#general`, made with the
   Workspace. Everyone on the Workspace reads it, and its members and owners
   post in it. Viewers only read.
-- **Private chats.** Two or more people on the same Workspace. Only they
+- **Private chats.** Two or more people on the same Workspace, viewers
+  included. Only they
   see them, and the AI manager never reads them. Anyone in a private chat
   can add someone from the Workspace, and anyone can leave. A two-person
   chat is a direct message. Starting a DM with someone you already have a
@@ -130,11 +132,17 @@ clicking or tapping it opens that chat.
 | PK | SK | type | attributes |
 |---|---|---|---|
 | `WORKSPACE#<id>` | `CHANNEL#<channelId>` | `CHANNEL` | name, createdAt, listenedThrough (the last message the manager read), listenUsage (date, passes) |
-| `WORKSPACE#<id>` | `CHANNEL_MESSAGE#<channelId>#<timestamp>#<messageId>` | `CHANNEL_MESSAGE` | sentBy (user id, or `manager`), text, mentions, editedAt, deleted, madeBy (for the manager's report: what it made, for Undo), undoneBy |
+| `WORKSPACE#<id>` | `CHANNEL_MESSAGE#<channelId>#<messageId>` | `CHAT_MESSAGE` | sentBy (user id, or `manager`), text, mentions, createdAt, editedAt, deleted, madeBy (for the manager's report: what it made, for Undo), undoneBy |
+| `WORKSPACE#<id>` | `PRIVATE_CHAT#<chatId>` | `PRIVATE_CHAT_REF` | so deleting the Workspace finds its private chats |
 | `PRIVATE_CHAT#<id>` | `METADATA` | `PRIVATE_CHAT` | workspaceId, memberIds, createdBy, createdAt, lastMessageAt |
-| `PRIVATE_CHAT#<id>` | `MESSAGE#<timestamp>#<messageId>` | `PRIVATE_MESSAGE` | sentBy, text, mentions, editedAt, deleted |
-| `USER#<id>` | `PRIVATE_CHAT#<chatId>` | `PRIVATE_CHAT_LINK` | workspaceId, name (the other people's names, kept current), lastMessageAt: so a person can list their private chats |
-| `USER#<id>` | `CHAT_READ#<conversationId>` | `CHAT_READ` | readThrough (a message sort key) |
+| `PRIVATE_CHAT#<id>` | `MESSAGE#<messageId>` | `CHAT_MESSAGE` | sentBy, text, mentions, createdAt, editedAt, deleted |
+| `USER#<id>` | `PRIVATE_CHAT#<chatId>` | `PRIVATE_CHAT_LINK` | workspaceId: so a person can list their private chats (the apps name them from the Workspace's people) |
+| `USER#<id>` | `CHAT_READ#<conversationId>` | `CHAT_READ` | readThrough (a message id); a channel's conversation id is `workspace:<workspaceId>:<channelId>`, a private chat's is its id |
+
+- A message's id is `<createdAt>_<uuid>`, so ids sort by time and a page
+  of messages is one range query (`backend/src/lib/conversations.ts`).
+- `#general` is made the first time anyone opens the Workspace's chat.
+- Posting a message moves the sender's read mark to it.
 
 - A private chat has its own partition so that everyone in it reads the
   same messages, and leaving a Workspace takes the person out of its
@@ -162,8 +170,11 @@ clicking or tapping it opens that chat.
 
 ## In the apps
 
-- **Web:** each Workspace in the sidebar gets a **Chat** entry, with
-  `#general` and the private chats under it, and unread names in bold. The
+- **Web:** each Workspace in the sidebar gets a **Chat** entry (`#chat/<workspaceId>`),
+  bold while anything's unread, with a count of unread private messages
+  and @mentions. Its page lists `#general` and the private chats beside
+  the open one (`#chat/<workspaceId>/<chatId>`), with unread names in
+  bold. Owners can delete anyone's message in `#general`. The
   page shows the conversation with a message box at the bottom. Enter
   sends and Shift+Enter adds a new line. Messages are grouped by sender
   and day.
@@ -174,7 +185,7 @@ clicking or tapping it opens that chat.
 ## Build order
 
 1. **Channels and private chats**, in the API and on the web, with polling.
-   This needs no new infrastructure.
+   This needs no new infrastructure. **Built.**
 2. **Phone** Chat tab.
 3. **Manager listening** in `#general`: the lull trigger, the three tools,
    the report message with Undo, and `@manager`. The trigger needs a

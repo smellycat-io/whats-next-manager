@@ -8,6 +8,8 @@ import { join } from "./members";
 import { ProjectRole, directRole } from "./project-roles";
 import { deleteStoredFiles } from "./drive";
 import { workspaceScope } from "./scopes";
+import { forgetChannelReads } from "./channels";
+import { deleteWorkspaceChats } from "./private-chats";
 
 /** A Workspace as the API returns it: its name and the caller's role on it. */
 /** A Workspace as the API returns it; `lookup` is the caller's own membership lookup, with their ladder level for it. */
@@ -66,8 +68,10 @@ export async function deleteWorkspace(workspaceId: string): Promise<void> {
   if (items.some((item) => item.sk.startsWith(sortKeys.project.prefix))) {
     throw conflict("Delete or move out this Workspace's Projects first");
   }
+  await deleteWorkspaceChats(workspaceId);
   const memberIds = items.filter((item) => item.sk.startsWith(sortKeys.member.prefix)).map((item) => sortKeys.member.idOf(item));
   await Promise.all(memberIds.map((userId) => deleteItem(userPk(userId), sortKeys.workspaceMembership.for(workspaceId))));
+  await forgetChannelReads(workspaceId, memberIds);
   await deleteStoredFiles(items);
   await Promise.all(items.map((item) => deleteItem(item.pk, item.sk)));
 }

@@ -39,17 +39,18 @@ or **edit** (add, change, delete) on each:
 | Budget | Budget lines and totals, and tasks' costs |
 | People | Members, invites, invite links, roles |
 | Manager | Asking the space's AI manager |
+| Chat | Posting in a Workspace's `#general` (CHAT.md); everyone on it reads it |
 
 ## Roles
 
-| Role | Tasks | Documents | Programs | Assets | Budget | People | Manager |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| Owner | edit | edit | edit | edit | edit | edit | yes |
-| Manager | edit | edit | edit | edit | none | invite (not owners) | yes |
-| Staff | edit | edit | edit | edit | none | view | yes |
-| Partner | edit | view | view | view | none | view | no |
-| Finance | view | view | view | view | edit | view | yes |
-| Viewer | view | view | view | view | none | view | no |
+| Role | Tasks | Documents | Programs | Assets | Budget | People | Manager | Chat |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Owner | edit | edit | edit | edit | edit | edit | yes | post |
+| Manager | edit | edit | edit | edit | none | invite (not owners) | yes | post |
+| Staff | edit | edit | edit | edit | none | view | yes | post |
+| Partner | edit | view | view | view | none | view | no | post |
+| Finance | view | view | view | view | edit | view | yes | post |
+| Viewer | view | view | view | view | none | view | no | read |
 
 Only owners rename or delete the space and change its manager model.
 Today's **member** role becomes **Staff**: the team doing the day-to-day

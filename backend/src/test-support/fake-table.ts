@@ -49,6 +49,15 @@ export async function queryByPk(pk: string, skPrefix = ""): Promise<TableItem[]>
     .map((item) => structuredClone(item));
 }
 
+export async function queryPage(
+  pk: string,
+  skPrefix: string,
+  { after, before, limit, newestFirst = false }: { after?: string; before?: string; limit: number; newestFirst?: boolean },
+): Promise<TableItem[]> {
+  const page = (await queryByPk(pk, skPrefix)).filter((item) => (after === undefined || item.sk > after) && (before === undefined || item.sk < before));
+  return (newestFirst ? page.reverse() : page).slice(0, limit);
+}
+
 export async function updateItem(
   pk: string,
   sk: string,

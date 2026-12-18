@@ -147,10 +147,11 @@ export type ProjectRole = (typeof PROJECT_ROLES)[number];
  * A space's parts, each with its own access. The tracker's tabs
  * (programs, assets) are sections by the same names. people: members and
  * invites. projects: making Projects in a Workspace. manager: asking the
- * AI manager. settings: renaming, deleting and the manager's model; view
- * is just being on the space.
+ * AI manager. chat: a Workspace's #general (CHAT.md); viewers read it.
+ * settings: renaming, deleting and the manager's model; view is just being
+ * on the space.
  */
-export const SECTIONS = ["tasks", "documents", "programs", "assets", "budget", "people", "projects", "manager", "settings"] as const;
+export const SECTIONS = ["tasks", "documents", "programs", "assets", "budget", "people", "projects", "manager", "chat", "settings"] as const;
 export type Section = (typeof SECTIONS)[number];
 export type AccessLevel = "none" | "view" | "edit";
 
@@ -163,6 +164,7 @@ const row = (tasks: AccessLevel, documents: AccessLevel, tracker: [AccessLevel, 
   people: "view" as AccessLevel,
   projects: "view" as AccessLevel,
   manager: "edit" as AccessLevel,
+  chat: "edit" as AccessLevel,
   settings: "view" as AccessLevel,
   ...rest,
 });
@@ -175,7 +177,7 @@ export const ROLE_ACCESS: Record<ProjectRole, Record<Section, AccessLevel>> = {
   staff: row("edit", "edit", ["edit", "edit"], "none", { projects: "edit" }),
   finance: row("view", "view", ["view", "view"], "edit", {}),
   partner: row("edit", "view", ["view", "view"], "none", { manager: "none" }),
-  viewer: row("view", "view", ["view", "view"], "none", { manager: "none" }),
+  viewer: row("view", "view", ["view", "view"], "none", { manager: "none", chat: "view" }),
 };
 
 /** Whether a role gives at least `level` on a section. */
@@ -659,4 +661,42 @@ export interface Budget {
   total: BudgetTotals;
   /** Every line and costed task under it, its own included, with where each sits. */
   placed: PlacedBudgetLine[];
+}
+
+// ---- Team chat (CHAT.md) ----
+
+/** A message in #general or a private chat. Its id sorts by time. */
+export interface ChatMessage {
+  id: string;
+  /** A user id. */
+  sentBy: string;
+  text: string;
+  /** The people it @mentions, by user id. */
+  mentions: string[];
+  createdAt: string;
+  editedAt: string | null;
+  /** Deleted messages keep their place, with no text. */
+  deleted: boolean;
+}
+
+/** What the caller hasn't read in a conversation. */
+export interface ChatUnread {
+  /** Messages from others since the caller's read mark. */
+  unread: number;
+  /** Those that @mention the caller. */
+  mentions: number;
+}
+
+/** A Workspace's channel: just #general for now. */
+export interface ChatChannel extends ChatUnread {
+  id: string;
+  name: string;
+}
+
+/** A private chat between two or more people on a Workspace; two is a direct message. */
+export interface PrivateChat extends ChatUnread {
+  id: string;
+  workspaceId: string;
+  memberIds: string[];
+  lastMessageAt: string;
 }
