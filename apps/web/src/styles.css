@@ -2253,10 +2253,18 @@ button.calendar-item {
   margin: 0;
   font-size: 13px;
 }
+/* The Budget and Priority Ladder pages scroll and pad like every other page (in .todos-main). */
 .budget-page,
 .ladder-page {
   display: grid;
   gap: var(--space-lg);
+  align-content: start;
+}
+.page-header > .primary {
+  margin-left: auto;
+}
+.budget-table a {
+  color: var(--accent);
 }
 .scope-chips {
   display: flex;

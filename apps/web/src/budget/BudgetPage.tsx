@@ -90,57 +90,59 @@ export function BudgetPage({ scope, directory }: { scope: BudgetScope; directory
 
   const today = new Date();
   return (
-    <div className="budget-page">
-      <header className="page-header">
-        <div>
-          <p className="hint">{today.toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })}</p>
-          <h1>Budget</h1>
-        </div>
-        {(chosen?.canEdit || (!scope && editable.length > 0)) && (
-          <button type="button" className="primary" onClick={() => setAdding((open) => !open)} aria-expanded={adding}>
-            Add a line
-          </button>
-        )}
-      </header>
-      <nav className="scope-chips" aria-label="What the budget covers">
-        <a className="chip" href={budgetHash(null)} aria-current={scope === null ? "page" : undefined}>
-          Everything
-        </a>
-        {choices.map((choice) => (
-          <a key={`${choice.scope.kind}/${choice.scope.id}`} className="chip" href={budgetHash(choice.scope)} aria-current={chosen === choice ? "page" : undefined}>
-            {choice.name}
-          </a>
-        ))}
-      </nav>
-      {adding && (
-        <div className="dash-card">
-          {!scope && (
-            <label className="field inline">
-              Where
-              <select value={target ? `${target.scope.kind}/${target.scope.id}` : ""} onChange={(event) => setAddTo(event.target.value)}>
-                {editable.map((choice) => (
-                  <option key={`${choice.scope.kind}/${choice.scope.id}`} value={`${choice.scope.kind}/${choice.scope.id}`}>
-                    {choice.name}
-                  </option>
-                ))}
-              </select>
-            </label>
+    <div className="todos">
+      <div className="todos-main budget-page">
+        <header className="page-header">
+          <div>
+            <p className="hint">{today.toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })}</p>
+            <h1>Budget</h1>
+          </div>
+          {(chosen?.canEdit || (!scope && editable.length > 0)) && (
+            <button type="button" className="primary" onClick={() => setAdding((open) => !open)} aria-expanded={adding}>
+              Add a line
+            </button>
           )}
-          <NewLine onAdd={add} />
-        </div>
-      )}
-      {error && <p className="status error">{error}</p>}
-      {scope && !chosen && <p className="status error">You can't see this space's budget.</p>}
-      {!budget ? (
-        !error && <p className="empty">Loading…</p>
-      ) : (
-        <>
-          <Totals budget={budget} />
-          {(scope === null || scope.kind === "workspace") && <WhereItComesFrom parts={budget.parts} />}
-          <LinesTable title="Income" rows={budget.placed.filter((row) => row.kind === "income")} leftLabel="Still to come" />
-          <LinesTable title="Expenses" rows={budget.placed.filter((row) => row.kind === "expense")} leftLabel="Left" />
-        </>
-      )}
+        </header>
+        <nav className="scope-chips" aria-label="What the budget covers">
+          <a className="chip" href={budgetHash(null)} aria-current={scope === null ? "page" : undefined}>
+            Everything
+          </a>
+          {choices.map((choice) => (
+            <a key={`${choice.scope.kind}/${choice.scope.id}`} className="chip" href={budgetHash(choice.scope)} aria-current={chosen === choice ? "page" : undefined}>
+              {choice.name}
+            </a>
+          ))}
+        </nav>
+        {adding && (
+          <div className="dash-card">
+            {!scope && (
+              <label className="field inline">
+                Where
+                <select value={target ? `${target.scope.kind}/${target.scope.id}` : ""} onChange={(event) => setAddTo(event.target.value)}>
+                  {editable.map((choice) => (
+                    <option key={`${choice.scope.kind}/${choice.scope.id}`} value={`${choice.scope.kind}/${choice.scope.id}`}>
+                      {choice.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+            <NewLine onAdd={add} />
+          </div>
+        )}
+        {error && <p className="status error">{error}</p>}
+        {scope && !chosen && <p className="status error">You can't see this space's budget.</p>}
+        {!budget ? (
+          !error && <p className="empty">Loading…</p>
+        ) : (
+          <>
+            <Totals budget={budget} />
+            {(scope === null || scope.kind === "workspace") && <WhereItComesFrom parts={budget.parts} />}
+            <LinesTable title="Income" rows={budget.placed.filter((row) => row.kind === "income")} leftLabel="Still to come" />
+            <LinesTable title="Expenses" rows={budget.placed.filter((row) => row.kind === "expense")} leftLabel="Left" />
+          </>
+        )}
+      </div>
     </div>
   );
 }
