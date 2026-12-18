@@ -10,7 +10,8 @@ when a specific task seems to require breaking one.
 
 Design context lives in `docs/`: `ARCHITECTURE.md` (stack, deploy flow, tab
 behavior), `DATA-MODEL.md` (DynamoDB schema and API endpoints), `AGENT.md`,
-`COLLABORATION.md`, and `CLIENTS-INVOICING.md`. `README.md` carries the project
+`COLLABORATION.md`, `CLIENTS-INVOICING.md`, and `PRICING.md` (plans, AI jobs
+and what the manager costs). `README.md` carries the project
 Status section.
 
 ## Core principles

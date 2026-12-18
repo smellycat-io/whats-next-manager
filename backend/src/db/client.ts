@@ -187,6 +187,28 @@ export async function queryByPk(
   return (result.Items ?? []) as TableItem[];
 }
 
+/** A page of items under a sort-key prefix: strictly after and before the given sort keys, oldest or newest first. */
+export interface PageQuery {
+  after?: string;
+  before?: string;
+  limit: number;
+  newestFirst?: boolean;
+}
+
+export async function queryPage(pk: string, skPrefix: string, { after, before, limit, newestFirst = false }: PageQuery): Promise<TableItem[]> {
+  // BETWEEN is inclusive, so ask for the two bounds as well and drop them.
+  const result = await docClient.send(
+    new QueryCommand({
+      TableName: TABLE_NAME,
+      KeyConditionExpression: "pk = :pk AND sk BETWEEN :low AND :high",
+      ExpressionAttributeValues: { ":pk": pk, ":low": after ?? skPrefix, ":high": before ?? `${skPrefix}\uffff` },
+      ScanIndexForward: !newestFirst,
+      Limit: limit + 2,
+    }),
+  );
+  return ((result.Items ?? []) as TableItem[]).filter((item) => item.sk !== after && item.sk !== before).slice(0, limit);
+}
+
 export async function queryByGsi1(
   sharedWorkspaceId: string,
 ): Promise<TableItem[]> {
