@@ -95,6 +95,9 @@ export class ApiConstruct extends Construct {
     });
     props.table.grantReadWriteData(managerReply);
     props.filesBucket.grantRead(managerReply);
+    // Files it unzips (AI-MANAGER.md, Unzipping): only writing, only Drive
+    // files. Undo deletes them through the API.
+    managerReply.addToRolePolicy(new iam.PolicyStatement({ actions: ["s3:PutObject"], resources: [props.filesBucket.arnForObjects("drive/*")] }));
     anthropicKey.grantRead(managerReply);
     managerReply.grantInvoke(handler);
     handler.addEnvironment("MANAGER_REPLY_FUNCTION_NAME", managerReply.functionName);

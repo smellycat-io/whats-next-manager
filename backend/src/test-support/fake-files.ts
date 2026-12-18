@@ -19,6 +19,10 @@ export async function readFile(key: string): Promise<Uint8Array> {
   return content;
 }
 
+export async function writeFile(key: string, bytes: Uint8Array): Promise<void> {
+  putFile(key, bytes.length, bytes);
+}
+
 export function storedKeys(): string[] {
   return [...stored.keys()].sort();
 }

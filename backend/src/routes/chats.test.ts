@@ -349,6 +349,38 @@ describe("chats on a shared space", () => {
     await ask("/areas/health", "Start a gym project");
     expect((claude.mock.calls[1][0].messages.at(-1)!.content as Anthropic.ToolResultBlockParam[])[0].is_error).toBe(true);
   });
+
+  it("read and unzip a zip into a folder named after it, keeping its folders and skipping Mac junk, and undo it", async () => {
+    const bytes = readFileSync(join(__dirname, "../../../packages/task-rules/src/__fixtures__/documents.zip"));
+    putFile("drive/zip", bytes.length, new Uint8Array(bytes));
+    await putItem({ pk: "WORKSPACE#pin", sk: "DRIVE#zip", type: "DRIVE_ITEM", kind: "file", name: "Board pack.zip", parentId: null, mimeType: "application/x-zip-compressed", size: bytes.length, uploadState: "ready", createdAt: "2026-12-16T00:00:00Z", updatedAt: "2026-12-16T00:00:00Z" });
+    claude
+      .mockResolvedValueOnce(calls("read_document", { id: "zip" }))
+      .mockResolvedValueOnce(calls("unzip_file", { id: "zip" }))
+      .mockResolvedValueOnce(calls("unzip_file", { id: "nope" }))
+      .mockResolvedValueOnce(says("Unzipped."));
+    const { chat } = await ask("/workspaces/pin", "Open the board pack");
+
+    const result = (n: number) => (claude.mock.calls[n][0].messages.at(-1)!.content as Anthropic.ToolResultBlockParam[])[0];
+    expect(result(1).content).toContain('Zip "Board pack.zip" (id: zip) holds 5 files');
+    expect(result(2).content).toMatch(/^Unzipped 3 files into the folder "Board pack" \(folder_id .+\)\.$/);
+    expect(result(3)).toMatchObject({ is_error: true });
+
+    const drive = () => allItems().filter((item) => item.pk === "WORKSPACE#pin" && item.type === "DRIVE_ITEM");
+    const named = (name: string) => drive().find((item) => item.name === name)!;
+    const idOf = (name: string) => (named(name).sk as string).slice("DRIVE#".length);
+    expect(named("Board pack")).toMatchObject({ kind: "folder" });
+    expect(named("Board")).toMatchObject({ kind: "folder", parentId: idOf("Board pack") });
+    expect(named("Minutes.txt")).toMatchObject({ kind: "file", parentId: idOf("Board"), mimeType: "text/plain", uploadState: "ready", size: 14 });
+    expect(named("Budget.csv")).toMatchObject({ parentId: idOf("Plans"), mimeType: "text/csv" });
+    expect(named("Readme.md")).toMatchObject({ parentId: idOf("Board pack") });
+    expect(drive().some((item) => item.name === ".DS_Store" || item.name === "._Minutes.txt")).toBe(false);
+
+    const [, reply] = await messagesOf("/workspaces/pin", chat.id);
+    expect(reply.actions).toEqual([expect.objectContaining({ kind: "unzip", undoable: true, fields: expect.objectContaining({ folderName: "Board pack", files: 3 }) })]);
+    await request(app).post(`/workspaces/pin/chats/${chat.id}/messages/${reply.id}/undo`).send({ index: 0 }).expect(200);
+    expect(drive().map((item) => item.name)).toEqual(["Board pack.zip"]);
+  });
 });
 
 describe("Home's manager", () => {

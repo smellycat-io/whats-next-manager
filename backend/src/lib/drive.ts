@@ -2,7 +2,7 @@ import { randomUUID } from "crypto";
 import { TableItem, deleteItem, getItem, putItem, queryByPk, updateItem, userPk } from "../db/client";
 import { SortKey } from "../db/keys";
 import { badRequest, conflict, notFound } from "../http/errors";
-import { deleteFiles, downloadUrl, fileKey, storedSize, uploadUrl } from "../storage/files";
+import { deleteFiles, downloadUrl, fileKey, storedSize, uploadUrl, writeFile } from "../storage/files";
 
 /**
  * A space's Drive of context documents (AI-MANAGER.md): an Area's, a
@@ -147,6 +147,15 @@ export async function startUpload(drive: Drive, userId: string, fields: UploadFi
 
   const item = await newItem(drive, userId, { ...fields, kind: "file" }, { mimeType, size, uploadState: "uploading" });
   return { item, uploadUrl: await uploadUrl(fileKey(drive.items.idOf(item)), mimeType) };
+}
+
+/** Adds a file the server already has the bytes of, ready at once, such as one unzipped by the AI manager. */
+export async function addStoredFile(drive: Drive, userId: string, fields: { name: string; parentId: string | null; mimeType: string; bytes: Uint8Array }): Promise<TableItem> {
+  const { name, parentId, mimeType, bytes } = fields;
+  if (bytes.length > FILE_MAX_BYTES) throw badRequest(`A file can be up to ${FILE_MAX_BYTES / 1024 / 1024} MB`);
+  const item = await newItem(drive, userId, { kind: "file", name, parentId }, { mimeType, size: bytes.length, uploadState: "uploading" });
+  await writeFile(fileKey(drive.items.idOf(item)), bytes, mimeType);
+  return (await updateItem(drive.pk, item.sk, { uploadState: "ready" }))!;
 }
 
 /** Marks an uploaded file ready, once S3 has it within the size cap. */
