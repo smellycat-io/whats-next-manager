@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { authSession } from "./api";
 import { emailLinkFromHash } from "./auth/email-link";
 import { SetPasswordForm } from "./auth/SetPasswordForm";
@@ -166,15 +166,30 @@ function SignedInApp({ onSignOut, joinToken, onJoinDone }: SignedInAppProps) {
       ) : hash === LADDER_HASH ? (
         <LadderPage tasksState={tasksState} />
       ) : hash === CONNECTIONS_HASH ? (
-        <ConnectionsPage />
+        <PlainPage>
+          <ConnectionsPage />
+        </PlainPage>
       ) : hash === PREVIEWS_HASH ? (
-        <PreviewsPage />
+        <PlainPage>
+          <PreviewsPage />
+        </PlainPage>
       ) : hash === ACCOUNT_HASH ? (
-        <AccountPage onDeleted={onSignOut} onAreasChanged={tasksState.refresh} />
+        <PlainPage>
+          <AccountPage onDeleted={onSignOut} onAreasChanged={tasksState.refresh} />
+        </PlainPage>
       ) : (
         <TodosPage tasksState={tasksState} filter={filter} currentUserId={currentUserId} />
       )}
     </AppShell>
+  );
+}
+
+/** A page with no lists or panels, padded and scrolling like the rest. */
+function PlainPage({ children }: { children: ReactNode }) {
+  return (
+    <div className="todos">
+      <div className="todos-main">{children}</div>
+    </div>
   );
 }
 

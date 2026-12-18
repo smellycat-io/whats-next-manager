@@ -18,6 +18,9 @@ export function columnsOf(row: Pick<TrackerRow, "tab" | "ledBy">): TrackerColumn
 }
 
 /** One thing the client has to answer. */
+/** The column label of a row's own questions (shared-types TRACKER_TEMPLATE). */
+export const QUESTIONS_COLUMN = "Q's to fill in";
+
 export interface OpenQuestion {
   rowId: string;
   tab: TrackerTab;
@@ -45,6 +48,18 @@ export function openQuestions(rows: TrackerRow[]): OpenQuestion[] {
   return questions;
 }
 
+/**
+ * One question cell's separate questions, each to show as its own bullet:
+ * split by line and after each "?", with any list markers taken off.
+ * Capitals stay as typed.
+ */
+export function questionParts(text: string): string[] {
+  return text
+    .split(/\n|(?<=\?)\s+/)
+    .map((part) => part.replace(/^\s*(?:[-*\u2022\u25e6]|\d+[.)])\s+/, "").trim())
+    .filter(Boolean);
+}
+
 /** The open questions as one message to send the client, grouped by tab and row. */
 export function questionsMessage(organization: string, questions: OpenQuestion[]): string {
   if (questions.length === 0) return `No open questions for ${organization}.`;
@@ -57,7 +72,7 @@ export function questionsMessage(organization: string, questions: OpenQuestion[]
     for (const question of onTab) {
       if (question.rowId !== lastRow) lines.push(`• ${question.rowName}`);
       lastRow = question.rowId;
-      const where = question.column === "Q's to fill in" ? "" : `${question.column}: `;
+      const where = question.column === QUESTIONS_COLUMN ? "" : `${question.column}: `;
       lines.push(`   – ${where}${question.text}`);
     }
   }

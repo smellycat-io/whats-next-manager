@@ -1,5 +1,7 @@
 import { BUDGET_PLANS } from "life-dashboard-task-rules";
-import { BUDGET_HASH } from "./BudgetPage";
+import { usePreview } from "../previews/Previews";
+import type { TasksState } from "../tasks/useTasks";
+import { BUDGET_HASH, BudgetPage, type BudgetScope } from "./BudgetPage";
 
 /** The Budget page while budgets are in preview. */
 export function BudgetComingSoon() {
@@ -13,21 +15,33 @@ export function BudgetComingSoon() {
             <h1>Budget</h1>
           </div>
         </header>
-        <section className="dash-card coming-soon" aria-labelledby="coming-soon-title">
-          <span className="badge">Coming soon</span>
-          <h2 id="coming-soon-title">Budgets are on the way</h2>
-          <p className="hint">We’re still building budgets. Here’s what they’ll do.</p>
-          <ul>
-            {BUDGET_PLANS.map(({ name, about }) => (
-              <li key={name}>
-                <strong>{name}</strong>
-                <span className="hint">{about}</span>
-              </li>
-            ))}
-          </ul>
-        </section>
+        <BudgetPlans />
       </div>
     </div>
+  );
+}
+
+/** A space's Budget view: its budget, or what budgets will do while they're in preview. */
+export function BudgetView({ scope, tasksState }: { scope: BudgetScope; tasksState: TasksState }) {
+  return usePreview("budget") ? <BudgetPage scope={scope} tasksState={tasksState} embedded /> : <BudgetPlans />;
+}
+
+/** What budgets will do, with its Coming soon badge. */
+function BudgetPlans() {
+  return (
+    <section className="dash-card coming-soon" aria-labelledby="coming-soon-title">
+      <span className="badge">Coming soon</span>
+      <h2 id="coming-soon-title">Budgets are on the way</h2>
+      <p className="hint">We’re still building budgets. Here’s what they’ll do.</p>
+      <ul>
+        {BUDGET_PLANS.map(({ name, about }) => (
+          <li key={name}>
+            <strong>{name}</strong>
+            <span className="hint">{about}</span>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 
