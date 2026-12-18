@@ -8,6 +8,7 @@ export * from "./filing";
 export * from "./filters";
 export * from "./members";
 export * from "./ordering";
+export * from "./task-views";
 export * from "./time";
 export * from "./tracker";
 export * from "./tracker-import";

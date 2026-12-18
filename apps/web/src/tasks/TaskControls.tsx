@@ -1,0 +1,60 @@
+import { TASK_GROUPINGS, TASK_SORTS, type TaskGrouping, type TaskSort } from "life-dashboard-task-rules";
+
+export interface ShowOption {
+  /** "" for the whole space. */
+  id: string;
+  label: string;
+}
+
+interface TaskControlsProps {
+  /** What Show can narrow to; left out when there's only the whole space. */
+  show?: { options: ShowOption[]; value: string; onChange: (id: string) => void };
+  /** Left out on Kanban, whose columns are its grouping. */
+  grouping?: { value: TaskGrouping; onChange: (grouping: TaskGrouping) => void };
+  sort: { value: TaskSort; onChange: (sort: TaskSort) => void; label: string };
+  /** "14 open tasks". */
+  summary?: string;
+}
+
+/** List and Kanban's Show, Group by and Sort by (ARCHITECTURE.md, To-Dos view switcher). */
+export function TaskControls({ show, grouping, sort, summary }: TaskControlsProps) {
+  return (
+    <div className="task-controls">
+      {show && (
+        <label>
+          Show
+          <select value={show.value} onChange={(event) => show.onChange(event.target.value)}>
+            {show.options.map((option) => (
+              <option key={option.id} value={option.id}>
+                {option.label}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+      {grouping && (
+        <label>
+          Group by
+          <select value={grouping.value} onChange={(event) => grouping.onChange(event.target.value as TaskGrouping)}>
+            {TASK_GROUPINGS.map((option) => (
+              <option key={option.key} value={option.key}>
+                {option.label}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+      <label>
+        {sort.label}
+        <select value={sort.value} onChange={(event) => sort.onChange(event.target.value as TaskSort)}>
+          {TASK_SORTS.map((option) => (
+            <option key={option.key} value={option.key}>
+              {option.label}
+            </option>
+          ))}
+        </select>
+      </label>
+      {summary && <span className="hint">{summary}</span>}
+    </div>
+  );
+}
