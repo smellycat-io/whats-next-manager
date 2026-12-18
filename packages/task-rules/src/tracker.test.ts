@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { TrackerRow } from "life-dashboard-shared-types";
-import { assetTotals, formatCurrency, isAsk, openQuestions, questionsMessage } from "./tracker";
+import { assetTotals, formatCurrency, isAsk, openQuestions, questionParts, questionsMessage } from "./tracker";
 
 const row = (id: string, tab: TrackerRow["tab"], cells: Record<string, string>, ledBy: string | null = null) =>
   ({ id, tab, ledBy, position: 1, cells, clientAnswer: null, taskId: null, updatedAt: "", updatedBy: "" }) as TrackerRow;
@@ -45,6 +45,21 @@ describe("tracker questions", () => {
         "   – Value: BRIAN: VALUE?",
       ].join("\n"),
     );
+  });
+});
+
+describe("question parts", () => {
+  it("splits a cell after each question and by line, dropping list markers and keeping capitals", () => {
+    expect(questionParts("WHO PAYS THE $1.2M SALE PRICE? WHERE DOES THE CAROUSEL GO AFTER SEPTEMBER 2029?")).toEqual([
+      "WHO PAYS THE $1.2M SALE PRICE?",
+      "WHERE DOES THE CAROUSEL GO AFTER SEPTEMBER 2029?",
+    ]);
+    expect(questionParts("- Is it ~$350K per portrait?\n• Who are the other subjects?\n2. Confirm MAF holds the third share.\n\n")).toEqual([
+      "Is it ~$350K per portrait?",
+      "Who are the other subjects?",
+      "Confirm MAF holds the third share.",
+    ]);
+    expect(questionParts("What year?")).toEqual(["What year?"]);
   });
 });
 

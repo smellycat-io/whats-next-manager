@@ -2,7 +2,10 @@ import { useEffect, useState } from "react";
 import type { DriveSpace } from "life-dashboard-api-client";
 import type { TaskStatus } from "life-dashboard-shared-types";
 import { DashboardPage, type DashboardOf } from "../budget/DashboardPage";
+import { BudgetView } from "../budget/ComingSoon";
+import { QuestionsPage } from "../dashboard/QuestionsPage";
 import { DrivePage } from "../drive/DrivePage";
+import { ViewSwitch } from "../layout/ViewSwitch";
 import { ManagerPage } from "../manager/ManagerPage";
 import { StartMeetingButton } from "../meetings/StartMeetingButton";
 import { TrackerPage } from "../tracker/TrackerPage";
@@ -21,7 +24,18 @@ import { TaskList } from "./TaskList";
 import { TaskPanel } from "./TaskPanel";
 import type { TasksState } from "./useTasks";
 
-type View = "dashboard" | "list" | "kanban" | "tracker" | "documents" | "manager";
+type View = "dashboard" | "list" | "kanban" | "tracker" | "questions" | "budget" | "documents" | "manager";
+
+const VIEW_LABELS: Record<View, string> = {
+  dashboard: "Dashboard",
+  list: "List",
+  kanban: "Kanban",
+  tracker: "Tracker",
+  questions: "Questions",
+  budget: "Budget",
+  documents: "Documents",
+  manager: "Manager",
+};
 
 interface TodosPageProps {
   tasksState: TasksState;
@@ -49,10 +63,25 @@ export function TodosPage({ tasksState, filter, currentUserId }: TodosPageProps)
   const area = filter.kind === "area" ? directory.area(filter.id) : undefined;
   // A Workspace and its shared Projects have a project tracker (TRACKER.md), which their pages open on.
   const hasTracker = Boolean(workspace || project?.shared);
+  // What the caller's role allows here, by section (PERMISSIONS.md); their own spaces allow everything.
+  const may = accessFor(workspace ? workspace.role : project?.shared ? project.role : null);
+  // The page's views, in the wireframes' order (BUDGETS.md, Dashboards). Chat joins them once it's built.
+  const views = (
+    [
+      ["dashboard", space !== null],
+      ["list", true],
+      ["kanban", true],
+      ["tracker", hasTracker && space !== null],
+      ["questions", Boolean(workspace || project)],
+      ["budget", space !== null && may("budget", "view")],
+      ["documents", space !== null],
+      ["manager", space !== null && may("manager", "view")],
+    ] as const
+  ).flatMap(([each, shown]) => (shown ? [{ view: each, label: VIEW_LABELS[each] }] : []));
   useEffect(() => {
     // A Workspace's and a project's page open on its dashboard (BUDGETS.md, Dashboards).
     if (workspace || project) setView("dashboard");
-    else setView((current) => (["documents", "manager", "dashboard"].includes(current) && !space) || current === "tracker" ? "kanban" : current);
+    else setView((current) => (views.some((each) => each.view === current) ? current : "kanban"));
   }, [page, hasTracker]);
   // A shared Project's or Workspace's page shows all its tasks, by
   // in-project priority with no one's ladder (COLLABORATION.md); every
@@ -62,16 +91,14 @@ export function TodosPage({ tasksState, filter, currentUserId }: TodosPageProps)
       ? allTasks.filter((task) => matchesFilter(task, filter, directory)).map((task) => ({ ...task, priorityLevelId: null }))
       : tasks.filter((task) => matchesFilter(task, filter, directory));
   const selectedTask = allTasks.find((task) => task.id === selectedTaskId) ?? null;
-  // What the caller's role allows here, by section (PERMISSIONS.md); their own spaces allow everything.
-  const may = accessFor(workspace ? workspace.role : project?.shared ? project.role : null);
   // A Workspace's tasks are added on one of its Projects' pages.
   // On a Workspace page a task goes into one of its Projects, picked in the form.
   const workspaceProjects = workspace ? directory.projectsInWorkspace(workspace.id).filter((candidate) => accessFor(candidate.role)("tasks", "edit")) : undefined;
   const canAdd = workspace ? (workspaceProjects?.length ?? 0) > 0 : may("tasks", "edit");
-  const showingDashboard = view === "dashboard" && space !== null;
-  const showingDocuments = view === "documents" && space !== null;
-  const showingManager = view === "manager" && space !== null && may("manager", "view");
-  const showingTracker = view === "tracker" && hasTracker && space !== null;
+  // The view showing: the one chosen while this page has it, otherwise Kanban.
+  const showing: View = views.some((each) => each.view === view) ? view : "kanban";
+  const onTasks = showing === "list" || showing === "kanban";
+  const workspaceOfProject = project?.workspaceId ? directory.workspace(project.workspaceId) : undefined;
   const projectPanelOpen = settingsOpen && project !== undefined;
   const workspacePanelOpen = settingsOpen && workspace !== undefined;
   const areaPanelOpen = settingsOpen && area !== undefined;
@@ -87,57 +114,34 @@ export function TodosPage({ tasksState, filter, currentUserId }: TodosPageProps)
   return (
     <div className={`todos${selectedTask || projectPanelOpen || workspacePanelOpen || areaPanelOpen ? " with-panel" : ""}`}>
       <div className="todos-main">
-        <header className="page-header">
-          <h1>
-            {filterTitle(filter, directory)}
-            {project?.shared && <span className="shared-badge">Shared</span>}
-            {workspace && <span className="shared-badge">Workspace</span>}
-          </h1>
-          {(project || workspace || area) && (
-            <button
-              type="button"
-              className="quiet"
-              aria-expanded={settingsOpen}
-              onClick={() => {
-                setSettingsOpen((open) => !open);
-                setSelectedTaskId(null);
-              }}
-            >
-              {workspace ? "Workspace settings" : area ? "Area settings" : "Project settings"}
-            </button>
+        <header className="space-header">
+          {workspaceOfProject && (
+            <p className="breadcrumb">
+              <a href={hashFor({ kind: "workspace", id: workspaceOfProject.id })}>{workspaceOfProject.name}</a> / Project
+            </p>
           )}
-          {workspace && may("tasks", "edit") && <StartMeetingButton workspaceId={workspace.id} />}
-          {project?.workspaceId && may("tasks", "edit") && <StartMeetingButton workspaceId={project.workspaceId} projectId={project.id} />}
-          <div className="view-switch" role="group" aria-label="View">
-            {space && (
-              <button type="button" aria-pressed={view === "dashboard"} onClick={() => setView("dashboard")}>
-                Dashboard
+          <div className="space-title">
+            <h1>{filterTitle(filter, directory)}</h1>
+            {space && <span className="kind-badge">{workspace ? "Workspace" : project?.shared ? "Shared" : project ? "Project" : "Area"}</span>}
+            {(project || workspace || area) && (
+              <button
+                type="button"
+                className="link-button"
+                aria-expanded={settingsOpen}
+                onClick={() => {
+                  setSettingsOpen((open) => !open);
+                  setSelectedTaskId(null);
+                }}
+              >
+                {workspace ? "Workspace settings" : area ? "Area settings" : "Project settings"}
               </button>
             )}
-            <button type="button" aria-pressed={view === "list"} onClick={() => setView("list")}>
-              List
-            </button>
-            <button type="button" aria-pressed={view === "kanban"} onClick={() => setView("kanban")}>
-              Kanban
-            </button>
-            {hasTracker && (
-              <button type="button" aria-pressed={view === "tracker"} onClick={() => setView("tracker")}>
-                Tracker
-              </button>
-            )}
-            {space && (
-              <button type="button" aria-pressed={view === "documents"} onClick={() => setView("documents")}>
-                Documents
-              </button>
-            )}
-            {space && may("manager", "view") && (
-              <button type="button" aria-pressed={view === "manager"} onClick={() => setView("manager")}>
-                Manager
-              </button>
-            )}
+            {workspace && may("tasks", "edit") && <StartMeetingButton workspaceId={workspace.id} />}
+            {project?.workspaceId && may("tasks", "edit") && <StartMeetingButton workspaceId={project.workspaceId} projectId={project.id} />}
           </div>
+          <ViewSwitch views={views} current={showing} onChange={setView} />
         </header>
-        {showingDashboard || showingDocuments || showingManager || showingTracker ? null : !canAdd ? null : adding ? (
+        {!onTasks || !canAdd ? null : adding ? (
           <AddTaskForm
             directory={directory}
             tasks={allTasks}
@@ -155,12 +159,12 @@ export function TodosPage({ tasksState, filter, currentUserId }: TodosPageProps)
             + Add to-do
           </button>
         )}
-        {workspace && may("projects", "edit") && !showingDocuments && !showingManager && (
+        {workspace && may("projects", "edit") && (showing === "dashboard" || onTasks) && (
           <AddProjectToWorkspace key={`add-project:${page}`} workspace={workspace} directory={directory} createProject={createProject} onMoved={() => void refresh()} />
         )}
         {error && <p className="status error">{error}</p>}
-        {!showingDashboard && !showingDocuments && !showingManager && !showingTracker && <FilingCheck tasks={shownTasks} directory={directory} onUpdate={(taskId, fields) => void updateTask(taskId, fields)} />}
-        {showingDashboard ? (
+        {onTasks && <FilingCheck tasks={shownTasks} directory={directory} onUpdate={(taskId, fields) => void updateTask(taskId, fields)} />}
+        {showing === "dashboard" && space ? (
           <DashboardPage
             key={`dashboard:${page}`}
             of={space as DashboardOf}
@@ -170,8 +174,19 @@ export function TodosPage({ tasksState, filter, currentUserId }: TodosPageProps)
             canEditBudget={may("budget", "edit")}
             onOpenTask={selectTask}
             onOpenChats={() => setView("manager")}
+            onOpenQuestions={() => setView("questions")}
           />
-        ) : showingTracker ? (
+        ) : showing === "questions" && (workspace || project) ? (
+          <QuestionsPage
+            key={`questions:${page}`}
+            of={workspace ? { kind: "workspace", id: workspace.id } : { kind: "project", id: (project as NonNullable<typeof project>).id }}
+            tasksState={tasksState}
+            spaceName={filterTitle(filter, directory)}
+            onOpenTracker={(where) => (where.kind === filter.kind && where.id === space?.id ? setView("tracker") : (window.location.hash = hashFor(where)))}
+          />
+        ) : showing === "budget" && space ? (
+          <BudgetView key={`budget:${page}`} scope={{ kind: space.kind as "workspace" | "project" | "area", id: space.id }} tasksState={tasksState} />
+        ) : showing === "tracker" && space ? (
           <TrackerPage
             key={`tracker:${page}`}
             space={space}
@@ -183,9 +198,9 @@ export function TodosPage({ tasksState, filter, currentUserId }: TodosPageProps)
             moveProjects={workspace ? directory.projectsInWorkspace(workspace.id) : undefined}
             onTasksMade={() => void refresh()}
           />
-        ) : showingDocuments ? (
+        ) : showing === "documents" && space ? (
           <DrivePage key={`documents:${page}`} space={space} canEdit={may("documents", "edit")} />
-        ) : showingManager ? (
+        ) : showing === "manager" && space ? (
           <ManagerPage
             key={`manager:${page}`}
             space={space}
@@ -197,7 +212,7 @@ export function TodosPage({ tasksState, filter, currentUserId }: TodosPageProps)
           />
         ) : loading ? (
           <p className="empty">Loading…</p>
-        ) : view === "list" ? (
+        ) : showing === "list" ? (
           <TaskList {...viewProps} onComplete={(taskId) => moveTask(taskId, "Done")} />
         ) : (
           <KanbanBoard {...viewProps} onMove={moveTask} />

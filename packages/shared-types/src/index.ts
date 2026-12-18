@@ -362,6 +362,18 @@ export interface WorkspaceMeetings {
   meetings: Meeting[];
 }
 
+/** What the API shows of a person's own Anthropic key: its last 4 characters, or null with none (PRICING.md). */
+export interface OwnKey {
+  last4: string | null;
+}
+
+/** A person's AI jobs this month (PRICING.md, AI jobs); `month` is yyyy-mm, UTC. */
+export interface ManagerJobs {
+  month: string;
+  used: number;
+  limit: number;
+}
+
 export interface ManagerSettings {
   engine: ManagerEngine;
   /** Whose Mac answers when the engine is Ollama. */
@@ -447,6 +459,8 @@ export interface ManagerMessage {
   model: string | null;
   /** A reply's progress; null on people's messages. */
   replyState: "queued" | "working" | "done" | "failed" | null;
+  /** The AI jobs a Claude reply counted (PRICING.md, AI jobs); null when it counted none. */
+  jobsUsed: number | null;
   actions: ManagerAction[];
   createdAt: string;
 }

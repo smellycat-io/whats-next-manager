@@ -85,7 +85,26 @@ one group per Project, switched like the sprint's lists:
 - a task no one has changed in 21 days: keep it, or remove it;
 - a tracker's open questions (TRACKER.md, `openQuestions`).
 
-Answering updates the task or the tracker row straight from the card:
+**Where they're answered (web).** The dashboard shows a preview under
+the sprint: how many, how many from each source, the first three and
+**Answer questions**, which opens the space's **Questions** view (beside
+Tracker; on Home beside Dashboard). That view has the full list, one
+source at a time, with **By program** to narrow a tracker's questions to
+one row. A tracker question shows its row as a small label and each
+question in the cell as its own bullet (`questionParts`, capitals as
+typed); **Answer** opens a full-width box with Save answer and Cancel.
+Under a tracker's questions: **See all N in the Tracker** and **Copy all
+as one message** (`questionsMessage`).
+
+**Views.** Every Workspace and Project has Dashboard · List · Kanban ·
+Tracker (shared ones) · Questions · Budget · Documents · Manager, under
+its name, kind badge and settings link (with its Workspace as a
+breadcrumb). An Area has the same without Tracker and Questions. Home has
+Dashboard · Questions · Budget · Manager · Documents. Chat joins them
+when it's built. Budget shows the space's budget, or Coming soon while
+budgets are in preview.
+
+Answering updates the task or the tracker row straight from the view:
 confirming or moving a filing, filing a task, giving an overdue task to
 someone else or moving it to tomorrow, keeping a stale task (which counts
 as touching it) or deleting it. A typed answer to a tracker question is
