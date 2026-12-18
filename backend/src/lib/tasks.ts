@@ -231,6 +231,7 @@ export function toTask(item: TableItem) {
     source: item.source ?? null,
     createdAt: item.createdAt ?? null,
     updatedAt: item.updatedAt ?? null,
+    completedAt: item.completed ? (item.completedAt ?? item.updatedAt ?? null) : null,
     createdBy: item.createdBy ?? null,
     agentState: item.agentState ?? null,
     filingReason: item.filingReason ?? null,

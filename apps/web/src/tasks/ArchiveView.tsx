@@ -1,0 +1,83 @@
+import { useEffect, useState } from "react";
+import { DEFAULT_ARCHIVE_PERIOD, type ArchivePeriod, type Task } from "life-dashboard-shared-types";
+import { ARCHIVE_PERIOD_LABELS, archiveOf, deadlineChip, taskWhere, type TaskDirectory } from "life-dashboard-task-rules";
+import { api } from "../api";
+import { ACCOUNT_HASH } from "../account/AccountPage";
+
+interface ArchiveViewProps {
+  /** The page's tasks, already narrowed; only done ones are used. */
+  tasks: Task[];
+  directory: TaskDirectory;
+  today: string;
+  onSelect: (taskId: string) => void;
+  onReopen: (taskId: string) => void;
+  onBack: () => void;
+}
+
+/**
+ * Done tasks finished before the last two weeks (ARCHITECTURE.md, To-Dos
+ * view switcher), most recent first, each reopened in one click. Those past
+ * the person's own period are listed apart, still restorable (deleting
+ * them for good isn't built yet).
+ */
+export function ArchiveView({ tasks, directory, today, onSelect, onReopen, onBack }: ArchiveViewProps) {
+  const [keeps, setKeeps] = useState<ArchivePeriod>(DEFAULT_ARCHIVE_PERIOD);
+  const [showPast, setShowPast] = useState(false);
+  useEffect(() => {
+    api.getSettings().then((settings) => setKeeps(settings.archiveKeeps), () => undefined);
+  }, []);
+  const { kept, past } = archiveOf(
+    tasks.filter((task) => task.completed),
+    keeps,
+    today,
+  );
+
+  const rows = (list: Task[]) => (
+    <ul className="archive-list">
+      {list.map((task) => (
+        <li key={task.id}>
+          <button type="button" className="task-main" onClick={() => onSelect(task.id)}>
+            <span className="task-name">{task.name}</span>
+            <span className="task-where">{taskWhere(task, directory)}</span>
+          </button>
+          <span className="badge due plain">{deadlineChip(task, today).label}</span>
+          {directory.canEdit(task) && (
+            <button type="button" className="outline-button small" onClick={() => onReopen(task.id)}>
+              Reopen
+            </button>
+          )}
+        </li>
+      ))}
+    </ul>
+  );
+
+  return (
+    <section className="dash-card archive" aria-labelledby="archive-title">
+      <header className="dash-card-header">
+        <div>
+          <h2 id="archive-title">Archive</h2>
+          <p className="dash-card-sub">
+            Finished more than 2 weeks ago. Yours keeps them {keeps === "forever" ? "forever" : `for ${ARCHIVE_PERIOD_LABELS[keeps]}`} (<a href={ACCOUNT_HASH}>change</a>).
+          </p>
+        </div>
+        <button type="button" className="link-button" onClick={onBack}>
+          Back to Kanban
+        </button>
+      </header>
+      {kept.length === 0 ? <p className="hint">Nothing in the archive yet.</p> : rows(kept)}
+      {past.length > 0 && (
+        <>
+          <button type="button" className="link-button" aria-expanded={showPast} onClick={() => setShowPast((open) => !open)}>
+            {past.length} past your {ARCHIVE_PERIOD_LABELS[keeps]}
+          </button>
+          {showPast && (
+            <>
+              <p className="hint">Nothing is deleted for good yet: anyone on them can still reopen them.</p>
+              {rows(past)}
+            </>
+          )}
+        </>
+      )}
+    </section>
+  );
+}

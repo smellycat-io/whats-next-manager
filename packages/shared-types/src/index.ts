@@ -45,6 +45,8 @@ export interface Task {
   areaIds: string[];
   status: TaskStatus;
   completed: boolean;
+  /** When it was last marked done; null while open. Older done tasks without one use `updatedAt`. */
+  completedAt: string | null;
   subtasks: Subtask[];
   linkedCalendarEventId: string | null;
   assignedToUserId: string | null;
@@ -119,8 +121,14 @@ export const PREVIEWS = ["budget"] as const;
 export type Preview = (typeof PREVIEWS)[number];
 
 /** The person's own settings that the apps read. */
+/** How long a person's archive keeps finished tasks (ARCHITECTURE.md, To-Dos view switcher). */
+export const ARCHIVE_PERIODS = ["1m", "3m", "6m", "1y", "forever"] as const;
+export type ArchivePeriod = (typeof ARCHIVE_PERIODS)[number];
+export const DEFAULT_ARCHIVE_PERIOD: ArchivePeriod = "6m";
+
 export interface UserSettings {
   previews: Preview[];
+  archiveKeeps: ArchivePeriod;
 }
 
 export interface Area {

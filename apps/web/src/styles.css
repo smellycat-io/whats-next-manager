@@ -2782,3 +2782,24 @@ button.calendar-item {
   color: var(--text);
   font-weight: 600;
 }
+
+/* Kanban's archive: done tasks finished before the last two weeks. */
+.archive-list {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.archive-list li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.55rem 0;
+  border-top: 1px solid var(--border);
+}
+
+.archive-list .task-name {
+  color: var(--muted);
+}

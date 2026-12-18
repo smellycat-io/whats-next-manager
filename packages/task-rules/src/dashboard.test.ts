@@ -83,6 +83,7 @@ function task(id: string, fields: Partial<Task> = {}): Task {
     source: "web",
     createdAt: null,
     updatedAt: null,
+    completedAt: null,
     createdBy: null,
     agentState: null,
     agentClaimedBy: null,

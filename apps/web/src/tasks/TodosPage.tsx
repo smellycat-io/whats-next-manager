@@ -18,6 +18,7 @@ import { AddProjectToWorkspace } from "./AddProjectToWorkspace";
 import { AddTaskForm } from "./AddTaskForm";
 import { FilingCheck } from "./FilingCheck";
 import { filterTitle, hashFor, matchesFilter, type TaskFilter } from "./filter";
+import { ArchiveView } from "./ArchiveView";
 import { KanbanBoard } from "./KanbanBoard";
 import { localToday, sortTasks, statusChange, type TaskGrouping, type TaskSort } from "life-dashboard-task-rules";
 import { TaskControls } from "./TaskControls";
@@ -57,11 +58,14 @@ export function TodosPage({ tasksState, filter, currentUserId }: TodosPageProps)
   const [sort, setSort] = useState<TaskSort>("priority");
   const [grouping, setGrouping] = useState<TaskGrouping>("project");
   const [showProjectId, setShowProjectId] = useState("");
+  // Kanban's archive, opened from its Done column.
+  const [archiveOpen, setArchiveOpen] = useState(false);
   // A settings panel belongs to the page it was opened on.
   const page = hashFor(filter);
   useEffect(() => {
     setSettingsOpen(false);
     setShowProjectId("");
+    setArchiveOpen(false);
   }, [page]);
   // Only a space's page has Documents and a manager; leaving one goes back to its tasks.
   const space: DriveSpace | null = filter.kind === "area" || filter.kind === "project" || filter.kind === "workspace" ? { kind: filter.kind, id: filter.id } : null;
@@ -106,6 +110,8 @@ export function TodosPage({ tasksState, filter, currentUserId }: TodosPageProps)
   // The view showing: the one chosen while this page has it, otherwise Kanban.
   const showing: View = views.some((each) => each.view === view) ? view : "kanban";
   const onTasks = showing === "list" || showing === "kanban";
+  // The archive closes as you switch views.
+  useEffect(() => setArchiveOpen(false), [showing]);
   const workspaceOfProject = project?.workspaceId ? directory.workspace(project.workspaceId) : undefined;
   const projectPanelOpen = settingsOpen && project !== undefined;
   const workspacePanelOpen = settingsOpen && workspace !== undefined;
@@ -239,8 +245,10 @@ export function TodosPage({ tasksState, filter, currentUserId }: TodosPageProps)
           <p className="empty">Loading…</p>
         ) : showing === "list" ? (
           <TaskList {...viewProps} tasks={openTasks} grouping={grouping} onComplete={(taskId) => moveTask(taskId, "Done")} />
+        ) : archiveOpen ? (
+          <ArchiveView {...viewProps} tasks={sortedTasks} onReopen={(taskId) => moveTask(taskId, "To Do")} onBack={() => setArchiveOpen(false)} />
         ) : (
-          <KanbanBoard {...viewProps} tasks={sortedTasks} onMove={moveTask} />
+          <KanbanBoard {...viewProps} tasks={sortedTasks} onMove={moveTask} onOpenArchive={() => setArchiveOpen(true)} />
         )}
       </div>
       {projectPanelOpen && (

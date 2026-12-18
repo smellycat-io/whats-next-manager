@@ -1,4 +1,4 @@
-import type { Task } from "life-dashboard-shared-types";
+import type { ArchivePeriod, Task } from "life-dashboard-shared-types";
 import { localToday } from "./availability";
 import type { TaskDirectory } from "./directory";
 import { dueLabel } from "./due";
@@ -103,20 +103,65 @@ export interface DeadlineChip {
   tone: "overdue" | "today" | "plain";
 }
 
+/** When a done task was finished: `completedAt`, or `updatedAt` for one finished before that was kept. */
+export function finishedOn(task: Task): string | null {
+  return (task.completedAt ?? task.updatedAt)?.slice(0, 10) ?? null;
+}
+
 /** The chip every row shows: its deadline, or "No deadline". A done task shows when it was finished. */
 export function deadlineChip(task: Task, today: string = localToday()): DeadlineChip {
-  if (task.completed) return { label: task.updatedAt ? `Done ${dueLabel(task.updatedAt, today, true).label.replace(/^Due /, "")}` : "Done", tone: "plain" };
+  const finished = task.completed ? finishedOn(task) : null;
+  if (task.completed) return { label: finished ? `Done ${dueLabel(finished, today, true).label.replace(/^Due /, "")}` : "Done", tone: "plain" };
   if (!task.deadline) return { label: "No deadline", tone: "plain" };
   const date = task.deadline.slice(0, 10);
   return { label: dueLabel(date, today).label, tone: date < today ? "overdue" : date === today ? "today" : "plain" };
 }
 
-/** Kanban's Done column shows what was finished in the last two weeks; the rest is counted as older. */
+/** `today` moved back by days, months or years (`YYYY-MM-DD`). */
+function before(today: string, { days = 0, months = 0, years = 0 }): string {
+  const [year, month, day] = today.split("-").map(Number);
+  return localToday(new Date(year - years, month - 1 - months, day - days));
+}
+
+/** Kanban's Done column shows what was finished in the last two weeks; the rest is in the archive. */
 export const RECENT_DONE_DAYS = 14;
 
+/** Unknown finish dates count as recent, so nothing vanishes from Done. */
 export function recentlyDone(done: Task[], today: string = localToday()): { recent: Task[]; older: number } {
-  const [year, month, day] = today.split("-").map(Number);
-  const since = localToday(new Date(year, month - 1, day - RECENT_DONE_DAYS));
-  const recent = done.filter((task) => !task.updatedAt || task.updatedAt.slice(0, 10) >= since);
+  const since = before(today, { days: RECENT_DONE_DAYS });
+  const recent = done.filter((task) => (finishedOn(task) ?? today) >= since);
   return { recent, older: done.length - recent.length };
+}
+
+export const ARCHIVE_PERIOD_LABELS: Record<ArchivePeriod, string> = {
+  "1m": "1 month",
+  "3m": "3 months",
+  "6m": "6 months",
+  "1y": "1 year",
+  forever: "Forever",
+};
+
+const PERIOD_AGO: Record<Exclude<ArchivePeriod, "forever">, { months?: number; years?: number }> = {
+  "1m": { months: 1 },
+  "3m": { months: 3 },
+  "6m": { months: 6 },
+  "1y": { years: 1 },
+};
+
+/**
+ * The archive: done tasks finished before the last two weeks, most
+ * recently finished first. Those finished longer ago than the person's
+ * period are past it: still restorable until everyone on them is past
+ * theirs (deleting them for good isn't built yet).
+ */
+export function archiveOf(done: Task[], keeps: ArchivePeriod, today: string = localToday()): { kept: Task[]; past: Task[] } {
+  const since = before(today, { days: RECENT_DONE_DAYS });
+  const cutoff = keeps === "forever" ? null : before(today, PERIOD_AGO[keeps]);
+  const older = done
+    .filter((task) => (finishedOn(task) ?? today) < since)
+    .sort((a, b) => (finishedOn(b) as string).localeCompare(finishedOn(a) as string) || a.name.localeCompare(b.name));
+  return {
+    kept: older.filter((task) => cutoff === null || (finishedOn(task) as string) >= cutoff),
+    past: older.filter((task) => cutoff !== null && (finishedOn(task) as string) < cutoff),
+  };
 }
