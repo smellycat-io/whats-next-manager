@@ -30,7 +30,7 @@ export function ConnectionsPage() {
       <p>Use What's Next from your own Claude, on the web, desktop or phone: ask it what's due, add tasks, file meeting notes into a tracker, log time.</p>
       <ol>
         <li>
-          In Claude, open <strong>Settings → Connectors</strong> and choose <strong>Add custom connector</strong>.
+          In Claude, open <strong>Plugins</strong> and add a <strong>custom connector</strong>.
         </li>
         <li>
           Name it What's Next, and paste this URL:{" "}
@@ -55,7 +55,7 @@ export function ConnectionsPage() {
       ) : connections.length === 0 ? (
         <p className="empty">Nothing connected yet.</p>
       ) : (
-        <ul className="invite-links">
+        <ul className="invite-links connection-list">
           {connections.map((connection) => (
             <li key={connection.id}>
               <span>
