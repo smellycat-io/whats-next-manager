@@ -7,23 +7,22 @@ import { useSpaceVisits } from "./useSpaceVisits";
 interface SpacesMenuProps {
   items: SpaceItem[];
   directory: TaskDirectory;
-  /** The space whose dashboard this is, highlighted; none on Home. */
-  current?: { kind: SpaceItem["kind"]; id: string };
 }
 
 /**
  * "Areas, workspaces and projects" (BUDGETS.md, Dashboards): every space
  * in Priority Ladder order (spaces with no level in a callout first, empty
- * levels named in one line), or by most used on this device.
+ * levels named in one line), or by most used on this device. Home only:
+ * personal Areas and the ladder never show on a Workspace or Project.
  */
-export function SpacesMenu({ items, directory, current }: SpacesMenuProps) {
+export function SpacesMenu({ items, directory }: SpacesMenuProps) {
   const [order, setOrder] = useState<"ladder" | "used">("ladder");
   const { visits } = useSpaceVisits();
   const layout = ladderLayout(items, directory);
   const levelName = (item: SpaceItem) => directory.levelsByUrgency().find((level) => level.id === item.levelId)?.name ?? "No level";
   const chip = (item: SpaceItem, showLevel: boolean) => (
     <li key={filterKey(item)}>
-      <a className={`space-chip${current && filterKey(current) === filterKey(item) ? " current" : ""}`} href={hashFor(item)} aria-current={current && filterKey(current) === filterKey(item) ? "page" : undefined}>
+      <a className="space-chip" href={hashFor(item)}>
         <span>
           <span className="space-chip-name">{item.name}</span>
           <span className="space-chip-detail">{showLevel ? `${item.detail} · ${levelName(item)}` : item.detail}</span>
