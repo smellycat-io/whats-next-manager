@@ -32,6 +32,16 @@ function show(filter: TaskFilter) {
  * of the user's own or shared directly, with a way to add each. On a
  * narrow screen the sidebar is a menu behind a ☰ button (styles.css).
  */
+/** The What's Next logo (BRAND.md): the outlined file, never typed text, since its apostrophe is custom. */
+function Logo() {
+  return (
+    <picture className="brand">
+      <source srcSet="/brand/logo-on-dark.svg" media="(prefers-color-scheme: dark)" />
+      <img src="/brand/logo-on-light.svg" alt="What's Next" width={150} height={18} />
+    </picture>
+  );
+}
+
 export function AppShell({ tasksState, filter, onSignOut, teamChats, children }: AppShellProps) {
   const { directory, createArea, createProject, createWorkspace } = tasksState;
   const [menuOpen, setMenuOpen] = useState(false);
@@ -76,11 +86,11 @@ export function AppShell({ tasksState, filter, onSignOut, teamChats, children }:
         >
           ☰
         </button>
-        <span className="brand">What's Next</span>
+        <Logo />
       </header>
       {menuOpen && <div className="menu-backdrop" onClick={closeMenu} aria-hidden="true" />}
       <nav id="main-nav" className="sidebar" aria-label="Main" onClick={closeOnLink} {...swipe}>
-        <span className="brand">What's Next</span>
+        <Logo />
         <a className={`nav-item${onHome ? " active" : ""}`} aria-current={onHome ? "page" : undefined} href={HOME_HASH}>
           Home
         </a>

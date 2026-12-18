@@ -240,8 +240,12 @@ button.quiet:hover {
 }
 
 .brand {
-  font-weight: 700;
-  padding: 0 0.5rem 1rem;
+  display: block;
+  padding: 0.25rem 0.5rem 1rem;
+}
+
+.brand img {
+  display: block;
 }
 
 /* Only on a narrow screen, where the sidebar becomes a menu (below). */
@@ -270,6 +274,11 @@ button.quiet:hover {
 
   .top-bar .brand {
     padding: 0;
+  }
+
+  .top-bar .brand img {
+    width: 120px;
+    height: auto;
   }
 
   button.menu-button {
