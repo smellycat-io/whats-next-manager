@@ -2800,6 +2800,12 @@ button.calendar-item {
   border-top: 1px solid var(--border);
 }
 
+.archive-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
 .archive-list .task-name {
   color: var(--muted);
 }

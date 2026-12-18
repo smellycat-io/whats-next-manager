@@ -99,8 +99,8 @@ function TaskArchiveSetting() {
         </select>
       </label>
       <p className="hint">
-        It covers every space you're in. Kanban's Done column shows the last 2 weeks; the archive has the rest. Tasks past your period are set apart in the archive, and nothing is deleted
-        for good yet.
+        It covers every space you're in. Kanban's Done column shows the last 2 weeks; the archive has the rest. Tasks past your period are set apart in the archive. Nothing is deleted on
+        its own; you can delete a finished task by hand from the archive.
       </p>
       {status && <p className="status">{status}</p>}
     </>

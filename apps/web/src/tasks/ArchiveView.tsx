@@ -3,6 +3,7 @@ import { DEFAULT_ARCHIVE_PERIOD, type ArchivePeriod, type Task } from "life-dash
 import { ARCHIVE_PERIOD_LABELS, archiveOf, deadlineChip, taskWhere, type TaskDirectory } from "life-dashboard-task-rules";
 import { api } from "../api";
 import { ACCOUNT_HASH } from "../account/AccountPage";
+import { ConfirmButton } from "../projects/ConfirmButton";
 
 interface ArchiveViewProps {
   /** The page's tasks, already narrowed; only done ones are used. */
@@ -11,16 +12,18 @@ interface ArchiveViewProps {
   today: string;
   onSelect: (taskId: string) => void;
   onReopen: (taskId: string) => void;
+  /** Deletes it for good, by hand: the only way anything leaves the archive. */
+  onDelete: (taskId: string) => void;
   onBack: () => void;
 }
 
 /**
  * Done tasks finished before the last two weeks (ARCHITECTURE.md, To-Dos
  * view switcher), most recent first, each reopened in one click. Those past
- * the person's own period are listed apart, still restorable (nothing is
- * deleted for now).
+ * the person's own period are listed apart, still restorable. Nothing is
+ * deleted on its own: Delete removes one for good, by hand, after asking.
  */
-export function ArchiveView({ tasks, directory, today, onSelect, onReopen, onBack }: ArchiveViewProps) {
+export function ArchiveView({ tasks, directory, today, onSelect, onReopen, onDelete, onBack }: ArchiveViewProps) {
   const [keeps, setKeeps] = useState<ArchivePeriod>(DEFAULT_ARCHIVE_PERIOD);
   const [showPast, setShowPast] = useState(false);
   useEffect(() => {
@@ -42,9 +45,14 @@ export function ArchiveView({ tasks, directory, today, onSelect, onReopen, onBac
           </button>
           <span className="badge due plain">{deadlineChip(task, today).label}</span>
           {directory.canEdit(task) && (
-            <button type="button" className="outline-button small" onClick={() => onReopen(task.id)}>
-              Reopen
-            </button>
+            <span className="archive-actions">
+              <button type="button" className="outline-button small" onClick={() => onReopen(task.id)}>
+                Reopen
+              </button>
+              <ConfirmButton confirmLabel={directory.sharedProjectOf(task) ? "Delete for everyone" : "Delete for good"} onConfirm={() => onDelete(task.id)}>
+                Delete
+              </ConfirmButton>
+            </span>
           )}
         </li>
       ))}
@@ -72,7 +80,7 @@ export function ArchiveView({ tasks, directory, today, onSelect, onReopen, onBac
           </button>
           {showPast && (
             <>
-              <p className="hint">Nothing is deleted for good yet: anyone on them can still reopen them.</p>
+              <p className="hint">Nothing is deleted on its own: anyone on them can still reopen them, or delete them by hand.</p>
               {rows(past)}
             </>
           )}

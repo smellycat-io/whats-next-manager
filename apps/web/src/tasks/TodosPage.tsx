@@ -48,7 +48,7 @@ interface TodosPageProps {
 
 /** The To-Dos tab: add tasks, switch between List and Kanban, open one for its progress. */
 export function TodosPage({ tasksState, filter, currentUserId }: TodosPageProps) {
-  const { tasks, allTasks, directory, loading, error, addTask, updateTask, createProject, showProject, showWorkspace, showArea, refresh } = tasksState;
+  const { tasks, allTasks, directory, loading, error, addTask, updateTask, removeTask, createProject, showProject, showWorkspace, showArea, refresh } = tasksState;
   const budgetOn = usePreview("budget");
   const [view, setView] = useState<View>("kanban");
   const [adding, setAdding] = useState(false);
@@ -246,7 +246,7 @@ export function TodosPage({ tasksState, filter, currentUserId }: TodosPageProps)
         ) : showing === "list" ? (
           <TaskList {...viewProps} tasks={openTasks} grouping={grouping} onComplete={(taskId) => moveTask(taskId, "Done")} />
         ) : archiveOpen ? (
-          <ArchiveView {...viewProps} tasks={sortedTasks} onReopen={(taskId) => moveTask(taskId, "To Do")} onBack={() => setArchiveOpen(false)} />
+          <ArchiveView {...viewProps} tasks={sortedTasks} onReopen={(taskId) => moveTask(taskId, "To Do")} onDelete={(taskId) => void removeTask(taskId)} onBack={() => setArchiveOpen(false)} />
         ) : (
           <KanbanBoard {...viewProps} tasks={sortedTasks} onMove={moveTask} onOpenArchive={() => setArchiveOpen(true)} />
         )}
