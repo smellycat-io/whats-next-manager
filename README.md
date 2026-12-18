@@ -70,7 +70,8 @@ design. See [`COLLABORATION.md`](./docs/COLLABORATION.md) for shared
 Projects and Workspaces. See [`CLIENTS-INVOICING.md`](./docs/CLIENTS-INVOICING.md)
 for time tracking, contracts and invoicing. See
 [`AGENT-WORKERS.md`](./docs/AGENT-WORKERS.md) for agent workers, delegated
-access, and token budgets. See [`ROADMAP.md`](./docs/ROADMAP.md) for
+access, and token budgets. See [`PRICING.md`](./docs/PRICING.md) for the
+plans, AI jobs and what the manager costs. See [`ROADMAP.md`](./docs/ROADMAP.md) for
 potential, uncommitted additions. See [`CLAUDE.md`](./CLAUDE.md) for the
 coding standards any Claude agent working in this repo should follow.
 

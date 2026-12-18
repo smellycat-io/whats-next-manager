@@ -353,9 +353,8 @@ Each of these touches IAM or adds resources, so each will come with its
 
 ## Open questions / not yet decided
 
-- Which plan the manager belongs to. Drive on a shared Project is
-  collaboration (free); the manager uses paid models, so probably the
-  full-life plan, with a cap on the free plan.
+- Which plan the manager belongs to: proposed in `PRICING.md` (Pro, with a
+  trial on Free; Ollama and the Claude connector are free).
 - Whether the manager should also read the user's Journal entries when
   working in an Area.
 - Whether the Ollama model is chosen per space (general vs coder); it's
