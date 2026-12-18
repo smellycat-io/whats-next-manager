@@ -5,11 +5,23 @@ interface SwitcherProps {
   onChange: (index: number) => void;
 }
 
-/** The chips and previous and next arrows that switch a card's lists (sprint, open questions). */
+/**
+ * Switches a card between its lists (sprint, open questions): one
+ * segmented control, where exactly one list is chosen, with previous and
+ * next arrows beside it. It looks like the spaces menu's Ladder order and
+ * Most used switch, not like the answer buttons in the list below.
+ */
 export function Switcher({ label, options, index, onChange }: SwitcherProps) {
   const last = options.length - 1;
   return (
     <div className="switcher">
+      <div className="segmented switcher-tabs" role="tablist" aria-label={label}>
+        {options.map((option, at) => (
+          <button key={option.key} type="button" role="tab" aria-selected={at === index} onClick={() => onChange(at)}>
+            {option.label} <span className="switcher-count">{option.count}</span>
+          </button>
+        ))}
+      </div>
       <div className="switcher-arrows">
         <span className="hint">
           {index + 1} of {options.length}
@@ -20,13 +32,6 @@ export function Switcher({ label, options, index, onChange }: SwitcherProps) {
         <button type="button" className="round" aria-label="Next list" disabled={index === last} onClick={() => onChange(index + 1)}>
           ›
         </button>
-      </div>
-      <div className="switcher-chips" role="group" aria-label={label}>
-        {options.map((option, at) => (
-          <button key={option.key} type="button" className="chip" aria-pressed={at === index} onClick={() => onChange(at)}>
-            {option.label} {option.count}
-          </button>
-        ))}
       </div>
     </div>
   );
