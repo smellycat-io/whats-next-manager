@@ -111,6 +111,18 @@ export interface TaskUpdate {
 
 export type AreaKind = "life" | "work" | "project";
 
+/**
+ * Features still being built, shown only to accounts that turn them on
+ * (on the web's #previews page). Everyone else sees "Coming soon".
+ */
+export const PREVIEWS = ["budget"] as const;
+export type Preview = (typeof PREVIEWS)[number];
+
+/** The person's own settings that the apps read. */
+export interface UserSettings {
+  previews: Preview[];
+}
+
 export interface Area {
   id: string;
   name: string;
@@ -373,12 +385,13 @@ export interface ManagerChat {
  * changed, or a tracker it imported.
  */
 export interface ManagerAction {
-  kind: "task" | "note" | "folder" | "move" | "project" | "area" | "workspace" | "tracker_row" | "tracker_import";
+  kind: "task" | "note" | "folder" | "move" | "unzip" | "project" | "area" | "workspace" | "tracker_row" | "tracker_import";
   /**
    * A task: name, description?, deadline?, importance?, assigneeEmail?,
    * estimatedCost?, costUnknown? (1 when its cost is unknown),
    * projectId? (on a Workspace). A note: name, body, folderId?. A folder:
-   * name, parentName?. A move: name, folderName (null for the top). A Project:
+   * name, parentName?. A move: name, folderName (null for the top). An
+   * unzip: name (the zip's), folderName, files (how many). A Project:
    * name, personal? (1 for a personal project). An Area or Workspace
    * (from Home): name.
    * A tracker row: tab, name, change ("added" or "updated"), projectId? (a

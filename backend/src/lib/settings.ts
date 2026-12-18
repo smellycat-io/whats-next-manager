@@ -1,3 +1,4 @@
+import { PREVIEWS, type Preview } from "life-dashboard-shared-types";
 import { TableItem } from "../db/client";
 import { DEFAULT_BUDGET_RESERVE_PERCENT, TokenBudget } from "./token-budget";
 
@@ -9,6 +10,8 @@ import { DEFAULT_BUDGET_RESERVE_PERCENT, TokenBudget } from "./token-budget";
 export interface SettingsFields {
   tokenBudgets: TokenBudget[];
   budgetReservePercent: number;
+  /** Features still being built that this person sees (shared-types PREVIEWS). */
+  previews: Preview[];
 }
 
 export function toSettings(item: TableItem | undefined): SettingsFields {
@@ -16,5 +19,6 @@ export function toSettings(item: TableItem | undefined): SettingsFields {
     tokenBudgets: (item?.tokenBudgets as TokenBudget[] | undefined) ?? [],
     budgetReservePercent:
       (item?.budgetReservePercent as number | undefined) ?? DEFAULT_BUDGET_RESERVE_PERCENT,
+    previews: ((item?.previews as string[] | undefined) ?? []).filter((preview): preview is Preview => PREVIEWS.includes(preview as Preview)),
   };
 }

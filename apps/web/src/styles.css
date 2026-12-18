@@ -2439,3 +2439,61 @@ button.calendar-item {
   justify-content: space-between;
   max-width: 36rem;
 }
+
+/* Budgets in preview: the Coming soon page and dashboard card. */
+.coming-soon {
+  max-width: 36rem;
+}
+
+.coming-soon .badge,
+.coming-soon-card .badge {
+  justify-self: start;
+  background: var(--surface-sunk);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.coming-soon h2 {
+  margin: 0;
+  font-size: 22px;
+}
+
+.coming-soon ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.coming-soon li {
+  display: grid;
+  gap: 0.15rem;
+  padding: 0.75rem 0;
+  border-top: 1px solid var(--border);
+}
+
+.coming-soon-card .callout {
+  display: grid;
+  gap: 0.25rem;
+  padding: var(--space-md);
+  border-radius: var(--radius);
+  background: var(--surface-sunk);
+}
+
+.coming-soon-card .callout p {
+  margin: 0;
+}
+
+.button-link {
+  justify-self: stretch;
+  padding: 0.5rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  color: var(--text);
+  text-align: center;
+  text-decoration: none;
+  font-weight: 600;
+}
+
+.button-link:hover {
+  border-color: var(--accent);
+}

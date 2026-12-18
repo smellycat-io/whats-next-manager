@@ -1,17 +1,17 @@
 import { randomUUID } from "crypto";
 import type Anthropic from "@anthropic-ai/sdk";
-import { inflateRawSync } from "zlib";
 import mammoth from "mammoth";
-import { readXlsxSheets, sheetsAsText } from "life-dashboard-task-rules";
+import { readXlsxSheets, sheetsAsText, zipEntries, ZipError } from "life-dashboard-task-rules";
 import { TableItem, updateItem } from "../db/client";
 import { driveItems, toDriveItem } from "../lib/drive";
+import { IMAGE_TYPES, TEXT_TYPE, WORD_TYPE, XLSX_TYPE, ZIP_TYPES, inflateRaw } from "../lib/file-types";
 import type { Space } from "../lib/spaces";
 import { fileKey, readFile } from "../storage/files";
 import {
   type ActionContext,
   type NewRow,
   ToolInputError,
-  addFolder, addNote, moveDocument,
+  addFolder, addNote, moveDocument, unzipDocument,
   addProject,
   addTask,
   addTrackerRows,
@@ -22,10 +22,6 @@ import {
 import { nameOf, spaceContext } from "./context";
 import { CREATING_TOOLS, addArea, addPersonalProject, addWorkspace, addWorkspaceProject, askFirst, homeTools, namedSpace, plannedSpace, propose } from "./home";
 
-const IMAGE_TYPES = ["image/png", "image/jpeg", "image/gif", "image/webp"] as const;
-const WORD_TYPE = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
-const XLSX_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
-const TEXT_TYPE = /^(text\/|application\/(json|xml|csv))/;
 // What one tool result may carry, kept well inside the request limits.
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 const MAX_PDF_BYTES = 20 * 1024 * 1024;
@@ -120,6 +116,19 @@ export const MANAGER_TOOLS: Anthropic.Tool[] = [
     },
   },
   {
+    name: "unzip_file",
+    description:
+      "Unzips a .zip file in the space's Documents into a new folder named after it, keeping the zip's own folders. Returns the new folder's folder_id; read it to see what came out. The zip itself stays.",
+    input_schema: {
+      type: "object",
+      properties: {
+        id: { type: "string", description: "The .zip file's id from the Documents outline or the attachment list." },
+        folder_id: { type: "string", description: "The folder to unzip into; beside the zip if left out." },
+      },
+      required: ["id"],
+    },
+  },
+  {
     name: "read_tracker",
     description: "Reads a project tracker: every row with its row_id, tab, section and cells. Read it before adding or updating rows.",
     input_schema: { type: "object", properties: { project_id: { type: "string", description: "Workspaces only: one of its Projects, for that Project's tracker. Leave out for the Workspace's own." } }, required: [] },
@@ -202,7 +211,7 @@ async function wordText(bytes: Uint8Array): Promise<string> {
 
 /** A spreadsheet's sheets as tab-separated text. */
 async function spreadsheetText(bytes: Uint8Array): Promise<string> {
-  return sheetsAsText(await readXlsxSheets(bytes, async (deflated) => new Uint8Array(inflateRawSync(deflated))));
+  return sheetsAsText(await readXlsxSheets(bytes, inflateRaw));
 }
 
 /** A file's text, extracted once and kept on its item, and whether it was cut to fit. */
@@ -215,6 +224,9 @@ async function extractedText(space: Space, item: TableItem, extract: (bytes: Uin
   await updateItem(space.pk, item.sk, { extract: text, extractTruncated: truncated });
   return { text, truncated };
 }
+
+/** How many of a zip's files read_document lists. */
+const ZIP_LISTED = 100;
 
 async function readDocument(tools: ToolContext, id: string): Promise<ToolContent> {
   const { drive } = tools.space;
@@ -252,6 +264,18 @@ async function readDocument(tools: ToolContext, id: string): Promise<ToolContent
   if (mimeType === WORD_TYPE || mimeType === XLSX_TYPE) {
     const { text, truncated } = await extractedText(tools.space, item, mimeType === WORD_TYPE ? wordText : spreadsheetText);
     return `${mimeType === WORD_TYPE ? "Word file" : "Spreadsheet"} "${name}" (id: ${id})${truncated ? " (only its first part)" : ""}:\n\n${text}`;
+  }
+  if (ZIP_TYPES.includes(mimeType)) {
+    let inside;
+    try {
+      inside = zipEntries(await readFile(fileKey(id)), inflateRaw).filter((entry) => !entry.path.endsWith("/"));
+    } catch (error) {
+      if (error instanceof ZipError) return `Zip "${name}" (id: ${id}) can't be opened: ${error.message}.`;
+      throw error;
+    }
+    const listed = inside.slice(0, ZIP_LISTED).map((entry) => `- ${entry.path} (${Math.ceil(entry.size / 1024)} KB)`);
+    const more = inside.length > ZIP_LISTED ? `\n…and ${inside.length - ZIP_LISTED} more` : "";
+    return `Zip "${name}" (id: ${id}) holds ${inside.length} file${inside.length === 1 ? "" : "s"}; unzip_file puts them in Documents to read:\n${listed.join("\n")}${more}`;
   }
   if (TEXT_TYPE.test(mimeType)) {
     const text = new TextDecoder().decode(await readFile(fileKey(id)));
@@ -342,6 +366,10 @@ const ACTIONS: Record<string, (tools: ToolContext, input: Record<string, unknown
   },
   async move_document(tools, input) {
     return `Moved it into ${await moveDocument(tools, { id: stringField(input, "id", true)!, folderId: stringField(input, "folder_id") })}.`;
+  },
+  async unzip_file(tools, input) {
+    const { folderId, folderName, files } = await unzipDocument(tools, { id: stringField(input, "id", true)!, folderId: stringField(input, "folder_id") });
+    return `Unzipped ${files} file${files === 1 ? "" : "s"} into the folder "${folderName}" (folder_id ${folderId}).`;
   },
   read_tracker: (tools, input) => readTracker(tools, stringField(input, "project_id")),
   add_tracker_rows: (tools, input) =>

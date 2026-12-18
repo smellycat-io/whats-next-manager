@@ -1,11 +1,11 @@
-import { inflateRawSync } from "zlib";
 import { TRACKER_TABS, TRACKER_TEMPLATE, type TrackerRowInput, type TrackerTab } from "life-dashboard-shared-types";
-import { columnsOf, readXlsxSheets, trackerRowsFromSheets } from "life-dashboard-task-rules";
+import { columnsOf, readXlsxSheets, trackerRowsFromSheets, zipEntries, ZipError } from "life-dashboard-task-rules";
 import { projectPk, queryByPk, userPk } from "../db/client";
 import { METADATA_SK, sortKeys } from "../db/keys";
 import { HttpError, badRequest, conflict, forbidden, notFound } from "../http/errors";
 import type { StoredAction } from "../lib/chats";
-import { createDriveItem, deleteDriveItem, driveItem, driveItems, updateDriveItem } from "../lib/drive";
+import { addStoredFile, createDriveItem, deleteDriveItem, driveItem, driveItems, FILE_MAX_BYTES, updateDriveItem } from "../lib/drive";
+import { XLSX_TYPE, ZIP_TYPES, inflateRaw, mimeTypeOf } from "../lib/file-types";
 import { listMembers, listProjectPeople } from "../lib/members";
 import { type Need, type ProjectRole, assertMeets, can, meets, roleIn } from "../lib/project-roles";
 import { projectScope, workspaceScope } from "../lib/scopes";
@@ -27,7 +27,6 @@ import { undoArea, undoPersonalProject, undoWorkspace } from "./home";
  * Each is recorded on the reply so it can be undone.
  */
 
-const XLSX_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 
 /** Who the manager is working for, where, and what it has done so far in this reply. */
 export interface ActionContext {
@@ -172,6 +171,70 @@ export async function moveDocument(actions: ActionContext, input: { id: string; 
   return folderName ?? "the top of Documents";
 }
 
+/** The most an unzip makes, so a zip bomb can't fill a Drive (AI-MANAGER.md, Unzipping). */
+export const UNZIP_MAX_FILES = 500;
+export const UNZIP_MAX_BYTES = 200 * 1024 * 1024;
+
+/** Files zips carry that nobody wants: Mac resource forks and folder settings, Windows thumbnails. */
+const JUNK = /(^|\/)(__MACOSX\/|\._|\.DS_Store$|Thumbs\.db$|desktop\.ini$)/i;
+
+/**
+ * Unzips a .zip in Documents into a new folder named after it, beside the
+ * zip or in `folderId`, keeping the zip's folders. Returns what it made.
+ */
+export async function unzipDocument(actions: ActionContext, input: { id: string; folderId?: string }): Promise<{ folderId: string; folderName: string; files: number }> {
+  assertAskerCan(actions.role, "documents:edit");
+  const { drive } = actions.space;
+  const zip = await asToolInput(() => driveItem(drive, input.id));
+  if (zip.kind !== "file" || !ZIP_TYPES.includes(zip.mimeType as string)) throw new ToolInputError("id must be a .zip file in Documents");
+  if (zip.uploadState !== "ready") throw new ToolInputError("That zip is still uploading");
+  const entries = await asZipInput(async () =>
+    zipEntries(await readFile(fileKey(input.id)), inflateRaw).map((entry) => ({ ...entry, path: entry.path.replace(/\\/g, "/") })),
+  );
+  const files = entries.filter((entry) => !entry.path.endsWith("/") && !JUNK.test(entry.path));
+  if (files.length === 0) throw new ToolInputError("That zip has no files in it");
+  if (files.length > UNZIP_MAX_FILES) throw new ToolInputError(`That zip holds ${files.length} files; the manager unzips up to ${UNZIP_MAX_FILES}`);
+  const total = files.reduce((sum, entry) => sum + entry.size, 0);
+  if (total > UNZIP_MAX_BYTES) throw new ToolInputError(`That zip unzips to ${Math.ceil(total / 1024 / 1024)} MB; the manager unzips up to ${UNZIP_MAX_BYTES / 1024 / 1024} MB`);
+  const tooBig = files.find((entry) => entry.size > FILE_MAX_BYTES);
+  if (tooBig) throw new ToolInputError(`${tooBig.path} is over ${FILE_MAX_BYTES / 1024 / 1024} MB, the most a file in Documents can be`);
+
+  const folderName = (zip.name as string).replace(/\.zip$/i, "") || "Unzipped";
+  const parentId = input.folderId ?? (zip.parentId as string | undefined) ?? null;
+  const top = drive.items.idOf(await asToolInput(() => createDriveItem(drive, actions.askedBy, { kind: "folder", name: folderName, parentId })));
+  // Recorded first, so Undo takes away whatever got made if a file fails part way.
+  record(actions, { kind: "unzip", fields: { name: zip.name as string, folderName, files: files.length }, resultId: top });
+  const folders = new Map<string, string>([["", top]]);
+  const folderFor = async (path: string): Promise<string> => {
+    const known = folders.get(path);
+    if (known) return known;
+    const slash = path.lastIndexOf("/");
+    const parent = await folderFor(slash < 0 ? "" : path.slice(0, slash));
+    const id = drive.items.idOf(await createDriveItem(drive, actions.askedBy, { kind: "folder", name: path.slice(slash + 1), parentId: parent }));
+    folders.set(path, id);
+    return id;
+  };
+  for (const entry of files) {
+    const parts = entry.path.split("/").filter((part) => part && part !== "." && part !== "..");
+    const name = parts.pop();
+    if (!name) continue;
+    const parentFolder = await folderFor(parts.join("/"));
+    const bytes = await asZipInput(entry.read);
+    await addStoredFile(drive, actions.askedBy, { name, parentId: parentFolder, mimeType: mimeTypeOf(name), bytes });
+  }
+  return { folderId: top, folderName, files: files.length };
+}
+
+/** Runs a zip read, passing what's wrong with the zip back to the model. */
+async function asZipInput<T>(read: () => Promise<T>): Promise<T> {
+  try {
+    return await read();
+  } catch (error) {
+    if (error instanceof ZipError) throw new ToolInputError(error.message);
+    throw error;
+  }
+}
+
 // ---- Trackers ----
 
 /** A tracker as text for the model: each row's id, tab, section and cells. */
@@ -230,7 +293,7 @@ export async function importTracker(actions: ActionContext, projectId: string | 
   const { drive } = actions.space;
   const item = (await driveItems(drive)).find((candidate) => drive.items.idOf(candidate) === documentId);
   if (!item || item.mimeType !== XLSX_TYPE || item.uploadState !== "ready") throw new ToolInputError("document_id must be an uploaded .xlsx in Documents");
-  const sheets = await readXlsxSheets(await readFile(fileKey(documentId)), async (bytes) => new Uint8Array(inflateRawSync(bytes)));
+  const sheets = await readXlsxSheets(await readFile(fileKey(documentId)), inflateRaw);
   const rows: TrackerRowInput[] = trackerRowsFromSheets(sheets);
   if (rows.length === 0) throw new ToolInputError("That spreadsheet has no Programs, Operations or Assets sheets with rows");
   await asToolInput(() => replaceTracker(space, actions.askedBy, rows, role));
@@ -265,6 +328,10 @@ export async function undoAction(chatSpace: Space, action: StoredAction, userId:
     case "folder":
       assertMeets(spaceRole ?? role, "documents:edit");
       return undoFolder(space, action.resultId);
+    case "unzip":
+      // The folder an unzip made goes with everything in it; the zip stays.
+      assertMeets(spaceRole ?? role, "documents:edit");
+      return deleteDriveItem(space.drive, action.resultId);
     case "move":
       assertMeets(spaceRole ?? role, "documents:edit");
       await updateDriveItem(space.drive, action.resultId, userId, { parentId: action.previous?.parentId || null });

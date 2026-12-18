@@ -26,6 +26,8 @@ export function managerActionLabel({ kind, fields }: ManagerAction): string {
       return `Made folder: ${fields.name}${details([fields.parentName && `in ${fields.parentName}`])}`;
     case "move":
       return `Filed ${fields.name} in ${fields.folderName ?? "the top of Documents"}`;
+    case "unzip":
+      return `Unzipped ${fields.name ?? "a zip"}${details([typeof fields.files === "number" && `${fields.files} file${fields.files === 1 ? "" : "s"}`, fields.folderName && `into ${fields.folderName}`])}`;
     case "project":
       return `Made ${fields.personal ? "project" : "Project"}: ${fields.name}`;
     case "area":

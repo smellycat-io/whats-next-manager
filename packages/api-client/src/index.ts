@@ -13,6 +13,7 @@ import type {
   ManagerMessage,
   ManagerQuestion,
   ManagerSettings,
+  Preview,
   Meeting,
   ClaimedInvite,
   ClaudeConnection,
@@ -30,6 +31,7 @@ import type {
   ProjectUpdate,
   Task,
   TaskInput,
+  UserSettings,
   TrackerRow,
   TrackerRowInput,
   TaskStatus,
@@ -324,6 +326,15 @@ export class ApiClient {
   }
 
   // A space's chats with its AI manager.
+
+  /** The person's own settings: the features in preview they see. */
+  getSettings(): Promise<UserSettings> {
+    return this.request("GET", "/settings");
+  }
+
+  setPreviews(previews: Preview[]): Promise<UserSettings> {
+    return this.request("PUT", "/settings", { previews });
+  }
 
   getManagerSettings(space: DriveSpace): Promise<ManagerSettings> {
     return this.request("GET", spacePath(space, "manager"));

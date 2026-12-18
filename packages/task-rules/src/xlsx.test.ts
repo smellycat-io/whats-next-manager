@@ -5,7 +5,7 @@ import { trackerRowsFromSheets } from "./tracker-import";
 import { readXlsxSheets, sheetsAsText } from "./xlsx";
 
 const fixture = new Uint8Array(readFileSync(new URL("./__fixtures__/tracker.xlsx", import.meta.url)));
-const inflate = async (bytes: Uint8Array) => new Uint8Array(inflateRawSync(bytes));
+const inflate = async (bytes: Uint8Array, size: number) => new Uint8Array(inflateRawSync(bytes, { maxOutputLength: Math.max(size, 1) }));
 
 describe("readXlsxSheets", () => {
   it("reads each sheet's cells as text, decoding entities, numbers and booleans", async () => {
