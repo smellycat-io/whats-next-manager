@@ -107,6 +107,29 @@ describe("budgets", () => {
     expect(allItems().find((item) => item.sk === "TASK#hall")).toMatchObject({ name: "Book the big hall", actualCost: 3600 });
   });
 
+  it("count a project filed under two Areas once on Home, and say where every line is", async () => {
+    resetTable([
+      ...allItems().map((item) => (item.sk === "PROJECT#side" ? { ...item, areaIds: ["work", "life"] } : item)),
+      { pk: `USER#${ME}`, sk: "AREA#life", type: "AREA", name: "Life" },
+      { pk: `USER#${ME}`, sk: "WORKSPACE_MEMBERSHIP#pmi", type: "WORKSPACE_MEMBERSHIP" },
+    ]);
+    await request(app).post("/areas/work/budget/lines").send({ kind: "income", category: "Salary", budgeted: 5000, actual: 2500 });
+    // In each Area's own dashboard it counts in both.
+    expect((await request(app).get("/areas/life/budget")).body.total).toEqual(money(0, 0, 300, 0));
+    const home = (await request(app).get("/homes/me/budget")).body;
+    expect(home.parts.map((part: { kind: string; name: string }) => `${part.kind} ${part.name}`)).toEqual(["area Life", "area Work", "workspace PMI"]);
+    // Side gig counts in Work, its first Area, only.
+    expect(home.parts[0].totals).toEqual(money(0, 0, 0, 0));
+    expect(home.total).toEqual(money(5000, 2500, 5500, 3550));
+    expect(home.placed.map((row: { category: string; where: { name: string } }) => `${row.category} @ ${row.where.name}`)).toEqual([
+      "Salary @ Work",
+      "Gear @ Side gig",
+      "Course @ Work",
+      "Book the hall @ Peter and the Wolf",
+      "Website @ MAF",
+    ]);
+  });
+
   it("add up on Home: Areas, then Workspaces whose budget the person sees, each counted once", async () => {
     // MAF is filed under Work too; it counts once, in PMI.
     resetTable([...allItems(), { pk: `USER#${ME}`, sk: "PROJECT_MEMBERSHIP#maf", type: "PROJECT_MEMBERSHIP", areaIds: ["work"] }, { pk: `USER#${ME}`, sk: "WORKSPACE_MEMBERSHIP#pmi", type: "WORKSPACE_MEMBERSHIP" }]);

@@ -1,13 +1,11 @@
 import { useEffect, useState } from "react";
 import type { DriveSpace } from "life-dashboard-api-client";
 import type { TaskStatus } from "life-dashboard-shared-types";
-import { DashboardPage } from "../budget/DashboardPage";
+import { DashboardPage, type DashboardOf } from "../budget/DashboardPage";
 import { DrivePage } from "../drive/DrivePage";
 import { ManagerPage } from "../manager/ManagerPage";
 import { StartMeetingButton } from "../meetings/StartMeetingButton";
 import { TrackerPage } from "../tracker/TrackerPage";
-import { WorkspaceClients } from "../tracker/WorkspaceClients";
-import { YourWorkspaceTasks } from "./YourWorkspaceTasks";
 import { accessFor } from "../projects/access";
 import { ProjectPanel } from "../projects/ProjectPanel";
 import { WorkspacePanel } from "../projects/WorkspacePanel";
@@ -48,8 +46,8 @@ export function TodosPage({ tasksState, filter, currentUserId }: TodosPageProps)
   // A Workspace and its shared Projects have a project tracker (TRACKER.md), which their pages open on.
   const hasTracker = Boolean(workspace || project?.shared);
   useEffect(() => {
-    if (workspace) setView("dashboard");
-    else if (hasTracker) setView("tracker");
+    // A Workspace's and a project's page open on its dashboard (BUDGETS.md, Dashboards).
+    if (workspace || project) setView("dashboard");
     else setView((current) => (["documents", "manager", "dashboard"].includes(current) && !space) || current === "tracker" ? "kanban" : current);
   }, [page, hasTracker]);
   // A shared Project's or Workspace's page shows all its tasks, by
@@ -158,22 +156,16 @@ export function TodosPage({ tasksState, filter, currentUserId }: TodosPageProps)
         {error && <p className="status error">{error}</p>}
         {!showingDashboard && !showingDocuments && !showingManager && !showingTracker && <FilingCheck tasks={shownTasks} directory={directory} onUpdate={(taskId, fields) => void updateTask(taskId, fields)} />}
         {showingDashboard ? (
-          <DashboardPage key={`dashboard:${page}`} budgetSpace={may("budget", "view") ? space : undefined} tasks={shownTasks} canEdit={may("budget", "edit")} onOpenTask={selectTask}>
-            {workspace && (
-              <>
-                <YourWorkspaceTasks
-                  workspaceId={workspace.id}
-                  tasks={allTasks}
-                  directory={directory}
-                  currentUserId={currentUserId}
-                  selectedTaskId={selectedTaskId}
-                  onSelect={selectTask}
-                  onComplete={(taskId) => moveTask(taskId, "Done")}
-                />
-                <WorkspaceClients projects={directory.projectsInWorkspace(workspace.id)} showBudgets={may("budget", "view")} />
-              </>
-            )}
-          </DashboardPage>
+          <DashboardPage
+            key={`dashboard:${page}`}
+            of={space as DashboardOf}
+            tasksState={tasksState}
+            currentUserId={currentUserId}
+            canSeeBudget={may("budget", "view")}
+            canEditBudget={may("budget", "edit")}
+            onOpenTask={selectTask}
+            onOpenChats={() => setView("manager")}
+          />
         ) : showingTracker ? (
           <TrackerPage
             key={`tracker:${page}`}

@@ -32,6 +32,8 @@ export interface TasksState {
   error: string | null;
   addTask: (task: NewTask, destination: NewTaskDestination) => Promise<boolean>;
   updateTask: (id: string, fields: TaskInput) => Promise<void>;
+  /** Deletes a task, such as one no one has touched in weeks (BUDGETS.md, Open questions). */
+  removeTask: (id: string) => Promise<void>;
   /** Resolve to what was created, or null when saving failed (shown as `error`). */
   createArea: (fields: AreaInput) => Promise<Area | null>;
   createProject: (fields: ProjectInput) => Promise<Project | null>;
@@ -228,6 +230,21 @@ export function useTasks(): TasksState {
     [sharedTasks, loadTasks],
   );
 
+  const removeTask = useCallback(
+    async (id: string) => {
+      const shared = sharedTasks.find((task) => task.id === id);
+      try {
+        await api.deleteTask(id, shared?.projectId ?? undefined);
+        setPersonalTasks((current) => current.filter((task) => task.id !== id));
+        setSharedTasks((current) => current.filter((task) => task.id !== id));
+        setError(null);
+      } catch (deleteError) {
+        setError(`Couldn't remove the task: ${messageOf(deleteError)}`);
+      }
+    },
+    [sharedTasks],
+  );
+
   const tasks = useMemo(
     () => [...personalTasks, ...sharedTasks.filter((task) => reachingIds.has(task.id))],
     [personalTasks, sharedTasks, reachingIds],
@@ -242,6 +259,7 @@ export function useTasks(): TasksState {
     error,
     addTask,
     updateTask,
+    removeTask,
     createArea,
     createProject,
     createWorkspace,

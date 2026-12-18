@@ -2,7 +2,7 @@ import { can, projectRole } from "./project-roles";
 import { sharedProjectsOf } from "./shared-projects";
 import { listWorkspaces } from "./workspaces";
 import { randomUUID } from "crypto";
-import { BUDGET_LINE_KINDS, type Budget, type BudgetLine, type BudgetLineInput, type BudgetPart, type BudgetTotals } from "life-dashboard-shared-types";
+import { BUDGET_LINE_KINDS, type Budget, type BudgetLine, type BudgetLineInput, type BudgetPart, type BudgetPlace, type BudgetTotals, type PlacedBudgetLine } from "life-dashboard-shared-types";
 import { TableItem, deleteItem, getItem, projectPk, putItem, queryByPk, updateItem, userPk, workspacePk } from "../db/client";
 import { METADATA_SK, sortKeys } from "../db/keys";
 import { badRequest, notFound } from "../http/errors";
@@ -147,9 +147,25 @@ function taskParts(tasks: TableItem[]): BudgetPart[] {
   return tasks.filter(hasCost).map((task) => ({ kind: "task", id: sortKeys.task.idOf(task), name: task.name as string, totals: taskTotal(task) }));
 }
 
-function budgetOf(lines: BudgetLine[], parts: BudgetPart[]): Budget {
-  return { lines, parts, total: sum([linesTotal(lines), ...parts.map((part) => part.totals)]) };
+const placeLines = (lines: BudgetLine[], where: BudgetPlace): PlacedBudgetLine[] =>
+  lines.map(({ kind, category, budgeted, actual }) => ({ kind, category, budgeted, actual, where }));
+
+const placeTasks = (tasks: TableItem[], where: BudgetPlace): PlacedBudgetLine[] =>
+  tasks.filter(hasCost).map((task) => ({
+    kind: "expense",
+    category: task.name as string,
+    budgeted: (task.estimatedCost as number | undefined) ?? 0,
+    actual: (task.actualCost as number | undefined) ?? null,
+    where,
+    taskId: sortKeys.task.idOf(task),
+  }));
+
+function budgetOf(lines: BudgetLine[], parts: BudgetPart[], placed: PlacedBudgetLine[]): Budget {
+  return { lines, parts, total: sum([linesTotal(lines), ...parts.map((part) => part.totals)]), placed };
 }
+
+/** A space's budget as a part of the one above it. */
+const partOf = (kind: BudgetPart["kind"], id: string, name: string, budget: Budget): BudgetPart => ({ kind, id, name, totals: budget.total });
 
 /** A project's tasks: all of a shared Project's partition's, or the owner's that are in it. */
 async function projectTasks(space: Space): Promise<TableItem[]> {
@@ -161,78 +177,115 @@ async function projectTasks(space: Space): Promise<TableItem[]> {
 export async function programBudget(space: Space, programId: string): Promise<Budget> {
   const row = await getItem(space.pk, space.tracker.for(programId));
   if (row?.tab !== "programs") throw notFound("Program");
+  const where: BudgetPlace = { kind: "program", id: programId, name: (row.cells as Record<string, string> | undefined)?.name ?? "Program" };
   const lines = (await budgetLines(space)).filter((line) => line.programId === programId);
   const tasks = space.kind === "project" ? (await projectTasks(space)).filter((task) => task.programId === programId) : [];
-  return budgetOf(lines, taskParts(tasks));
+  return budgetOf(lines, taskParts(tasks), [...placeLines(lines, where), ...placeTasks(tasks, where)]);
 }
 
 /** A space's own lines, and its programs as parts, each with its lines (and tasks, on a project). */
-async function withPrograms(space: Space, tasks: TableItem[]): Promise<{ lines: BudgetLine[]; programs: BudgetPart[] }> {
+async function withPrograms(space: Space, tasks: TableItem[]): Promise<{ lines: BudgetLine[]; programs: BudgetPart[]; placed: PlacedBudgetLine[] }> {
   const all = await budgetLines(space);
   const rows = (await queryByPk(space.pk, space.tracker.prefix)).filter((row) => row.tab === "programs");
+  const placed: PlacedBudgetLine[] = [];
   const programs = rows.map((row): BudgetPart => {
-    const id = space.tracker.idOf(row);
-    const own = linesTotal(all.filter((line) => line.programId === id));
-    const ofTasks = tasks.filter((task) => task.programId === id).map(taskTotal);
-    return { kind: "program", id, name: (row.cells as Record<string, string> | undefined)?.name ?? "Program", totals: sum([own, ...ofTasks]) };
+    const where: BudgetPlace = { kind: "program", id: space.tracker.idOf(row), name: (row.cells as Record<string, string> | undefined)?.name ?? "Program" };
+    const own = all.filter((line) => line.programId === where.id);
+    const ofTasks = tasks.filter((task) => task.programId === where.id);
+    placed.push(...placeLines(own, where), ...placeTasks(ofTasks, where));
+    return { kind: "program", id: where.id, name: where.name, totals: sum([linesTotal(own), ...ofTasks.map(taskTotal)]) };
   });
-  return { lines: all.filter((line) => !line.programId), programs };
+  return { lines: all.filter((line) => !line.programId), programs, placed };
 }
 
 /** A project's: its own lines, its programs, and its tasks outside any program. */
-export async function projectBudget(space: Space): Promise<Budget> {
+export async function projectBudget(space: Space, name?: string): Promise<Budget> {
+  const where: BudgetPlace = { kind: "project", id: space.id, name: name ?? (await spaceName(space)) };
   const tasks = await projectTasks(space);
-  const { lines, programs } = await withPrograms(space, tasks);
-  return budgetOf(lines, [...programs, ...taskParts(tasks.filter((task) => !task.programId))]);
+  const loose = tasks.filter((task) => !task.programId);
+  const { lines, programs, placed } = await withPrograms(space, tasks);
+  return budgetOf(lines, [...programs, ...taskParts(loose)], [...placeLines(lines, where), ...placed, ...placeTasks(loose, where)]);
 }
 
 /** A Workspace's: its own lines, its tracker's programs, and its Projects. */
-export async function workspaceBudget(space: Space): Promise<Budget> {
-  const { lines, programs } = await withPrograms(space, []);
+export async function workspaceBudget(space: Space, name?: string): Promise<Budget> {
+  const where: BudgetPlace = { kind: "workspace", id: space.id, name: name ?? (await spaceName(space)) };
+  const { lines, programs, placed } = await withPrograms(space, []);
   const listings = await queryByPk(workspacePk(space.id), sortKeys.project.prefix);
   const projects = await Promise.all(
-    listings.map(async (listing): Promise<BudgetPart> => {
+    listings.map(async (listing) => {
       const id = sortKeys.project.idOf(listing);
-      return { kind: "project", id, name: listing.name as string, totals: (await projectBudget(spaceFrom({ kind: "project", id, ownerId: null }))).total };
+      return { id, name: listing.name as string, budget: await projectBudget(spaceFrom({ kind: "project", id, ownerId: null }), listing.name as string) };
     }),
   );
-  return budgetOf(lines, [...programs, ...projects]);
+  return budgetOf(
+    lines,
+    [...programs, ...projects.map(({ id, name, budget }) => partOf("project", id, name, budget))],
+    [...placeLines(lines, where), ...placed, ...projects.flatMap(({ budget }) => budget.placed)],
+  );
+}
+
+/** A space's name, from its item: an Area's or personal project's in its owner's partition, or a shared one's metadata. */
+async function spaceName(space: Space): Promise<string> {
+  const item = space.ownerId
+    ? await getItem(userPk(space.ownerId), space.kind === "area" ? sortKeys.area.for(space.id) : sortKeys.project.for(space.id))
+    : await getItem(space.pk, METADATA_SK);
+  return (item?.name as string | undefined) ?? "";
+}
+
+interface AreaOptions {
+  /** False leaves shared Projects out, for Home, which counts them once on their own. */
+  withShared?: boolean;
+  /** True counts a project or task filed under several Areas in its first Area only, for Home. */
+  firstAreaOnly?: boolean;
 }
 
 /**
  * An Area's: its own lines, the projects filed under it (the owner's
  * personal ones, and shared ones they filed there whose budget their role
- * sees), and its tasks in none of those projects. `withShared: false`
- * leaves shared ones out, for Home, which counts them once on their own.
+ * sees), and its tasks in none of those projects.
  */
-export async function areaBudget(space: Space, { withShared = true } = {}): Promise<Budget> {
+export async function areaBudget(space: Space, { withShared = true, firstAreaOnly = false }: AreaOptions = {}, name?: string): Promise<Budget> {
   const ownerId = space.ownerId as string;
-  const inArea = (item: TableItem) => ((item.areaIds as string[] | undefined) ?? []).includes(space.id);
-  const personal = (await queryByPk(userPk(ownerId), sortKeys.project.prefix)).filter(inArea);
+  const where: BudgetPlace = { kind: "area", id: space.id, name: name ?? (await spaceName(space)) };
+  const inArea = (item: TableItem) => {
+    const areaIds = (item.areaIds as string[] | undefined) ?? [];
+    return firstAreaOnly ? areaIds[0] === space.id : areaIds.includes(space.id);
+  };
+  const allPersonal = await queryByPk(userPk(ownerId), sortKeys.project.prefix);
+  const personal = allPersonal.filter(inArea);
   const filed = withShared ? (await queryByPk(userPk(ownerId), sortKeys.projectMembership.prefix)).filter(inArea).map((item) => sortKeys.projectMembership.idOf(item)) : [];
   const sharedIds = (await Promise.all(filed.map(async (id) => (can(await projectRole(id, ownerId), "budget", "view") ? id : null)))).filter((id): id is string => id !== null);
   const projects = await Promise.all([
-    ...personal.map(async (project): Promise<BudgetPart> => {
+    ...personal.map(async (project) => {
       const id = sortKeys.project.idOf(project);
-      return { kind: "project", id, name: project.name as string, totals: (await projectBudget(spaceFrom({ kind: "project", id, ownerId }))).total };
+      return { id, name: project.name as string, budget: await projectBudget(spaceFrom({ kind: "project", id, ownerId }), project.name as string) };
     }),
-    ...sharedIds.map(async (id): Promise<BudgetPart | null> => {
+    ...sharedIds.map(async (id) => {
       const metadata = await getItem(projectPk(id), METADATA_SK);
       if (!metadata) return null;
-      return { kind: "project", id, name: metadata.name as string, totals: (await projectBudget(spaceFrom({ kind: "project", id, ownerId: null }))).total };
+      return { id, name: metadata.name as string, budget: await projectBudget(spaceFrom({ kind: "project", id, ownerId: null }), metadata.name as string) };
     }),
   ]);
-  const projectParts = projects.filter((part): part is BudgetPart => part !== null);
-  const counted = new Set([...projectParts.map((part) => part.id), ...filed]);
+  const found = projects.filter((project): project is NonNullable<typeof project> => project !== null);
+  // A project under this Area that's counted in another (its first) still keeps its tasks out of this one.
+  const filedHereToo = allPersonal.filter((project) => ((project.areaIds as string[] | undefined) ?? []).includes(space.id)).map((project) => sortKeys.project.idOf(project));
+  const counted = new Set([...found.map((project) => project.id), ...filed, ...filedHereToo]);
   const tasks = (await queryByPk(userPk(ownerId), sortKeys.task.prefix)).filter((task) => inArea(task) && !counted.has(task.projectId as string));
-  return budgetOf(await budgetLines(space), [...projectParts, ...taskParts(tasks)]);
+  const lines = await budgetLines(space);
+  return budgetOf(
+    lines,
+    [...found.map(({ id, name, budget }) => partOf("project", id, name, budget)), ...taskParts(tasks)],
+    [...placeLines(lines, where), ...found.flatMap(({ budget }) => budget.placed), ...placeTasks(tasks, where)],
+  );
 }
 
 /**
- * Home's budget (HOME.md): everything the person can see, each counted
- * once. Their Areas (without shared Projects), personal projects in no
- * Area, then every Workspace and shared Project outside one whose budget
- * their role sees.
+ * Home's budget (BUDGETS.md, Home's total): everything the person can
+ * see, each counted once. Their Areas (a project or task under several
+ * counted in its first, and shared Projects left to their own part),
+ * personal projects in no Area, then every Workspace and every shared
+ * Project outside one whose budget their role sees.
  */
 export async function homeBudget(userId: string): Promise<Budget> {
   const pk = userPk(userId);
@@ -243,35 +296,29 @@ export async function homeBudget(userId: string): Promise<Budget> {
     listWorkspaces(userId),
   ]);
   const parts = await Promise.all([
-    ...areas.map(async (area): Promise<BudgetPart> => {
+    ...areas.map(async (area) => {
       const id = sortKeys.area.idOf(area);
-      return { kind: "area", id, name: area.name as string, totals: (await areaBudget(spaceFrom({ kind: "area", id, ownerId: userId }), { withShared: false })).total };
+      const name = area.name as string;
+      return partAndPlaced("area", id, name, await areaBudget(spaceFrom({ kind: "area", id, ownerId: userId }), { withShared: false, firstAreaOnly: true }, name));
     }),
     ...personal
       .filter((project) => !((project.areaIds as string[] | undefined) ?? []).length)
-      .map(async (project): Promise<BudgetPart> => {
+      .map(async (project) => {
         const id = sortKeys.project.idOf(project);
-        return { kind: "project", id, name: project.name as string, totals: (await projectBudget(spaceFrom({ kind: "project", id, ownerId: userId }))).total };
+        const name = project.name as string;
+        return partAndPlaced("project", id, name, await projectBudget(spaceFrom({ kind: "project", id, ownerId: userId }), name));
       }),
     ...workspaces
       .filter((workspace) => can(workspace.role, "budget", "view"))
-      .map(async (workspace): Promise<BudgetPart> => ({
-        kind: "workspace",
-        id: workspace.id,
-        name: workspace.name as string,
-        totals: (await workspaceBudget(spaceFrom({ kind: "workspace", id: workspace.id, ownerId: null }))).total,
-      })),
+      .map(async (workspace) => partAndPlaced("workspace", workspace.id, workspace.name as string, await workspaceBudget(spaceFrom({ kind: "workspace", id: workspace.id, ownerId: null }), workspace.name as string))),
     ...shared
       .filter(({ metadata, role }) => !metadata.workspaceId && can(role, "budget", "view"))
-      .map(async ({ projectId, metadata }): Promise<BudgetPart> => ({
-        kind: "project",
-        id: projectId,
-        name: metadata.name as string,
-        totals: (await projectBudget(spaceFrom({ kind: "project", id: projectId, ownerId: null }))).total,
-      })),
+      .map(async ({ projectId, metadata }) => partAndPlaced("project", projectId, metadata.name as string, await projectBudget(spaceFrom({ kind: "project", id: projectId, ownerId: null }), metadata.name as string))),
   ]);
-  return budgetOf([], parts);
+  return budgetOf([], parts.map(({ part }) => part), parts.flatMap(({ placed }) => placed));
 }
+
+const partAndPlaced = (kind: BudgetPart["kind"], id: string, name: string, budget: Budget) => ({ part: partOf(kind, id, name, budget), placed: budget.placed });
 
 /** The budget a space's dashboard shows. */
 export function spaceBudget(space: Space): Promise<Budget> {

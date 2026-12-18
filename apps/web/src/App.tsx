@@ -11,9 +11,13 @@ import { CONNECTIONS_HASH, connectRequestFromHash } from "./connect/connect-link
 import { ConnectionsPage } from "./connect/ConnectionsPage";
 import { ACCOUNT_HASH, AccountPage } from "./account/AccountPage";
 import { HOME_HASH, HomePage } from "./home/HomePage";
+import { BudgetPage, budgetScopeFromHash } from "./budget/BudgetPage";
+import { useSpaceVisits } from "./dashboard/useSpaceVisits";
+import { LADDER_HASH, LadderPage } from "./ladder/LadderPage";
 import { ConnectPage } from "./connect/ConnectPage";
 import { joinTokenFromHash } from "./projects/join-link";
 import { JoinPage } from "./projects/JoinPage";
+import { filterKey, type TaskFilter } from "life-dashboard-task-rules";
 import { hashFor } from "./tasks/filter";
 import { TodosPage } from "./tasks/TodosPage";
 import { useTasks } from "./tasks/useTasks";
@@ -120,6 +124,8 @@ function SignedInApp({ onSignOut, joinToken, onJoinDone }: SignedInAppProps) {
   const filter = useTaskFilter();
   const currentUserId = useCurrentUserId();
   const hash = useHash();
+  const budgetScope = budgetScopeFromHash(hash);
+  useVisitCounting(filter);
 
   if (joinToken) {
     return (
@@ -144,6 +150,10 @@ function SignedInApp({ onSignOut, joinToken, onJoinDone }: SignedInAppProps) {
     <AppShell tasksState={tasksState} filter={filter} onSignOut={onSignOut}>
       {hash === HOME_HASH ? (
         <HomePage tasksState={tasksState} currentUserId={currentUserId} />
+      ) : budgetScope !== undefined ? (
+        <BudgetPage scope={budgetScope} directory={tasksState.directory} />
+      ) : hash === LADDER_HASH ? (
+        <LadderPage tasksState={tasksState} />
       ) : hash === CONNECTIONS_HASH ? (
         <ConnectionsPage />
       ) : hash === ACCOUNT_HASH ? (
@@ -153,6 +163,15 @@ function SignedInApp({ onSignOut, joinToken, onJoinDone }: SignedInAppProps) {
       )}
     </AppShell>
   );
+}
+
+/** Counts each visit to an Area's, Workspace's or project's page, for the spaces menu's Most used. */
+function useVisitCounting(filter: TaskFilter) {
+  const { recordVisit } = useSpaceVisits();
+  const key = filter.kind === "area" || filter.kind === "project" || filter.kind === "workspace" ? filterKey(filter) : null;
+  useEffect(() => {
+    if (key) recordVisit(key);
+  }, [key, recordVisit]);
 }
 
 /** The address's fragment, kept current as it changes. */

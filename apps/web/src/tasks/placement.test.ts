@@ -4,7 +4,7 @@ import { TaskDirectory } from "life-dashboard-task-rules";
 import { destinationFields, destinationFor, EMPTY_DRAFT, lockedAreaIds, NEW_CHOICE, placementFromDraft } from "./placement";
 
 function project(id: string, areaIds: string[]): Project {
-  return { id, name: id, areaIds, isWorkRole: false, marketRateMin: null, marketRateMax: null, shared: false, role: null, settings: null, workspaceId: null };
+  return { id, name: id, areaIds, isWorkRole: false, marketRateMin: null, marketRateMax: null, shared: false, role: null, settings: null, workspaceId: null, priorityLevelId: null };
 }
 
 const PROJECTS = [project("maf", ["pin"]), project("garden", [])];

@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useState, type MouseEvent, type ReactNode } from "react";
 import type { Project } from "life-dashboard-shared-types";
 import { ALL_TASKS, MY_TASKS, hashFor, isSameFilter, type TaskFilter } from "../tasks/filter";
+import { BUDGET_HASH, budgetScopeFromHash } from "../budget/BudgetPage";
 import { HOME_HASH } from "../home/HomePage";
+import { LADDER_HASH } from "../ladder/LadderPage";
 import { NewAreaForm } from "../tasks/NewAreaForm";
 import { NewProjectForm } from "../tasks/NewProjectForm";
 import { NewWorkspaceForm } from "../tasks/NewWorkspaceForm";
@@ -32,7 +34,11 @@ export function AppShell({ tasksState, filter, onSignOut, children }: AppShellPr
   const closeMenu = useCallback(() => setMenuOpen(false), []);
   const swipe = useSwipeLeft(closeMenu);
   // The shell re-renders as the address changes, with the page in it.
-  const onHome = window.location.hash === HOME_HASH;
+  const hash = window.location.hash;
+  const onHome = hash === HOME_HASH;
+  const onBudget = budgetScopeFromHash(hash) !== undefined;
+  // Pages that aren't a task list leave every list unhighlighted.
+  const listFilter = onHome || onBudget || hash === LADDER_HASH ? undefined : filter;
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -50,7 +56,7 @@ export function AppShell({ tasksState, filter, onSignOut, children }: AppShellPr
   // A Workspace's Projects are listed under it instead.
   const projects = directory.projectsByName().filter((project) => !project.workspaceId);
   const projectLink = (project: Project, nested = false) => (
-    <NavItem key={project.id} target={{ kind: "project", id: project.id }} current={filter} label={project.name} shared={project.shared} nested={nested} />
+    <NavItem key={project.id} target={{ kind: "project", id: project.id }} current={listFilter} label={project.name} shared={project.shared} nested={nested} />
   );
 
   return (
@@ -74,8 +80,11 @@ export function AppShell({ tasksState, filter, onSignOut, children }: AppShellPr
         <a className={`nav-item${onHome ? " active" : ""}`} aria-current={onHome ? "page" : undefined} href={HOME_HASH}>
           Home
         </a>
-        <NavItem target={ALL_TASKS} current={onHome ? undefined : filter} label="All to-dos" />
-        {directory.projectsByName().some((project) => project.shared) && <NavItem target={MY_TASKS} current={filter} label="My tasks" />}
+        <NavItem target={ALL_TASKS} current={listFilter} label="All to-dos" />
+        {directory.projectsByName().some((project) => project.shared) && <NavItem target={MY_TASKS} current={listFilter} label="My tasks" />}
+        <a className={`nav-item${onBudget ? " active" : ""}`} aria-current={onBudget ? "page" : undefined} href={BUDGET_HASH}>
+          Budget
+        </a>
         <NavSection
           heading="Areas"
           singular="Area"
@@ -92,7 +101,7 @@ export function AppShell({ tasksState, filter, onSignOut, children }: AppShellPr
           )}
         >
           {areas.map((area) => (
-            <NavItem key={area.id} target={{ kind: "area", id: area.id }} current={filter} label={area.name} />
+            <NavItem key={area.id} target={{ kind: "area", id: area.id }} current={listFilter} label={area.name} />
           ))}
         </NavSection>
         <NavSection
@@ -111,7 +120,7 @@ export function AppShell({ tasksState, filter, onSignOut, children }: AppShellPr
         >
           {workspaces.map((workspace) => (
             <div key={workspace.id} className="nav-group">
-              <NavItem target={{ kind: "workspace", id: workspace.id }} current={filter} label={workspace.name} />
+              <NavItem target={{ kind: "workspace", id: workspace.id }} current={listFilter} label={workspace.name} />
               {directory.projectsInWorkspace(workspace.id).map((project) => projectLink(project, true))}
             </div>
           ))}

@@ -1,0 +1,251 @@
+import type { Area, Project, Task, Workspace } from "life-dashboard-shared-types";
+import { localToday } from "./availability";
+import type { TaskDirectory } from "./directory";
+import { byMostVisited, filterKey, matchesFilter, type TaskFilter } from "./filters";
+import { tasksToCheck } from "./filing";
+import { sortForList } from "./ordering";
+
+/*
+ * The dashboards' cards (BUDGETS.md, Dashboards), the same on web and phone.
+ */
+
+/** The sprint is a rolling two weeks from today. */
+export const SPRINT_DAYS = 14;
+const WEEK = 7;
+/** A task no one has changed in this many days is asked about. */
+export const STALE_DAYS = 21;
+
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/** `date` plus `days`, both YYYY-MM-DD. */
+export function addDays(date: string, days: number): string {
+  const [year, month, day] = date.split("-").map(Number);
+  return localToday(new Date(year, month - 1, day + days));
+}
+
+/** The sprint's days, today first. */
+export function sprintDays(today: string = localToday()): string[] {
+  return Array.from({ length: SPRINT_DAYS }, (_, index) => addDays(today, index));
+}
+
+/** "Dec 17 to 23", or "Dec 28 to Jan 3" across a month. */
+export function rangeLabel(from: string, to: string): string {
+  const [, fromMonth, fromDay] = from.split("-").map(Number);
+  const [, toMonth, toDay] = to.split("-").map(Number);
+  return `${MONTHS[fromMonth - 1]} ${fromDay} to ${fromMonth === toMonth ? "" : `${MONTHS[toMonth - 1]} `}${toDay}`;
+}
+
+const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+
+/** "Today", "Tomorrow", "Mon, Dec 28", or "Overdue · Dec 10". Written out: Hermes lacks full Intl. */
+export function dayLabel(date: string, today: string = localToday()): string {
+  const day = date.slice(0, 10);
+  const [year, month, dayOfMonth] = day.split("-").map(Number);
+  const short = `${MONTHS[month - 1]} ${dayOfMonth}`;
+  if (day < today) return `Overdue · ${short}`;
+  if (day === today) return "Today";
+  if (day === addDays(today, 1)) return "Tomorrow";
+  return `${WEEKDAYS[new Date(year, month - 1, dayOfMonth).getDay()]}, ${short}`;
+}
+
+/** "Thu" and 17, for a calendar day. */
+export function weekdayOf(date: string): { weekday: string; day: number } {
+  const [year, month, day] = date.split("-").map(Number);
+  return { weekday: WEEKDAYS[new Date(year, month - 1, day).getDay()], day };
+}
+
+/** Open tasks due within the sprint, overdue ones included, in the usual order. */
+export function sprintTasks(tasks: Task[], directory: TaskDirectory, today: string = localToday()): Task[] {
+  const last = addDays(today, SPRINT_DAYS - 1);
+  return sortForList(
+    tasks.filter((task) => !task.completed && task.deadline !== null && task.deadline.slice(0, 10) <= last),
+    directory,
+    today,
+  );
+}
+
+export interface SprintWeek {
+  /** "Dec 17 to 23". */
+  label: string;
+  tasks: Task[];
+}
+
+/** A sprint list split into this week (overdue tasks included) and next. */
+export function sprintWeeks(tasks: Task[], today: string = localToday()): [SprintWeek, SprintWeek] {
+  const nextWeek = addDays(today, WEEK);
+  return [
+    { label: rangeLabel(today, addDays(today, WEEK - 1)), tasks: tasks.filter((task) => (task.deadline as string).slice(0, 10) < nextWeek) },
+    { label: rangeLabel(nextWeek, addDays(today, SPRINT_DAYS - 1)), tasks: tasks.filter((task) => (task.deadline as string).slice(0, 10) >= nextWeek) },
+  ];
+}
+
+/** What a dashboard covers: Home, a Workspace, or a Project with its programs. */
+export type DashboardScope =
+  | { kind: "home" }
+  | { kind: "workspace"; id: string }
+  | { kind: "project"; id: string; programs: { id: string; name: string }[] };
+
+export interface SprintList {
+  key: string;
+  label: string;
+  tasks: Task[];
+}
+
+/** The scope's own tasks: everything on Home, or a Workspace's or Project's. */
+export function tasksInScope(tasks: Task[], scope: DashboardScope, directory: TaskDirectory): Task[] {
+  if (scope.kind === "home") return tasks;
+  return tasks.filter((task) => matchesFilter(task, scope, directory));
+}
+
+/** A task is the person's own when it's personal or assigned to them. */
+export function isYours(task: Task, directory: TaskDirectory, userId: string | null): boolean {
+  return directory.sharedProjectOf(task) === undefined || (userId !== null && task.assignedToUserId === userId);
+}
+
+/**
+ * The sprint card's lists: Your tasks, All tasks, then one per context
+ * (each Workspace and Area on Home, each Project in a Workspace, each
+ * program in a Project). Contexts with nothing due are left out.
+ */
+export function sprintLists(sprint: Task[], scope: DashboardScope, directory: TaskDirectory, userId: string | null): SprintList[] {
+  const contexts: SprintList[] =
+    scope.kind === "home"
+      ? [
+          ...directory.workspacesByName().map((workspace) => contextList(sprint, { kind: "workspace", id: workspace.id }, workspace.name, directory)),
+          ...directory.areasByName().map((area) => contextList(sprint, { kind: "area", id: area.id }, area.name, directory)),
+        ]
+      : scope.kind === "workspace"
+        ? directory.projectsInWorkspace(scope.id).map((project) => contextList(sprint, { kind: "project", id: project.id }, project.name, directory))
+        : scope.programs.map((program) => ({ key: `program/${program.id}`, label: program.name, tasks: sprint.filter((task) => task.programId === program.id) }));
+  return [
+    { key: "yours", label: "Your tasks", tasks: sprint.filter((task) => isYours(task, directory, userId)) },
+    { key: "all", label: "All tasks", tasks: sprint },
+    ...contexts.filter((list) => list.tasks.length > 0),
+  ];
+}
+
+function contextList(sprint: Task[], filter: TaskFilter, label: string, directory: TaskDirectory): SprintList {
+  return { key: filterKey(filter), label, tasks: sprint.filter((task) => matchesFilter(task, filter, directory)) };
+}
+
+/** The Next card's task: the first one due today. */
+export function nextTask(tasks: Task[], today: string = localToday()): Task | undefined {
+  return tasks.find((task) => task.deadline?.slice(0, 10) === today);
+}
+
+/* Areas, workspaces and projects. */
+
+export interface SpaceItem {
+  kind: "area" | "workspace" | "project";
+  id: string;
+  name: string;
+  /** "Area", "Workspace", "Project in Studio" or "Project". */
+  detail: string;
+  levelId: string | null;
+  openCount: number;
+}
+
+export interface LadderGroup {
+  /** Null for the "No level" group. */
+  levelId: string | null;
+  name: string;
+  /** 1 for the first level; null for "No level". */
+  position: number | null;
+  items: SpaceItem[];
+}
+
+/**
+ * Every Area, Workspace and project, with its ladder level and open task
+ * count. An Area's level is its default; a Workspace's or project's is the
+ * person's own placement, and otherwise a project's first Area's.
+ */
+export function spaceItems(tasks: Task[], directory: TaskDirectory): SpaceItem[] {
+  const open = tasks.filter((task) => !task.completed);
+  const count = (filter: TaskFilter) => open.filter((task) => matchesFilter(task, filter, directory)).length;
+  const areaItem = (area: Area): SpaceItem => ({ kind: "area", id: area.id, name: area.name, detail: "Area", levelId: area.defaultPriorityLevelId, openCount: count({ kind: "area", id: area.id }) });
+  const workspaceItem = (workspace: Workspace): SpaceItem => ({
+    kind: "workspace",
+    id: workspace.id,
+    name: workspace.name,
+    detail: "Workspace",
+    levelId: workspace.priorityLevelId,
+    openCount: count({ kind: "workspace", id: workspace.id }),
+  });
+  const projectItem = (project: Project): SpaceItem => {
+    const workspace = project.workspaceId ? directory.workspace(project.workspaceId) : undefined;
+    const firstArea = project.areaIds.map((id) => directory.area(id)).find(Boolean);
+    return {
+      kind: "project",
+      id: project.id,
+      name: project.name,
+      detail: workspace ? `Project in ${workspace.name}` : "Project",
+      levelId: project.priorityLevelId ?? firstArea?.defaultPriorityLevelId ?? null,
+      openCount: count({ kind: "project", id: project.id }),
+    };
+  };
+  return [...directory.areasByName().map(areaItem), ...directory.workspacesByName().map(workspaceItem), ...directory.projectsByName().map(projectItem)];
+}
+
+/** Ladder order: every level, most basic needs first, then "No level" when anything has none. */
+export function ladderGroups(items: SpaceItem[], directory: TaskDirectory): LadderGroup[] {
+  const levels = directory.levelsByUrgency();
+  const known = new Set(levels.map((level) => level.id));
+  const groups: LadderGroup[] = levels.map((level, index) => ({ levelId: level.id, name: level.name, position: index + 1, items: items.filter((item) => item.levelId === level.id) }));
+  const unplaced = items.filter((item) => !item.levelId || !known.has(item.levelId));
+  return unplaced.length ? [...groups, { levelId: null, name: "No level", position: null, items: unplaced }] : groups;
+}
+
+/** Most used: one list, most visited first (visits by filterKey, counted on each device). */
+export function spacesByMostUsed(items: SpaceItem[], visits: Record<string, number>): SpaceItem[] {
+  const byKey = new Map(items.map((item) => [filterKey(item), item]));
+  return byMostVisited(items.map(({ kind, id }) => ({ kind, id })), visits).map((filter) => byKey.get(filterKey(filter)) as SpaceItem);
+}
+
+/* Open questions. */
+
+/** A question What's Next asks about a task. */
+export type TaskQuestion =
+  | { kind: "filing"; task: Task }
+  | { kind: "unfiled"; task: Task }
+  | { kind: "overdue"; task: Task }
+  | { kind: "stale"; task: Task };
+
+/**
+ * What's Next's questions about the scope's tasks: filing guesses to
+ * confirm, personal tasks with no project or Area (where do they go?),
+ * overdue tasks (reassign or move), and tasks no one has changed in
+ * STALE_DAYS (keep or remove). Each task is asked about once.
+ */
+export function taskQuestions(tasks: Task[], today: string = localToday()): TaskQuestion[] {
+  const open = tasks.filter((task) => !task.completed);
+  const asked = new Set<string>();
+  const once = <Q extends TaskQuestion>(questions: Q[]) => questions.filter(({ task }) => !asked.has(task.id) && asked.add(task.id));
+  const staleBefore = addDays(today, -STALE_DAYS);
+  return [
+    ...once(tasksToCheck(open).map((task) => ({ kind: "filing" as const, task }))),
+    ...once(open.filter((task) => !task.projectId && task.areaIds.length === 0).map((task) => ({ kind: "unfiled" as const, task }))),
+    ...once(open.filter((task) => task.deadline !== null && task.deadline.slice(0, 10) < today).map((task) => ({ kind: "overdue" as const, task }))),
+    ...once(open.filter((task) => task.updatedAt !== null && task.updatedAt.slice(0, 10) < staleBefore).map((task) => ({ kind: "stale" as const, task }))),
+  ];
+}
+
+/* Project and program cards. */
+
+export interface Progress {
+  done: number;
+  total: number;
+  overdue: number;
+  /** The nearest deadline of an open task, YYYY-MM-DD. */
+  nextDue: string | null;
+}
+
+export function progressOf(tasks: Task[], today: string = localToday()): Progress {
+  const open = tasks.filter((task) => !task.completed);
+  const deadlines = open.map((task) => task.deadline?.slice(0, 10)).filter((deadline): deadline is string => Boolean(deadline));
+  return {
+    done: tasks.length - open.length,
+    total: tasks.length,
+    overdue: deadlines.filter((deadline) => deadline < today).length,
+    nextDue: deadlines.filter((deadline) => deadline >= today).sort()[0] ?? null,
+  };
+}

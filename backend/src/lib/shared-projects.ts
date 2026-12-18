@@ -53,6 +53,7 @@ export function toSharedProject(projectId: string, metadata: TableItem, role: Pr
     role,
     settings: settingsOf(metadata),
     workspaceId: (metadata.workspaceId as string | undefined) ?? null,
+    priorityLevelId: (membership?.priorityLevelId as string | undefined) ?? null,
   };
 }
 

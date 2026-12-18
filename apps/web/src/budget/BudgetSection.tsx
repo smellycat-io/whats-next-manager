@@ -166,7 +166,8 @@ function LineRow({ line, canEdit, onUpdate, onDelete }: { line: BudgetLine; canE
   );
 }
 
-function NewLine({ onAdd }: { onAdd: (line: Partial<BudgetLine>) => Promise<boolean> }) {
+/** A form for one new line: income or expense, its category and budgeted amount. */
+export function NewLine({ onAdd }: { onAdd: (line: Partial<BudgetLine>) => Promise<boolean> }) {
   const [kind, setKind] = useState<BudgetLineKind>("expense");
   const [category, setCategory] = useState("");
   const [budgeted, setBudgeted] = useState("");

@@ -101,6 +101,11 @@ export class ApiClient {
     return this.request("PUT", tasksPath(sharedProjectId, id), fields);
   }
 
+  /** Deletes the task and its progress log. */
+  deleteTask(id: string, sharedProjectId?: string): Promise<void> {
+    return this.request("DELETE", tasksPath(sharedProjectId, id));
+  }
+
   listTaskUpdates(taskId: string, sharedProjectId?: string): Promise<TaskUpdate[]> {
     return this.request("GET", `${tasksPath(sharedProjectId, taskId)}/updates`);
   }
@@ -427,6 +432,16 @@ export class ApiClient {
 
   listPriorityLevels(): Promise<PriorityLevel[]> {
     return this.request("GET", "/priority-levels");
+  }
+
+  /** Renames and reorders levels: each entry changes the fields it gives. */
+  updatePriorityLevels(levels: (Pick<PriorityLevel, "id"> & Partial<Pick<PriorityLevel, "name" | "order">>)[]): Promise<PriorityLevel[]> {
+    return this.request("PUT", "/priority-levels", levels);
+  }
+
+  /** The caller's own ladder level for a Workspace; null clears it (BUDGETS.md, Dashboards). */
+  setWorkspaceLevel(id: string, priorityLevelId: string | null): Promise<Workspace> {
+    return this.request("PUT", workspacePath(id, "/level"), { priorityLevelId });
   }
 
   private async request<T>(method: string, path: string, body?: unknown): Promise<T> {
