@@ -302,9 +302,10 @@ switching applies uniformly to every list/project, quick or structured:
   **Reopen**. How long it keeps them is each person's own setting
   (Account › Tasks: 1 month, 3 months, 6 months by default, 1 year or
   forever, `archiveKeeps`), covering every space they're in. Tasks past
-  it are listed apart and can still be reopened. Deleting them for good,
-  once everyone on a shared task is past their own period, needs a
-  scheduled job and isn't built yet.
+  it are listed apart and can still be reopened. Decided (Dec 18):
+  nothing is deleted for now. Deleting for good (once everyone on a
+  shared task is past their own period) would need a scheduled job, and
+  waits for a later decision.
 - **Weekly Sprint** — days-of-week as columns instead of status; tasks
   committed to "this week" get dragged onto a specific day (same underlying
   concept as Daily tab slotting, visualized as a board). Undated/backlog

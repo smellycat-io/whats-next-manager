@@ -152,7 +152,7 @@ const PERIOD_AGO: Record<Exclude<ArchivePeriod, "forever">, { months?: number; y
  * The archive: done tasks finished before the last two weeks, most
  * recently finished first. Those finished longer ago than the person's
  * period are past it: still restorable until everyone on them is past
- * theirs (deleting them for good isn't built yet).
+ * theirs (nothing is deleted for now).
  */
 export function archiveOf(done: Task[], keeps: ArchivePeriod, today: string = localToday()): { kept: Task[]; past: Task[] } {
   const since = before(today, { days: RECENT_DONE_DAYS });

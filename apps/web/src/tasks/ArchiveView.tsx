@@ -17,8 +17,8 @@ interface ArchiveViewProps {
 /**
  * Done tasks finished before the last two weeks (ARCHITECTURE.md, To-Dos
  * view switcher), most recent first, each reopened in one click. Those past
- * the person's own period are listed apart, still restorable (deleting
- * them for good isn't built yet).
+ * the person's own period are listed apart, still restorable (nothing is
+ * deleted for now).
  */
 export function ArchiveView({ tasks, directory, today, onSelect, onReopen, onBack }: ArchiveViewProps) {
   const [keeps, setKeeps] = useState<ArchivePeriod>(DEFAULT_ARCHIVE_PERIOD);
