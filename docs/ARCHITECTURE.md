@@ -49,7 +49,8 @@ and billing. Until they exist every account has every feature.
    **Projects**, each opening that space's page
 5. **Connections** and **Account** at the foot
 
-Calendar and Chat join the sidebar, after Budget, once their pages exist.
+Each Workspace also gets a **Chat** entry under it, its team chat
+(`CHAT.md`). Calendar joins the sidebar, after Budget, once its page exists.
 
 **Space pages.** A Workspace's and a Project's page has views: Dashboard,
 List, Kanban, Tracker, Documents and Manager. The Dashboard (`BUDGETS.md`,
