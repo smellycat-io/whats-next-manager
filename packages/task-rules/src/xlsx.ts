@@ -1,7 +1,5 @@
 import type { Sheet } from "./tracker-import";
-
-/** Inflates raw-deflate bytes: DecompressionStream in a browser, zlib on the server. */
-export type InflateRaw = (bytes: Uint8Array) => Promise<Uint8Array>;
+import { type InflateRaw, unzip, ZipError } from "./zip";
 
 /**
  * Reads an .xlsx file's sheets as text cells. An .xlsx is a zip of XML
@@ -10,7 +8,9 @@ export type InflateRaw = (bytes: Uint8Array) => Promise<Uint8Array>;
  * Formulas come through as their last saved values.
  */
 export async function readXlsxSheets(data: Uint8Array, inflateRaw: InflateRaw): Promise<Sheet[]> {
-  const files = await unzip(data, inflateRaw);
+  const files = await unzip(data, inflateRaw).catch((error: unknown) => {
+    throw error instanceof ZipError && error.message === "That isn't a zip file" ? new ZipError("That isn't an .xlsx file") : error;
+  });
   const xml = (path: string) => {
     const bytes = files.get(path);
     return bytes ? new TextDecoder().decode(bytes) : "";
@@ -79,27 +79,3 @@ function columnIndex(reference: string): number {
   return [...letters].reduce((index, letter) => index * 26 + letter.charCodeAt(0) - 64, 0) - 1;
 }
 
-/** The zip's files by path, from its central directory; entries are stored or deflated. */
-async function unzip(data: Uint8Array, inflateRaw: InflateRaw): Promise<Map<string, Uint8Array>> {
-  const view = new DataView(data.buffer, data.byteOffset, data.byteLength);
-  let end = data.length - 22;
-  while (end >= 0 && view.getUint32(end, true) !== 0x06054b50) end--;
-  if (end < 0) throw new Error("That isn't an .xlsx file");
-  const count = view.getUint16(end + 10, true);
-  let entry = view.getUint32(end + 16, true);
-  const files = new Map<string, Uint8Array>();
-  for (let i = 0; i < count; i++) {
-    const method = view.getUint16(entry + 10, true);
-    const compressedSize = view.getUint32(entry + 20, true);
-    const nameLength = view.getUint16(entry + 28, true);
-    const extraLength = view.getUint16(entry + 30, true);
-    const commentLength = view.getUint16(entry + 32, true);
-    const local = view.getUint32(entry + 42, true);
-    const name = new TextDecoder().decode(data.subarray(entry + 46, entry + 46 + nameLength));
-    const start = local + 30 + view.getUint16(local + 26, true) + view.getUint16(local + 28, true);
-    const compressed = data.subarray(start, start + compressedSize);
-    files.set(name, method === 0 ? compressed : await inflateRaw(compressed));
-    entry += 46 + nameLength + extraLength + commentLength;
-  }
-  return files;
-}

@@ -13,4 +13,5 @@ export * from "./tracker";
 export * from "./tracker-import";
 export * from "./xlsx";
 export * from "./manager";
+export * from "./zip";
 export * from "./previews";

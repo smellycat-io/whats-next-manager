@@ -50,6 +50,11 @@ export async function readFile(key: string): Promise<Uint8Array> {
   return object.Body.transformToByteArray();
 }
 
+/** Stores a file the server made, such as one unzipped by the AI manager. */
+export async function writeFile(key: string, bytes: Uint8Array, mimeType: string): Promise<void> {
+  await s3.send(new PutObjectCommand({ Bucket: BUCKET, Key: key, Body: bytes, ContentType: mimeType }));
+}
+
 export async function deleteFiles(keys: string[]): Promise<void> {
   for (let start = 0; start < keys.length; start += DELETE_BATCH) {
     const batch = keys.slice(start, start + DELETE_BATCH);

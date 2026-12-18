@@ -129,6 +129,22 @@ TRACKER.md's conventions; adds tasks for action items that belong to
 people on the space; and ends with what it changed and anything that
 looked wrong.
 
+### Unzipping
+
+A .zip in Documents reads as a list of what's in it, and `unzip_file`
+unzips it into a new folder named after it (beside the zip, or in a
+folder given), keeping the zip's own folders. Each file gets its type from
+its extension and is then read like any other. Mac and Windows junk
+(`__MACOSX`, `._*`, `.DS_Store`, `Thumbs.db`, `desktop.ini`) is skipped,
+and the zip stays. Undo deletes the folder with everything in it.
+Limits, so a zip bomb can't fill a Drive: up to 500 files and 200 MB
+unzipped, each file within the 50 MB cap, and inflating stops at the size
+the zip claims. Password-protected and Zip64 zips are refused with a
+reason the manager passes on. It needs Documents edit, and it runs only in
+the `ManagerReply` function, which can write to the files bucket; with
+the local model (Ollama) it isn't offered, because the worker's tool calls
+run in the API's short function.
+
 A dump (anything attached, or a message over 2,000 characters) runs on
 Sonnet 5.5 with up to 30 rounds of tool calls; other questions run on
 Haiku 5.5 with up to 8 (`manager/model.ts`). Roughly $0.20 to $0.60 for a
@@ -226,7 +242,9 @@ record, and makes every Drive call itself.
   to upload, 5 to open), so files never pass through the Lambda. Key:
   `drive/<itemId>`; ids are unique, so a file keeps its key when its Drive
   moves between partitions. An upload is checked once it lands (it must
-  exist and be within 50 MB) before the item is marked ready. Deleting an
+  exist and be within 50 MB) before the item is marked ready. Files the
+  manager unzips are the exception: `ManagerReply` writes them itself
+  (`s3:PutObject` on the bucket). Deleting an
   item, folder or space deletes its files from the bucket.
 - **Notes** live in DynamoDB, up to 300 KB each (DynamoDB items cap at
   400 KB; the API takes JSON bodies up to 1 MB). **Extracts** do too while

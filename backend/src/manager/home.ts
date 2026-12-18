@@ -242,6 +242,7 @@ const KIND_OF: Record<string, StoredAction["kind"]> = {
   add_note: "note",
   add_folder: "folder",
   move_document: "move",
+  unzip_file: "unzip",
   add_tracker_rows: "tracker_row",
   update_tracker_rows: "tracker_row",
   import_tracker: "tracker_import",

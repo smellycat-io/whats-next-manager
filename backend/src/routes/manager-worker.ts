@@ -22,8 +22,12 @@ managerWorkerRouter.use(requireUserId);
 // What one tool result may carry into the local model's smaller context.
 const MAX_TOOL_RESULT_CHARS = 24_000;
 
+// Tools that need the reply function's time and memory: the worker's tool
+// calls run in the API's own short function (AI-MANAGER.md, Unzipping).
+const REPLY_FUNCTION_ONLY = ["unzip_file"];
+
 /** The manager's tools in Ollama's (OpenAI-style) shape. */
-const OLLAMA_TOOLS = MANAGER_TOOLS.map((tool) => ({
+const OLLAMA_TOOLS = MANAGER_TOOLS.filter((tool) => !REPLY_FUNCTION_ONLY.includes(tool.name)).map((tool) => ({
   type: "function",
   function: { name: tool.name, description: tool.description, parameters: tool.input_schema },
 }));
@@ -80,6 +84,10 @@ managerWorkerRouter.post("/messages/:messageId/tools", async (req, res) => {
   const { job, reply } = await claimedReply(req);
   const { name, input } = bodyOf<{ name?: string; input?: unknown }>(req.body);
   if (!name) throw badRequest("name is required");
+  if (REPLY_FUNCTION_ONLY.includes(name)) {
+    res.json({ content: `${name} isn't available with the local model; switch this space's manager to Claude to use it.`, images: [], isError: true });
+    return;
+  }
   const { space, context, question, role } = await conversationFor(job, reply);
   const tools: ToolContext = { space, context, askedBy: question.sentBy as string, role, actions: actionsOf(reply), readsPdfs: false };
   const call = { type: "tool_use", id: "local", name, input: input ?? {} } as Anthropic.ToolUseBlock;
