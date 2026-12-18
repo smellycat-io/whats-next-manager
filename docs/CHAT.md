@@ -1,0 +1,197 @@
+# Team chat
+
+A Slack-style chat for each Workspace. Everyone on the Workspace talks in its
+main channel, and two or more people can talk in private chats. The AI
+manager reads the main channel: when people talk about new work, it makes
+the Project, adds its tasks, and saves what it learns to the Workspace's
+Documents so later answers have that context. It doesn't wait to be asked.
+
+Status: designed, building step 1. Elise asked for it on 2026-12-15; her
+notes on the Dec 17 wireframes settled the open questions (Decided, below).
+
+## Conversations
+
+- **Main channel.** Every Workspace has one, `#general`, made with the
+  Workspace. Everyone on the Workspace reads it, and its members and owners
+  post in it. Viewers only read.
+- **Private chats.** Two or more people on the same Workspace. Only they
+  see them, and the AI manager never reads them. Anyone in a private chat
+  can add someone from the Workspace, and anyone can leave. A two-person
+  chat is a direct message. Starting a DM with someone you already have a
+  DM with opens the existing one.
+- **Messages.** Plain text with links and @mentions of people on the
+  Workspace, up to 4,000 characters. The sender can edit or delete their
+  own messages, and an edited message shows "edited". Threads, reactions
+  and attachments come later; attachments would go to the Workspace's
+  Documents.
+- **Unread.** Each person has a read mark per conversation. The sidebar
+  shows bold names and a count for unread @mentions and DMs.
+
+## The manager in the main channel
+
+- **When it runs.** It runs after a lull: 2 minutes with no new messages
+  in `#general`, after at least one new message. It reads the messages
+  since its last pass, plus the 30 before them for context. Messages from
+  private chats are never included.
+- **What it can do.** It uses three tools, and each change is made
+  straight away, without a confirm step:
+  - `create_project` makes a Workspace Project for new work none of the
+    existing Projects covers. The person who brought it up is the owner.
+  - `create_task` adds a task to a Project, with an assignee when the
+    chat names one who is on the Project.
+  - `save_context` adds to a note in the Workspace's Documents: decisions,
+    dates, who's doing what, client details. It writes into "Chat notes",
+    one note a month, so the manager's other chats have this context.
+- **Saying what it did.** After a pass that changed anything, the manager
+  posts one message in `#general`, for example: "Made **Website redo** with
+  3 tasks (Pick a theme, …) and noted the March 3 launch date." The message
+  has an **Undo** button. For 24 hours, any member can use it to remove
+  what that pass made (tasks, Project and note text) unless someone has
+  changed it since. Without the button, automatic changes nobody asked for
+  would be hard to trust. AGENT.md's confirm-before-acting rule therefore
+  has this exception: the change is made first and can be undone.
+- **Asking it.** Mention `@manager` in `#general` and it answers there
+  right away, with the Workspace's context, like a public manager chat.
+  The Manager view's chats stay as they are and are the place to talk to
+  the manager privately.
+- **Cost.** It uses Claude (Haiku) and works the same as the Manager view.
+  Passes and @manager answers are capped per Workspace at 200 a UTC day.
+  Past the cap it stops listening until the next day, and posts once to
+  say so. A Workspace set to Ollama hands each pass to its owner's Mac, as
+  manager replies already do.
+
+## Delivery
+
+- **Now:** polling, which needs no new infrastructure. An open
+  conversation asks for new messages every 3 seconds. The sidebar's
+  unread counts refresh every 30 seconds and when the app comes back into
+  focus.
+- **Later:** an API Gateway WebSocket API, so messages arrive instantly
+  and the polling stops. This adds infrastructure (`cdk diff` for
+  sign-off).
+- **Phone notifications:** see Notifications below.
+
+## Notifications
+
+Chats should notify the way Slack does, on the phone and the desktop: a
+message arrives as a notification even when the app is closed, and
+clicking or tapping it opens that chat.
+
+- **What notifies.** By default, every private-chat message, every
+  @mention, and the manager's reports in `#general`. Other `#general`
+  messages don't notify unless the person turns them on for that channel.
+  Your own messages never notify you, and a chat you have open on screen
+  doesn't notify either.
+- **How it looks.** The title is the sender and the chat ("Sam" or "Sam in
+  #general"), and the body is the message text, cut to 150 characters. The
+  app icon's badge shows unread private messages plus unread @mentions.
+  Messages in the same chat are grouped together. Tapping one opens that
+  chat at the message.
+- **Settings**, per person, in the phone's settings screen: notifications
+  on or off, and for each chat: all messages, @mentions only, or muted
+  (Slack's three levels). Quiet hours come later.
+- **On the desktop.** The web app uses the browser's Web Push (a service
+  worker and the Push API), so notifications arrive even with its tab
+  closed, in Chrome, Edge, Firefox and Safari. It asks for permission
+  after a button press ("Turn on desktop notifications"), never on page
+  load. Installed as an app (Chrome or Edge "Install", or Safari "Add to
+  Dock"), it gets its own window and a dock or taskbar badge with the
+  unread count, like Slack's desktop app. In a plain tab, the tab title
+  shows the count, for example "(3) What's Next". When the person is
+  active on one device, the others hold their notifications for 30
+  seconds and drop them if the message gets read there (Slack does the
+  same).
+- **Sending.** When a message is saved, the API works out who to notify
+  and sends the notifications in batches, after the reply has already gone
+  back to the sender: to Expo's push service for phones, and to each
+  browser's push service for desktops. A device that its push service
+  reports as gone is removed. Each device is a
+  `PUSH_TOKEN#<id>` item in the person's partition (kind expo or web,
+  the Expo token or the browser's subscription, platform, addedAt,
+  lastActiveAt), so a phone, a tablet and a laptop all get notified.
+  This replaces the single `SETTINGS.expoPushToken` in COLLABORATION.md,
+  and that design's pushes for task assignment use the same items. Each
+  app registers its device after sign-in and removes it at sign-out.
+- **What it needs first.** Phone notifications need the app's own build,
+  so they come with the first real install and don't run in Expo Go:
+  - an Expo account, for EAS Build and the push service (free);
+  - for iPhone, the Apple Developer Program ($99 a year), for the push
+    key and TestFlight;
+  - for Android, a Firebase project (free) for its push credentials.
+
+  Elise has to set up each of these accounts herself. The desktop needs
+  none of them, so it can ship first. It needs one new secret, the Web
+  Push signing key (VAPID), in Secrets Manager, read by the API Lambda.
+  That's new infrastructure, with a `cdk diff` for sign-off. The Lambda
+  calls the push services over HTTPS.
+
+## Data model
+
+| PK | SK | type | attributes |
+|---|---|---|---|
+| `WORKSPACE#<id>` | `CHANNEL#<channelId>` | `CHANNEL` | name, createdAt, listenedThrough (the last message the manager read), listenUsage (date, passes) |
+| `WORKSPACE#<id>` | `CHANNEL_MESSAGE#<channelId>#<timestamp>#<messageId>` | `CHANNEL_MESSAGE` | sentBy (user id, or `manager`), text, mentions, editedAt, deleted, madeBy (for the manager's report: what it made, for Undo), undoneBy |
+| `PRIVATE_CHAT#<id>` | `METADATA` | `PRIVATE_CHAT` | workspaceId, memberIds, createdBy, createdAt, lastMessageAt |
+| `PRIVATE_CHAT#<id>` | `MESSAGE#<timestamp>#<messageId>` | `PRIVATE_MESSAGE` | sentBy, text, mentions, editedAt, deleted |
+| `USER#<id>` | `PRIVATE_CHAT#<chatId>` | `PRIVATE_CHAT_LINK` | workspaceId, name (the other people's names, kept current), lastMessageAt: so a person can list their private chats |
+| `USER#<id>` | `CHAT_READ#<conversationId>` | `CHAT_READ` | readThrough (a message sort key) |
+
+- A private chat has its own partition so that everyone in it reads the
+  same messages, and leaving a Workspace takes the person out of its
+  private chats.
+- Deleting a Workspace deletes its channels, its messages and its private
+  chats.
+
+## API endpoints
+
+- `GET /workspaces/:id/channels`: the channels, with each one's unread
+  count for the caller.
+- `GET /workspaces/:id/channels/:channelId/messages?after=<sk>&before=<sk>`:
+  up to 50 messages, newest last. `after` is used for polling and `before`
+  for scrolling back.
+- `POST .../messages` `{ text }`. `PUT .../messages/:messageId` `{ text }`
+  (sender only). `DELETE .../messages/:messageId` (sender, or a Workspace
+  owner).
+- `POST .../messages/:messageId/undo`: undoes a manager pass (members, for
+  24 hours).
+- `PUT .../read` `{ readThrough }`.
+- `GET /workspaces/:id/private-chats`, `POST /workspaces/:id/private-chats`
+  `{ userIds }` (returns the existing DM for one other person), and the
+  same messages, read, add-person (`POST .../people { userId }`) and
+  leave (`DELETE .../people/me`) routes under `/private-chats/:chatId`.
+
+## In the apps
+
+- **Web:** each Workspace in the sidebar gets a **Chat** entry, with
+  `#general` and the private chats under it, and unread names in bold. The
+  page shows the conversation with a message box at the bottom. Enter
+  sends and Shift+Enter adds a new line. Messages are grouped by sender
+  and day.
+- **Phone:** a **Chat** tab next to To-dos, listing `#general` and the
+  private chats for each Workspace, with the same conversation screen. The
+  keyboard pushes the box up on both iPhone and Android.
+
+## Build order
+
+1. **Channels and private chats**, in the API and on the web, with polling.
+   This needs no new infrastructure.
+2. **Phone** Chat tab.
+3. **Manager listening** in `#general`: the lull trigger, the three tools,
+   the report message with Undo, and `@manager`. The trigger needs a
+   scheduled rule every 2 minutes (EventBridge) that invokes the
+   `ManagerReply` Lambda for channels with a lull. That's new
+   infrastructure, with its `cdk diff` for sign-off.
+4. **Notifications** (above): first on the desktop, which only needs the
+   VAPID secret; then on the phone, which needs the app's own build and
+   the three accounts.
+5. **WebSockets**, which also need infrastructure sign-off.
+
+## Decided (Dec 17 wireframe notes)
+
+1. **Automatic, with Undo.** The manager makes Projects and tasks in
+   `#general` on its own and reports them with an Undo, as designed above.
+2. **Private chats are people only.** The manager never reads them; private
+   chats with the manager stay in the Manager view.
+3. **One `#general` per Workspace** to start. More channels come later.
+4. **Workspaces only.** No personal chat.
+5. **Web first, then the phone.**
