@@ -1,6 +1,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { TableItem, getItem, updateItem } from "../db/client";
 import { type RunUsage, countJobs } from "../lib/ai-jobs";
+import { ownKeyOf } from "../lib/own-key";
 import { spaceFrom } from "../lib/spaces";
 import { askClaude } from "./claude";
 import { INSTRUCTIONS, ReplyJob, conversationFor } from "./conversation";
@@ -25,7 +26,7 @@ const streamed = (tools: Anthropic.Tool[]): Anthropic.Tool[] => tools.map((tool)
  * Runs the model with its tools until it answers; returns the answer, what
  * it did and the tokens used. Each round is a sign of life for the reply.
  */
-async function converse(job: ReplyJob, reply: TableItem, saveProgress: (tools: ToolContext) => Promise<void>): Promise<{ text: string; tools: ToolContext; usage: RunUsage; choice: ModelChoice; jobs: number }> {
+async function converse(job: ReplyJob, reply: TableItem, ownKey: string | null, saveProgress: (tools: ToolContext) => Promise<void>): Promise<{ text: string; tools: ToolContext; usage: RunUsage; choice: ModelChoice; jobs: number }> {
   const { space, context, history, question, role } = await conversationFor(job, reply);
   const choice = modelFor(question);
   const messages: Anthropic.MessageParam[] = history;
@@ -45,7 +46,7 @@ async function converse(job: ReplyJob, reply: TableItem, saveProgress: (tools: T
       ],
       tools: streamed(toolsFor(space)),
       messages: [...messages],
-    });
+    }, ownKey ?? undefined);
     usage.inputTokens += response.usage.input_tokens;
     usage.outputTokens += response.usage.output_tokens;
     usage.cacheWriteTokens += response.usage.cache_creation_input_tokens ?? 0;
@@ -68,7 +69,11 @@ async function converse(job: ReplyJob, reply: TableItem, saveProgress: (tools: T
   }
 }
 
-function failureText(error: unknown): string {
+/** The asker removed their own key after asking on it. */
+class OwnKeyRemoved extends Error {}
+
+function failureText(error: unknown, ownKey: boolean): string {
+  if (ownKey && (error instanceof Anthropic.AuthenticationError || error instanceof OwnKeyRemoved)) return "Your API key was refused. Check it in Settings.";
   if (error instanceof Anthropic.AuthenticationError) return "The manager's Claude API key isn't set up yet.";
   if (error instanceof Anthropic.RateLimitError) return "Claude is busy right now. Try again in a minute.";
   return "The manager couldn't answer this time. Try again.";
@@ -83,15 +88,20 @@ export async function writeReply(job: ReplyJob): Promise<void> {
   const pk = spaceFrom(job.space).pk;
   const reply = await getItem(pk, job.replySk);
   if (reply?.replyState !== "queued") return;
+  // Paid for by the person who asked, on their own key, when they had one then; never on ours instead.
+  const onOwnKey = reply.paidBy === "own-key";
   await updateItem(pk, job.replySk, { replyState: "working", heartbeatAt: new Date().toISOString() });
   try {
     // What it's done so far is kept as it goes, so a reply that fails part way can still be undone.
     const saveProgress = (tools: ToolContext) => updateItem(pk, job.replySk, { actions: tools.actions, heartbeatAt: new Date().toISOString() }).then(() => undefined);
-    const { text, tools, usage, choice, jobs } = await converse(job, reply, saveProgress);
-    const jobsUsed = await countJobs(tools.askedBy, jobs, usage);
+    const ownKey = onOwnKey ? await ownKeyOf(reply.askedBy as string) : null;
+    if (onOwnKey && !ownKey) throw new OwnKeyRemoved();
+    const { text, tools, usage, choice, jobs } = await converse(job, reply, ownKey, saveProgress);
+    // Runs on the asker's own key never count (PRICING.md).
+    const jobsUsed = ownKey ? 0 : await countJobs(tools.askedBy, jobs, usage);
     await updateItem(pk, job.replySk, { replyState: "done", text, actions: tools.actions, usage, model: choice.model, jobsUsed: jobsUsed || null });
   } catch (error) {
     console.error("Manager reply failed", error);
-    await updateItem(pk, job.replySk, { replyState: "failed", text: failureText(error) });
+    await updateItem(pk, job.replySk, { replyState: "failed", text: failureText(error, onOwnKey) });
   }
 }

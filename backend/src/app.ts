@@ -14,6 +14,7 @@ import { settingsRouter } from "./routes/settings";
 import { timeEntriesRouter } from "./routes/time-entries";
 import { usageRouter } from "./routes/usage";
 import { managerJobsRouter } from "./routes/manager-jobs";
+import { ownKeyRouter } from "./routes/own-key";
 import { allowedOriginsFromEnv, cors } from "./http/cors";
 import { errorHandler } from "./http/errors";
 import { parseLambdaJsonBody } from "./http/lambda-json-body";
@@ -49,6 +50,7 @@ export function createApp(): Express {
   app.use("/contracts", contractsRouter);
   app.use("/time-entries", timeEntriesRouter);
   app.use("/usage", usageRouter);
+  app.use("/settings/anthropic-key", ownKeyRouter);
   app.use("/settings", settingsRouter);
   app.use("/account", accountRouter);
   app.use("/manager/jobs", managerJobsRouter);

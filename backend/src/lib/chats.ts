@@ -4,6 +4,7 @@ import { badRequest, conflict, notFound, tooManyRequests } from "../http/errors"
 import { jobsAsked } from "../manager/model";
 import type { ManagerEngine } from "../manager/settings";
 import { checkJobsLeft } from "./ai-jobs";
+import { hasOwnKey } from "./own-key";
 import type { ManagerAction, ManagerAttachment } from "life-dashboard-shared-types";
 import { driveItems } from "./drive";
 import type { Space } from "./spaces";
@@ -171,14 +172,16 @@ async function ask(space: Space, chatId: string, userId: string, { text, attachm
   const last = earlier.at(-1);
   const state = last ? toMessage(last).replyState : null;
   if (state === "queued" || state === "working") throw conflict("The manager is still answering");
-  if (engine === "claude") {
+  // The asker's own key pays for their Claude replies, uncounted (PRICING.md); never the space owner's.
+  const onOwnKey = engine === "claude" && (await hasOwnKey(userId));
+  if (engine === "claude" && !onOwnKey) {
     await checkJobsLeft(userId, jobsAsked({ text, attachments }));
     await countReply(userId);
   }
   // Each message a millisecond on from the last at least, so they sort in the order they were sent.
   const at = Math.max(Date.now(), last ? Date.parse(last.createdAt as string) + 1 : 0);
   const question = await putMessage(space, chatId, at, { role: "user", sentBy: userId, text, attachments });
-  const reply = await putMessage(space, chatId, at + 1, { role: "manager", text: "", engine, replyState: "queued" });
+  const reply = await putMessage(space, chatId, at + 1, { role: "manager", text: "", engine, replyState: "queued", askedBy: userId, ...(onOwnKey && { paidBy: "own-key" }) });
   await updateItem(space.pk, space.chats.for(chatId), { lastMessageAt: reply.createdAt });
   return { question, reply };
 }

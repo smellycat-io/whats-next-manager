@@ -200,6 +200,17 @@ Built.
   this month's AI jobs", when the files would go past the month's 30
   (`MONTHLY_AI_JOBS`, for every account until plans exist). The reply
   records `jobsUsed`, and the Manager view shows the jobs left.
+- **Own key** (`PRICING.md`, Pro with your own key). A person can save
+  their own Anthropic API key under Account. It's checked once with a
+  free model lookup, then kept KMS-encrypted on their `SETTINGS` item
+  (`backend/src/lib/own-key.ts`); the app only ever shows its last 4
+  characters. When the person asking has a key, the question records
+  `paidBy: "own-key"` on its reply and isn't counted toward the daily cap
+  or the jobs pool, and the reply runs on their key. On a shared space the
+  asker's key pays, never the owner's. A key Anthropic refuses mid-run, or
+  one removed before the reply ran, fails the reply with "Your API key was
+  refused. Check it in Settings." It never falls back to SmellyCat iO's
+  key.
   Logging usage as agent time entries (`AGENT-WORKERS.md`) is still to
   come.
 
@@ -264,6 +275,11 @@ record, and makes every Drive call itself.
   `ManagerReply` Lambda. Its value is set by hand:
   `aws secretsmanager put-secret-value --secret-id
   life-dashboard-anthropic-<env> --secret-string <key>`.
+- **People's own Anthropic keys** live KMS-encrypted on their `SETTINGS`
+  item, under the shared token key (`TokenEncryptionKey`), with the user's
+  id and the key's purpose as the encryption context
+  (`backend/src/lib/token-crypto.ts`). The API function encrypts them;
+  `ManagerReply` may only decrypt.
 
 ## Data model
 
@@ -278,7 +294,7 @@ Drive.
 | `USER#<id>` | `DRIVE#<area\|project>:<spaceId>#<itemId>` | `DRIVE_ITEM` | kind (folder/note/file/link), name, parentId (null at the root), createdBy, createdAt, updatedBy, updatedAt; note: body or bodyKey; file: mimeType, size, uploadState (uploading/ready); link: googleFileId, googleMimeType, linkedBy, googleAccount (the address it was linked from), webViewLink; extract or extractKey, extractedAt, extractTruncated |
 | `PROJECT#<id>`, `WORKSPACE#<id>` | `DRIVE#<itemId>` | `DRIVE_ITEM` | as above |
 | space partition | `CHAT#<spaceKey>#<chatId>` | `MANAGER_CHAT` | title, startedBy, visibility (public/private), createdAt, lastMessageAt |
-| space partition | `CHAT_MESSAGE#<chatId>#<timestamp>#<messageId>` | `MANAGER_MESSAGE` | chatId, messageId, role (user/manager), sentBy, text, engine (ollama/claude), model, replyState (queued/working/done/failed, on replies), jobsUsed (AI jobs a reply counted), claimedBy, heartbeatAt, attachments (on questions: id, name), actions (kind task/note/project/tracker_row/tracker_import, fields, status done/undone, resultId, confirmedBy, previous cells for a row update; older replies: proposals), usage |
+| space partition | `CHAT_MESSAGE#<chatId>#<timestamp>#<messageId>` | `MANAGER_MESSAGE` | chatId, messageId, role (user/manager), sentBy, text, engine (ollama/claude), model, replyState (queued/working/done/failed, on replies), jobsUsed (AI jobs a reply counted), askedBy, paidBy (own-key, on replies run on the asker's own key), claimedBy, heartbeatAt, attachments (on questions: id, name), actions (kind task/note/project/tracker_row/tracker_import, fields, status done/undone, resultId, confirmedBy, previous cells for a row update; older replies: proposals), usage |
 | `USER#<id>` | `MANAGER_QUEUE#<messageId>` | `MANAGER_QUEUE` | job (space, chatId, replySk), queuedAt: an Ollama reply for this user's Mac |
 | `USER#<id>` | `MANAGER_USAGE#<date>` | `MANAGER_USAGE` | replies (that UTC day's count) |
 | `USER#<id>` | `MANAGER_JOBS#<yyyy-mm>` | `MANAGER_JOBS` | jobs (that UTC month's AI jobs) |
@@ -345,6 +361,8 @@ Each of these touches IAM or adds resources, so each will come with its
 - The Anthropic API key in Secrets Manager, and the `ManagerReply`
   Lambda that reads it (table read/write, files bucket read), which the
   API Lambda may invoke.
+- `ManagerReply`'s `kms:Decrypt` on the shared token key, for people's own
+  Anthropic keys (PRICING.md).
 - Google: an OAuth client in a Google Cloud project with the Drive API and
   Picker enabled (set up by Elise in the Google Cloud console), its client
   secret in Secrets Manager.
