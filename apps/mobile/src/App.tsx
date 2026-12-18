@@ -5,10 +5,10 @@ import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import { SignInScreen } from "./auth/SignInScreen";
 import { TokenStore } from "./auth/token-store";
 import { loadConfig } from "./config";
+import { MainScreen } from "./MainScreen";
 import { messageOf } from "./errors";
 import { createServices, ServicesProvider, type Services } from "./services";
 import { StatusMessage } from "./StatusMessage";
-import { TodosScreen } from "./tasks/TodosScreen";
 import { colors, spacing } from "./theme";
 
 export function App() {
@@ -24,7 +24,7 @@ export function App() {
 
 const config = loadConfig();
 
-/** Loads the saved sign-in, then shows sign-in or the to-dos. */
+/** Loads the saved sign-in, then shows sign-in or the app. */
 function Startup() {
   const [services, setServices] = useState<Services | null>(null);
   const [signedIn, setSignedIn] = useState(false);
@@ -66,7 +66,7 @@ function Startup() {
 
   return (
     <ServicesProvider value={services}>
-      {signedIn ? <TodosScreen onSignOut={signOut} /> : <SignInScreen onSignedIn={() => setSignedIn(true)} />}
+      {signedIn ? <MainScreen onSignOut={signOut} /> : <SignInScreen onSignedIn={() => setSignedIn(true)} />}
     </ServicesProvider>
   );
 }

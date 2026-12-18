@@ -1,0 +1,122 @@
+import { useEffect, useState } from "react";
+import { Pressable, StyleSheet, Text, View } from "react-native";
+import { filterKey, type SpaceItem } from "life-dashboard-task-rules";
+import { useServices } from "./services";
+import { BudgetScreen, type BudgetScope } from "./budget/BudgetScreen";
+import { type DashboardOf, DashboardScreen } from "./dashboard/DashboardScreen";
+import { LadderScreen } from "./ladder/LadderScreen";
+import { TaskScreen } from "./tasks/TaskScreen";
+import { TodosScreen } from "./tasks/TodosScreen";
+import { useListVisits } from "./tasks/useListVisits";
+import { useTasks } from "./tasks/useTasks";
+import { colors, spacing, type } from "./theme";
+
+/** The bottom tabs (ARCHITECTURE.md, Navigation). Calendar and Chat join once those screens exist. */
+const TABS = [
+  { key: "home", label: "Home" },
+  { key: "todos", label: "To-dos" },
+  { key: "budget", label: "Budget" },
+] as const;
+type Tab = (typeof TABS)[number]["key"];
+
+/**
+ * The signed-in app: Home (the dashboards), To-dos and Budget, sharing one
+ * set of tasks. A task opened anywhere shows over the tabs, as does the
+ * Priority Ladder.
+ */
+export function MainScreen({ onSignOut }: { onSignOut: () => void }) {
+  const tasksState = useTasks();
+  const listVisits = useListVisits();
+  const currentUserId = useCurrentUserId();
+  const [tab, setTab] = useState<Tab>("home");
+  const [dashboard, setDashboard] = useState<DashboardOf>({ kind: "home" });
+  const [todosStart, setTodosStart] = useState<string | undefined>();
+  const [budgetScope, setBudgetScope] = useState<BudgetScope>(null);
+  const [openTaskId, setOpenTaskId] = useState<string | null>(null);
+  const [editingLadder, setEditingLadder] = useState(false);
+  const { allTasks, directory, error, updateTask } = tasksState;
+  const openTask = allTasks.find((task) => task.id === openTaskId);
+
+  function openSpace(item: Pick<SpaceItem, "kind" | "id">) {
+    listVisits.recordVisit(filterKey(item));
+    // An Area has no dashboard of its own here: it opens its to-do list.
+    if (item.kind === "area") {
+      setTodosStart(filterKey(item));
+      setTab("todos");
+    } else {
+      setDashboard({ kind: item.kind, id: item.id });
+      setTab("home");
+    }
+  }
+
+  if (openTask) {
+    return <TaskScreen task={openTask} tasks={allTasks} directory={directory} error={error} onUpdate={(fields) => void updateTask(openTask, fields)} onBack={() => setOpenTaskId(null)} />;
+  }
+  if (editingLadder) return <LadderScreen tasksState={tasksState} onBack={() => setEditingLadder(false)} />;
+
+  return (
+    <View style={styles.screen}>
+      <View style={styles.body}>
+        {tab === "home" && (
+          <DashboardScreen
+            key={dashboard.kind === "home" ? "home" : filterKey(dashboard)}
+            of={dashboard}
+            tasksState={tasksState}
+            currentUserId={currentUserId}
+            visits={listVisits.visits}
+            onOpenTask={setOpenTaskId}
+            onOpenSpace={openSpace}
+            onOpenBudget={(scope) => {
+              setBudgetScope(scope);
+              setTab("budget");
+            }}
+            onEditLadder={() => setEditingLadder(true)}
+            onBack={dashboard.kind === "home" ? undefined : () => setDashboard({ kind: "home" })}
+          />
+        )}
+        {tab === "todos" && <TodosScreen key={todosStart ?? "todos"} tasksState={tasksState} listVisits={listVisits} startAt={todosStart} onOpenTask={setOpenTaskId} onSignOut={onSignOut} />}
+        {tab === "budget" && <BudgetScreen scope={budgetScope} directory={directory} onScope={setBudgetScope} />}
+      </View>
+      <View style={styles.tabs} accessibilityRole="tablist">
+        {TABS.map(({ key, label }) => (
+          <Pressable
+            key={key}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: tab === key }}
+            onPress={() => {
+              // Home always opens on Home's own dashboard; To-dos on the most visited list.
+              if (key === "home") setDashboard({ kind: "home" });
+              if (key === "todos") setTodosStart(undefined);
+              setTab(key);
+            }}
+            style={styles.tab}
+          >
+            <View style={[styles.tabMark, tab === key && styles.tabMarkOn]} />
+            <Text style={[styles.tabLabel, tab === key && styles.tabLabelOn]}>{label}</Text>
+          </Pressable>
+        ))}
+      </View>
+    </View>
+  );
+}
+
+/** The signed-in user's id, for "Your tasks"; null until it's read. */
+function useCurrentUserId(): string | null {
+  const { authSession } = useServices();
+  const [userId, setUserId] = useState<string | null>(null);
+  useEffect(() => {
+    void authSession.getUserId().then(setUserId, () => setUserId(null));
+  }, [authSession]);
+  return userId;
+}
+
+const styles = StyleSheet.create({
+  screen: { flex: 1 },
+  body: { flex: 1 },
+  tabs: { flexDirection: "row", borderTopWidth: 1, borderTopColor: colors.border, backgroundColor: colors.surface, paddingTop: spacing.sm },
+  tab: { flex: 1, alignItems: "center", gap: spacing.xs, paddingBottom: spacing.xs },
+  tabMark: { width: 24, height: 3, borderRadius: 2, backgroundColor: "transparent" },
+  tabMarkOn: { backgroundColor: colors.accent },
+  tabLabel: { ...type.small, color: colors.muted },
+  tabLabelOn: { color: colors.accent, fontWeight: "600" },
+});

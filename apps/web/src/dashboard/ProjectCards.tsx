@@ -1,16 +1,5 @@
-import { dayLabel, type Progress } from "life-dashboard-task-rules";
-
-export interface ProjectCard {
-  key: string;
-  name: string;
-  /** "Studio", "Client project", "Program". */
-  detail: string;
-  progress: Progress;
-  openQuestions: number;
-  /** Its dashboard: a Project's page, or a program's row on the tracker. */
-  href?: string;
-  onOpen?: () => void;
-}
+import { type ProjectCard, whenDue } from "life-dashboard-task-rules";
+import { hashFor } from "../tasks/filter";
 
 /** Projects on Home and a Workspace, programs on a Project (BUDGETS.md, Dashboards). */
 export function ProjectCards({ title, cards, today }: { title: "Projects" | "Programs"; cards: ProjectCard[]; today: string }) {
@@ -41,15 +30,9 @@ export function ProjectCards({ title, cards, today }: { title: "Projects" | "Pro
           );
           return (
             <li key={card.key}>
-              {card.href ? (
-                <a className="project-card" href={card.href}>
-                  {body}
-                </a>
-              ) : (
-                <button type="button" className="project-card" onClick={card.onOpen}>
-                  {body}
-                </button>
-              )}
+              <a className="project-card" href={hashFor({ kind: "project", id: card.projectId })}>
+                {body}
+              </a>
             </li>
           );
         })}
@@ -59,7 +42,3 @@ export function ProjectCards({ title, cards, today }: { title: "Projects" | "Pro
 }
 
 /** "today", "tomorrow" or "Dec 22". */
-function whenDue(date: string, today: string): string {
-  const label = dayLabel(date, today);
-  return label === "Today" || label === "Tomorrow" ? label.toLowerCase() : label.replace(/^\w+, /, "");
-}

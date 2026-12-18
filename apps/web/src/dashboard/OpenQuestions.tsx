@@ -1,19 +1,11 @@
 import { useState } from "react";
 import type { DriveSpace } from "life-dashboard-api-client";
 import type { TaskInput } from "life-dashboard-shared-types";
-import { addDays, CONFIRM_FILING, moveTargets, moveTo, type OpenQuestion, type TaskDirectory, type TaskQuestion } from "life-dashboard-task-rules";
+import { addDays, CONFIRM_FILING, moveTargets, moveTo, type OpenQuestion, type QuestionGroup, type TaskDirectory, type TaskQuestion } from "life-dashboard-task-rules";
 import { Switcher } from "./Switcher";
 
 /** Questions shown in a group before "See N more". */
 const SHOWN = 3;
-
-export type DashboardQuestion = { kind: "task"; question: TaskQuestion } | { kind: "tracker"; space: DriveSpace; question: OpenQuestion };
-
-export interface QuestionGroup {
-  key: string;
-  label: string;
-  questions: DashboardQuestion[];
-}
 
 interface OpenQuestionsProps {
   groups: QuestionGroup[];
@@ -32,10 +24,9 @@ interface OpenQuestionsProps {
 export function OpenQuestions({ groups, directory, today, onUpdateTask, onRemoveTask, onAnswerTracker }: OpenQuestionsProps) {
   const [index, setIndex] = useState(0);
   const [all, setAll] = useState(false);
-  const shownGroups = groups.filter((group) => group.questions.length > 0);
-  const total = shownGroups.reduce((count, group) => count + group.questions.length, 0);
+  const total = groups.reduce((count, group) => count + group.questions.length, 0);
   if (total === 0) return null;
-  const group = shownGroups[Math.min(index, shownGroups.length - 1)];
+  const group = groups[Math.min(index, groups.length - 1)];
   const questions = all ? group.questions : group.questions.slice(0, SHOWN);
 
   return (
@@ -48,8 +39,8 @@ export function OpenQuestions({ groups, directory, today, onUpdateTask, onRemove
       </header>
       <Switcher
         label="Question groups"
-        options={shownGroups.map(({ key, label, questions: each }) => ({ key, label, count: each.length }))}
-        index={shownGroups.indexOf(group)}
+        options={groups.map(({ key, label, questions: each }) => ({ key, label, count: each.length }))}
+        index={groups.indexOf(group)}
         onChange={(at) => {
           setIndex(at);
           setAll(false);

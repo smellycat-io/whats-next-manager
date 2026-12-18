@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AppState } from "react-native";
 import type { Task, TaskInput } from "life-dashboard-shared-types";
 import { localToday, TaskDirectory } from "life-dashboard-task-rules";
@@ -11,6 +11,8 @@ const REFRESH_SECONDS = 30;
 export interface TasksState {
   /** The user's personal tasks plus the shared tasks that reach them, each on their own ladder. */
   tasks: Task[];
+  /** Every task the user can see: their personal ones and every task in their shared Projects, for the dashboards. */
+  allTasks: Task[];
   directory: TaskDirectory;
   loading: boolean;
   /** The last failed load or save, shown to the user; cleared on the next success. */
@@ -18,6 +20,8 @@ export interface TasksState {
   /** Adds a task to Unsorted, for the dispatcher to file; resolves to whether it saved. */
   addTask: (name: string) => Promise<boolean>;
   updateTask: (task: Task, fields: TaskInput) => Promise<void>;
+  /** Deletes a task for good. */
+  removeTask: (task: Task) => Promise<void>;
   /** Reloads Areas, projects and tasks. */
   refresh: () => Promise<void>;
 }
@@ -26,14 +30,25 @@ export interface TasksState {
 export function useTasks(): TasksState {
   const { api } = useServices();
   const [tasks, setTasks] = useState<Task[]>([]);
+  const [otherShared, setOtherShared] = useState<Task[]>([]);
+  // The shared Projects whose tasks to load, kept for the timed refresh.
+  const sharedProjectIds = useRef<string[]>([]);
   const [directory, setDirectory] = useState(TaskDirectory.empty);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   const loadTasks = useCallback(async () => {
     try {
-      const [personal, shared] = await Promise.all([api.listTasks(), api.listMyTasks(localToday())]);
+      const [personal, shared, perProject] = await Promise.all([
+        api.listTasks(),
+        api.listMyTasks(localToday()),
+        Promise.all(sharedProjectIds.current.map((id) => api.listProjectTasks(id))),
+      ]);
       setTasks([...personal, ...shared]);
+      // The rest of the shared Projects' tasks, which reach the dashboards but not the to-dos.
+      const reaching = new Set(shared.map((task) => task.id));
+      // Their ladder level is each person's own, and these have none for this user.
+      setOtherShared(perProject.flat().filter((task) => !reaching.has(task.id)).map((task) => ({ ...task, priorityLevelId: null })));
       setError(null);
     } catch (loadError) {
       setError(`Couldn't load tasks: ${messageOf(loadError)}`);
@@ -48,7 +63,11 @@ export function useTasks(): TasksState {
     await claimed.current;
     try {
       const [areas, projects, levels, workspaces] = await Promise.all([api.listAreas(), api.listProjects(), api.listPriorityLevels(), api.listWorkspaces()]);
-      setDirectory(new TaskDirectory({ areas, projects, levels, workspaces }));
+      // Each shared Project's people, so an overdue task can be given to one of them.
+      const shared = projects.filter((project) => project.shared).map((project) => project.id);
+      sharedProjectIds.current = shared;
+      const members = await Promise.all(shared.map((id) => api.listMembers({ kind: "project", id })));
+      setDirectory(new TaskDirectory({ areas, projects, levels, workspaces, members: new Map(shared.map((id, index) => [id, members[index]])) }));
     } catch (loadError) {
       setError(`Couldn't load Areas and projects: ${messageOf(loadError)}`);
     }
@@ -104,5 +123,22 @@ export function useTasks(): TasksState {
     [api, directory, loadTasks],
   );
 
-  return { tasks, directory, loading, error, addTask, updateTask, refresh };
+  const removeTask = useCallback(
+    async (task: Task) => {
+      setTasks((current) => current.filter((each) => each.id !== task.id));
+      setOtherShared((current) => current.filter((each) => each.id !== task.id));
+      try {
+        await api.deleteTask(task.id, directory.sharedProjectOf(task)?.id);
+        setError(null);
+      } catch (deleteError) {
+        setError(`Couldn't remove "${task.name}": ${messageOf(deleteError)}`);
+        await loadTasks();
+      }
+    },
+    [api, directory, loadTasks],
+  );
+
+  const allTasks = useMemo(() => [...tasks, ...otherShared], [tasks, otherShared]);
+
+  return { tasks, allTasks, directory, loading, error, addTask, updateTask, removeTask, refresh };
 }

@@ -1,9 +1,10 @@
-import type { Area, Project, Task, Workspace } from "life-dashboard-shared-types";
+import { type Area, can, type PlacedBudgetLine, type Project, type ProjectRole, type Task, type TrackerRow, type Workspace } from "life-dashboard-shared-types";
 import { localToday } from "./availability";
 import type { TaskDirectory } from "./directory";
 import { byMostVisited, filterKey, matchesFilter, type TaskFilter } from "./filters";
 import { tasksToCheck } from "./filing";
 import { sortForList } from "./ordering";
+import { type OpenQuestion, openQuestions } from "./tracker";
 
 /*
  * The dashboards' cards (BUDGETS.md, Dashboards), the same on web and phone.
@@ -248,4 +249,153 @@ export function progressOf(tasks: Task[], today: string = localToday()): Progres
     overdue: deadlines.filter((deadline) => deadline < today).length,
     nextDue: deadlines.filter((deadline) => deadline >= today).sort()[0] ?? null,
   };
+}
+
+/** "today", "tomorrow" or "Dec 22", for a card's next due date. */
+export function whenDue(date: string, today: string = localToday()): string {
+  const label = dayLabel(date, today);
+  return label === "Today" || label === "Tomorrow" ? label.toLowerCase() : label.replace(/^\w+, /, "");
+}
+
+/** A tracker a dashboard reads, for its programs and open questions. */
+export interface DashboardTracker {
+  space: { kind: "project" | "workspace"; id: string };
+  name: string;
+  rows: TrackerRow[];
+}
+
+export interface Program {
+  id: string;
+  name: string;
+}
+
+/** A Project's programs: its tracker's Programs rows. */
+export function programsOf(tracker: DashboardTracker | undefined): Program[] {
+  return (tracker?.rows ?? []).filter((row) => row.tab === "programs").map((row) => ({ id: row.id, name: row.cells.name ?? "Program" }));
+}
+
+/**
+ * The trackers a dashboard reads, for programs and open questions: every
+ * shared Project's on Home, a Workspace's own and its Projects', a shared
+ * Project's own. Only those whose Programs the person's role can see.
+ */
+export function trackerSpaces(of: { kind: "home" } | { kind: "workspace" | "project"; id: string }, directory: TaskDirectory): Omit<DashboardTracker, "rows">[] {
+  const project = of.kind === "project" ? directory.project(of.id) : undefined;
+  const projects = of.kind === "home" ? directory.projectsByName().filter((each) => each.shared) : of.kind === "workspace" ? directory.projectsInWorkspace(of.id) : project?.shared ? [project] : [];
+  const visible = projects.filter((each) => each.role && can(each.role, "programs", "view")).map((each) => ({ space: { kind: "project" as const, id: each.id }, name: each.name }));
+  const workspace = of.kind === "workspace" ? directory.workspace(of.id) : undefined;
+  return workspace ? [{ space: { kind: "workspace" as const, id: workspace.id }, name: workspace.name }, ...visible] : visible;
+}
+
+/** Where a sprint row's task sits: its program on a Project; elsewhere its project, or its Areas. */
+export function contextOf(task: Task, scope: DashboardScope, directory: TaskDirectory): string {
+  if (scope.kind === "project") return scope.programs.find((program) => program.id === task.programId)?.name ?? directory.project(scope.id)?.name ?? "";
+  return directory.projectName(task) ?? (directory.areaNames(task).join(", ") || "Not filed");
+}
+
+/** The Project's tracker, among those loaded. */
+export function trackerOf(trackers: DashboardTracker[], projectId: string | undefined): DashboardTracker | undefined {
+  return trackers.find((tracker) => tracker.space.kind === "project" && tracker.space.id === projectId);
+}
+
+export interface ProjectCard {
+  key: string;
+  name: string;
+  /** "Studio", "Project", "Program". */
+  detail: string;
+  progress: Progress;
+  openQuestions: number;
+  /** The Project whose dashboard it opens (a program's opens its Project). */
+  projectId: string;
+}
+
+/** Projects on Home (those with open tasks) and a Workspace (all of them); programs on a Project. */
+export function projectCards(scope: DashboardScope, tasks: Task[], trackers: DashboardTracker[], directory: TaskDirectory, today: string = localToday()): ProjectCard[] {
+  if (scope.kind === "project") {
+    const rows = trackerOf(trackers, scope.id)?.rows ?? [];
+    return scope.programs.map((program) => ({
+      key: program.id,
+      name: program.name,
+      detail: "Program",
+      progress: progressOf(tasks.filter((task) => task.programId === program.id), today),
+      openQuestions: openQuestions(rows.filter((row) => row.id === program.id)).length,
+      projectId: scope.id,
+    }));
+  }
+  const projects = scope.kind === "workspace" ? directory.projectsInWorkspace(scope.id) : directory.projectsByName();
+  return projects
+    .map((project) => {
+      const workspace = project.workspaceId ? directory.workspace(project.workspaceId) : undefined;
+      return {
+        key: project.id,
+        name: project.name,
+        detail: scope.kind === "workspace" ? "Project" : (workspace?.name ?? (project.shared ? "Shared project" : "Project")),
+        progress: progressOf(tasks.filter((task) => task.projectId === project.id), today),
+        openQuestions: openQuestions(trackerOf(trackers, project.id)?.rows ?? []).length,
+        projectId: project.id,
+      };
+    })
+    .filter((card) => scope.kind === "workspace" || card.progress.total > card.progress.done);
+}
+
+export type DashboardQuestion = { kind: "task"; question: TaskQuestion } | { kind: "tracker"; space: DashboardTracker["space"]; question: OpenQuestion };
+
+export interface QuestionGroup {
+  key: string;
+  label: string;
+  questions: DashboardQuestion[];
+}
+
+/** What's Next's questions first, then one group per tracker ("From the project" on a Project); empty groups left out. */
+export function questionGroups(scope: DashboardScope, tasks: Task[], trackers: DashboardTracker[], today: string = localToday()): QuestionGroup[] {
+  const groups: QuestionGroup[] = [
+    { key: "whats-next", label: "From What\u2019s Next", questions: taskQuestions(tasks, today).map((question) => ({ kind: "task" as const, question })) },
+    ...trackers.map((tracker) => ({
+      key: `${tracker.space.kind}/${tracker.space.id}`,
+      label: scope.kind === "project" ? "From the project" : tracker.name,
+      questions: openQuestions(tracker.rows).map((question) => ({ kind: "tracker" as const, space: tracker.space, question })),
+    })),
+  ];
+  return groups.filter((group) => group.questions.length > 0);
+}
+
+/** A tracker row's client answer with a typed answer to one of its questions added. */
+export function withAnswer(row: TrackerRow | undefined, question: OpenQuestion, answer: string): string {
+  const line = `${question.column}: ${answer}`;
+  return row?.clientAnswer ? `${row.clientAnswer}\n${line}` : line;
+}
+
+/* Budget preview. */
+
+/** The expense line most over its budget, if any is. */
+export function mostOver(placed: PlacedBudgetLine[]): PlacedBudgetLine | undefined {
+  const overBy = (line: PlacedBudgetLine) => (line.actual ?? 0) - line.budgeted;
+  return placed.filter((line) => line.kind === "expense" && overBy(line) > 0).sort((a, b) => overBy(b) - overBy(a))[0];
+}
+
+/* The Budget page's scopes. */
+
+export interface BudgetScopeChoice {
+  scope: { kind: "workspace" | "project" | "area"; id: string };
+  name: string;
+  canEdit: boolean;
+}
+
+/**
+ * Every space whose budget the person can see, as the Budget page's chips:
+ * each Workspace followed by its Projects, other projects, then Areas.
+ */
+export function budgetScopes(directory: TaskDirectory): BudgetScopeChoice[] {
+  // A personal space has no role: it's the person's own.
+  const sees = (role: ProjectRole | null) => role === null || can(role, "budget", "view");
+  const edits = (role: ProjectRole | null) => role === null || can(role, "budget", "edit");
+  const projectChoice = (project: Project): BudgetScopeChoice => ({ scope: { kind: "project", id: project.id }, name: project.name, canEdit: edits(project.role) });
+  return [
+    ...directory.workspacesByName().flatMap((workspace) => [
+      ...(sees(workspace.role) ? [{ scope: { kind: "workspace" as const, id: workspace.id }, name: workspace.name, canEdit: edits(workspace.role) }] : []),
+      ...directory.projectsInWorkspace(workspace.id).filter((project) => sees(project.role)).map(projectChoice),
+    ]),
+    ...directory.projectsByName().filter((project) => !project.workspaceId && sees(project.role)).map(projectChoice),
+    ...directory.areasByName().map((area) => ({ scope: { kind: "area" as const, id: area.id }, name: area.name, canEdit: true })),
+  ];
 }
