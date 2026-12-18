@@ -151,13 +151,13 @@ function SignedInApp({ onSignOut, joinToken, onJoinDone }: SignedInAppProps) {
       {hash === HOME_HASH ? (
         <HomePage tasksState={tasksState} currentUserId={currentUserId} />
       ) : budgetScope !== undefined ? (
-        <BudgetPage scope={budgetScope} directory={tasksState.directory} />
+        <BudgetPage scope={budgetScope} tasksState={tasksState} />
       ) : hash === LADDER_HASH ? (
         <LadderPage tasksState={tasksState} />
       ) : hash === CONNECTIONS_HASH ? (
         <ConnectionsPage />
       ) : hash === ACCOUNT_HASH ? (
-        <AccountPage onDeleted={onSignOut} />
+        <AccountPage onDeleted={onSignOut} onAreasChanged={tasksState.refresh} />
       ) : (
         <TodosPage tasksState={tasksState} filter={filter} currentUserId={currentUserId} />
       )}

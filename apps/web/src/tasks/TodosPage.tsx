@@ -7,6 +7,7 @@ import { ManagerPage } from "../manager/ManagerPage";
 import { StartMeetingButton } from "../meetings/StartMeetingButton";
 import { TrackerPage } from "../tracker/TrackerPage";
 import { accessFor } from "../projects/access";
+import { AreaPanel } from "../projects/AreaPanel";
 import { ProjectPanel } from "../projects/ProjectPanel";
 import { WorkspacePanel } from "../projects/WorkspacePanel";
 import { AddProjectToWorkspace } from "./AddProjectToWorkspace";
@@ -30,7 +31,7 @@ interface TodosPageProps {
 
 /** The To-Dos tab: add tasks, switch between List and Kanban, open one for its progress. */
 export function TodosPage({ tasksState, filter, currentUserId }: TodosPageProps) {
-  const { tasks, allTasks, directory, loading, error, addTask, updateTask, createProject, showProject, showWorkspace, refresh } = tasksState;
+  const { tasks, allTasks, directory, loading, error, addTask, updateTask, createProject, showProject, showWorkspace, showArea, refresh } = tasksState;
   const [view, setView] = useState<View>("kanban");
   const [adding, setAdding] = useState(false);
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
@@ -43,6 +44,7 @@ export function TodosPage({ tasksState, filter, currentUserId }: TodosPageProps)
   // The project or Workspace being viewed, if the page is narrowed to one.
   const project = filter.kind === "project" ? directory.project(filter.id) : undefined;
   const workspace = filter.kind === "workspace" ? directory.workspace(filter.id) : undefined;
+  const area = filter.kind === "area" ? directory.area(filter.id) : undefined;
   // A Workspace and its shared Projects have a project tracker (TRACKER.md), which their pages open on.
   const hasTracker = Boolean(workspace || project?.shared);
   useEffect(() => {
@@ -70,6 +72,7 @@ export function TodosPage({ tasksState, filter, currentUserId }: TodosPageProps)
   const showingTracker = view === "tracker" && hasTracker && space !== null;
   const projectPanelOpen = settingsOpen && project !== undefined;
   const workspacePanelOpen = settingsOpen && workspace !== undefined;
+  const areaPanelOpen = settingsOpen && area !== undefined;
 
   const moveTask = (taskId: string, status: TaskStatus) => void updateTask(taskId, statusChange(status));
   // One side panel at a time: opening a task closes the project's settings, and the other way round.
@@ -80,7 +83,7 @@ export function TodosPage({ tasksState, filter, currentUserId }: TodosPageProps)
   const viewProps = { tasks: shownTasks, directory, selectedTaskId, onSelect: selectTask };
 
   return (
-    <div className={`todos${selectedTask || projectPanelOpen || workspacePanelOpen ? " with-panel" : ""}`}>
+    <div className={`todos${selectedTask || projectPanelOpen || workspacePanelOpen || areaPanelOpen ? " with-panel" : ""}`}>
       <div className="todos-main">
         <header className="page-header">
           <h1>
@@ -88,7 +91,7 @@ export function TodosPage({ tasksState, filter, currentUserId }: TodosPageProps)
             {project?.shared && <span className="shared-badge">Shared</span>}
             {workspace && <span className="shared-badge">Workspace</span>}
           </h1>
-          {(project || workspace) && (
+          {(project || workspace || area) && (
             <button
               type="button"
               className="quiet"
@@ -98,7 +101,7 @@ export function TodosPage({ tasksState, filter, currentUserId }: TodosPageProps)
                 setSelectedTaskId(null);
               }}
             >
-              {workspace ? "Workspace settings" : "Project settings"}
+              {workspace ? "Workspace settings" : area ? "Area settings" : "Project settings"}
             </button>
           )}
           {workspace && may("tasks", "edit") && <StartMeetingButton workspaceId={workspace.id} />}
@@ -219,6 +222,9 @@ export function TodosPage({ tasksState, filter, currentUserId }: TodosPageProps)
           onChanged={refresh}
           onClose={() => setSettingsOpen(false)}
         />
+      )}
+      {areaPanelOpen && (
+        <AreaPanel key={area.id} area={area} directory={directory} onSaved={showArea} onArchived={refresh} onClose={() => setSettingsOpen(false)} />
       )}
       {selectedTask && (
         <TaskPanel

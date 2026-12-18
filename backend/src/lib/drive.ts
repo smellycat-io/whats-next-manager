@@ -224,6 +224,19 @@ export async function deleteDrive(drive: Drive): Promise<void> {
   await Promise.all(items.map((item) => deleteItem(item.pk, item.sk)));
 }
 
+/**
+ * Moves a whole Drive's items into a folder of another Drive, as an Area is
+ * archived into Home's Documents: its top-level items go inside the folder,
+ * and the rest keep their places. Ids stay the same.
+ */
+export async function moveDriveIntoFolder(from: Drive, to: Drive, folderId: string): Promise<void> {
+  const items = await driveItems(from);
+  await Promise.all(
+    items.map((item) => putItem({ ...item, pk: to.pk, sk: to.items.for(from.items.idOf(item)), parentId: (item.parentId as string | undefined) ?? folderId })),
+  );
+  await Promise.all(items.map((item) => deleteItem(item.pk, item.sk)));
+}
+
 /** Moves a whole Drive to another partition, as a project is shared or made personal; ids stay the same. */
 export async function moveDrive(from: Drive, to: Drive): Promise<void> {
   const items = await driveItems(from);

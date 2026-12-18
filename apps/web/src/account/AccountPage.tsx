@@ -3,12 +3,13 @@ import QRCode from "qrcode";
 import type { MfaSetup } from "life-dashboard-auth";
 import { api, authSession } from "../api";
 import { messageOf } from "../errors";
+import { ArchivedAreas } from "../projects/ArchivedAreas";
 import { ConfirmButton } from "../projects/ConfirmButton";
 
 export const ACCOUNT_HASH = "#account";
 
-/** Two-step sign-in, and the person's data to download or delete (SECURITY.md, Your data). */
-export function AccountPage({ onDeleted }: { onDeleted: () => void }) {
+/** Two-step sign-in, archived Areas to restore, and the person's data to download or delete (SECURITY.md, Your data). */
+export function AccountPage({ onDeleted, onAreasChanged }: { onDeleted: () => void; onAreasChanged: () => Promise<void> }) {
   const [error, setError] = useState<string | null>(null);
 
   async function download() {
@@ -40,6 +41,7 @@ export function AccountPage({ onDeleted }: { onDeleted: () => void }) {
     <section className="account" aria-label="Account">
       <h1>Account</h1>
       <TwoStepSignIn />
+      <ArchivedAreas onRestored={onAreasChanged} />
       <h2>Your data</h2>
       <p>Download everything in your own Areas and projects as a file.</p>
       <button type="button" className="quiet" onClick={() => void download()}>

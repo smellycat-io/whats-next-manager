@@ -40,11 +40,12 @@ export function LadderScreen({ tasksState, onBack }: { tasksState: TasksState; o
     void attempt("reorder the ladder", () => api.updatePriorityLevels(reordered.map((level, order) => ({ id: level.id, order }))));
   }
 
-  const place = (label: string, value: string | null, choose: (levelId: string | null) => Promise<unknown>) => (
+  // An Area always has a level (required), so it has no "No level" pill.
+  const place = (label: string, value: string | null, choose: (levelId: string | null) => Promise<unknown>, required = false) => (
     <View key={label} style={styles.place}>
       <Text style={styles.placeName}>{label}</Text>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.pills}>
-        {[...levels, null].map((level) => (
+        {(required ? levels : [...levels, null]).map((level) => (
           <Pill key={level?.id ?? "none"} label={level?.name ?? "No level"} on={(level?.id ?? null) === value} onPress={() => void attempt("place it", () => choose(level?.id ?? null))} />
         ))}
       </ScrollView>
@@ -77,7 +78,10 @@ export function LadderScreen({ tasksState, onBack }: { tasksState: TasksState; o
           </View>
         ))}
       </Card>
-      <Card title="Where your Workspaces and projects sit" sub="Only you see these. A project with no level of its own sits with its first Area.">
+      <Card title="Where your Areas, Workspaces and projects sit" sub="Only you see these. A project with no level of its own sits with its first Area.">
+        {directory.areasByName().map((area) =>
+          place(`${area.name} · Area`, area.defaultPriorityLevelId, (levelId) => api.updateArea(area.id, { defaultPriorityLevelId: levelId ?? area.defaultPriorityLevelId }), true),
+        )}
         {directory.workspacesByName().map((workspace) => place(`${workspace.name} · Workspace`, workspace.priorityLevelId, (levelId) => api.setWorkspaceLevel(workspace.id, levelId)))}
         {directory.projectsByName().map((project) => place(`${project.name} · Project`, project.priorityLevelId, (levelId) => api.updateProject(project.id, { priorityLevelId: levelId })))}
       </Card>

@@ -45,7 +45,7 @@ export class TaskDirectory {
     };
   }
 
-  /** A copy that also knows a just-created Area. */
+  /** A copy that also knows a just-created Area, or an Area's latest version. */
   withArea(area: Area): TaskDirectory {
     const contents = this.contents();
     return new TaskDirectory({ ...contents, areas: [...contents.areas, area] });

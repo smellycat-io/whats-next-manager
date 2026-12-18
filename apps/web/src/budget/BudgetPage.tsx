@@ -5,6 +5,8 @@ import { budgetScopes, dollars, type TaskDirectory } from "life-dashboard-task-r
 import { api } from "../api";
 import { messageOf } from "../errors";
 import { Meter } from "../dashboard/BudgetPreview";
+import { CostAnswer } from "../dashboard/OpenQuestions";
+import type { TasksState } from "../tasks/useTasks";
 import { NewLine } from "./BudgetSection";
 
 export const BUDGET_HASH = "#budget";
@@ -29,7 +31,8 @@ export function budgetScopeFromHash(hash: string): BudgetScope | undefined {
  * and left over, where it comes from, and every line, for everything the
  * person can see or one space.
  */
-export function BudgetPage({ scope, directory }: { scope: BudgetScope; directory: TaskDirectory }) {
+export function BudgetPage({ scope, tasksState }: { scope: BudgetScope; tasksState: TasksState }) {
+  const { directory } = tasksState;
   const choices = budgetScopes(directory);
   const chosen = scope && choices.find((choice) => choice.scope.kind === scope.kind && choice.scope.id === scope.id);
   const space: DriveSpace = scope ?? { kind: "home", id: "me" };
@@ -116,9 +119,10 @@ export function BudgetPage({ scope, directory }: { scope: BudgetScope; directory
         ) : (
           <>
             <Totals budget={budget} />
+            <UnknownCosts rows={budget.placed.filter((row) => row.costUnknown)} tasksState={tasksState} onAnswered={() => void load()} />
             {(scope === null || scope.kind === "workspace") && <WhereItComesFrom parts={budget.parts} />}
             <LinesTable title="Income" rows={budget.placed.filter((row) => row.kind === "income")} leftLabel="Still to come" />
-            <LinesTable title="Expenses" rows={budget.placed.filter((row) => row.kind === "expense")} leftLabel="Left" />
+            <LinesTable title="Expenses" rows={budget.placed.filter((row) => row.kind === "expense" && !row.costUnknown)} leftLabel="Left" />
           </>
         )}
       </div>
@@ -180,6 +184,45 @@ function WhereItComesFrom({ parts }: { parts: BudgetPart[] }) {
           })}
         </tbody>
       </table>
+    </section>
+  );
+}
+
+/**
+ * Questions to be answered: tasks whose cost is unknown, each with a box for
+ * the estimate when the person can edit that budget. An estimate takes it
+ * off the list and into Expenses.
+ */
+function UnknownCosts({ rows, tasksState, onAnswered }: { rows: PlacedBudgetLine[]; tasksState: TasksState; onAnswered: () => void }) {
+  const { allTasks, directory, updateTask } = tasksState;
+  if (rows.length === 0) return null;
+  return (
+    <section className="dash-card" aria-labelledby="unknown-costs-title">
+      <header className="dash-card-header">
+        <div>
+          <h2 id="unknown-costs-title">Questions to be answered</h2>
+          <p className="dash-card-sub">
+            {rows.length} cost{rows.length === 1 ? "" : "s"} not known yet
+          </p>
+        </div>
+      </header>
+      <ul className="question-list">
+        {rows.map((row) => {
+          const task = allTasks.find((each) => each.id === row.taskId);
+          return (
+            <li key={`${row.where.kind}/${row.where.id}/${row.taskId}`}>
+              <p>
+                How much will “{row.category}” cost? <span className="hint">{row.where.name}</span>
+              </p>
+              {task && directory.may(task, "budget", "edit") ? (
+                <CostAnswer taskName={row.category} onSave={(estimatedCost) => void updateTask(task.id, { estimatedCost, costUnknown: false }).then(onAnswered)} />
+              ) : (
+                <p className="hint">Someone who can edit this budget can give the estimate.</p>
+              )}
+            </li>
+          );
+        })}
+      </ul>
     </section>
   );
 }
