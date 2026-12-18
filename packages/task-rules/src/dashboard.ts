@@ -38,11 +38,17 @@ export function rangeLabel(from: string, to: string): string {
 
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
+/** "Dec 30". */
+export function shortDate(date: string): string {
+  const [, month, day] = date.slice(0, 10).split("-").map(Number);
+  return `${MONTHS[month - 1]} ${day}`;
+}
+
 /** "Today", "Tomorrow", "Mon, Dec 28", or "Overdue · Dec 10". Written out: Hermes lacks full Intl. */
 export function dayLabel(date: string, today: string = localToday()): string {
   const day = date.slice(0, 10);
   const [year, month, dayOfMonth] = day.split("-").map(Number);
-  const short = `${MONTHS[month - 1]} ${dayOfMonth}`;
+  const short = shortDate(day);
   if (day < today) return `Overdue · ${short}`;
   if (day === today) return "Today";
   if (day === addDays(today, 1)) return "Tomorrow";
@@ -78,6 +84,16 @@ export function sprintWeeks(tasks: Task[], today: string = localToday()): [Sprin
     { label: rangeLabel(today, addDays(today, WEEK - 1)), tasks: tasks.filter((task) => (task.deadline as string).slice(0, 10) < nextWeek) },
     { label: rangeLabel(nextWeek, addDays(today, SPRINT_DAYS - 1)), tasks: tasks.filter((task) => (task.deadline as string).slice(0, 10) >= nextWeek) },
   ];
+}
+
+/**
+ * The line under a sprint list's weeks (wireframes): what else is due
+ * through the sprint's last day, once its empty weeks are hidden.
+ */
+export function sprintEndLine(list: SprintList, shownAny: boolean, today: string = localToday()): string {
+  const through = shortDate(addDays(today, SPRINT_DAYS - 1));
+  if (shownAny) return `Nothing else due through ${through}.`;
+  return list.key === "yours" ? `Nothing due for you through ${through}.` : `Nothing due through ${through}.`;
 }
 
 /** What a dashboard covers: Home, a Workspace, or a Project with its programs. */
@@ -194,6 +210,22 @@ export function ladderGroups(items: SpaceItem[], directory: TaskDirectory): Ladd
   const groups: LadderGroup[] = levels.map((level, index) => ({ levelId: level.id, name: level.name, position: index + 1, items: items.filter((item) => item.levelId === level.id) }));
   const unplaced = items.filter((item) => !item.levelId || !known.has(item.levelId));
   return unplaced.length ? [...groups, { levelId: null, name: "No level", position: null, items: unplaced }] : groups;
+}
+
+/**
+ * The spaces menu's ladder order (wireframes): spaces with no level first,
+ * for a callout, then only the levels that have spaces, and one line
+ * naming the empty ones ("Nothing on Safety or Esteem yet.", or null).
+ */
+export function ladderLayout(items: SpaceItem[], directory: TaskDirectory): { unplaced: SpaceItem[]; levels: LadderGroup[]; emptyLine: string | null } {
+  const groups = ladderGroups(items, directory);
+  const levels = groups.filter((group) => group.levelId !== null);
+  const empty = levels.filter((group) => group.items.length === 0).map((group) => group.name);
+  return {
+    unplaced: groups.find((group) => group.levelId === null)?.items ?? [],
+    levels: levels.filter((group) => group.items.length > 0),
+    emptyLine: empty.length ? `Nothing on ${empty.length === 1 ? empty[0] : `${empty.slice(0, -1).join(", ")} or ${empty.at(-1)}`} yet.` : null,
+  };
 }
 
 /** Most used: one list, most visited first (visits by filterKey, counted on each device). */
@@ -317,18 +349,21 @@ export interface ProjectCard {
   projectId: string;
 }
 
-/** Projects on Home (those with open tasks) and a Workspace (all of them); programs on a Project. */
+/** Projects on Home (those with open tasks) and a Workspace (all of them); programs on a Project, most open questions first. */
 export function projectCards(scope: DashboardScope, tasks: Task[], trackers: DashboardTracker[], directory: TaskDirectory, today: string = localToday()): ProjectCard[] {
   if (scope.kind === "project") {
     const rows = trackerOf(trackers, scope.id)?.rows ?? [];
-    return scope.programs.map((program) => ({
-      key: program.id,
-      name: program.name,
-      detail: "Program",
-      progress: progressOf(tasks.filter((task) => task.programId === program.id), today),
-      openQuestions: openQuestions(rows.filter((row) => row.id === program.id)).length,
-      projectId: scope.id,
-    }));
+    // Programs with the most open questions first, as the wireframes' table has them.
+    return scope.programs
+      .map((program) => ({
+        key: program.id,
+        name: program.name,
+        detail: "Program",
+        progress: progressOf(tasks.filter((task) => task.programId === program.id), today),
+        openQuestions: openQuestions(rows.filter((row) => row.id === program.id)).length,
+        projectId: scope.id,
+      }))
+      .sort((a, b) => b.openQuestions - a.openQuestions || a.name.localeCompare(b.name));
   }
   const projects = scope.kind === "workspace" ? directory.projectsInWorkspace(scope.id) : directory.projectsByName();
   return projects

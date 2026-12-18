@@ -14,7 +14,6 @@ import { accessFor } from "../projects/access";
 import { AreaPanel } from "../projects/AreaPanel";
 import { ProjectPanel } from "../projects/ProjectPanel";
 import { WorkspacePanel } from "../projects/WorkspacePanel";
-import { AddProjectToWorkspace } from "./AddProjectToWorkspace";
 import { AddTaskForm } from "./AddTaskForm";
 import { FilingCheck } from "./FilingCheck";
 import { filterTitle, hashFor, matchesFilter, type TaskFilter } from "./filter";
@@ -159,9 +158,6 @@ export function TodosPage({ tasksState, filter, currentUserId }: TodosPageProps)
             + Add to-do
           </button>
         )}
-        {workspace && may("projects", "edit") && (showing === "dashboard" || onTasks) && (
-          <AddProjectToWorkspace key={`add-project:${page}`} workspace={workspace} directory={directory} createProject={createProject} onMoved={() => void refresh()} />
-        )}
         {error && <p className="status error">{error}</p>}
         {onTasks && <FilingCheck tasks={shownTasks} directory={directory} onUpdate={(taskId, fields) => void updateTask(taskId, fields)} />}
         {showing === "dashboard" && space ? (
@@ -175,6 +171,8 @@ export function TodosPage({ tasksState, filter, currentUserId }: TodosPageProps)
             onOpenTask={selectTask}
             onOpenChats={() => setView("manager")}
             onOpenQuestions={() => setView("questions")}
+            canAddProjects={may("projects", "edit")}
+            canAddPrograms={Boolean(project?.shared) && may("programs", "edit")}
           />
         ) : showing === "questions" && (workspace || project) ? (
           <QuestionsPage

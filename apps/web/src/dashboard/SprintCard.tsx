@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { Task } from "life-dashboard-shared-types";
-import { dayLabel, nextTask, rangeLabel, sprintDays, sprintWeeks, type SprintList } from "life-dashboard-task-rules";
+import { dayLabel, nextTask, rangeLabel, sprintDays, sprintEndLine, sprintWeeks, type SprintList } from "life-dashboard-task-rules";
 import { Switcher } from "./Switcher";
 
 /** Rows shown in a week before "See N more". */
@@ -17,8 +17,8 @@ interface SprintCardProps {
 
 /**
  * The two-week sprint (BUDGETS.md, Dashboards): tasks due in the next 14
- * days and overdue ones, by list, each split by week. Your tasks starts
- * with the Next card.
+ * days and overdue ones, by list, each split by week with empty weeks
+ * left out. Your tasks starts with the Next card. One line ends the list.
  */
 export function SprintCard({ lists, today, contextOf, onOpenTask, onComplete }: SprintCardProps) {
   const [index, setIndex] = useState(0);
@@ -26,6 +26,8 @@ export function SprintCard({ lists, today, contextOf, onOpenTask, onComplete }: 
   const next = list.key === "yours" ? nextTask(list.tasks, today) : undefined;
   const rest = list.tasks.filter((task) => task !== next);
   const days = sprintDays(today);
+  // Empty weeks are left out; the Next card counts as its week's task.
+  const weeks = sprintWeeks(rest, today).filter((week) => week.tasks.length > 0);
 
   return (
     <section className="dash-card sprint" aria-labelledby="sprint-title">
@@ -48,15 +50,14 @@ export function SprintCard({ lists, today, contextOf, onOpenTask, onComplete }: 
           </button>
         </div>
       )}
-      {list.tasks.length === 0 ? (
-        <p className="empty">Nothing due in the next two weeks.</p>
-      ) : (
+      {weeks.length > 0 && (
         <div className="sprint-weeks">
-          {sprintWeeks(rest, today).map((week) => (
+          {weeks.map((week) => (
             <SprintWeek key={week.label} label={week.label} tasks={week.tasks} today={today} contextOf={contextOf} onOpenTask={onOpenTask} onComplete={onComplete} />
           ))}
         </div>
       )}
+      <p className="hint">{sprintEndLine(list, list.tasks.length > 0, today)}</p>
     </section>
   );
 }
@@ -67,23 +68,19 @@ function SprintWeek({ label, tasks, today, contextOf, onOpenTask, onComplete }: 
   return (
     <div className="sprint-week">
       <h3>{label}</h3>
-      {tasks.length === 0 ? (
-        <p className="hint">Nothing due.</p>
-      ) : (
-        <ul className="dash-rows">
-          {shown.map((task) => (
-            <li key={task.id}>
-              <button type="button" className="mark-done" aria-label={`Mark "${task.name}" done`} onClick={() => onComplete(task.id)} />
-              <button type="button" className="dash-row-main" onClick={() => onOpenTask(task.id)}>
-                <span>{task.name}</span>
-                <span className={`dash-row-detail${(task.deadline as string).slice(0, 10) < today ? " overdue" : ""}`}>
-                  {dayLabel(task.deadline as string, today)} · {contextOf(task)}
-                </span>
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
+      <ul className="dash-rows">
+        {shown.map((task) => (
+          <li key={task.id}>
+            <button type="button" className="mark-done" aria-label={`Mark "${task.name}" done`} onClick={() => onComplete(task.id)} />
+            <button type="button" className="dash-row-main" onClick={() => onOpenTask(task.id)}>
+              <span>{task.name}</span>
+              <span className={`dash-row-detail${(task.deadline as string).slice(0, 10) < today ? " overdue" : ""}`}>
+                {dayLabel(task.deadline as string, today)} · {contextOf(task)}
+              </span>
+            </button>
+          </li>
+        ))}
+      </ul>
       {tasks.length > SHOWN && (
         <button type="button" className="link-button" onClick={() => setAll((open) => !open)}>
           {all ? "See fewer" : `See ${tasks.length - SHOWN} more`}

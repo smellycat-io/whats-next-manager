@@ -7,6 +7,7 @@ import {
   type DashboardTracker,
   dayLabel,
   ladderGroups,
+  ladderLayout,
   mostOver,
   nextTask,
   programsOf,
@@ -19,6 +20,7 @@ import {
   sprintDays,
   sprintLists,
   sprintTasks,
+  sprintEndLine,
   sprintWeeks,
   taskQuestions,
   trackerSpaces,
@@ -123,6 +125,13 @@ describe("the two-week sprint", () => {
     expect(rangeLabel("2026-12-28", "2027-01-03")).toBe("Dec 28 to Jan 3");
   });
 
+  it("ends with what else is due through the sprint's last day", () => {
+    const yours = { key: "yours", label: "Your tasks", tasks: [] };
+    expect(sprintEndLine(yours, true, TODAY)).toBe("Nothing else due through Dec 30.");
+    expect(sprintEndLine(yours, false, TODAY)).toBe("Nothing due for you through Dec 30.");
+    expect(sprintEndLine({ ...yours, key: "all" }, false, TODAY)).toBe("Nothing due through Dec 30.");
+  });
+
   it("lists Your tasks, All tasks, then each context with something due", () => {
     const sprint = sprintTasks(tasks, directory, TODAY);
     const lists = (scope: Parameters<typeof sprintLists>[1]) => sprintLists(sprint, scope, directory, ME).map((list) => `${list.label} ${list.tasks.length}`);
@@ -169,6 +178,15 @@ describe("areas, workspaces and projects", () => {
   it("leaves out No level when everything has one", () => {
     const placed = spaceItems(tasks, directory).filter((item) => item.id !== "portfolio");
     expect(ladderGroups(placed, directory).map((group) => group.name)).toEqual(["Physiological", "Safety", "Self-actualization"]);
+  });
+
+  it("lays out ladder order with spaces on no level first, empty levels in one line", () => {
+    const layout = ladderLayout(spaceItems(tasks, directory), directory);
+    expect(layout.unplaced.map((item) => item.name)).toEqual(["Portfolio"]);
+    expect(layout.levels.map((group) => group.name)).toEqual(["Physiological", "Safety", "Self-actualization"]);
+    expect(layout.emptyLine).toBeNull();
+    const fewer = ladderLayout(spaceItems(tasks, directory).filter((item) => item.levelId !== "safety" && item.kind !== "area"), directory);
+    expect(fewer.emptyLine).toBe("Nothing on Physiological or Safety yet.");
   });
 
   it("lists them by most visited, the rest keeping their order", () => {
@@ -251,6 +269,15 @@ describe("project cards and the open question groups", () => {
     expect(cards.map(({ name, progress, openQuestions, projectId }) => [name, progress.done, progress.total, progress.nextDue, openQuestions, projectId])).toEqual([
       ["Design", 1, 2, "2026-12-18", 1, "harbor"],
       ["Build", 0, 1, null, 0, "harbor"],
+    ]);
+  });
+
+  it("puts the programs with the most open questions first", () => {
+    const asked = { ...harbor, rows: [row("design", "programs", { name: "Design" }), row("build", "programs", { name: "Build", questions: "Who hosts?" })] };
+    const cards = projectCards({ kind: "project", id: "harbor", programs: programsOf(asked) }, tasks, [asked], directory, TODAY);
+    expect(cards.map(({ name, openQuestions }) => [name, openQuestions])).toEqual([
+      ["Build", 1],
+      ["Design", 0],
     ]);
   });
 
