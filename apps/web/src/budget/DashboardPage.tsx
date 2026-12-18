@@ -8,7 +8,9 @@ import { CalendarCard } from "../dashboard/CalendarCard";
 import { ManagerPrompt } from "../dashboard/ManagerPrompt";
 import { QuestionsPreview } from "../dashboard/OpenQuestions";
 import { type CardsOf, useSpaceQuestions } from "../dashboard/useSpaceQuestions";
+import { AddProgramForm } from "../dashboard/AddProgramForm";
 import { ProjectCards } from "../dashboard/ProjectCards";
+import { AddProjectToWorkspace } from "../tasks/AddProjectToWorkspace";
 import { SpacesMenu } from "../dashboard/SpacesMenu";
 import { SprintCard } from "../dashboard/SprintCard";
 import type { TasksState } from "../tasks/useTasks";
@@ -31,6 +33,9 @@ interface DashboardPageProps {
   onOpenChats: () => void;
   /** Opens the space's Questions view. */
   onOpenQuestions: () => void;
+  /** Whether the person may add Projects (on a Workspace) or programs (on a shared Project's tracker) here. */
+  canAddProjects?: boolean;
+  canAddPrograms?: boolean;
 }
 
 /**
@@ -46,11 +51,23 @@ export function DashboardPage(props: DashboardPageProps) {
   return <SpaceDashboard {...props} of={of} />;
 }
 
-function SpaceDashboard({ of, tasksState, currentUserId, canSeeBudget, onOpenTask, onOpenChats, onOpenQuestions }: DashboardPageProps & { of: CardsOf }) {
-  const { allTasks, directory, updateTask, refresh } = tasksState;
+function SpaceDashboard({ of, tasksState, currentUserId, canSeeBudget, onOpenTask, onOpenChats, onOpenQuestions, canAddProjects, canAddPrograms }: DashboardPageProps & { of: CardsOf }) {
+  const { allTasks, directory, updateTask, refresh, createProject } = tasksState;
   const today = localToday();
   const space: DriveSpace = of.kind === "home" ? { kind: "home", id: "me" } : of;
-  const { scope, tasks, trackers, groups, error } = useSpaceQuestions(of, tasksState);
+  const { scope, tasks, trackers, groups, error, reloadTrackers } = useSpaceQuestions(of, tasksState);
+  const workspace = of.kind === "workspace" ? directory.workspace(of.id) : undefined;
+  const add =
+    workspace && canAddProjects
+      ? {
+          label: "Add project",
+          form: (close: () => void) => (
+            <AddProjectToWorkspace workspace={workspace} directory={directory} createProject={createProject} onMoved={() => void refresh()} onClose={close} />
+          ),
+        }
+      : of.kind === "project" && canAddPrograms
+        ? { label: "Add program", form: (close: () => void) => <AddProgramForm space={of} onAdded={reloadTrackers} onClose={close} /> }
+        : undefined;
   const budgetOn = usePreview("budget");
   const budget = useSpaceBudget(space, budgetOn && canSeeBudget);
 
@@ -70,7 +87,7 @@ function SpaceDashboard({ of, tasksState, currentUserId, canSeeBudget, onOpenTas
           onComplete={(taskId) => void updateTask(taskId, statusChange("Done"))}
         />
         <QuestionsPreview groups={groups} directory={directory} onOpen={onOpenQuestions} />
-        <ProjectCards title={of.kind === "project" ? "Programs" : "Projects"} cards={projectCards(scope, tasks, trackers, directory, today)} today={today} />
+        <ProjectCards title={of.kind === "project" ? "Programs" : "Projects"} cards={projectCards(scope, tasks, trackers, directory, today)} today={today} add={add} />
       </div>
       <div className="dashboard-side">
         <CalendarCard tasks={tasks} today={today} onOpenTask={onOpenTask} />

@@ -1793,7 +1793,7 @@ button.danger {
   width: min(28rem, 100%);
 }
 
-/* A Workspace page's "+ Add project": a new one, or one of yours moved in. */
+/* Add project (and Add program) in a dashboard's Projects header. */
 .add-project {
   display: grid;
   gap: 0.5rem;
@@ -2412,12 +2412,24 @@ button.calendar-item {
   padding: var(--space-xs) var(--space-sm);
   cursor: pointer;
 }
-.calendar-list li.calendar-events-slot {
-  display: block;
+.connect-slot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-md);
+  padding: var(--space-sm) var(--space-md);
   border: 1px dashed var(--border);
   border-radius: var(--radius);
-  padding: var(--space-xs) var(--space-sm);
+}
+
+.coming-soon-badge {
+  flex: none;
+  padding: 2px var(--space-sm);
+  border-radius: var(--radius-pill);
+  background: var(--surface-sunk);
+  color: var(--accent);
   font-size: 12px;
+  font-weight: 600;
 }
 
 /* Budget preview and the Budget page. */
@@ -2793,6 +2805,62 @@ button.calendar-item {
 .nav-footer-link[aria-current="page"] {
   color: var(--text);
   font-weight: 600;
+}
+
+/* A Project's programs: a compact table, most open questions first. */
+.program-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.program-table th,
+.program-table td {
+  padding: var(--space-sm) var(--space-xs);
+  border-top: 1px solid var(--border);
+  text-align: left;
+  font-weight: normal;
+}
+
+.program-table thead th {
+  border-top: 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.program-table th:last-child,
+.program-table td:last-child {
+  text-align: right;
+}
+
+.program-table .badge {
+  margin-left: var(--space-sm);
+}
+
+/* The spaces menu's callout for spaces with no level yet. */
+.unplaced-callout {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: var(--space-sm) var(--space-md);
+  align-items: center;
+  padding: var(--space-md);
+  border-radius: var(--radius);
+  background: var(--surface-sunk);
+}
+
+.unplaced-text {
+  display: grid;
+  gap: 2px;
+}
+
+.unplaced-callout .space-chips {
+  grid-column: 1 / -1;
+}
+
+.button-link.primary-link {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-text);
 }
 
 /* Kanban's archive: done tasks finished before the last two weeks. */

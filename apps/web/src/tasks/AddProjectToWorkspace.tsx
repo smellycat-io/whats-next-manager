@@ -11,15 +11,15 @@ interface AddProjectToWorkspaceProps {
   createProject: (fields: ProjectInput) => Promise<Project | null>;
   /** Reloads the projects once one has moved in. */
   onMoved: () => void;
+  onClose: () => void;
 }
 
 /**
- * A Workspace page's "+ Add project": start a new Project in it, or move in
- * one of your own that's in no Workspace yet (a personal one is shared as
- * it moves).
+ * A Workspace dashboard's Add project (in its Projects header): start a new
+ * Project in it, or move in one of your own that's in no Workspace yet (a
+ * personal one is shared as it moves).
  */
-export function AddProjectToWorkspace({ workspace, directory, createProject, onMoved }: AddProjectToWorkspaceProps) {
-  const [open, setOpen] = useState(false);
+export function AddProjectToWorkspace({ workspace, directory, createProject, onMoved, onClose }: AddProjectToWorkspaceProps) {
   const [name, setName] = useState("");
   const [movingId, setMovingId] = useState("");
   const [busy, setBusy] = useState(false);
@@ -46,7 +46,7 @@ export function AddProjectToWorkspace({ workspace, directory, createProject, onM
       if (project.shared) await api.moveProjectIntoWorkspace(project.id, workspace.id);
       else await api.shareProject(project.id, workspace.id);
       setMovingId("");
-      setOpen(false);
+      onClose();
       onMoved();
     } catch (moveError) {
       setError(`Couldn't move it in: ${messageOf(moveError)}`);
@@ -55,13 +55,6 @@ export function AddProjectToWorkspace({ workspace, directory, createProject, onM
     }
   }
 
-  if (!open) {
-    return (
-      <button type="button" className="add-task-toggle" onClick={() => setOpen(true)}>
-        + Add project
-      </button>
-    );
-  }
   return (
     <div className="add-project">
       <form onSubmit={create} aria-label={`New project in ${workspace.name}`}>
@@ -87,7 +80,7 @@ export function AddProjectToWorkspace({ workspace, directory, createProject, onM
         </div>
       )}
       {error && <p className="status error">{error}</p>}
-      <button type="button" className="quiet" onClick={() => setOpen(false)}>
+      <button type="button" className="quiet" onClick={onClose}>
         Cancel
       </button>
     </div>
