@@ -31,7 +31,7 @@ task queue, token budgets), see `AGENT-WORKERS.md`.
 | `USER#<id>` | `TIME_ENTRY#<entryId>` | `TIME_ENTRY` | projectId, taskId (optional), createdBy, createdAt, actorType (human/agent), date, hours, billable (boolean), contractSnapshots (array), invoicedContractIds (array), notes; agent entries add provider, model, costType (paid/local), agentRunId, inputTokens, outputTokens, cacheReadTokens, cacheWriteTokens, costUsd, costBasis (api-equivalent/actual) — see `CLIENTS-INVOICING.md` |
 | `USER#<id>` | `INVOICE#<invoiceId>` | `INVOICE` | issuerAreaId (optional), clientId, contractIds (array), invoiceNumber (sequential per issuer), dateRangeStart, dateRangeEnd, timeEntryIds (array), totalAmount (computed), status (draft/sent/paid), createdAt, sentAt, paidAt, dueDate, notes, pdfS3Key — see `CLIENTS-INVOICING.md` |
 | `USER#<id>` | `FOCUS_BLOCK#<blockId>` | `FOCUS_BLOCK` | day, startTime, endTime, areaIds (array — many-to-many, same shape as Project/Task/Goal; a task's effective Area tags are matched against this for slotting) |
-| `USER#<id>` | `SETTINGS` | `SETTINGS` | autoSlotTasks (boolean), agentAutoExecute (boolean — when false [default], the Journal agent confirms actions before writing; see `AGENT.md`), agentMessagesToday (counter, resets daily — enforces the agent's rate-limit safety net, see `AGENT.md`), expoPushToken (optional — see `COLLABORATION.md`), tokenBudgets (array), budgetReservePercent (see `AGENT-WORKERS.md`), previews, archiveKeeps (`1m`/`3m`/`6m`/`1y`/`forever`, default `6m` — how long their task archive keeps finished tasks, see `ARCHITECTURE.md`) |
+| `USER#<id>` | `SETTINGS` | `SETTINGS` | autoSlotTasks (boolean), agentAutoExecute (boolean — when false [default], the Journal agent confirms actions before writing; see `AGENT.md`), agentMessagesToday (counter, resets daily — enforces the agent's rate-limit safety net, see `AGENT.md`), expoPushToken (optional — see `COLLABORATION.md`), tokenBudgets (array), budgetReservePercent (see `AGENT-WORKERS.md`), previews, archiveKeeps (`1m`/`3m`/`6m`/`1y`/`forever`, default `6m` — how long their task archive keeps finished tasks, see `ARCHITECTURE.md`), anthropicKey (KMS-encrypted) and anthropicKeyLast4 (the person's own Anthropic API key, see `PRICING.md`) |
 | `USER#<id>` | `DELEGATE#<serviceSub>` | `DELEGATE` | label, createdAt — grants a service user access to this user's data, see `AGENT-WORKERS.md` |
 | `USER#<id>` | `TRANSACTION#<txnId>` | `TRANSACTION` | date, description, amount, merchantName, categoryId — currently manually entered; `plaidTransactionId` reserved for future Plaid phase |
 | `USER#<id>` | `CATEGORY#<categoryId>` | `CATEGORY` | name, budgetCardId (which card this category rolls up into), plaidCategoryMap (array — unused until Plaid phase) |
@@ -175,6 +175,9 @@ Budget tab logic for the phased plan.
 - `GET /focus-blocks` / `PUT /focus-blocks`
 - `GET /settings` / `PUT /settings` (only `tokenBudgets` and
   `budgetReservePercent` are implemented so far)
+- `GET /settings/anthropic-key` — `{ last4 }`; `PUT` — `{ key }`, checked
+  with Anthropic once and refused if it rejects it; `DELETE` removes it.
+  The key itself is never returned. Not for agents acting for the user.
 - `POST /auth/google/connect` — exchanges a client-obtained OAuth
   authorization code for access + refresh tokens; stores the refresh token
   KMS-encrypted on the user's `GOOGLE_ACCOUNT` record (see `DATA-MODEL.md`)

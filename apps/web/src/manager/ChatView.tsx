@@ -64,6 +64,11 @@ export function ChatView({ space, chat, firstMessages, canAsk, shared, currentUs
             ) : (
               message.text && <p>{message.text}</p>
             )}
+            {message.jobsUsed !== null && (
+              <p className="chat-meta">
+                This used {message.jobsUsed} AI job{message.jobsUsed === 1 ? "" : "s"}
+              </p>
+            )}
             {message.attachments.length > 0 && (
               <ul className="chat-attachments">
                 {message.attachments.map((attachment) => (

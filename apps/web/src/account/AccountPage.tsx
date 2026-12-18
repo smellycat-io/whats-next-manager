@@ -7,10 +7,11 @@ import { api, authSession } from "../api";
 import { messageOf } from "../errors";
 import { ArchivedAreas } from "../projects/ArchivedAreas";
 import { ConfirmButton } from "../projects/ConfirmButton";
+import { OwnKeySetting } from "./OwnKeySetting";
 
 export const ACCOUNT_HASH = "#account";
 
-/** Two-step sign-in, how long the task archive keeps things, archived Areas to restore, and the person's data to download or delete (SECURITY.md, Your data). */
+/** Two-step sign-in, how long the task archive keeps things, the person's own Anthropic key, archived Areas to restore, and the person's data to download or delete (SECURITY.md, Your data). */
 export function AccountPage({ onDeleted, onAreasChanged }: { onDeleted: () => void; onAreasChanged: () => Promise<void> }) {
   const [error, setError] = useState<string | null>(null);
 
@@ -44,6 +45,7 @@ export function AccountPage({ onDeleted, onAreasChanged }: { onDeleted: () => vo
       <h1>Account</h1>
       <TwoStepSignIn />
       <TaskArchiveSetting />
+      <OwnKeySetting />
       <ArchivedAreas onRestored={onAreasChanged} />
       <h2>Your data</h2>
       <p>Download everything in your own Areas and projects as a file.</p>
