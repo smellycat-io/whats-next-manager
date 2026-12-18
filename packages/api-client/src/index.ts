@@ -131,6 +131,11 @@ export class ApiClient {
     return this.request("POST", "/areas", fields);
   }
 
+  /** Renames an Area, or changes its kind or default priority level. */
+  updateArea(id: string, fields: Partial<AreaInput>): Promise<Area> {
+    return this.request("PUT", `/areas/${encodeURIComponent(id)}`, fields);
+  }
+
   listProjects(): Promise<Project[]> {
     return this.request("GET", "/projects");
   }
