@@ -46,8 +46,15 @@ for everyone for now; gating it to the paid plan comes later.
   Each item also shows its level.
 
 The current space is highlighted. **Edit ladder** opens the Priority
-Ladder screen (`#ladder`), where levels are renamed and reordered and
-each Area, Workspace and project is placed on one. An Area's level is its
+Ladder screen (`#ladder`). Its **Levels** card renames levels and
+reorders them with arrows or by dragging, and **Add a level** adds one at
+the bottom (`POST /priority-levels`). Beside it, **Where your spaces
+sit** places each Area, Workspace and project with a button per level
+(1 to 5 on the default ladder): spaces with no level first, in a
+callout, then each level's spaces. Pressing a Workspace's or project's
+own level again takes it off; an Area always keeps one. A project
+sitting with its Area's level says so ("with its Area"). The phone will get
+the same screen with a dropdown per space. An Area's level is its
 `defaultPriorityLevelId`, also set in its **Area settings** with its name
 and kind. Placing them is
 `PUT /workspaces/:id/level` and `PUT /projects/:id` with

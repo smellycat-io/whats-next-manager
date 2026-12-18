@@ -490,6 +490,11 @@ export class ApiClient {
     return this.request("GET", "/priority-levels");
   }
 
+  /** Adds a level at the bottom of the ladder. */
+  createPriorityLevel(name: string): Promise<PriorityLevel> {
+    return this.request("POST", "/priority-levels", { name });
+  }
+
   /** Renames and reorders levels: each entry changes the fields it gives. */
   updatePriorityLevels(levels: (Pick<PriorityLevel, "id"> & Partial<Pick<PriorityLevel, "name" | "order">>)[]): Promise<PriorityLevel[]> {
     return this.request("PUT", "/priority-levels", levels);
