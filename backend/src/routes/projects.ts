@@ -41,10 +41,13 @@ import { trackerRouter } from "./tracker";
 import { inviteLinksRouter } from "./invite-links";
 import { membersRouter } from "./members";
 import { sharedProjectTasksRouter } from "./tasks";
+import { ownLevel } from "../lib/levels";
 
 interface ProjectFields extends Partial<SharedProjectSettings> {
   name?: string;
   areaIds?: string[];
+  /** The caller's own ladder level for it; null clears it. */
+  priorityLevelId?: string | null;
   shared?: boolean;
   /** Puts a new or newly shared Project in this Workspace; implies shared. */
   workspaceId?: string;
@@ -68,6 +71,7 @@ function toProject(item: TableItem) {
     isWorkRole: item.isWorkRole ?? false,
     marketRateMin: item.marketRateMin ?? null,
     marketRateMax: item.marketRateMax ?? null,
+    priorityLevelId: item.priorityLevelId ?? null,
     shared: false,
     role: null,
     settings: null,
@@ -140,9 +144,10 @@ projectsRouter.post("/", async (req, res) => {
 projectsRouter.put("/:id", async (req, res) => {
   const body = bodyOf<ProjectFields>(req.body);
   if (body.areaIds) await assertAtMostOneWorkArea(req.userId, body.areaIds);
+  const priorityLevelId = await ownLevel(req.userId, body.priorityLevelId);
 
   if (!(await isSharedProject(req, req.params.id))) {
-    const updates = pickDefinedFields(body, ["name", "areaIds"]);
+    const updates = { ...pickDefinedFields(body, ["name", "areaIds"]), ...(priorityLevelId !== undefined && { priorityLevelId }) };
     const updated = await updateItem(userPk(req.userId), sortKeys.project.for(req.params.id), updates);
     if (!updated) throw notFound("Project");
     res.json(toProject(updated));
@@ -150,7 +155,7 @@ projectsRouter.put("/:id", async (req, res) => {
   }
 
   // On a shared Project, the name and settings are the owners' to change;
-  // anyone can file it under their own Areas.
+  // anyone can file it under their own Areas and place it on their ladder.
   const projectId = req.params.id;
   const projectUpdates = pickDefinedFields(body, ["name", ...SETTINGS_FIELDS]);
   const changesProject = Object.keys(projectUpdates).length > 0;
@@ -161,11 +166,15 @@ projectsRouter.put("/:id", async (req, res) => {
   if (!metadata) throw notFound("Project");
   if (projectUpdates.name) await renameWorkspaceListing(metadata, projectId);
 
-  // The caller's lookup holds only their private Areas, so it's simply
-  // written; someone reaching the Project through its Workspace may not
-  // have one yet.
+  // The caller's lookup holds only their private Areas and ladder level;
+  // someone reaching the Project through its Workspace may not have one yet.
   const lookupSk = sortKeys.projectMembership.for(projectId);
-  if (body.areaIds) await putItem({ pk: userPk(req.userId), sk: lookupSk, type: "PROJECT_MEMBERSHIP", areaIds: body.areaIds });
+  const own = { ...pickDefinedFields(body, ["areaIds"]), ...(priorityLevelId !== undefined && { priorityLevelId }) };
+  if (Object.keys(own).length) {
+    const lookup = await getItem(userPk(req.userId), lookupSk);
+    if (lookup) await updateItem(lookup.pk, lookup.sk, own);
+    else await putItem({ pk: userPk(req.userId), sk: lookupSk, type: "PROJECT_MEMBERSHIP", areaIds: [], ...own, priorityLevelId: priorityLevelId ?? undefined });
+  }
   res.json(toSharedProject(projectId, metadata, role, await getItem(userPk(req.userId), lookupSk)));
 });
 

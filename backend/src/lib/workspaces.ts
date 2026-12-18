@@ -10,8 +10,9 @@ import { deleteStoredFiles } from "./drive";
 import { workspaceScope } from "./scopes";
 
 /** A Workspace as the API returns it: its name and the caller's role on it. */
-export function toWorkspace(workspaceId: string, metadata: TableItem, role: ProjectRole) {
-  return { id: workspaceId, name: metadata.name, role };
+/** A Workspace as the API returns it; `lookup` is the caller's own membership lookup, with their ladder level for it. */
+export function toWorkspace(workspaceId: string, metadata: TableItem, role: ProjectRole, lookup?: TableItem) {
+  return { id: workspaceId, name: metadata.name, role, priorityLevelId: (lookup?.priorityLevelId as string | undefined) ?? null };
 }
 
 /** Creates a Workspace with its creator as owner (COLLABORATION.md). */
@@ -36,7 +37,7 @@ export async function listWorkspaces(userId: string) {
     lookups.map(async (lookup) => {
       const scope = workspaceScope(sortKeys.workspaceMembership.idOf(lookup));
       const [metadata, role] = await Promise.all([getItem(scope.pk, METADATA_SK), directRole(scope, userId)]);
-      return metadata && role ? toWorkspace(scope.id, metadata, role) : undefined;
+      return metadata && role ? toWorkspace(scope.id, metadata, role, lookup) : undefined;
     }),
   );
   return workspaces.filter((workspace) => workspace !== undefined);

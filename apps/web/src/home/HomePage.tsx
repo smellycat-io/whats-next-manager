@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { AllowedAreas } from "./AllowedAreas";
 import type { DriveSpace } from "life-dashboard-api-client";
-import { MY_TASKS, matchesFilter } from "life-dashboard-task-rules";
 import { DashboardPage } from "../budget/DashboardPage";
 import { DrivePage } from "../drive/DrivePage";
 import { ManagerPage } from "../manager/ManagerPage";
@@ -14,26 +13,28 @@ const HOME: DriveSpace = { kind: "home", id: "me" };
 type View = "dashboard" | "manager" | "documents";
 
 /**
- * The person's own dashboard (HOME.md): their tasks across everything, a
- * private manager that files notes into any of their spaces (and makes
- * Areas and projects), and private Documents.
+ * The person's own dashboard (HOME.md): everything they can see on one
+ * dashboard, a private manager that files notes into any of their spaces
+ * (and makes Areas and projects), and private Documents.
  */
 export function HomePage({ tasksState, currentUserId }: { tasksState: TasksState; currentUserId: string | null }) {
   const { allTasks, directory, updateTask, refresh } = tasksState;
-  const [view, setView] = useState<View>("manager");
+  const [view, setView] = useState<View>("dashboard");
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
-  const mine = allTasks.filter((task) => matchesFilter(task, MY_TASKS, directory));
   const selectedTask = allTasks.find((task) => task.id === selectedTaskId) ?? null;
 
   return (
     <div className={`todos${selectedTask ? " with-panel" : ""}`}>
       <div className="todos-main">
         <header className="page-header">
-          <h1>Home</h1>
+          <div>
+            <p className="hint">{new Date().toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })}</p>
+            <h1>Home</h1>
+          </div>
           <div className="view-switch" role="group" aria-label="View">
-            {(["manager", "dashboard", "documents"] as const).map((each) => (
+            {(["dashboard", "manager", "documents"] as const).map((each) => (
               <button key={each} type="button" aria-pressed={view === each} onClick={() => setView(each)}>
-                {{ manager: "Manager", dashboard: "Dashboard", documents: "Documents" }[each]}
+                {{ dashboard: "Dashboard", manager: "Manager", documents: "Documents" }[each]}
               </button>
             ))}
           </div>
@@ -48,7 +49,17 @@ export function HomePage({ tasksState, currentUserId }: { tasksState: TasksState
             <ManagerPage space={HOME} shared={false} canAsk canChooseModel currentUserId={currentUserId} onChanged={() => void refresh()} />
           </>
         )}
-        {view === "dashboard" && <DashboardPage tasks={mine} canEdit onOpenTask={setSelectedTaskId} />}
+        {view === "dashboard" && (
+          <DashboardPage
+            of={{ kind: "home" }}
+            tasksState={tasksState}
+            currentUserId={currentUserId}
+            canSeeBudget
+            canEditBudget
+            onOpenTask={setSelectedTaskId}
+            onOpenChats={() => setView("manager")}
+          />
+        )}
         {view === "documents" && <DrivePage space={HOME} canEdit />}
       </div>
       {selectedTask && (

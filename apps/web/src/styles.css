@@ -1,13 +1,27 @@
+/* What's Next design system: tokens from the design system's tokens.json, and Schibsted Grotesk (SIL Open Font License). */
+@font-face {
+  font-family: "Schibsted Grotesk";
+  src: url("./fonts/schibsted-grotesk-latin-wght.woff2") format("woff2");
+  font-weight: 400 900;
+  font-display: swap;
+}
+
 :root {
   color-scheme: light dark;
-  --bg: #f6f5f2;
+  --bg: #eff5f1;
   --surface: #ffffff;
-  --surface-sunk: #eeece7;
-  --text: #1d1c1a;
-  --muted: #6b6862;
-  --border: #dedad2;
+  --surface-sunk: #e3ece7;
+  --text: #0f2a23;
+  --muted: #50645d;
+  --border: #d5e0da;
   --accent: #2f6f5e;
   --accent-text: #ffffff;
+  /* Evergreen, for the Next card; signal (new leaf) only for its one action. */
+  --brand: #0f332b;
+  --brand-text: #ffffff;
+  --brand-muted: #b9d6ca;
+  --signal: #c5ec6e;
+  --signal-text: #0f332b;
   --error: #b3261e;
   --error-bg: #fbe9e7;
   --queued: #7a5c00;
@@ -17,7 +31,14 @@
   --review: #6b3fa0;
   --review-bg: #efe7f8;
   --radius: 8px;
-  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --radius-card: 20px;
+  --radius-pill: 999px;
+  --space-xs: 4px;
+  --space-sm: 8px;
+  --space-md: 12px;
+  --space-lg: 16px;
+  --space-xl: 24px;
+  font-family: "Schibsted Grotesk", system-ui, sans-serif;
   font-size: 15px;
   line-height: 1.45;
   background: var(--bg);
@@ -26,14 +47,15 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #161615;
-    --surface: #201f1d;
-    --surface-sunk: #1a1a18;
-    --text: #ecebe8;
-    --muted: #a29f98;
-    --border: #36342f;
-    --accent: #6cc0a6;
-    --accent-text: #10241e;
+    --bg: #0a1c17;
+    --surface: #112b24;
+    --surface-sunk: #0d231d;
+    --text: #eaf2ed;
+    --muted: #9db3aa;
+    --border: #25443b;
+    --accent: #c5ec6e;
+    --accent-text: #0f332b;
+    --brand: #1d4a3e;
     --error: #ff8a80;
     --error-bg: #3a1d1b;
     --queued: #f1d27a;
@@ -1426,32 +1448,6 @@ button.danger {
     max-height: none;
   }
 }
-.workspace-clients {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
-  gap: 0.75rem;
-  margin-bottom: 1.25rem;
-}
-.client-card {
-  display: block;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  padding: 0.75rem 1rem;
-  color: inherit;
-  text-decoration: none;
-}
-.client-card:hover {
-  border-color: var(--accent);
-}
-.client-card h3 {
-  margin: 0 0 0.25rem;
-}
-.client-card p {
-  margin: 0.25rem 0 0;
-  font-size: 0.875rem;
-}
-
 .chat-composer-box {
   flex: 1;
   display: flex;
@@ -1535,16 +1531,6 @@ button.danger {
 }
 .drive-actions button.quiet:hover {
   opacity: 1;
-}
-
-/* A Workspace page's own tasks, above its clients and tracker. */
-.your-tasks {
-  display: grid;
-  gap: 0.5rem;
-  margin-bottom: 1.25rem;
-}
-.your-tasks h2 {
-  margin: 0;
 }
 
 .badge.assignee.none {
@@ -1787,4 +1773,589 @@ button.danger {
     animation: none;
     opacity: 0.6;
   }
+}
+
+/* Dashboards (BUDGETS.md, Dashboards): Home's, a Workspace's and a Project's cards. */
+.dashboard-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(16rem, 1fr);
+  gap: var(--space-lg);
+  align-items: start;
+}
+.dashboard-wide {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: var(--space-lg);
+}
+.dashboard-main,
+.dashboard-side {
+  display: grid;
+  gap: var(--space-lg);
+}
+@media (max-width: 900px) {
+  .dashboard-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.dash-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: var(--space-lg);
+  display: grid;
+  gap: var(--space-md);
+}
+.dash-card h2,
+.budget-table-section h2,
+.ladder-page h2 {
+  font-size: 17px;
+  line-height: 22px;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--text);
+}
+.dash-card h3 {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+.dash-card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: var(--space-md);
+}
+.dash-card-sub {
+  margin: 2px 0 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+.dash-card-link {
+  color: var(--accent);
+  font-size: 13px;
+}
+button.round {
+  width: 2rem;
+  height: 2rem;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  cursor: pointer;
+}
+button.chip,
+a.chip {
+  border: 1px solid var(--border);
+  background: var(--surface);
+  border-radius: var(--radius-pill);
+  padding: var(--space-xs) var(--space-md);
+  font-size: 13px;
+  cursor: pointer;
+  color: var(--text);
+  text-decoration: none;
+}
+button.chip[aria-pressed="true"],
+a.chip[aria-current="page"] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-text);
+  font-weight: 600;
+}
+button.primary {
+  background: var(--accent);
+  color: var(--accent-text);
+  border: 0;
+  border-radius: var(--radius-pill);
+  padding: var(--space-sm) var(--space-lg);
+  font-weight: 600;
+  cursor: pointer;
+}
+.segmented {
+  display: inline-flex;
+  background: var(--surface-sunk);
+  border-radius: var(--radius-pill);
+  padding: 2px;
+}
+.segmented button {
+  border: 0;
+  background: none;
+  border-radius: var(--radius-pill);
+  padding: var(--space-xs) var(--space-md);
+  font-size: 13px;
+  cursor: pointer;
+  color: var(--text);
+}
+.segmented button[aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--accent-text);
+  font-weight: 600;
+}
+.badge.over {
+  background: var(--error-bg);
+  color: var(--error);
+}
+.over {
+  color: var(--error);
+}
+
+/* The manager prompt. */
+.suggestions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+}
+.suggestions .chip {
+  background: var(--surface-sunk);
+  border-color: transparent;
+}
+
+/* The spaces menu. */
+.ladder-groups {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.ladder-groups > li {
+  display: grid;
+  grid-template-columns: 11rem minmax(0, 1fr);
+  gap: var(--space-md);
+  align-items: center;
+  padding: var(--space-sm) 0;
+  border-top: 1px solid var(--border);
+}
+.ladder-level {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  font-size: 13px;
+  font-weight: 600;
+}
+.ladder-position {
+  display: inline-grid;
+  place-items: center;
+  width: 1.4rem;
+  height: 1.4rem;
+  border-radius: var(--radius-pill);
+  background: var(--surface-sunk);
+  font-size: 12px;
+}
+.space-chips {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+}
+.space-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-md);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: var(--space-xs) var(--space-sm);
+  color: var(--text);
+  text-decoration: none;
+}
+.space-chip:hover {
+  border-color: var(--accent);
+}
+.space-chip.current {
+  border-color: var(--accent);
+  background: var(--surface-sunk);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+.space-chip-name {
+  display: block;
+  font-size: 13px;
+  font-weight: 600;
+}
+.space-chip-detail,
+.space-chip-count {
+  display: block;
+  font-size: 12px;
+  color: var(--muted);
+}
+@media (max-width: 700px) {
+  .ladder-groups > li {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* The sprint and open questions' list switcher. */
+.switcher {
+  display: grid;
+  gap: var(--space-sm);
+}
+.switcher-arrows {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-sm);
+}
+.switcher-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+}
+
+/* The Next card: the one evergreen card, with the screen's one leaf action. */
+.next-card {
+  background: var(--brand);
+  color: var(--brand-text);
+  border-radius: var(--radius-card);
+  padding: var(--space-lg) var(--space-xl);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-lg);
+}
+.next-card-text {
+  display: grid;
+  gap: 2px;
+}
+.next-card strong {
+  font-size: 20px;
+  line-height: 25px;
+  letter-spacing: -0.01em;
+}
+.next-label {
+  color: var(--signal);
+  font-size: 13px;
+  font-weight: 600;
+}
+.next-detail {
+  color: var(--brand-muted);
+  font-size: 13px;
+}
+button.next-action {
+  background: var(--signal);
+  color: var(--signal-text);
+  border: 0;
+  border-radius: var(--radius-pill);
+  padding: var(--space-sm) var(--space-lg);
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+/* Sprint rows. */
+.sprint-weeks {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-lg);
+}
+@media (max-width: 700px) {
+  .sprint-weeks {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.sprint-week {
+  display: grid;
+  gap: var(--space-sm);
+  align-content: start;
+}
+.dash-rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.dash-rows li {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-sm);
+  padding: var(--space-sm) 0;
+  border-top: 1px solid var(--border);
+}
+button.mark-done {
+  flex: none;
+  width: 1.15rem;
+  height: 1.15rem;
+  margin-top: 2px;
+  border-radius: var(--radius-pill);
+  border: 1.5px solid var(--muted);
+  background: none;
+  cursor: pointer;
+}
+button.mark-done:hover {
+  border-color: var(--accent);
+  background: var(--surface-sunk);
+}
+button.dash-row-main {
+  display: grid;
+  text-align: left;
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+}
+.dash-row-detail {
+  font-size: 12px;
+  color: var(--muted);
+}
+.dash-row-detail.overdue {
+  color: var(--error);
+}
+
+/* The calendar. */
+.calendar-days {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: var(--space-xs);
+}
+button.calendar-day {
+  display: grid;
+  justify-items: center;
+  gap: 1px;
+  background: none;
+  border: 0;
+  border-radius: var(--radius);
+  padding: var(--space-xs) 0;
+  cursor: pointer;
+}
+button.calendar-day[aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--accent-text);
+}
+.calendar-weekday {
+  font-size: 11px;
+}
+.calendar-date {
+  font-weight: 600;
+}
+.calendar-marks {
+  height: 0.5rem;
+  display: flex;
+  gap: 2px;
+}
+.mark-due,
+.mark-event {
+  display: inline-block;
+  width: 0.45rem;
+  height: 0.45rem;
+  border-radius: var(--radius-pill);
+}
+.mark-due {
+  border: 1.5px solid currentColor;
+}
+.mark-event {
+  background: currentColor;
+}
+.calendar-key {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  margin: 0;
+  font-size: 12px;
+}
+.calendar-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-xs);
+}
+.calendar-list li {
+  display: grid;
+  grid-template-columns: 2.75rem minmax(0, 1fr);
+  align-items: center;
+  font-size: 13px;
+}
+.calendar-when {
+  color: var(--muted);
+}
+button.calendar-item {
+  text-align: left;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: var(--space-xs) var(--space-sm);
+  cursor: pointer;
+}
+.calendar-list li.calendar-events-slot {
+  display: block;
+  border: 1px dashed var(--border);
+  border-radius: var(--radius);
+  padding: var(--space-xs) var(--space-sm);
+  font-size: 12px;
+}
+
+/* Budget preview and the Budget page. */
+.budget-left {
+  display: grid;
+  margin: 0;
+}
+.budget-left strong,
+.budget-figure {
+  font-size: 24px;
+  line-height: 29px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  margin: 0;
+}
+.meter {
+  display: grid;
+  gap: var(--space-xs);
+  font-size: 13px;
+}
+.meter-label {
+  display: flex;
+  justify-content: space-between;
+}
+.meter progress,
+.project-card progress {
+  width: 100%;
+  height: 6px;
+  appearance: none;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--surface-sunk);
+  overflow: hidden;
+}
+.meter progress::-webkit-progress-bar,
+.project-card progress::-webkit-progress-bar {
+  background: var(--surface-sunk);
+}
+.meter progress::-webkit-progress-value,
+.project-card progress::-webkit-progress-value {
+  background: var(--accent);
+}
+.meter progress::-moz-progress-bar,
+.project-card progress::-moz-progress-bar {
+  background: var(--accent);
+}
+.budget-over {
+  margin: 0;
+  font-size: 13px;
+}
+.budget-page,
+.ladder-page {
+  display: grid;
+  gap: var(--space-lg);
+}
+.scope-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+}
+.budget-totals {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-lg);
+}
+@media (max-width: 700px) {
+  .budget-totals {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.budget-table-section {
+  display: grid;
+  gap: var(--space-sm);
+}
+.budget-table {
+  width: 100%;
+  border-collapse: collapse;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+  font-size: 14px;
+}
+.budget-table th {
+  text-align: left;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.budget-table th,
+.budget-table td {
+  padding: var(--space-sm) var(--space-md);
+  border-top: 1px solid var(--border);
+}
+.budget-table .money {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Project and program cards. */
+.project-cards ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr));
+  gap: var(--space-md);
+}
+.project-card {
+  display: grid;
+  gap: var(--space-xs);
+  width: 100%;
+  text-align: left;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: var(--space-md);
+  color: var(--text);
+  text-decoration: none;
+  cursor: pointer;
+}
+.project-card:hover {
+  border-color: var(--accent);
+}
+.project-card-top {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-sm);
+}
+.project-card-facts {
+  display: grid;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+/* Open questions. */
+.question-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.question-list li {
+  padding: var(--space-md) 0;
+  border-top: 1px solid var(--border);
+}
+.question-list p {
+  margin: 0 0 var(--space-sm);
+}
+.question-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+  align-items: center;
+}
+.question-actions button:not([type="submit"]):not(.quiet) {
+  border: 1px solid var(--border);
+  background: var(--surface);
+  border-radius: var(--radius-pill);
+  padding: var(--space-xs) var(--space-md);
+  cursor: pointer;
+}
+
+/* The Priority Ladder screen. */
+.ladder-levels,
+.ladder-places {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-sm);
+}
+.ladder-levels li,
+.ladder-places li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+}
+.ladder-places li {
+  justify-content: space-between;
+  max-width: 36rem;
 }

@@ -215,7 +215,7 @@ describe("Workspace invite links", () => {
     expect(preview.body).toEqual({ kind: "workspace", name: "PIN", role: "staff", currentRole: null });
 
     const accepted = await request(app).post("/invites/accept").set(as(OUTSIDER)).send({ token: link.body.token });
-    expect(accepted.body).toEqual({ kind: "workspace", workspace: { id: WS, name: "PIN", role: "staff" } });
+    expect(accepted.body).toEqual({ kind: "workspace", workspace: { id: WS, name: "PIN", role: "staff", priorityLevelId: null } });
     expect((await request(app).get("/projects").set(as(OUTSIDER))).body.map((p: { id: string }) => p.id)).toEqual([PROJECT]);
   });
 
@@ -243,5 +243,25 @@ describe("roles by section (PERMISSIONS.md)", () => {
     expect((await request(app).put(`/projects/${PROJECT}/tracker/ops`).set(as("daniel")).send({ cells: { name: "x" } })).status).toBe(403);
     expect((await request(app).post(`/projects/${PROJECT}/drive`).set(as("daniel")).send({ kind: "note", name: "x" })).status).toBe(403);
     expect((await request(app).post(`/workspaces/${WS}/projects`).set(as("daniel")).send({ name: "x" })).status).not.toBe(201);
+  });
+});
+
+describe("each person's ladder level for a Workspace or Project", () => {
+  it("is their own: set by anyone on it, kept in their own lookup, and only one of their levels", async () => {
+    seed([{ pk: `USER#${READER}`, sk: "PRIORITY_LEVEL#safety", type: "PRIORITY_LEVEL", name: "Safety", order: 1 }]);
+    const placed = await request(app).put(`/workspaces/${WS}/level`).set(as(READER)).send({ priorityLevelId: "safety" });
+    expect(placed.body).toMatchObject({ id: WS, role: "viewer", priorityLevelId: "safety" });
+    expect((await request(app).get("/workspaces")).body[0].priorityLevelId).toBeNull();
+    expect((await request(app).put(`/workspaces/${WS}/level`).set(as(READER)).send({ priorityLevelId: "not-mine" })).status).toBe(400);
+    expect((await request(app).put(`/workspaces/${WS}/level`).set(as(READER)).send({ priorityLevelId: null })).body.priorityLevelId).toBeNull();
+    expect((await request(app).put(`/workspaces/${WS}/level`).set(as(OUTSIDER)).send({})).status).toBe(404);
+  });
+
+  it("on a Project reached through its Workspace, makes the person's lookup and keeps their Areas", async () => {
+    seed([{ pk: `USER#${COLLEAGUE}`, sk: "PRIORITY_LEVEL#esteem", type: "PRIORITY_LEVEL", name: "Esteem", order: 3 }]);
+    const placed = await request(app).put(`/projects/${PROJECT}`).set(as(COLLEAGUE)).send({ priorityLevelId: "esteem" });
+    expect(placed.body).toMatchObject({ id: PROJECT, priorityLevelId: "esteem", areaIds: [] });
+    await request(app).put(`/projects/${PROJECT}`).set(as(COLLEAGUE)).send({ areaIds: [] }).expect(200);
+    expect(find(`USER#${COLLEAGUE}`, `PROJECT_MEMBERSHIP#${PROJECT}`)).toMatchObject({ priorityLevelId: "esteem" });
   });
 });

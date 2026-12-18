@@ -1,11 +1,100 @@
 # Dashboards and budgets
 
-Every Area, project, Workspace and program has a dashboard. A space's
-**Dashboard** view shows how many of its tasks are open, overdue and
-done, what's due next, and its budget. A Workspace's also lists your
-tasks there and its Projects' cards, and its page opens on it. A
-program's (a Programs row on a tracker, TRACKER.md) is in the row's
-panel.
+Home, every Workspace and every Project has a dashboard, the space's
+**Dashboard** view, which their pages open on. An Area
+keeps the simpler dashboard: its open, overdue and done counts, what's
+due next, and its budget. A program's dashboard (a Programs row on a
+tracker, TRACKER.md) is in the row's panel.
+
+Wireframes for web and phone: `docs/mockups/dashboards/`.
+
+## Dashboards
+
+Home's, a Workspace's and a Project's dashboards have the same cards, in
+this order. Each covers the space and everything under it; Home's covers
+everything the person can see (HOME.md).
+
+**Ask your manager.** A box that sends to the space's manager (Home's
+manager on Home), with an attach button and two or three suggested
+questions for that kind of space. The reply shows under the box. It shows
+for everyone for now; gating it to the paid plan comes later.
+
+**Areas, workspaces and projects.** A menu of every space, with a switch:
+- **Ladder order** groups every Area, Workspace and Project under the
+  person's priority levels, in ladder order, most basic needs first. An
+  Area sits under its `defaultPriorityLevelId`. A Workspace or a project
+  sits under its own `priorityLevelId` when it has one, which is the
+  person's own placement and stored in their partition, and otherwise
+  under the level of its first Area. Anything still without a level goes
+  in a **No level** group at the end. Each item shows its kind ("Area",
+  "Workspace", "Project in Studio") and its open task count.
+- **Most used** is one list, most visited first. Visits are counted on
+  each device, as the phone's swipe lists already do (`byMostVisited`).
+  Each item also shows its level.
+
+The current space is highlighted. **Edit ladder** opens the Priority
+Ladder screen (`#ladder`), where levels are renamed and reordered and
+each Workspace and project is placed on one. Placing them is
+`PUT /workspaces/:id/level` and `PUT /projects/:id` with
+`priorityLevelId`; the level is kept on the person's own lookup (or a
+personal project's item).
+
+**Two-week sprint.** Tasks due in the next 14 days, plus overdue ones,
+in the usual order (ARCHITECTURE.md, Sprint deadlines come before
+importance). The sprint is a rolling 14 days from today, not a fixed
+sprint. It has several lists, switched with chips and previous and next
+arrows: **Your tasks**, **All tasks**, then one per context: each
+Workspace and Area on Home, each Project in a Workspace, each program in
+a Project (by `programId`). Each list splits into this week and next
+("Dec 17 to 23", "Dec 24 to 30"), with "See N more" past the first few.
+At the top of Your tasks, the **Next** card holds the first task due
+today; its button opens the task. Tasks can be marked done from the list.
+
+**Calendar.** The same 14 days, a dot for a day with events and a ring
+for a day with tasks due. Picking a day lists what's on it. Google
+Calendar isn't connected yet, so it lists tasks due, with a place for
+events once it is.
+
+**Budget.** A preview of the space's budget: what's left over so far,
+income and expenses against what's budgeted, and the line most over its
+budget. It links to the Budget page, scoped to the space. Only people who
+can see the space's budget see it (PERMISSIONS.md).
+
+**Projects** (on Home and a Workspace) or **Programs** (on a Project). A
+card for each, with how many of its tasks are done, its next due date,
+how many are overdue, and how many open questions it has. Each opens its
+dashboard.
+
+**Open questions.** Questions to answer, from **What's Next** first, then
+one group per Project, switched like the sprint's lists:
+- a filing guess to confirm ("I filed X under Studio. Is that right?"),
+  or a task with nowhere to go (AGENT-WORKERS.md, Filing checks);
+- an overdue task: reassign it, or move it to tomorrow;
+- a task no one has changed in 21 days: keep it, or remove it;
+- a tracker's open questions (TRACKER.md, `openQuestions`).
+
+Answering updates the task or the tracker row straight from the card:
+confirming or moving a filing, filing a task, giving an overdue task to
+someone else or moving it to tomorrow, keeping a stale task (which counts
+as touching it) or deleting it. A typed answer to a tracker question is
+added to the row's client answer, as "<column>: <answer>", for the
+manager to fold into the row.
+
+## Budget page
+
+**Budget** is in the sidebar, under Home and To-dos (`#budget`). Scope
+chips choose what it covers: **Everything** (the Home total), or one
+Workspace, Project or Area. Under them:
+- totals for income, expenses and left over, each against what's
+  budgeted;
+- **Where it comes from**, for Everything and a Workspace: each space
+  under it with its income, expenses and left over so far;
+- **Income** and **Expenses** tables: each line's category, where it is,
+  budgeted, actual, and what's left (still to come, for income).
+  Anything over budget shows in the error color.
+
+**Add a line** adds a line to the scoped space. Budgets are one running
+total for now, with no monthly reset.
 
 ## Budgets
 
@@ -24,7 +113,15 @@ Each dashboard's total is its own lines plus the parts under it:
 - **Area:** the projects filed under it (personal ones, and shared ones
   you filed there), and its tasks in none of those.
 
-A project filed under two Areas counts in both.
+A project filed under two Areas counts in both Areas.
+
+## Home's total
+
+Everything (and Home's dashboard) adds up every space whose budget the
+person can see: their Areas and their personal projects in no Area, each
+Workspace and each shared Project outside one where their role can see
+the budget (PERMISSIONS.md). Each counts once: a project filed under two
+Areas is counted once here, and a Workspace's Projects only inside it.
 
 Deleting a program's row deletes its lines and leaves its tasks in the
 project, in no program. Replacing a tracker (an import) does the same for
@@ -32,13 +129,14 @@ every old program.
 
 ## API
 
-Under `/areas/:id/budget`, `/projects/:id/budget` and
+`GET /homes/me/budget` gives Home's total, with a part for each space in
+it. Under `/areas/:id/budget`, `/projects/:id/budget` and
 `/workspaces/:id/budget`:
 - `GET /`: the dashboard's `Budget` (`lines`, `parts`, `total`);
-  `?program=<rowId>` gives one program's. Viewers and up.
+  `?program=<rowId>` gives one program's. Roles that can see the budget.
 - `GET /lines`: every line, programs' included.
-- `POST /lines`, `PUT /lines/:lineId`, `DELETE /lines/:lineId`: members
-  and owners.
+- `POST /lines`, `PUT /lines/:lineId`, `DELETE /lines/:lineId`: roles
+  that can edit the budget.
 
 Lines are `BUDGET_LINE#<lineId>` items in the space's partition
 (`BUDGET_LINE#<kind>:<id>#<lineId>` in a personal one), moved and
@@ -46,4 +144,4 @@ deleted with the space. Agents acting for someone can't reach budgets
 (AGENT-WORKERS.md).
 
 Not built yet: billable time counting toward a task's actual cost, and
-budgets in the phone app and the Manager's tools.
+budgets in the Manager's tools.

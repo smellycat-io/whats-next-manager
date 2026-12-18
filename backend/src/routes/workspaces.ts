@@ -3,12 +3,15 @@ import { callerAccount } from "../auth/account";
 import { requireUserId } from "../auth/current-user";
 import { isDelegated } from "../auth/delegation";
 import { requireRole } from "../auth/project-access";
-import { badRequest, forbidden } from "../http/errors";
+import { getItem, updateItem, userPk, workspacePk } from "../db/client";
+import { METADATA_SK, sortKeys } from "../db/keys";
+import { badRequest, forbidden, notFound } from "../http/errors";
 import { bodyOf } from "../http/request-body";
+import { ownLevel } from "../lib/levels";
 import type { Need } from "../lib/project-roles";
 import { workspaceScope } from "../lib/scopes";
 import { spaceAccess } from "../lib/space-access";
-import { createWorkspace, deleteWorkspace, listWorkspaceProjects, listWorkspaces, renameWorkspace } from "../lib/workspaces";
+import { createWorkspace, deleteWorkspace, listWorkspaceProjects, listWorkspaces, renameWorkspace, toWorkspace } from "../lib/workspaces";
 import { chatsRouter, managerSettingsRouter } from "./chats";
 import { budgetRouter } from "./budget";
 import { driveRouter } from "./drive";
@@ -64,6 +67,16 @@ workspacesRouter.post("/", async (req, res) => {
 workspacesRouter.put("/:workspaceId", async (req, res) => {
   const role = await requireRole(req, scopeOf(req), "settings:edit");
   res.json(await renameWorkspace(scopeOf(req).id, nameFrom(bodyOf<WorkspaceFields>(req.body)), role));
+});
+
+// The caller's own ladder level for the Workspace (BUDGETS.md, Dashboards): anyone on it can place it.
+workspacesRouter.put("/:workspaceId/level", async (req, res) => {
+  const role = await requireRole(req, scopeOf(req), "settings:view");
+  const priorityLevelId = await ownLevel(req.userId, bodyOf<{ priorityLevelId?: string | null }>(req.body).priorityLevelId ?? null);
+  const lookup = await updateItem(userPk(req.userId), sortKeys.workspaceMembership.for(scopeOf(req).id), { priorityLevelId });
+  const metadata = await getItem(workspacePk(scopeOf(req).id), METADATA_SK);
+  if (!lookup || !metadata) throw notFound("Workspace");
+  res.json(toWorkspace(scopeOf(req).id, metadata, role, lookup));
 });
 
 workspacesRouter.delete("/:workspaceId", async (req, res) => {
