@@ -32,6 +32,8 @@ import { useTrackers } from "../dashboard/useTrackers";
 import type { TasksState } from "../tasks/useTasks";
 import { budgetHash } from "./BudgetPage";
 import { BudgetSection } from "./BudgetSection";
+import { BudgetComingSoonCard } from "./ComingSoon";
+import { usePreview } from "../previews/Previews";
 
 /** Whose dashboard: Home, a Workspace, a Project, or an Area (which keeps the simpler one). */
 type CardsOf = { kind: "home" } | { kind: "workspace"; id: string } | { kind: "project"; id: string };
@@ -74,7 +76,8 @@ function SpaceDashboard({ of, tasksState, currentUserId, canSeeBudget, onOpenTas
   const programs = useMemo(() => programsOf(trackerOf(trackers, of.kind === "project" ? of.id : undefined)), [trackers, of.kind, ofId]);
   const scope: DashboardScope = of.kind === "project" ? { kind: "project", id: of.id, programs } : of;
   const tasks = tasksInScope(allTasks, scope, directory);
-  const budget = useSpaceBudget(space, canSeeBudget);
+  const budgetOn = usePreview("budget");
+  const budget = useSpaceBudget(space, budgetOn && canSeeBudget);
 
   async function answerTracker(where: DriveSpace, question: OpenQuestion, answer: string): Promise<boolean> {
     const row = trackers.find((tracker) => tracker.space.kind === where.kind && tracker.space.id === where.id)?.rows.find((each) => each.id === question.rowId);
@@ -107,7 +110,7 @@ function SpaceDashboard({ of, tasksState, currentUserId, canSeeBudget, onOpenTas
         />
         <ProjectCards title={of.kind === "project" ? "Programs" : "Projects"} cards={projectCards(scope, tasks, trackers, directory, today)} today={today} />
         <OpenQuestions
-          groups={questionGroups(scope, tasks, trackers, today)}
+          groups={questionGroups(scope, tasks, trackers, today, { costs: budgetOn })}
           directory={directory}
           today={today}
           onUpdateTask={(taskId, fields) => void updateTask(taskId, fields)}
@@ -117,7 +120,7 @@ function SpaceDashboard({ of, tasksState, currentUserId, canSeeBudget, onOpenTas
       </div>
       <div className="dashboard-side">
         <CalendarCard tasks={tasks} today={today} onOpenTask={onOpenTask} />
-        {budget && <BudgetPreview budget={budget} href={budgetHash(of.kind === "home" ? null : of)} />}
+        {!budgetOn ? <BudgetComingSoonCard /> : budget && <BudgetPreview budget={budget} href={budgetHash(of.kind === "home" ? null : of)} />}
       </div>
     </div>
   );
@@ -142,6 +145,7 @@ const UPCOMING = 5;
 /** An Area's dashboard: where its tasks stand, what's due next, and its budget. */
 function AreaDashboard({ space, tasksState, canSeeBudget, canEditBudget, onOpenTask }: DashboardPageProps & { space: DriveSpace }) {
   const { tasks: own, directory } = tasksState;
+  const budgetOn = usePreview("budget");
   const today = localToday();
   const tasks = own.filter((task) => directory.effectiveAreaIds(task).includes(space.id));
   const open = tasks.filter((task) => !task.completed);
@@ -182,7 +186,7 @@ function AreaDashboard({ space, tasksState, canSeeBudget, canEditBudget, onOpenT
           </>
         )}
       </section>
-      {canSeeBudget && <BudgetSection space={space} canEdit={canEditBudget} onOpenTask={onOpenTask} />}
+      {!budgetOn ? <BudgetComingSoonCard /> : canSeeBudget && <BudgetSection space={space} canEdit={canEditBudget} onOpenTask={onOpenTask} />}
     </div>
   );
 }

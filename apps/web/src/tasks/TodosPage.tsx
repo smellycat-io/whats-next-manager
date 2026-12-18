@@ -6,6 +6,7 @@ import { DrivePage } from "../drive/DrivePage";
 import { ManagerPage } from "../manager/ManagerPage";
 import { StartMeetingButton } from "../meetings/StartMeetingButton";
 import { TrackerPage } from "../tracker/TrackerPage";
+import { usePreview } from "../previews/Previews";
 import { accessFor } from "../projects/access";
 import { AreaPanel } from "../projects/AreaPanel";
 import { ProjectPanel } from "../projects/ProjectPanel";
@@ -32,6 +33,7 @@ interface TodosPageProps {
 /** The To-Dos tab: add tasks, switch between List and Kanban, open one for its progress. */
 export function TodosPage({ tasksState, filter, currentUserId }: TodosPageProps) {
   const { tasks, allTasks, directory, loading, error, addTask, updateTask, createProject, showProject, showWorkspace, showArea, refresh } = tasksState;
+  const budgetOn = usePreview("budget");
   const [view, setView] = useState<View>("kanban");
   const [adding, setAdding] = useState(false);
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
@@ -175,7 +177,7 @@ export function TodosPage({ tasksState, filter, currentUserId }: TodosPageProps)
             space={space}
             name={filterTitle(filter, directory)}
             canEdit={may("programs", "edit")}
-            canSeeBudget={may("budget", "view")}
+            canSeeBudget={budgetOn && may("budget", "view")}
             canEditBudget={may("budget", "edit")}
             taskProjectId={project?.shared ? project.id : undefined}
             moveProjects={workspace ? directory.projectsInWorkspace(workspace.id) : undefined}

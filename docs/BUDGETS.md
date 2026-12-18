@@ -8,6 +8,15 @@ tracker, TRACKER.md) is in the row's panel.
 
 Wireframes for web and phone: `docs/mockups/dashboards/`.
 
+**Budgets are in preview** (decided Dec 17, before the beta). Accounts
+see them only with the `budget` preview turned on: a setting
+(`previews` on `GET`/`PUT /settings`, shared-types `PREVIEWS`) switched
+on the web's unlinked `#previews` page, and read by the web and the
+phone. Everyone else gets **Coming soon**: the Budget page and tab show
+what budgets will do, dashboards show a Coming soon card in place of the
+budget, and task costs, program budgets and cost questions are hidden.
+The API and the manager are unchanged.
+
 ## Dashboards
 
 Home's, a Workspace's and a Project's dashboards have the same cards, in
