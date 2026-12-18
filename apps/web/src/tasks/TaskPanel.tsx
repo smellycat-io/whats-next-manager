@@ -5,6 +5,7 @@ import {
   type TaskStatus,
 } from "life-dashboard-shared-types";
 import { MoneyField } from "../budget/MoneyField";
+import { usePreview } from "../previews/Previews";
 import { useProgramsOf } from "../budget/useProgramsOf";
 import { AssigneePicker } from "../projects/AssigneePicker";
 import { AgentBadge } from "./AgentBadge";
@@ -37,6 +38,7 @@ export function TaskPanel({
   onUpdate,
   onClose,
 }: TaskPanelProps) {
+  const budgetOn = usePreview("budget");
   const sharedProject = directory.sharedProjectOf(task);
   const { updates, error } = useTaskUpdates(
     task.id,
@@ -193,7 +195,7 @@ export function TaskPanel({
         />
       </fieldset>
       {/* Costs are part of the budget, outside the task's own fields: Finance changes them on tasks it only views (PERMISSIONS.md). */}
-      {directory.may(task, "budget", "view") && (
+      {budgetOn && directory.may(task, "budget", "view") && (
         <dl className="facts">
           <dt>Estimated cost</dt>
           <dd>

@@ -216,9 +216,15 @@ export type TaskQuestion =
  * What's Next's questions about the scope's tasks: filing guesses to
  * confirm, personal tasks with no project or Area (where do they go?),
  * tasks whose cost is marked unknown (how much?), overdue tasks (reassign or move), and tasks no one has changed in
- * STALE_DAYS (keep or remove). Each task is asked about once.
+ * STALE_DAYS (keep or remove). Each task is asked about once. `costs`
+ * false leaves out the cost questions, while budgets are in preview.
  */
-export function taskQuestions(tasks: Task[], today: string = localToday()): TaskQuestion[] {
+export interface QuestionOptions {
+  /** Whether to ask what unknown costs will be (default true). */
+  costs?: boolean;
+}
+
+export function taskQuestions(tasks: Task[], today: string = localToday(), { costs = true }: QuestionOptions = {}): TaskQuestion[] {
   const open = tasks.filter((task) => !task.completed);
   const asked = new Set<string>();
   const once = <Q extends TaskQuestion>(questions: Q[]) => questions.filter(({ task }) => !asked.has(task.id) && asked.add(task.id));
@@ -226,7 +232,7 @@ export function taskQuestions(tasks: Task[], today: string = localToday()): Task
   return [
     ...once(tasksToCheck(open).map((task) => ({ kind: "filing" as const, task }))),
     ...once(open.filter((task) => !task.projectId && task.areaIds.length === 0).map((task) => ({ kind: "unfiled" as const, task }))),
-    ...once(open.filter((task) => task.costUnknown).map((task) => ({ kind: "cost" as const, task }))),
+    ...once(open.filter((task) => costs && task.costUnknown).map((task) => ({ kind: "cost" as const, task }))),
     ...once(open.filter((task) => task.deadline !== null && task.deadline.slice(0, 10) < today).map((task) => ({ kind: "overdue" as const, task }))),
     ...once(open.filter((task) => task.updatedAt !== null && task.updatedAt.slice(0, 10) < staleBefore).map((task) => ({ kind: "stale" as const, task }))),
   ];
@@ -349,9 +355,9 @@ export interface QuestionGroup {
 }
 
 /** What's Next's questions first, then one group per tracker ("From the project" on a Project); empty groups left out. */
-export function questionGroups(scope: DashboardScope, tasks: Task[], trackers: DashboardTracker[], today: string = localToday()): QuestionGroup[] {
+export function questionGroups(scope: DashboardScope, tasks: Task[], trackers: DashboardTracker[], today: string = localToday(), options: QuestionOptions = {}): QuestionGroup[] {
   const groups: QuestionGroup[] = [
-    { key: "whats-next", label: "From What\u2019s Next", questions: taskQuestions(tasks, today).map((question) => ({ kind: "task" as const, question })) },
+    { key: "whats-next", label: "From What\u2019s Next", questions: taskQuestions(tasks, today, options).map((question) => ({ kind: "task" as const, question })) },
     ...trackers.map((tracker) => ({
       key: `${tracker.space.kind}/${tracker.space.id}`,
       label: scope.kind === "project" ? "From the project" : tracker.name,

@@ -111,6 +111,18 @@ export interface TaskUpdate {
 
 export type AreaKind = "life" | "work" | "project";
 
+/**
+ * Features still being built, shown only to accounts that turn them on
+ * (on the web's #previews page). Everyone else sees "Coming soon".
+ */
+export const PREVIEWS = ["budget"] as const;
+export type Preview = (typeof PREVIEWS)[number];
+
+/** The person's own settings that the apps read. */
+export interface UserSettings {
+  previews: Preview[];
+}
+
 export interface Area {
   id: string;
   name: string;

@@ -12,6 +12,8 @@ import { ConnectionsPage } from "./connect/ConnectionsPage";
 import { ACCOUNT_HASH, AccountPage } from "./account/AccountPage";
 import { HOME_HASH, HomePage } from "./home/HomePage";
 import { BudgetPage, budgetScopeFromHash } from "./budget/BudgetPage";
+import { BudgetComingSoon } from "./budget/ComingSoon";
+import { PREVIEWS_HASH, PreviewsPage, PreviewsProvider, usePreview } from "./previews/Previews";
 import { useSpaceVisits } from "./dashboard/useSpaceVisits";
 import { LADDER_HASH, LadderPage } from "./ladder/LadderPage";
 import { ConnectPage } from "./connect/ConnectPage";
@@ -108,7 +110,11 @@ export function App() {
       />
     );
   }
-  return <SignedInApp onSignOut={signOut} joinToken={joinToken} onJoinDone={() => setJoinToken(null)} />;
+  return (
+    <PreviewsProvider>
+      <SignedInApp onSignOut={signOut} joinToken={joinToken} onJoinDone={() => setJoinToken(null)} />
+    </PreviewsProvider>
+  );
 }
 
 interface SignedInAppProps {
@@ -125,6 +131,7 @@ function SignedInApp({ onSignOut, joinToken, onJoinDone }: SignedInAppProps) {
   const currentUserId = useCurrentUserId();
   const hash = useHash();
   const budgetScope = budgetScopeFromHash(hash);
+  const budgetOn = usePreview("budget");
   useVisitCounting(filter);
 
   if (joinToken) {
@@ -151,11 +158,17 @@ function SignedInApp({ onSignOut, joinToken, onJoinDone }: SignedInAppProps) {
       {hash === HOME_HASH ? (
         <HomePage tasksState={tasksState} currentUserId={currentUserId} />
       ) : budgetScope !== undefined ? (
-        <BudgetPage scope={budgetScope} tasksState={tasksState} />
+        budgetOn ? (
+          <BudgetPage scope={budgetScope} tasksState={tasksState} />
+        ) : (
+          <BudgetComingSoon />
+        )
       ) : hash === LADDER_HASH ? (
         <LadderPage tasksState={tasksState} />
       ) : hash === CONNECTIONS_HASH ? (
         <ConnectionsPage />
+      ) : hash === PREVIEWS_HASH ? (
+        <PreviewsPage />
       ) : hash === ACCOUNT_HASH ? (
         <AccountPage onDeleted={onSignOut} onAreasChanged={tasksState.refresh} />
       ) : (

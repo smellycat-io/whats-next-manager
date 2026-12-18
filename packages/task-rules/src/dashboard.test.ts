@@ -194,6 +194,11 @@ describe("open questions and progress", () => {
     expect(questions.map((question) => `${question.kind} ${question.task.id}`)).toEqual(["filing guess", "unfiled lenses", "cost insurance", "overdue late", "stale gate"]);
   });
 
+  it("asks no cost questions while budgets are in preview, so an unknown cost is asked about otherwise", () => {
+    const insurance = task("insurance", { costUnknown: true, deadline: "2026-12-10", areaIds: ["household"] });
+    expect(taskQuestions([insurance], TODAY, { costs: false }).map(({ kind }) => kind)).toEqual(["overdue"]);
+  });
+
   it("counts done, overdue and the next deadline", () => {
     expect(progressOf([task("a", { completed: true }), task("b", { deadline: "2026-12-10" }), task("c", { deadline: "2026-12-20" }), task("d", { deadline: "2026-12-18" })], TODAY)).toEqual({
       done: 1,

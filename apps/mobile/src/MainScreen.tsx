@@ -2,7 +2,9 @@ import { useEffect, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { filterKey, type SpaceItem } from "life-dashboard-task-rules";
 import { useServices } from "./services";
+import { BudgetComingSoon } from "./budget/ComingSoon";
 import { BudgetScreen, type BudgetScope } from "./budget/BudgetScreen";
+import { usePreviews } from "./usePreviews";
 import { type DashboardOf, DashboardScreen } from "./dashboard/DashboardScreen";
 import { LadderScreen } from "./ladder/LadderScreen";
 import { TaskScreen } from "./tasks/TaskScreen";
@@ -28,6 +30,7 @@ export function MainScreen({ onSignOut }: { onSignOut: () => void }) {
   const tasksState = useTasks();
   const listVisits = useListVisits();
   const currentUserId = useCurrentUserId();
+  const budgetOn = usePreviews().has("budget");
   const [tab, setTab] = useState<Tab>("home");
   const [dashboard, setDashboard] = useState<DashboardOf>({ kind: "home" });
   const [todosStart, setTodosStart] = useState<string | undefined>();
@@ -63,6 +66,7 @@ export function MainScreen({ onSignOut }: { onSignOut: () => void }) {
             of={dashboard}
             tasksState={tasksState}
             currentUserId={currentUserId}
+            budgetOn={budgetOn}
             visits={listVisits.visits}
             onOpenTask={setOpenTaskId}
             onOpenSpace={openSpace}
@@ -75,7 +79,7 @@ export function MainScreen({ onSignOut }: { onSignOut: () => void }) {
           />
         )}
         {tab === "todos" && <TodosScreen key={todosStart ?? "todos"} tasksState={tasksState} listVisits={listVisits} startAt={todosStart} onOpenTask={setOpenTaskId} onSignOut={onSignOut} />}
-        {tab === "budget" && <BudgetScreen scope={budgetScope} directory={directory} onScope={setBudgetScope} />}
+        {tab === "budget" && (budgetOn ? <BudgetScreen scope={budgetScope} directory={directory} onScope={setBudgetScope} /> : <BudgetComingSoon />)}
       </View>
       <View style={styles.tabs} accessibilityRole="tablist">
         {TABS.map(({ key, label }) => (
