@@ -28,6 +28,7 @@ import { useServices } from "../services";
 import { StatusMessage } from "../StatusMessage";
 import type { TasksState } from "../tasks/useTasks";
 import { colors, spacing, type } from "../theme";
+import { BudgetComingSoonCard } from "../budget/ComingSoon";
 import { BudgetPreview } from "./BudgetPreview";
 import { CalendarCard } from "./CalendarCard";
 import { ManagerPrompt } from "./ManagerPrompt";
@@ -49,6 +50,8 @@ interface DashboardScreenProps {
   onOpenTask: (taskId: string) => void;
   onOpenSpace: (item: Pick<SpaceItem, "kind" | "id">) => void;
   onOpenBudget: (scope: Exclude<DashboardOf, { kind: "home" }> | null) => void;
+  /** Whether budgets show, or Coming soon while they're in preview. */
+  budgetOn: boolean;
   onEditLadder: () => void;
   /** Back to Home, from a Workspace's or Project's dashboard. */
   onBack?: () => void;
@@ -60,7 +63,7 @@ interface DashboardScreenProps {
  * two-week sprint, open questions, the budget preview, and project (or
  * program) cards.
  */
-export function DashboardScreen({ of, tasksState, currentUserId, visits, onOpenTask, onOpenSpace, onOpenBudget, onEditLadder, onBack }: DashboardScreenProps) {
+export function DashboardScreen({ of, tasksState, currentUserId, budgetOn, visits, onOpenTask, onOpenSpace, onOpenBudget, onEditLadder, onBack }: DashboardScreenProps) {
   const { api } = useServices();
   const { allTasks, directory, updateTask, removeTask, refresh } = tasksState;
   const [error, setError] = useState<string | null>(null);
@@ -73,7 +76,7 @@ export function DashboardScreen({ of, tasksState, currentUserId, visits, onOpenT
   const programs = useMemo(() => programsOf(trackerOf(trackers, of.kind === "project" ? of.id : undefined)), [trackers, of.kind, ofId]);
   const scope: DashboardScope = of.kind === "project" ? { kind: "project", id: of.id, programs } : of;
   const tasks = tasksInScope(allTasks, scope, directory);
-  const { budget } = useBudget(space, canSeeBudget(of, directory));
+  const { budget } = useBudget(space, budgetOn && canSeeBudget(of, directory));
 
   async function answerTracker(where: DashboardTracker["space"], question: OpenQuestion, answer: string): Promise<boolean> {
     const row = trackers.find((tracker) => tracker.space.kind === where.kind && tracker.space.id === where.id)?.rows.find((each) => each.id === question.rowId);
@@ -103,7 +106,7 @@ export function DashboardScreen({ of, tasksState, currentUserId, visits, onOpenT
         onComplete={(task) => void updateTask(task, statusChange("Done"))}
       />
       <QuestionsCard
-        groups={questionGroups(scope, tasks, trackers, today)}
+        groups={questionGroups(scope, tasks, trackers, today, { costs: budgetOn })}
         directory={directory}
         today={today}
         onUpdateTask={(task, fields) => void updateTask(task, fields)}
@@ -111,7 +114,11 @@ export function DashboardScreen({ of, tasksState, currentUserId, visits, onOpenT
         onAnswerTracker={answerTracker}
       />
       {error && <StatusMessage text={error} error />}
-      {budget && <BudgetPreview budget={budget} onOpen={() => onOpenBudget(of.kind === "home" ? null : of)} />}
+      {!budgetOn ? (
+        <BudgetComingSoonCard onOpen={() => onOpenBudget(null)} />
+      ) : (
+        budget && <BudgetPreview budget={budget} onOpen={() => onOpenBudget(of.kind === "home" ? null : of)} />
+      )}
       <ProjectCards title={of.kind === "project" ? "Programs" : "Projects"} cards={projectCards(scope, tasks, trackers, directory, today)} today={today} onOpen={(id) => onOpenSpace({ kind: "project", id })} />
     </ScrollView>
   );
