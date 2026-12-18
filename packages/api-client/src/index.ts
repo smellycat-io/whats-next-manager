@@ -12,6 +12,7 @@ import type {
   ManagerEngine,
   ManagerMessage,
   ManagerQuestion,
+  ManagerJobs,
   ManagerSettings,
   Preview,
   Meeting,
@@ -334,6 +335,11 @@ export class ApiClient {
 
   setPreviews(previews: Preview[]): Promise<UserSettings> {
     return this.request("PUT", "/settings", { previews });
+  }
+
+  /** The caller's AI jobs this month (PRICING.md). */
+  getManagerJobs(): Promise<ManagerJobs> {
+    return this.request("GET", "/manager/jobs");
   }
 
   getManagerSettings(space: DriveSpace): Promise<ManagerSettings> {

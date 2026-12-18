@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import type { DriveSpace } from "life-dashboard-api-client";
-import type { ManagerChat, ManagerEngine, ManagerMessage, ManagerQuestion, ManagerSettings } from "life-dashboard-shared-types";
+import type { ManagerChat, ManagerEngine, ManagerJobs, ManagerMessage, ManagerQuestion, ManagerSettings } from "life-dashboard-shared-types";
 import { api } from "../api";
 import { messageOf } from "../errors";
 import { ChatView } from "./ChatView";
@@ -29,6 +29,16 @@ export function ManagerPage({ space, shared, canAsk, canChooseModel, currentUser
   const [open, setOpen] = useState<{ chat: ManagerChat; firstMessages?: ManagerMessage[] } | null>(null);
   const [names, setNames] = useState<Map<string, string>>(new Map());
   const [settings, setSettings] = useState<ManagerSettings | null>(null);
+  const [jobs, setJobs] = useState<ManagerJobs | null>(null);
+
+  /** Re-read after a chat closes, since its replies may have used jobs. */
+  function loadJobs() {
+    api
+      .getManagerJobs()
+      .then(setJobs)
+      .catch(() => undefined);
+  }
+  useEffect(loadJobs, []);
 
   useEffect(() => {
     let current = true;
@@ -107,7 +117,10 @@ export function ManagerPage({ space, shared, canAsk, canChooseModel, currentUser
           onChange={(chat) => void change(chat)}
           onDelete={() => void remove(open.chat.id)}
           onChanged={onChanged}
-          onBack={() => setOpen(null)}
+          onBack={() => {
+            setOpen(null);
+            loadJobs();
+          }}
         />
       </>
     );
@@ -132,6 +145,12 @@ export function ManagerPage({ space, shared, canAsk, canChooseModel, currentUser
             <span>Model: {ENGINE_LABELS[settings.engine]}</span>
           )}
           {answeredBy && <span className="chat-meta"> Answered by {answeredBy} when it's on and running the worker.</span>}
+          {settings.engine === "claude" && jobs && (
+            <span className="chat-meta">
+              {" "}
+              {Math.max(jobs.limit - jobs.used, 0)} of {jobs.limit} AI jobs left this month. Each file the manager files is one.
+            </span>
+          )}
         </p>
       )}
       {canAsk && (

@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createApp } from "../app";
 import { askClaude } from "../manager/claude";
 import { MANAGER_DAILY_REPLIES } from "../lib/chats";
+import { MONTHLY_AI_JOBS, jobsThisMonth } from "../lib/ai-jobs";
 import { TEST_ACTOR_HEADER, TEST_USER_HEADER, TEST_USER_ID } from "../test-support/fake-auth";
 import { putFile, resetFiles } from "../test-support/fake-files";
 import { allItems, putItem, resetTable } from "../test-support/fake-table";
@@ -511,5 +512,67 @@ describe("decisions on Home's proposals", () => {
     expect((await request(app).post(`/homes/me/chats/${chat.id}/messages/${messages[1].id}/approve`).send({ index: 0 })).status).toBe(409);
     putItem({ ...reply, replyState: "done" });
     await request(app).post(`/homes/me/chats/${chat.id}/messages/${messages[1].id}/approve`).send({ index: 0 }).expect(200);
+  });
+});
+
+describe("AI jobs (PRICING.md)", () => {
+  const month = () => new Date().toISOString().slice(0, 7);
+  const jobsItem = (jobs: number, at = month()) => ({ pk: me, sk: `MANAGER_JOBS#${at}`, type: "MANAGER_JOBS", jobs });
+  const withNotes = (...extra: Record<string, unknown>[]) =>
+    resetTable([...allItems(), { pk: me, sk: "DRIVE#area:health#kim", type: "DRIVE_ITEM", kind: "note", name: "Dr. Kim", parentId: null, body: "Knee", createdAt: "2026-12-01T00:00:00Z", updatedAt: "2026-12-01T00:00:00Z" }, ...extra] as never);
+  const used = async () => (await request(app).get("/manager/jobs")).body;
+
+  it("counts each attached file as a job, and says so on the reply", async () => {
+    withNotes();
+    claude.mockResolvedValue(says("Filed."));
+    const { chat } = (await request(app).post("/areas/health/chats").send({ attachmentIds: ["lee", "kim"] }).expect(201)).body;
+    expect((await messagesOf("/areas/health", chat.id))[1]).toMatchObject({ replyState: "done", jobsUsed: 2 });
+    expect(await used()).toEqual({ month: month(), used: 2, limit: MONTHLY_AI_JOBS });
+  });
+
+  it("counts a long paste as one, and plain questions as none", async () => {
+    claude.mockResolvedValue(says("Noted."));
+    const { chat } = await ask("/areas/health", "Hi");
+    expect((await messagesOf("/areas/health", chat.id))[1].jobsUsed).toBeNull();
+    await ask("/areas/health", "x".repeat(2_500));
+    expect((await used()).used).toBe(1);
+  });
+
+  it("counts a job that read over 150,000 tokens once more", async () => {
+    const long = says("Filed.");
+    long.usage = { ...long.usage, input_tokens: 20_000, cache_read_input_tokens: 140_000 } as Anthropic.Usage;
+    claude.mockResolvedValue(long);
+    const { chat } = (await request(app).post("/areas/health/chats").send({ attachmentIds: ["lee"] }).expect(201)).body;
+    expect((await messagesOf("/areas/health", chat.id))[1].jobsUsed).toBe(2);
+  });
+
+  it("refuses files that would go past the month's jobs, and still answers questions", async () => {
+    withNotes(jobsItem(MONTHLY_AI_JOBS - 1));
+    const refused = await request(app).post("/areas/health/chats").send({ attachmentIds: ["lee", "kim"] });
+    expect(refused.status).toBe(429);
+    expect(refused.body.message).toBe("That's this month's AI jobs");
+    expect(claude).not.toHaveBeenCalled();
+    claude.mockResolvedValue(says("Hi"));
+    await request(app).post("/areas/health/chats").send({ attachmentIds: ["lee"] }).expect(201);
+    await ask("/areas/health", "Hi");
+    expect((await used()).used).toBe(MONTHLY_AI_JOBS);
+  });
+
+  it("never counts Ollama replies", async () => {
+    const area = allItems().find((item) => item.sk === "AREA#health")!;
+    area.managerEngine = "ollama";
+    resetTable([...allItems(), jobsItem(MONTHLY_AI_JOBS)] as never);
+    await request(app).post("/areas/health/chats").send({ attachmentIds: ["lee"] }).expect(201);
+    expect((await used()).used).toBe(MONTHLY_AI_JOBS);
+  });
+
+  it("starts each month afresh", async () => {
+    resetTable([...allItems(), jobsItem(MONTHLY_AI_JOBS, "2026-11")] as never);
+    expect((await jobsThisMonth(ME, new Date("2026-11-30T23:59:00Z"))).used).toBe(MONTHLY_AI_JOBS);
+    expect((await jobsThisMonth(ME, new Date("2026-12-01T00:00:00Z"))).used).toBe(0);
+  });
+
+  it("isn't for agents acting for the user", async () => {
+    expect((await request(app).get("/manager/jobs").set(TEST_ACTOR_HEADER, "agent")).status).toBe(403);
   });
 });

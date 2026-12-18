@@ -1,7 +1,9 @@
 import { randomUUID } from "crypto";
 import { TableItem, deleteItem, getItem, putItem, queryByPk, updateItem, userPk } from "../db/client";
 import { badRequest, conflict, notFound, tooManyRequests } from "../http/errors";
+import { jobsAsked } from "../manager/model";
 import type { ManagerEngine } from "../manager/settings";
+import { checkJobsLeft } from "./ai-jobs";
 import type { ManagerAction, ManagerAttachment } from "life-dashboard-shared-types";
 import { driveItems } from "./drive";
 import type { Space } from "./spaces";
@@ -84,6 +86,7 @@ export function toMessage(item: TableItem) {
     model: (item.model as string | undefined) ?? null,
     replyState: failed ? "failed" : ((item.replyState as ReplyState | undefined) ?? null),
     attachments: (item.attachments as ManagerAttachment[] | undefined) ?? [],
+    jobsUsed: (item.jobsUsed as number | undefined) ?? null,
     actions: actionsOf(item).map(({ previous: _previous, tool, plannedId: _plannedId, ...action }) => ({
       ...action,
       undoable: action.status === "done" && action.kind !== "tracker_import",
@@ -168,7 +171,10 @@ async function ask(space: Space, chatId: string, userId: string, { text, attachm
   const last = earlier.at(-1);
   const state = last ? toMessage(last).replyState : null;
   if (state === "queued" || state === "working") throw conflict("The manager is still answering");
-  if (engine === "claude") await countReply(userId);
+  if (engine === "claude") {
+    await checkJobsLeft(userId, jobsAsked({ text, attachments }));
+    await countReply(userId);
+  }
   // Each message a millisecond on from the last at least, so they sort in the order they were sent.
   const at = Math.max(Date.now(), last ? Date.parse(last.createdAt as string) + 1 : 0);
   const question = await putMessage(space, chatId, at, { role: "user", sentBy: userId, text, attachments });

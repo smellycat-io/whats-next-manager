@@ -17,8 +17,17 @@ export interface ModelChoice {
   maxToolRounds: number;
 }
 
+/**
+ * The AI jobs a question asks for (PRICING.md, AI jobs): each attached file
+ * is one, a long paste with none is one, and a plain question is none.
+ */
+export function jobsAsked(question: Record<string, unknown>): number {
+  const attached = ((question.attachments as unknown[] | undefined) ?? []).length;
+  if (attached > 0) return attached;
+  return ((question.text as string | undefined) ?? "").length > DUMP_CHARS ? 1 : 0;
+}
+
+/** A question that asks for jobs is a dump. */
 export function modelFor(question: TableItem): ModelChoice {
-  const attached = ((question.attachments as unknown[] | undefined) ?? []).length > 0;
-  const dump = attached || ((question.text as string | undefined) ?? "").length > DUMP_CHARS;
-  return dump ? { model: DUMP_MODEL, maxToolRounds: 30 } : { model: MANAGER_MODEL, maxToolRounds: 8 };
+  return jobsAsked(question) > 0 ? { model: DUMP_MODEL, maxToolRounds: 30 } : { model: MANAGER_MODEL, maxToolRounds: 8 };
 }
