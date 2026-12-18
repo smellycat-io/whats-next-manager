@@ -1,8 +1,8 @@
 import { randomUUID } from "crypto";
-import { OWNERSHIP_OPTIONS, TRACKER_TABS, TRACKER_TEMPLATE, type TrackerColumn, type TrackerRow, type TrackerRowInput, type TrackerTab } from "life-dashboard-shared-types";
+import { OWNERSHIP_OPTIONS, TRACKER_TABS, TRACKER_TEMPLATE, type TrackerColumn, type TrackerRow, type TrackerRowInput, type TrackerTab, RETIRED_TRACKER_TAB } from "life-dashboard-shared-types";
 import { TableItem, deleteItem, getItem, putItem, queryByPk, updateItem } from "../db/client";
 import { badRequest, notFound } from "../http/errors";
-import { type ProjectRole, assertMeets, can } from "./project-roles";
+import { type Need, type ProjectRole, assertMeets, meets } from "./project-roles";
 import { assertOneOf } from "../http/request-body";
 import { forgetPrograms } from "./budget";
 import type { Space } from "./spaces";
@@ -52,7 +52,7 @@ function optionalText(value: unknown, field: string): string | null {
 export function toTrackerRow(space: Space, item: TableItem): TrackerRow {
   return {
     id: space.tracker.idOf(item),
-    tab: item.tab as TrackerTab,
+    tab: item.tab as TrackerRow["tab"],
     ledBy: (item.ledBy as string | undefined) ?? null,
     position: item.position as number,
     cells: (item.cells as Record<string, string> | undefined) ?? {},
@@ -67,19 +67,25 @@ export function toTrackerRow(space: Space, item: TableItem): TrackerRow {
  * Refuses a change to a tab the role can't edit (PERMISSIONS.md): each tab
  * is a section. Someone who can't even see the tab is told it isn't there.
  */
-export function assertCanEditTab(role: ProjectRole, tab: TrackerTab): void {
-  assertMeets(role, `${tab}:edit`);
+export function assertCanEditTab(role: ProjectRole, tab: TrackerRow["tab"]): void {
+  assertMeets(role, sectionOf(tab, "edit"));
+}
+
+/** A tab's section; a retired Operations row is a to-do waiting to move, so it goes with tasks. */
+function sectionOf(tab: TrackerRow["tab"], level: "view" | "edit"): Need {
+  return tab === RETIRED_TRACKER_TAB ? `tasks:${level}` : `${tab}:${level}`;
 }
 
 /** The rows of the tabs the role can see. */
 export async function visibleTrackerRows(space: Space, role: ProjectRole): Promise<TrackerRow[]> {
-  return (await trackerRows(space)).filter((row) => can(role, row.tab, "view"));
+  return (await trackerRows(space)).filter((row) => meets(role, sectionOf(row.tab, "view")));
 }
 
 /** Every row, by tab, then the client's own before others', then position. */
 export async function trackerRows(space: Space): Promise<TrackerRow[]> {
   const rows = (await queryByPk(space.pk, space.tracker.prefix)).map((item) => toTrackerRow(space, item));
-  const tabOrder = (row: TrackerRow) => TRACKER_TABS.indexOf(row.tab);
+  // Retired Operations rows come last.
+  const tabOrder = (row: TrackerRow) => (row.tab === RETIRED_TRACKER_TAB ? TRACKER_TABS.length : TRACKER_TABS.indexOf(row.tab));
   return rows.sort(
     (a, b) => tabOrder(a) - tabOrder(b) || Number(a.ledBy !== null) - Number(b.ledBy !== null) || (a.ledBy ?? "").localeCompare(b.ledBy ?? "") || a.position - b.position,
   );
@@ -135,8 +141,9 @@ export async function updateTrackerRow(space: Space, userId: string, rowId: stri
   const sk = space.tracker.for(rowId);
   const current = await getItem(space.pk, sk);
   if (!current) throw notFound("Tracker row");
-  const tab = current.tab as TrackerTab;
+  const tab = current.tab as TrackerRow["tab"];
   assertCanEditTab(role, tab);
+  if (tab === RETIRED_TRACKER_TAB) throw badRequest("Operations & To-Dos rows can only be moved to tasks or deleted");
   const ledBy = input.ledBy !== undefined ? assertValidLedBy(tab, input.ledBy) : ((current.ledBy as string | undefined) ?? null);
   const updates: Record<string, unknown> = { updatedAt: new Date().toISOString(), updatedBy: userId, ledBy };
   if (input.cells !== undefined) {
@@ -160,7 +167,7 @@ export async function updateTrackerRow(space: Space, userId: string, rowId: stri
 export async function deleteTrackerRow(space: Space, rowId: string, role: ProjectRole): Promise<void> {
   const current = await getItem(space.pk, space.tracker.for(rowId));
   if (!current) throw notFound("Tracker row");
-  assertCanEditTab(role, current.tab as TrackerTab);
+  assertCanEditTab(role, current.tab as TrackerRow["tab"]);
   await deleteItem(space.pk, space.tracker.for(rowId));
   await forgetPrograms(space, [rowId]);
 }

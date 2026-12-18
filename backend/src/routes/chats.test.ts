@@ -123,6 +123,33 @@ describe("a chat with the manager", () => {
     expect((await undo(0)).status).toBe(409);
   });
 
+  it("files documents into folders it makes, nested by kind, and undoes it in order", async () => {
+    const note = (await request(app).post("/areas/health/drive").send({ kind: "note", name: "Dr Lee visit", body: "notes" }).expect(201)).body;
+    const folderIdIn = (params: { messages: Anthropic.MessageParam[] }) => /folder_id is ([\w-]+)/.exec(JSON.stringify(params.messages.at(-1)!.content))![1];
+    claude
+      .mockResolvedValueOnce(calls("add_folder", { name: "Meeting notes" }))
+      .mockImplementationOnce(async (params) => calls("add_folder", { name: "Dr Lee", parent_folder_id: folderIdIn(params) }))
+      .mockImplementationOnce(async (params) => calls("move_document", { id: note.id, folder_id: folderIdIn(params) }))
+      .mockResolvedValueOnce(says("Filed it."));
+    const { chat, messages } = await ask("/areas/health", "File this");
+    const folders = allItems().filter((item) => item.kind === "folder");
+    const top = folders.find((item) => item.name === "Meeting notes")!;
+    const inner = folders.find((item) => item.name === "Dr Lee")!;
+    expect(inner.parentId).toBe(top.sk.split("#").at(-1));
+    expect(allItems().find((item) => item.name === "Dr Lee visit")!.parentId).toBe(inner.sk.split("#").at(-1));
+    const [, reply] = await messagesOf("/areas/health", chat.id);
+    expect(reply.actions.map((action: { kind: string }) => action.kind)).toEqual(["folder", "folder", "move"]);
+    expect(reply.actions[2].fields).toMatchObject({ name: "Dr Lee visit", folderName: "Dr Lee" });
+
+    const undo = (index: number) => request(app).post(`/areas/health/chats/${chat.id}/messages/${messages[1].id}/undo`).send({ index });
+    expect((await undo(1)).status).toBe(409); // Not while the note's in it.
+    await undo(2).expect(200);
+    expect(allItems().find((item) => item.name === "Dr Lee visit")!.parentId).toBeUndefined();
+    await undo(1).expect(200);
+    await undo(0).expect(200);
+    expect(allItems().some((item) => item.kind === "folder")).toBe(false);
+  });
+
   it("hands bad tool input back to the model to fix", async () => {
     claude.mockResolvedValueOnce(calls("add_task", { name: "Call Sam", assignee_email: "sam@example.com" })).mockResolvedValueOnce(says("Right, no assignees here."));
     await ask("/areas/health", "Have Sam call");
@@ -421,5 +448,18 @@ describe("Home's manager", () => {
   it("is only ever the caller's own", async () => {
     expect((await request(app).get(`/homes/${ME}/chats`)).status).toBe(404);
     expect((await request(app).get("/homes/me/chats").set(TEST_ACTOR_HEADER, "agent")).status).toBe(403);
+  });
+});
+
+describe("decisions on Home's proposals", () => {
+  it("wait until the reply is finished, so the manager's saving can't undo them", async () => {
+    putItem({ pk: me, sk: "PRIORITY_LEVEL#growth", type: "PRIORITY_LEVEL", name: "Growth", order: 3 });
+    claude.mockResolvedValueOnce(calls("add_area", { name: "My MBA", priority_level_id: "growth" })).mockResolvedValueOnce(says("Waiting on you."));
+    const { chat, messages } = await ask("/homes/me", "Make my MBA an Area");
+    const reply = allItems().find((item) => item.messageId === messages[1].id)!;
+    putItem({ ...reply, replyState: "working" });
+    expect((await request(app).post(`/homes/me/chats/${chat.id}/messages/${messages[1].id}/approve`).send({ index: 0 })).status).toBe(409);
+    putItem({ ...reply, replyState: "done" });
+    await request(app).post(`/homes/me/chats/${chat.id}/messages/${messages[1].id}/approve`).send({ index: 0 }).expect(200);
   });
 });

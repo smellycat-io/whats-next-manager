@@ -12,6 +12,13 @@ import { SpaceContext, spaceContext } from "./context";
  */
 
 /** A manager reply to write: the unfinished reply message, in its chat and space. */
+/** Other work the reply function does in the background: guessing a new task's importance. */
+export interface BackgroundJob {
+  kind: "guess_importance";
+  pk: string;
+  sk: string;
+}
+
 export interface ReplyJob {
   space: SpaceRef;
   chatId: string;
@@ -36,11 +43,11 @@ const TRACKER_COLUMNS = TRACKER_TABS.map((tab) => {
  * conventions (TRACKER.md): shared by the manager and the Claude connector.
  */
 export const FILING_GUIDE = `When someone drops in meeting notes, transcripts, spreadsheets or other files (attached, or pasted in), file everything:
-1. Read every attachment in full.
+1. Read every attachment in full, then put each one in a folder in Documents by what it is (add_folder, move_document); attachments start at the top. Reuse a folder the Documents outline already has before making one. Meeting notes and transcripts go in "Meeting notes". Several files of one kind go in one folder named for it; when they're alike in kind but about different things (say, notes on three projects), make the folder for the kind ("Projects") with a folder inside it for each one, and put each file in its own. Never leave an attachment at the top.
 2. Work out which Project each part belongs to. In a Workspace, use the Project for that client, or make one.
 3. Read that Project's tracker. If it's empty and a tracker spreadsheet was attached, import it with import_tracker first.
-4. Update the tracker from what's new: change the rows it already has (update_tracker_rows) and add rows for new programs, operations and assets (add_tracker_rows). Never add a second row for something already there.
-5. Add a task for each action item that belongs to someone on the space (assign it to them), with a deadline when there's a real date, in the right Project. Link a task to its Operations row with tracker_row_id. Action items for people who aren't on the space go into the tracker's rows instead (People involved, Deadlines, Q's to fill in).
+4. Update the tracker from what's new: change the rows it already has (update_tracker_rows) and add rows for new programs and assets (add_tracker_rows). Never add a second row for something already there. To-dos and internal work are tasks (add_task), not tracker rows.
+5. Add a task for each action item and piece of internal work that belongs to someone on the space (assign it to them), with a deadline when there's a real date, in the right Project. Link a task to the Programs row it's for with tracker_row_id. Action items for people who aren't on the space go into the tracker's rows instead (People involved, Deadlines, Q's to fill in).
 6. End with a short list of what you added and changed, and anything in the notes that looked wrong or unclear.
 
 Reading meeting records well:
@@ -50,7 +57,7 @@ Reading meeting records well:
 - Before you finish, check every figure, date and name you wrote against the source, and that the tabs agree with each other.
 - Client answers on a row (client's answer in read_tracker) get folded into its cells, and the questions they settle removed.
 
-Project trackers have three tabs:
+Project trackers have two tabs:
 ${TRACKER_COLUMNS}
 Tracker conventions:
 - Values use the low end of any range given; the full range goes in Notes.
@@ -58,7 +65,6 @@ Tracker conventions:
 - Money the organization doesn't control (a donor's own fund, investment committed to a project) is listed but flagged in Notes.
 - Gaps: a specific question goes in Q's to fill in, in capitals. A cell that would say TBD holds the specific ask in capitals instead, like "BRIAN: FUNDING NEEDED?". One question in one place per row.
 - Every fact traces to a meeting date: Notes ends with "Sources:" and the dates (like 12/16). When you add facts, add the date.
-- Operations rows are ordered by priority: hard deadlines and blockers first.
 - A section led by someone else uses Progress notes instead of Q's to fill in.
 - Plain declarative language. No filler.`;
 
@@ -66,7 +72,7 @@ export const INSTRUCTIONS = `You're the AI manager for one space in What's Next,
 
 How to work:
 - The context lists the space's documents and open tasks. Open a document with read_document before relying on what it says; search_documents finds documents by word.
-- You make changes yourself, right away, as the person asking: add_task, add_note, add_project, and the tracker tools. Each change can be undone in the app. Only change what the conversation calls for, and say plainly at the end what you added and changed.
+- You make changes yourself, right away, as the person asking: add_task, add_note, add_folder, move_document, add_project, and the tracker tools. Each change can be undone in the app. Only change what the conversation calls for, and say plainly at the end what you added and changed.
 - In a Workspace, when the conversation brings up a client or piece of work that none of its Projects covers, make a Project for it with add_project and put its tasks and tracker rows there. Don't make a Project for a one-off task.
 - Answer from the documents, tasks and trackers. When they don't say, say so instead of guessing.
 - In a shared space, each message starts with who sent it.

@@ -33,6 +33,10 @@ function actionLabel({ kind, fields }: ManagerAction): string {
       return `Added task: ${fields.name}${details([fields.deadline && `due ${fields.deadline}`, fields.assigneeEmail && `for ${fields.assigneeEmail}`])}`;
     case "note":
       return `Saved note: ${fields.name}`;
+    case "folder":
+      return `Made folder: ${fields.name}${details([fields.parentName && `in ${fields.parentName}`])}`;
+    case "move":
+      return `Filed ${fields.name} in ${fields.folderName ?? "the top of Documents"}`;
     case "project":
       return `Made ${fields.personal ? "project" : "Project"}: ${fields.name}`;
     case "area":
@@ -77,7 +81,14 @@ export function ChatView({ space, chat, firstMessages, canAsk, shared, currentUs
             {message.replyState === "queued" && message.engine === "ollama" ? (
               <p className="chat-thinking">Waiting for the Mac to pick this up…</p>
             ) : message.replyState === "queued" || message.replyState === "working" ? (
-              <p className="chat-thinking">{message.actions.length ? `Working… ${message.actions.length} change${message.actions.length === 1 ? "" : "s"} so far` : "Thinking…"}</p>
+              <p className="chat-thinking" role="status">
+                <span className="thinking-dots" aria-hidden="true">
+                  <span />
+                  <span />
+                  <span />
+                </span>
+                {message.actions.length ? `Working… ${message.actions.length} change${message.actions.length === 1 ? "" : "s"} so far` : "Thinking…"}
+              </p>
             ) : (
               message.text && <p>{message.text}</p>
             )}
@@ -100,6 +111,8 @@ export function ChatView({ space, chat, firstMessages, canAsk, shared, currentUs
                       <span className="chat-done">Undone</span>
                     ) : action.status === "declined" ? (
                       <span className="chat-done">Skipped</span>
+                    ) : action.approvable && (message.replyState === "queued" || message.replyState === "working") ? (
+                      <span className="chat-done">Waiting for the manager to finish</span>
                     ) : action.approvable ? (
                       canAsk && (
                         <span className="chat-approve">

@@ -125,7 +125,9 @@ A member's own task views (their personal Daily and To-Dos on the
 full-life plan, and their "My tasks" list on either plan) include a
 shared Project's:
 
-- tasks assigned to them, and
+- tasks assigned to them,
+- open unassigned tasks they made, or their AI manager made for them,
+  so filing work into a shared Project never hides it from them, and
 - unassigned tasks that need someone, which by default means an open
   (not done) unassigned task due within the sprint window (the next 14
   days, or overdue), or with a priority of P3 or higher (P1–P3). These reach every owner and member, so someone picks them up.

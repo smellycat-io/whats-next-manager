@@ -11,7 +11,7 @@ import {
   type ActionContext,
   type NewRow,
   ToolInputError,
-  addNote,
+  addFolder, addNote, moveDocument,
   addProject,
   addTask,
   addTrackerRows,
@@ -63,10 +63,10 @@ export const MANAGER_TOOLS: Anthropic.Tool[] = [
         name: { type: "string", description: "Short, starting with a verb." },
         description: { type: "string" },
         deadline: { type: "string", description: "YYYY-MM-DD, only if there's a real date." },
-        importance: { type: "integer", minimum: 1, maximum: 10, description: "1 is most important." },
+        importance: { type: "integer", minimum: 1, maximum: 10, description: "1 is most important. Always give one: your best guess from deadlines, money, people waiting, and the space's other tasks." },
         assignee_email: { type: "string", description: "Shared spaces only: one of the space's people." },
         project_id: { type: "string", description: "Workspaces only (required there): the Project the task goes into." },
-        tracker_row_id: { type: "string", description: "Shared spaces only: the Operations & To-Dos row this task carries out, to link them." },
+        tracker_row_id: { type: "string", description: "Shared spaces only: the tracker row this task carries out, to link them." },
       },
       required: ["name"],
     },
@@ -94,6 +94,30 @@ export const MANAGER_TOOLS: Anthropic.Tool[] = [
     },
   },
   {
+    name: "add_folder",
+    description: "Makes a folder in the space's Documents, inside another folder when given. Returns its folder_id. Check the Documents outline first and reuse a folder that already fits.",
+    input_schema: {
+      type: "object",
+      properties: {
+        name: { type: "string" },
+        parent_folder_id: { type: "string", description: "A folder to put it in; the top of Documents if left out." },
+      },
+      required: ["name"],
+    },
+  },
+  {
+    name: "move_document",
+    description: "Moves a document, file or folder into a folder in the space's Documents, or to the top when no folder is given.",
+    input_schema: {
+      type: "object",
+      properties: {
+        id: { type: "string", description: "The item's id from the Documents outline or the attachment list." },
+        folder_id: { type: "string", description: "The folder to move it into; the top of Documents if left out." },
+      },
+      required: ["id"],
+    },
+  },
+  {
     name: "read_tracker",
     description: "Reads a project tracker: every row with its row_id, tab, section and cells. Read it before adding or updating rows.",
     input_schema: { type: "object", properties: { project_id: { type: "string", description: "Workspaces only: one of its Projects, for that Project's tracker. Leave out for the Workspace's own." } }, required: [] },
@@ -110,7 +134,7 @@ export const MANAGER_TOOLS: Anthropic.Tool[] = [
           items: {
             type: "object",
             properties: {
-              tab: { type: "string", enum: ["programs", "operations", "assets"] },
+              tab: { type: "string", enum: ["programs", "assets"] },
               led_by: { type: "string", description: "Programs only: who leads it, for a row in a 'Led by …' section." },
               cells: { type: "object", additionalProperties: { type: "string" } },
             },
@@ -299,6 +323,13 @@ const ACTIONS: Record<string, (tools: ToolContext, input: Record<string, unknown
     const name = stringField(input, "name", true)!;
     await addNote(tools, { name, body: stringField(input, "body", true)!, folderId: stringField(input, "folder_id") });
     return `Saved the note "${name}".`;
+  },
+  async add_folder(tools, input) {
+    const name = stringField(input, "name", true)!;
+    return `Made the folder "${name}". Its folder_id is ${await addFolder(tools, { name, parentId: stringField(input, "parent_folder_id") })}.`;
+  },
+  async move_document(tools, input) {
+    return `Moved it into ${await moveDocument(tools, { id: stringField(input, "id", true)!, folderId: stringField(input, "folder_id") })}.`;
   },
   read_tracker: (tools, input) => readTracker(tools, stringField(input, "project_id")),
   add_tracker_rows: (tools, input) =>

@@ -1,4 +1,4 @@
-import { TRACKER_TABS, TRACKER_TEMPLATE, type TrackerColumn, type TrackerRow, type TrackerTab } from "life-dashboard-shared-types";
+import { RETIRED_TRACKER_TAB, TRACKER_TABS, TRACKER_TEMPLATE, type TrackerColumn, type TrackerRow, type TrackerTab } from "life-dashboard-shared-types";
 
 /**
  * Tracker conventions (TRACKER.md): a gap is written as the specific ask
@@ -10,7 +10,9 @@ export function isAsk(text: string): boolean {
   return letters.length >= 3 && letters === letters.toUpperCase();
 }
 
+/** A row's columns; a retired Operations row has none, since it only waits to move to tasks. */
 export function columnsOf(row: Pick<TrackerRow, "tab" | "ledBy">): TrackerColumn[] {
+  if (row.tab === RETIRED_TRACKER_TAB) return [];
   const template = TRACKER_TEMPLATE[row.tab];
   return row.ledBy ? (template.ledByColumns ?? template.columns) : template.columns;
 }

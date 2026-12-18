@@ -63,7 +63,9 @@ export function TodosPage({ tasksState, filter, currentUserId }: TodosPageProps)
   // What the caller's role allows here, by section (PERMISSIONS.md); their own spaces allow everything.
   const may = accessFor(workspace ? workspace.role : project?.shared ? project.role : null);
   // A Workspace's tasks are added on one of its Projects' pages.
-  const canAdd = may("tasks", "edit") && !workspace;
+  // On a Workspace page a task goes into one of its Projects, picked in the form.
+  const workspaceProjects = workspace ? directory.projectsInWorkspace(workspace.id).filter((candidate) => accessFor(candidate.role)("tasks", "edit")) : undefined;
+  const canAdd = workspace ? (workspaceProjects?.length ?? 0) > 0 : may("tasks", "edit");
   const showingDashboard = view === "dashboard" && space !== null;
   const showingDocuments = view === "documents" && space !== null;
   const showingManager = view === "manager" && space !== null && may("manager", "view");
@@ -137,6 +139,7 @@ export function TodosPage({ tasksState, filter, currentUserId }: TodosPageProps)
             directory={directory}
             tasks={allTasks}
             sharedProject={project?.shared ? project : undefined}
+            projectChoices={workspaceProjects}
             onAdd={async (task, placement) => {
               const added = await addTask(task, placement);
               if (added) setAdding(false);
@@ -150,12 +153,12 @@ export function TodosPage({ tasksState, filter, currentUserId }: TodosPageProps)
           </button>
         )}
         {workspace && may("projects", "edit") && !showingDocuments && !showingManager && (
-          <AddProjectToWorkspace key={page} workspace={workspace} directory={directory} createProject={createProject} onMoved={() => void refresh()} />
+          <AddProjectToWorkspace key={`add-project:${page}`} workspace={workspace} directory={directory} createProject={createProject} onMoved={() => void refresh()} />
         )}
         {error && <p className="status error">{error}</p>}
         {!showingDashboard && !showingDocuments && !showingManager && !showingTracker && <FilingCheck tasks={shownTasks} directory={directory} onUpdate={(taskId, fields) => void updateTask(taskId, fields)} />}
         {showingDashboard ? (
-          <DashboardPage key={page} budgetSpace={may("budget", "view") ? space : undefined} tasks={shownTasks} canEdit={may("budget", "edit")} onOpenTask={selectTask}>
+          <DashboardPage key={`dashboard:${page}`} budgetSpace={may("budget", "view") ? space : undefined} tasks={shownTasks} canEdit={may("budget", "edit")} onOpenTask={selectTask}>
             {workspace && (
               <>
                 <YourWorkspaceTasks
@@ -173,20 +176,21 @@ export function TodosPage({ tasksState, filter, currentUserId }: TodosPageProps)
           </DashboardPage>
         ) : showingTracker ? (
           <TrackerPage
-            key={page}
+            key={`tracker:${page}`}
             space={space}
             name={filterTitle(filter, directory)}
             canEdit={may("programs", "edit")}
             canSeeBudget={may("budget", "view")}
             canEditBudget={may("budget", "edit")}
             taskProjectId={project?.shared ? project.id : undefined}
+            moveProjects={workspace ? directory.projectsInWorkspace(workspace.id) : undefined}
             onTasksMade={() => void refresh()}
           />
         ) : showingDocuments ? (
-          <DrivePage key={page} space={space} canEdit={may("documents", "edit")} />
+          <DrivePage key={`documents:${page}`} space={space} canEdit={may("documents", "edit")} />
         ) : showingManager ? (
           <ManagerPage
-            key={page}
+            key={`manager:${page}`}
             space={space}
             shared={Boolean(project?.shared || workspace)}
             canAsk={may("manager", "edit")}

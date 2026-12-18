@@ -206,6 +206,13 @@ not needed — no separate entity, no restricted task shape, no
   ladder level, so a project's or Area's place relative to others is
   untouched. Shown in the apps as "Priority" (P1–P10), set with a slider
   that has P1 at its right end; the ladder level is shown separately.
+- **Importance is guessed when no one gives it.** A task added without
+  an importance (from the app, the phone or an agent) gets one guessed in
+  the background by Haiku, from its name, details and deadline and how
+  the open tasks in its project are ranked
+  (`backend/src/manager/importance.ts`, run by the manager's reply
+  function). It's skipped if someone ranks the task first, and can be
+  changed like any other. The AI manager gives its best guess itself.
 - **Sprint deadlines come before importance.** Wherever importance
   orders tasks, a task due within the sprint window (the next 14 days,
   or already overdue) comes first, earliest deadline first. The rest

@@ -124,21 +124,20 @@ export type ProjectRole = (typeof PROJECT_ROLES)[number];
 
 /**
  * A space's parts, each with its own access. The tracker's tabs
- * (programs, operations, assets) are sections by the same names. people: members and
+ * (programs, assets) are sections by the same names. people: members and
  * invites. projects: making Projects in a Workspace. manager: asking the
  * AI manager. settings: renaming, deleting and the manager's model; view
  * is just being on the space.
  */
-export const SECTIONS = ["tasks", "documents", "programs", "operations", "assets", "budget", "people", "projects", "manager", "settings"] as const;
+export const SECTIONS = ["tasks", "documents", "programs", "assets", "budget", "people", "projects", "manager", "settings"] as const;
 export type Section = (typeof SECTIONS)[number];
 export type AccessLevel = "none" | "view" | "edit";
 
-const row = (tasks: AccessLevel, documents: AccessLevel, tracker: [AccessLevel, AccessLevel, AccessLevel], budget: AccessLevel, rest: Partial<Record<Section, AccessLevel>>) => ({
+const row = (tasks: AccessLevel, documents: AccessLevel, tracker: [AccessLevel, AccessLevel], budget: AccessLevel, rest: Partial<Record<Section, AccessLevel>>) => ({
   tasks,
   documents,
   programs: tracker[0],
-  operations: tracker[1],
-  assets: tracker[2],
+  assets: tracker[1],
   budget,
   people: "view" as AccessLevel,
   projects: "view" as AccessLevel,
@@ -149,13 +148,13 @@ const row = (tasks: AccessLevel, documents: AccessLevel, tracker: [AccessLevel, 
 
 /** What each role can do in each section (PERMISSIONS.md, Roles). */
 export const ROLE_ACCESS: Record<ProjectRole, Record<Section, AccessLevel>> = {
-  owner: row("edit", "edit", ["edit", "edit", "edit"], "edit", { people: "edit", projects: "edit", settings: "edit" }),
+  owner: row("edit", "edit", ["edit", "edit"], "edit", { people: "edit", projects: "edit", settings: "edit" }),
   // Managers invite people, but never make or change owners.
-  manager: row("edit", "edit", ["edit", "edit", "edit"], "none", { people: "edit", projects: "edit" }),
-  staff: row("edit", "edit", ["edit", "edit", "edit"], "none", { projects: "edit" }),
-  finance: row("view", "view", ["view", "view", "view"], "edit", {}),
-  partner: row("edit", "view", ["view", "view", "view"], "none", { manager: "none" }),
-  viewer: row("view", "view", ["view", "view", "view"], "none", { manager: "none" }),
+  manager: row("edit", "edit", ["edit", "edit"], "none", { people: "edit", projects: "edit" }),
+  staff: row("edit", "edit", ["edit", "edit"], "none", { projects: "edit" }),
+  finance: row("view", "view", ["view", "view"], "edit", {}),
+  partner: row("edit", "view", ["view", "view"], "none", { manager: "none" }),
+  viewer: row("view", "view", ["view", "view"], "none", { manager: "none" }),
 };
 
 /** Whether a role gives at least `level` on a section. */
@@ -361,10 +360,11 @@ export interface ManagerChat {
  * changed, or a tracker it imported.
  */
 export interface ManagerAction {
-  kind: "task" | "note" | "project" | "area" | "workspace" | "tracker_row" | "tracker_import";
+  kind: "task" | "note" | "folder" | "move" | "project" | "area" | "workspace" | "tracker_row" | "tracker_import";
   /**
    * A task: name, description?, deadline?, importance?, assigneeEmail?,
-   * projectId? (on a Workspace). A note: name, body, folderId?. A Project:
+   * projectId? (on a Workspace). A note: name, body, folderId?. A folder:
+   * name, parentName?. A move: name, folderName (null for the top). A Project:
    * name, personal? (1 for a personal project). An Area or Workspace
    * (from Home): name.
    * A tracker row: tab, name, change ("added" or "updated"), projectId? (a
@@ -431,7 +431,7 @@ export interface ManagerMessage {
  * on (Programs), what it has to get done internally (Operations), and what
  * it owns or has been promised (Assets).
  */
-export const TRACKER_TABS = ["programs", "operations", "assets"] as const;
+export const TRACKER_TABS = ["programs", "assets"] as const;
 export type TrackerTab = (typeof TRACKER_TABS)[number];
 
 /**
@@ -489,20 +489,6 @@ export const TRACKER_TEMPLATE: Record<TrackerTab, TrackerTabTemplate> = {
       text("notes", "Notes"),
     ],
   },
-  operations: {
-    label: "Operations & To-Dos",
-    about: "Internal work, by priority: hard deadlines and blockers first, concept-stage items last.",
-    columns: [
-      NAME,
-      text("deadlines", "Deadlines"),
-      QUESTIONS,
-      text("description", "Description"),
-      text("people", "People involved"),
-      text("fundingNeeded", "Funding needed"),
-      text("potentialReturn", "Potential return"),
-      text("notes", "Notes"),
-    ],
-  },
   assets: {
     label: "Assets",
     about: "Everything the organization owns or has been promised. Owned only once the transfer is documented.",
@@ -518,12 +504,18 @@ export const TRACKER_TEMPLATE: Record<TrackerTab, TrackerTabTemplate> = {
   },
 };
 
+/**
+ * The tab trackers had for internal work before to-dos moved to the task
+ * list (TRACKER.md). Rows still on it can only be moved to tasks or deleted.
+ */
+export const RETIRED_TRACKER_TAB = "operations";
+
 export interface TrackerRow {
   id: string;
-  tab: TrackerTab;
+  tab: TrackerTab | typeof RETIRED_TRACKER_TAB;
   /** Who leads it when it isn't the client (e.g. "PIN"); null for the client's own. */
   ledBy: string | null;
-  /** Order within its tab and section, lowest first (Operations: by priority). */
+  /** Order within its tab and section, lowest first. */
   position: number;
   /** By column id; a missing column is blank. */
   cells: Record<string, string>;

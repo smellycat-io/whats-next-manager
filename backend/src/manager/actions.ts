@@ -5,7 +5,7 @@ import { projectPk, queryByPk, userPk } from "../db/client";
 import { METADATA_SK, sortKeys } from "../db/keys";
 import { HttpError, badRequest, conflict, forbidden, notFound } from "../http/errors";
 import type { StoredAction } from "../lib/chats";
-import { createDriveItem, deleteDriveItem, driveItems } from "../lib/drive";
+import { createDriveItem, deleteDriveItem, driveItem, driveItems, updateDriveItem } from "../lib/drive";
 import { listMembers, listProjectPeople } from "../lib/members";
 import { type Need, type ProjectRole, assertMeets, can, meets, roleIn } from "../lib/project-roles";
 import { projectScope, workspaceScope } from "../lib/scopes";
@@ -142,6 +142,28 @@ export async function addNote(actions: ActionContext, input: { name: string; bod
   return noteId;
 }
 
+/** Makes a folder in the space's Documents, inside another one when given. */
+export async function addFolder(actions: ActionContext, input: { name: string; parentId?: string }): Promise<string> {
+  assertAskerCan(actions.role, "documents:edit");
+  const { drive } = actions.space;
+  const parentName = input.parentId ? await asToolInput(async () => (await driveItem(drive, input.parentId as string)).name as string) : undefined;
+  const folder = await asToolInput(() => createDriveItem(drive, actions.askedBy, { kind: "folder", name: input.name, parentId: input.parentId ?? null }));
+  const folderId = drive.items.idOf(folder);
+  record(actions, { kind: "folder", fields: { name: input.name, parentName }, resultId: folderId });
+  return folderId;
+}
+
+/** Moves a document or folder into a folder, or to the top of Documents when none is given. */
+export async function moveDocument(actions: ActionContext, input: { id: string; folderId?: string }): Promise<string> {
+  assertAskerCan(actions.role, "documents:edit");
+  const { drive } = actions.space;
+  const item = await asToolInput(() => driveItem(drive, input.id));
+  const folderName = input.folderId ? await asToolInput(async () => (await driveItem(drive, input.folderId as string)).name as string) : undefined;
+  await asToolInput(() => updateDriveItem(drive, input.id, actions.askedBy, { parentId: input.folderId ?? null }));
+  record(actions, { kind: "move", fields: { name: item.name as string, folderName }, resultId: input.id, previous: { parentId: (item.parentId as string | undefined) ?? "" } });
+  return folderName ?? "the top of Documents";
+}
+
 // ---- Trackers ----
 
 /** A tracker as text for the model: each row's id, tab, section and cells. */
@@ -232,6 +254,13 @@ export async function undoAction(chatSpace: Space, action: StoredAction, userId:
     case "note":
       assertMeets(spaceRole ?? role, "documents:edit");
       return deleteDriveItem(space.drive, action.resultId);
+    case "folder":
+      assertMeets(spaceRole ?? role, "documents:edit");
+      return undoFolder(space, action.resultId);
+    case "move":
+      assertMeets(spaceRole ?? role, "documents:edit");
+      await updateDriveItem(space.drive, action.resultId, userId, { parentId: action.previous?.parentId || null });
+      return;
     case "project":
       assertMeets(spaceRole ?? role, "projects:edit");
       return undoProject(action.resultId);
@@ -241,6 +270,12 @@ export async function undoAction(chatSpace: Space, action: StoredAction, userId:
     default:
       throw conflict("That can't be undone");
   }
+}
+
+/** A folder the manager made goes again, but only once it's empty: undo the moves into it first. */
+async function undoFolder(space: Space, folderId: string): Promise<void> {
+  if ((await driveItems(space.drive)).some((item) => item.parentId === folderId)) throw conflict("That folder has things in it; undo the moves into it first");
+  await deleteDriveItem(space.drive, folderId);
 }
 
 /** A Project the manager made goes again, but only while nothing's been put in it. */
