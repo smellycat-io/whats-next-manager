@@ -16,6 +16,7 @@
     "life-dashboard-brand-text": "0.1.0",
     "life-dashboard-shared-types": "0.1.0",
     "life-dashboard-task-rules": "0.1.0",
+    "life-dashboard-team-chat": "0.1.0",
     "qrcode": "^1.5.4",
     "react": "19.3.0",
     "react-dom": "19.3.0"
