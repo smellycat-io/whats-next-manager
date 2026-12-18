@@ -139,7 +139,7 @@ export function DashboardScreen({ of, tasksState, currentUserId, budgetOn, visit
     <ScrollView contentContainerStyle={styles.content}>
       {header}
       <ManagerPrompt space={space} kind={of.kind} onChanged={() => void refresh()} />
-      <SpacesMenu items={spaceItems(allTasks, directory)} directory={directory} visits={visits} current={of.kind === "home" ? undefined : of} onOpen={onOpenSpace} onEditLadder={onEditLadder} />
+      {of.kind === "home" && <SpacesMenu items={spaceItems(allTasks, directory)} directory={directory} visits={visits} onOpen={onOpenSpace} onEditLadder={onEditLadder} />}
       <CalendarCard tasks={tasks} today={today} onOpenTask={onOpenTask} />
       <SprintCard
         lists={sprintLists(sprintTasks(tasks, directory, today), scope, directory, currentUserId)}

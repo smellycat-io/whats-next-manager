@@ -2182,11 +2182,6 @@ button.primary {
 .space-chip:hover {
   border-color: var(--accent);
 }
-.space-chip.current {
-  border-color: var(--accent);
-  background: var(--surface-sunk);
-  box-shadow: inset 0 0 0 1px var(--accent);
-}
 .space-chip-name {
   display: block;
   font-size: 13px;
