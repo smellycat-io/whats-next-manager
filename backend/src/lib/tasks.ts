@@ -82,6 +82,8 @@ export interface TaskFields {
   /** Dollars (BUDGETS.md); null clears. */
   estimatedCost: number | null;
   actualCost: number | null;
+  /** The cost isn't known yet (an open question); stored only while true. */
+  costUnknown: boolean | null;
   /** A Programs row on its project's tracker; null clears. */
   programId: string | null;
 }
@@ -197,12 +199,12 @@ function toSubtask(item: Partial<Subtask>): Subtask {
 }
 
 /** A task's costs, which belong to the Budget section (PERMISSIONS.md). */
-export const COST_FIELDS = ["estimatedCost", "actualCost"] as const;
+export const COST_FIELDS = ["estimatedCost", "actualCost", "costUnknown"] as const;
 
 /** The task as someone with `role` may see it: its costs only if they can see the budget. */
 export function withoutHiddenCosts(item: TableItem, role: ProjectRole | undefined): TableItem {
   if (can(role, "budget", "view")) return item;
-  const { estimatedCost: _estimated, actualCost: _actual, ...rest } = item;
+  const { estimatedCost: _estimated, actualCost: _actual, costUnknown: _unknown, ...rest } = item;
   return rest as TableItem;
 }
 
@@ -234,6 +236,7 @@ export function toTask(item: TableItem) {
     filingReason: item.filingReason ?? null,
     estimatedCost: (item.estimatedCost as number | undefined) ?? null,
     actualCost: (item.actualCost as number | undefined) ?? null,
+    costUnknown: item.costUnknown === true,
     programId: (item.programId as string | undefined) ?? null,
     agentClaimedBy: item.agentClaimedBy ?? null,
     agentClaimedAt: item.agentClaimedAt ?? null,

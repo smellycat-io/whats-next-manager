@@ -1688,6 +1688,14 @@ button.danger {
 .money-field input {
   width: 7rem;
 }
+.cost-unknown {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  margin-left: 0.75rem;
+  font-size: 13px;
+  color: var(--muted);
+}
 .budget-new-line {
   display: flex;
   gap: 0.5rem;
