@@ -36,6 +36,7 @@ export function PeopleSection({ people, currentUserId, callerRole, canManage, sc
             <li key={member.userId}>
               <span className="person">
                 {memberName(member)}
+                {member.email && memberName(member) !== member.email && <span className="hint"> {member.email}</span>}
                 {isYou && <span className="hint"> (you)</span>}
                 {throughWorkspace && <span className="hint"> · through the Workspace</span>}
                 {!throughWorkspace && workspaceRole && <span className="hint"> · {ROLE_LABELS[workspaceRole]} in the Workspace</span>}
