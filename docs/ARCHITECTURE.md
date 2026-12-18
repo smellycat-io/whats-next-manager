@@ -39,19 +39,38 @@ Inviting someone never costs them anything: an invitee joins on the free
 plan, whatever plan the inviter is on. Not yet implemented: the plan
 itself and billing. Until they exist every account has every feature.
 
-## Navigation (bottom tabs)
+## Navigation
 
-1. **Daily** — today's plan (see Daily tab logic below)
-2. **Calendar** — full calendar view (see Calendar tab logic below)
-3. **To-Dos** — task lists (see To-Dos tab structure below)
-4. **Budget**
-5. **Goals**
-6. **Journal** — dated reflection notes plus the general AI agent chat
-   (see Journal tab structure below and `AGENT.md`)
+**Web sidebar**, top to bottom:
+1. **Home** — the person's dashboard (`HOME.md`)
+2. **All to-dos** — every task, in List and Kanban
+3. **Budget** — budgets across every space the person can see, scoped by
+   chips (`BUDGETS.md`, Budget page)
+4. **Areas**, **Workspaces** (each with its Projects nested under it) and
+   **Projects**, each opening that space's page
+5. **Connections** and **Account** at the foot
+
+Calendar and Chat join the sidebar, after Budget, once their pages exist.
+
+**Space pages.** A Workspace's and a Project's page has views: Dashboard,
+List, Kanban, Tracker, Documents and Manager. The Dashboard (`BUDGETS.md`,
+Dashboards) has the same cards on Home, a Workspace and a Project.
+
+**Phone bottom tabs** (`apps/mobile`):
+1. **Home** — the dashboards as one scrolling screen; the sprint and the
+   open questions swipe between their lists, with arrows as well
+2. **To-dos** — swipe lists of tasks
+3. **Budget** — the Budget page's totals and lines
+
+Calendar and Chat tabs join once those screens exist.
+
+**Planned for the full-life plan** (not built): Daily (today's plan, see
+Daily tab logic below), Calendar (see Calendar tab logic below), Goals
+and Journal (see Journal tab structure below and `AGENT.md`).
 
 ## Navigation (hamburger menu)
 
-A second navigation surface, separate from the six bottom tabs, for
+A second navigation surface, separate from the bottom tabs, for
 less-frequent/management-style screens rather than daily-use ones:
 
 - **Settings** — `SETTINGS` entity (autoSlotTasks, agentAutoExecute, push
@@ -272,6 +291,10 @@ switching applies uniformly to every list/project, quick or structured:
   tasks sit in an "unscheduled" column at the edge.
 
 ## Budget tab logic
+
+What's built is the Budget page and its budget lines (`BUDGETS.md`). The
+rest of this section is the earlier, unbuilt design for personal budgets
+from transactions.
 
 **Current phase: manual entry.** Plaid's Transactions product is a
 recurring per-account subscription fee (not a one-time cost), so bank

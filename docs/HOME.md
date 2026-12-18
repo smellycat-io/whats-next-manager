@@ -2,11 +2,24 @@
 
 Home is the person's own dashboard, first in the sidebar (`#home`). It's
 private: no one else can reach it, and agents acting for someone can't
-either. It has three views:
-- **Manager** (where it opens): a private AI manager for everything.
-- **Dashboard**: the person's tasks across every space, with open, overdue
-  and done counts and what's due next.
+either. It opens on its dashboard (below), and has two more views:
+- **Manager**: every chat with Home's private AI manager.
 - **Documents**: private notes and files.
+
+## Home's dashboard
+
+Home's dashboard has the same cards as a Workspace's and a Project's
+(BUDGETS.md, Dashboards), covering everything the person can see:
+- **Ask your manager** sends to Home's manager. Its suggested questions
+  are "What should I do first?", "Plan my next two weeks" and "What did I
+  miss yesterday?".
+- **Two-week sprint** has a list for Your tasks and All tasks, then one
+  per Workspace and Area.
+- **Budget** previews the Home total: every space whose budget the person
+  can see, added up (BUDGETS.md, Home's total).
+- **Projects** has a card for each Project and project with open tasks.
+- **Open questions** groups What's Next's questions first, then each
+  Project's.
 
 ## Home's manager
 
@@ -72,4 +85,5 @@ the person's `SETTINGS` item (`accountEmail`, `accountName`).
 Home is a space of kind `home` whose id is the user's id. Its Drive items
 and chats are in the user's partition (`DRIVE#home:<userId>#…`,
 `CHAT#home:<userId>#…`). The API is at `/homes/me`: `/drive`, `/chats`
-and `/manager`, the same as other spaces.
+and `/manager`, the same as other spaces, and `GET /budget` for the Home
+total (BUDGETS.md).
