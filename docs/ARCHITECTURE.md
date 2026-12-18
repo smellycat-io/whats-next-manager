@@ -49,7 +49,8 @@ and billing. Until they exist every account has every feature.
    **Projects**, each opening that space's page
 5. **Connections** and **Account** at the foot
 
-Calendar and Chat join the sidebar, after Budget, once their pages exist.
+Each Workspace also gets a **Chat** entry under it, its team chat
+(`CHAT.md`). Calendar joins the sidebar, after Budget, once its page exists.
 
 **Space pages.** A Workspace's and a Project's page has views: Dashboard,
 List, Kanban, Tracker, Documents and Manager. The Dashboard (`BUDGETS.md`,
@@ -273,17 +274,41 @@ Three interchangeable views over the same underlying task data — since
 Simple Lists are now just lightweight Projects (see above), all view
 switching applies uniformly to every list/project, quick or structured:
 
-- **List** — sorted by Priority Ladder position, then sprint deadlines
-  and importance as described above, grouped by project. Standalone tasks (no project) group under an implicit "No
-  Project" bucket within their tagged Area, or across all Areas
-  if untagged. Each task has a circle beside it that marks it Done in
-  one click, without opening it (not for a shared Project's viewer).
+- **List** — open tasks, in a box per group with its count. Above it
+  (web; `task-views.ts`):
+  - **Sort by**: Priority (P1 first, inside each Priority Ladder level,
+    then soonest deadline), Deadline (soonest first), Deadline (furthest
+    out first), Newest first, Oldest first. No deadline sorts last.
+  - **Group by**: Project, Person or no grouping. Tasks with none go in
+    "Not filed yet" or "Nobody yet", last; personal tasks are "You".
+  - **Show** (on a Workspace): all of it, or one of its Projects. Desks
+    and programs join it once desks exist.
+
+  Each row: a done circle (not for a shared Project's viewer), the name,
+  where it lives ("MAF · Trust formation · Sam"), a deadline chip on
+  every row (red overdue, yellow today, "No deadline"), the person's
+  initial ("–" for nobody yet) and a priority picker, P1 to P10 or none,
+  which sets `importance`. Done tasks show in Kanban only. The phone's
+  list is unchanged so far.
 - **Kanban** — status-based columns (`Unsorted / Backlog / To Do / In
   Progress / Done`). `Unsorted` holds tasks dropped in from the phone (or
   later, email) that haven't been sorted into an Area and project yet;
   the dispatcher in `AGENT-WORKERS.md` moves them out. Requires a `status` field on tasks, separate from `completed`
   (moving a card to "Done" sets `completed: true` automatically). Drag
-  between columns.
+  between columns. Cards are the List's rows, sorted by the same Sort
+  cards by, with the same Show. Done holds tasks finished in the last
+  two weeks (by `completedAt`), with **Archive · N older** under it.
+  The archive lists the rest, most recently finished first, each with
+  **Reopen**. How long it keeps them is each person's own setting
+  (Account › Tasks: 1 month, 3 months, 6 months by default, 1 year or
+  forever, `archiveKeeps`), covering every space they're in. Tasks past
+  it are listed apart and can still be reopened. Decided (Dec 18):
+  nothing is deleted on its own. Each archived task has **Delete**, which
+  asks first ("Delete for good", or "Delete for everyone" on a shared
+  task) and removes it with its progress log (`DELETE /tasks/:id`, needs
+  `tasks:edit`). Deleting automatically, once everyone on a shared task
+  is past their own period, would need a scheduled job and waits for a
+  later decision.
 - **Weekly Sprint** — days-of-week as columns instead of status; tasks
   committed to "this week" get dragged onto a specific day (same underlying
   concept as Daily tab slotting, visualized as a board). Undated/backlog

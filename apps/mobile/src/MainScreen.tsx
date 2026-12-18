@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
-import { filterKey, type SpaceItem } from "life-dashboard-task-rules";
+import { filterKey, type SpaceItem, type TaskFilter } from "life-dashboard-task-rules";
 import { useServices } from "./services";
 import { BudgetComingSoon } from "./budget/ComingSoon";
 import { BudgetScreen, type BudgetScope } from "./budget/BudgetScreen";
@@ -33,7 +33,7 @@ export function MainScreen({ onSignOut }: { onSignOut: () => void }) {
   const budgetOn = usePreviews().has("budget");
   const [tab, setTab] = useState<Tab>("home");
   const [dashboard, setDashboard] = useState<DashboardOf>({ kind: "home" });
-  const [todosStart, setTodosStart] = useState<string | undefined>();
+  const [todosStart, setTodosStart] = useState<TaskFilter | undefined>();
   const [budgetScope, setBudgetScope] = useState<BudgetScope>(null);
   const [openTaskId, setOpenTaskId] = useState<string | null>(null);
   const [editingLadder, setEditingLadder] = useState(false);
@@ -44,7 +44,7 @@ export function MainScreen({ onSignOut }: { onSignOut: () => void }) {
     listVisits.recordVisit(filterKey(item));
     // An Area has no dashboard of its own here: it opens its to-do list.
     if (item.kind === "area") {
-      setTodosStart(filterKey(item));
+      setTodosStart({ kind: "area", id: item.id });
       setTab("todos");
     } else {
       setDashboard({ kind: item.kind, id: item.id });
@@ -75,10 +75,15 @@ export function MainScreen({ onSignOut }: { onSignOut: () => void }) {
               setTab("budget");
             }}
             onEditLadder={() => setEditingLadder(true)}
+            onOpenList={(item) => {
+              listVisits.recordVisit(filterKey(item));
+              setTodosStart(item);
+              setTab("todos");
+            }}
             onBack={dashboard.kind === "home" ? undefined : () => setDashboard({ kind: "home" })}
           />
         )}
-        {tab === "todos" && <TodosScreen key={todosStart ?? "todos"} tasksState={tasksState} listVisits={listVisits} startAt={todosStart} onOpenTask={setOpenTaskId} onSignOut={onSignOut} />}
+        {tab === "todos" && <TodosScreen key={todosStart ? filterKey(todosStart) : "todos"} tasksState={tasksState} listVisits={listVisits} startAt={todosStart} onOpenTask={setOpenTaskId} onSignOut={onSignOut} />}
         {tab === "budget" && (budgetOn ? <BudgetScreen scope={budgetScope} directory={directory} onScope={setBudgetScope} /> : <BudgetComingSoon />)}
       </View>
       <View style={styles.tabs} accessibilityRole="tablist">

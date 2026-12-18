@@ -638,13 +638,56 @@ button.nav-add[aria-expanded="true"] {
 
 .task-list {
   display: grid;
-  gap: 1.25rem;
-  max-width: 48rem;
+  gap: 1rem;
+  max-width: 60rem;
 }
 
+/* A List group: a box with its name and count, then its rows. */
 .task-group {
   display: grid;
-  gap: 0.4rem;
+  padding: 0.25rem 0.75rem 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+}
+
+.task-group h2 {
+  display: flex;
+  justify-content: space-between;
+  margin: 0;
+  padding: 0.6rem 0;
+  border-bottom: 1px solid var(--border);
+  font-size: 0.95rem;
+}
+
+.task-group h2 .count,
+.kanban-column h2 .count {
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+/* List and Kanban's Show, Group by and Sort by. */
+.task-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.75rem;
+}
+
+.task-controls label {
+  display: grid;
+  gap: 0.25rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.task-controls .hint {
+  padding-bottom: 0.5rem;
+}
+
+.add-task-button {
+  justify-self: start;
+  align-self: start;
 }
 
 .kanban {
@@ -657,12 +700,19 @@ button.nav-add[aria-expanded="true"] {
 
 .kanban-column {
   display: grid;
-  gap: 0.4rem;
+  gap: 0.5rem;
   min-height: 8rem;
   padding: 0.6rem;
   border-radius: 10px;
   background: var(--surface-sunk);
   border: 1px dashed transparent;
+}
+
+.kanban-column h2 {
+  display: flex;
+  justify-content: space-between;
+  margin: 0;
+  font-size: 0.9rem;
 }
 
 .kanban-column.drop-target {
@@ -674,29 +724,99 @@ button.nav-add[aria-expanded="true"] {
   margin-left: 0.25rem;
 }
 
-.task-card {
+/* One task (TaskCard): a List row, or a Kanban card. */
+.task-item {
   display: grid;
-  gap: 0.3rem;
-  width: 100%;
-  text-align: left;
-  background: var(--surface);
+  align-items: center;
+  gap: 0.4rem 0.75rem;
+}
+
+.task-item.row {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  padding: 0.55rem 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.task-item.row:last-of-type {
+  border-bottom: 0;
+}
+
+.task-item.card {
+  padding: 0.6rem 0.7rem;
   border: 1px solid var(--border);
   border-radius: var(--radius);
-  padding: 0.6rem 0.7rem;
+  background: var(--surface);
+  cursor: grab;
+}
+
+.task-item.card:hover {
+  border-color: var(--muted);
+}
+
+.task-item.selected .task-name {
+  color: var(--accent);
+  text-decoration: underline;
+}
+
+.task-item.card.selected {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+
+.task-item.completed .task-name {
+  text-decoration: line-through;
+  color: var(--muted);
+}
+
+.task-item.waiting .task-main {
+  opacity: 0.65;
+}
+
+.task-main {
+  display: grid;
+  gap: 0.15rem;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  text-align: left;
   cursor: pointer;
 }
 
-.task-item {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  align-items: start;
+.task-side {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   gap: 0.5rem;
+}
+
+.task-item.row .task-side {
+  justify-content: flex-end;
+}
+
+.initial {
+  display: inline-grid;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 50%;
+  background: var(--surface-sunk);
+  font-size: 0.7rem;
+  font-weight: 700;
+}
+
+.priority-picker {
+  width: auto;
+  min-width: 4rem;
+  padding: 0.3rem 0.5rem;
+  font-size: 0.85rem;
+  font-weight: 600;
 }
 
 .complete-button {
   width: 1.25rem;
   height: 1.25rem;
-  margin-top: 0.65rem;
   padding: 0;
   border: 2px solid var(--muted);
   border-radius: 50%;
@@ -708,28 +828,6 @@ button.nav-add[aria-expanded="true"] {
 .complete-button:focus-visible {
   border-color: var(--accent);
   background: var(--accent);
-}
-
-.task-card:hover {
-  border-color: var(--muted);
-}
-
-.task-card.selected {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 1px var(--accent);
-}
-
-.task-card.completed .task-name {
-  text-decoration: line-through;
-  color: var(--muted);
-}
-
-.task-card.waiting {
-  opacity: 0.65;
-}
-
-.task-card[draggable="true"] {
-  cursor: grab;
 }
 
 .task-name {
@@ -749,6 +847,17 @@ button.nav-add[aria-expanded="true"] {
 .task-where {
   font-size: 0.8rem;
   color: var(--muted);
+}
+
+/* A row's deadline chip: red overdue, yellow today, plain otherwise. */
+.badge.due.today {
+  background: var(--queued-bg);
+  color: var(--queued);
+  font-weight: 600;
+}
+
+.badge.due.overdue {
+  background: var(--error-bg);
 }
 
 .badge {
@@ -1684,7 +1793,7 @@ button.danger {
   width: min(28rem, 100%);
 }
 
-/* A Workspace page's "+ Add project": a new one, or one of yours moved in. */
+/* Add project (and Add program) in a dashboard's Projects header. */
 .add-project {
   display: grid;
   gap: 0.5rem;
@@ -2303,12 +2412,24 @@ button.calendar-item {
   padding: var(--space-xs) var(--space-sm);
   cursor: pointer;
 }
-.calendar-list li.calendar-events-slot {
-  display: block;
+.connect-slot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-md);
+  padding: var(--space-sm) var(--space-md);
   border: 1px dashed var(--border);
   border-radius: var(--radius);
-  padding: var(--space-xs) var(--space-sm);
+}
+
+.coming-soon-badge {
+  flex: none;
+  padding: 2px var(--space-sm);
+  border-radius: var(--radius-pill);
+  background: var(--surface-sunk);
+  color: var(--accent);
   font-size: 12px;
+  font-weight: 600;
 }
 
 /* Budget preview and the Budget page. */
@@ -2479,24 +2600,113 @@ button.calendar-item {
   cursor: pointer;
 }
 
-/* The Priority Ladder screen. */
+/* The Priority Ladder screen: levels beside where your spaces sit. */
+.ladder-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  gap: var(--space-lg);
+  align-items: start;
+}
+
+.ladder-columns header p {
+  margin: var(--space-xs) 0 0;
+}
+
 .ladder-levels,
 .ladder-places {
   list-style: none;
   margin: 0;
   padding: 0;
   display: grid;
-  gap: var(--space-sm);
 }
+
 .ladder-levels li,
 .ladder-places li {
   display: flex;
   align-items: center;
   gap: var(--space-sm);
+  padding: var(--space-sm) 0;
+  border-top: 1px solid var(--border);
 }
+
+.ladder-levels li {
+  cursor: grab;
+}
+
+.ladder-levels li.drop-target {
+  box-shadow: inset 0 2px 0 var(--accent);
+}
+
+.ladder-levels input {
+  flex: 1;
+  min-width: 0;
+}
+
+.drag-handle {
+  color: var(--muted);
+}
+
 .ladder-places li {
   justify-content: space-between;
-  max-width: 36rem;
+}
+
+.ladder-space {
+  display: grid;
+}
+
+.level-buttons {
+  display: flex;
+  gap: var(--space-xs);
+}
+
+.level-buttons button {
+  width: 2.25rem;
+  height: 2.25rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.level-buttons button[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-text);
+}
+
+.ladder-unplaced {
+  display: grid;
+  gap: var(--space-sm);
+  padding: var(--space-md);
+  border-radius: var(--radius);
+  background: var(--surface-sunk);
+}
+
+.ladder-unplaced .ladder-places li:first-child {
+  border-top: 0;
+}
+
+.ladder-place-group h3 {
+  margin: 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.add-level {
+  justify-self: start;
+}
+
+.add-level-form {
+  display: flex;
+  gap: var(--space-sm);
+}
+
+@media (max-width: 900px) {
+  .ladder-columns {
+    grid-template-columns: 1fr;
+  }
 }
 
 /* Budgets in preview: the Coming soon page and dashboard card. */
@@ -2684,4 +2894,256 @@ button.calendar-item {
 .nav-footer-link[aria-current="page"] {
   color: var(--text);
   font-weight: 600;
+}
+
+/* A Project's programs: a compact table, most open questions first. */
+.program-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.program-table th,
+.program-table td {
+  padding: var(--space-sm) var(--space-xs);
+  border-top: 1px solid var(--border);
+  text-align: left;
+  font-weight: normal;
+}
+
+.program-table thead th {
+  border-top: 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.program-table th:last-child,
+.program-table td:last-child {
+  text-align: right;
+}
+
+.program-table .badge {
+  margin-left: var(--space-sm);
+}
+
+/* The spaces menu's callout for spaces with no level yet. */
+.unplaced-callout {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: var(--space-sm) var(--space-md);
+  align-items: center;
+  padding: var(--space-md);
+  border-radius: var(--radius);
+  background: var(--surface-sunk);
+}
+
+.unplaced-text {
+  display: grid;
+  gap: 2px;
+}
+
+.unplaced-callout .space-chips {
+  grid-column: 1 / -1;
+}
+
+.button-link.primary-link {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-text);
+}
+
+/* Kanban's archive: done tasks finished before the last two weeks. */
+.archive-list {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.archive-list li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.55rem 0;
+  border-top: 1px solid var(--border);
+}
+
+.archive-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.archive-list .task-name {
+  color: var(--muted);
+}
+
+/* Team chat (CHAT.md): a Workspace's #general and private chats. */
+.nav-item.unread {
+  font-weight: 700;
+}
+.nav-badge {
+  margin-left: 0.4rem;
+  padding: 0 0.4rem;
+  border-radius: var(--radius-pill);
+  background: var(--signal);
+  color: var(--signal-text);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+.team-chat {
+  display: grid;
+  grid-template-columns: 15rem 1fr;
+  height: 100vh;
+}
+.team-chat-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  padding: 1.5rem 0.75rem;
+  border-right: 1px solid var(--border);
+  overflow: auto;
+}
+.team-chat-list h1 {
+  margin: 0 0 0.75rem 0.5rem;
+  font-size: 1.2rem;
+}
+.team-chat-list h3 {
+  margin: 1rem 0 0.25rem 0.5rem;
+}
+.team-chat-list > p,
+.team-chat-list > button {
+  margin-left: 0.5rem;
+  justify-self: start;
+  align-self: flex-start;
+}
+.team-chat-link {
+  padding: 0.4rem 0.5rem;
+  border-radius: var(--radius);
+  color: inherit;
+  text-decoration: none;
+}
+.team-chat-link.active {
+  background: var(--surface);
+  font-weight: 600;
+}
+.team-chat-link.unread {
+  font-weight: 700;
+}
+.team-chat-main {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding: 1.5rem;
+}
+.team-conversation {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  gap: 0.75rem;
+}
+.team-conversation-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 1rem;
+}
+.team-conversation-header h2 {
+  margin: 0;
+  font-size: 1.2rem;
+  text-transform: none;
+  letter-spacing: normal;
+  color: var(--text);
+}
+.team-conversation-header p {
+  margin: 0.15rem 0 0;
+}
+.team-conversation-actions {
+  display: flex;
+  gap: 0.5rem;
+}
+.team-messages {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+.team-older {
+  align-self: center;
+}
+.team-day {
+  margin: 0.5rem 0;
+  text-align: center;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+.team-sender {
+  margin: 0 0 0.15rem;
+}
+.team-message {
+  display: flex;
+  align-items: baseline;
+  gap: 0.75rem;
+}
+.team-message-text {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.team-message-text.deleted {
+  color: var(--muted);
+  font-style: italic;
+}
+.team-message-text.mentions-me {
+  padding: 0 0.3rem;
+  border-left: 3px solid var(--signal);
+  background: var(--surface);
+}
+.team-message-actions {
+  display: flex;
+  gap: 0.25rem;
+  font-size: 0.85rem;
+  opacity: 0;
+}
+.team-message:hover .team-message-actions,
+.team-message:focus-within .team-message-actions {
+  opacity: 1;
+}
+.team-message-edit {
+  display: grid;
+  gap: 0.35rem;
+}
+.team-message-edit textarea,
+.team-composer textarea {
+  width: 100%;
+  resize: vertical;
+  font: inherit;
+}
+.team-composer {
+  display: flex;
+  gap: 0.5rem;
+  align-items: flex-end;
+}
+.team-people {
+  list-style: none;
+  margin: 0.25rem 0 0 0.5rem;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+@media (max-width: 720px) {
+  .team-chat {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto 1fr;
+    height: auto;
+    min-height: 100vh;
+  }
+  .team-chat-list {
+    border-right: none;
+    border-bottom: 1px solid var(--border);
+  }
 }

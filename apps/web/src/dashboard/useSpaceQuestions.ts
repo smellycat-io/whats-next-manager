@@ -32,6 +32,8 @@ export interface SpaceQuestions {
   /** Saves a typed answer on the tracker row the question is on; false when it couldn't. */
   answerTracker: (space: DriveSpace, question: OpenQuestion, answer: string) => Promise<boolean>;
   error: string | null;
+  /** Reads the trackers again, after a change made elsewhere. */
+  reloadTrackers: () => Promise<void>;
 }
 
 /**
@@ -65,5 +67,5 @@ export function useSpaceQuestions(of: CardsOf, tasksState: TasksState): SpaceQue
     }
   }
 
-  return { scope, tasks, trackers, groups: questionGroups(scope, tasks, trackers, localToday(), { costs: budgetOn }), answerTracker, error };
+  return { scope, tasks, trackers, groups: questionGroups(scope, tasks, trackers, localToday(), { costs: budgetOn }), answerTracker, error, reloadTrackers: reload };
 }

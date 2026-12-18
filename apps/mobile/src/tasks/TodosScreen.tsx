@@ -1,5 +1,5 @@
 import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
-import { statusChange } from "life-dashboard-task-rules";
+import { statusChange, type TaskFilter } from "life-dashboard-task-rules";
 import { Button } from "../Button";
 import { StatusMessage } from "../StatusMessage";
 import { colors, spacing, type } from "../theme";
@@ -12,8 +12,8 @@ import type { TasksState } from "./useTasks";
 interface TodosScreenProps {
   tasksState: TasksState;
   listVisits: ListVisits;
-  /** The list to open on, by filterKey, as when an Area is picked on a dashboard. */
-  startAt?: string;
+  /** The list to open on, as when an Area is picked on a dashboard or a space's List is opened. */
+  startAt?: TaskFilter;
   onOpenTask: (taskId: string) => void;
   onSignOut: () => void;
 }

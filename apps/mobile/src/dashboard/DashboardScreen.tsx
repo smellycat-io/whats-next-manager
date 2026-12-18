@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { type ReactNode, useMemo, useState } from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import type { DriveSpace } from "life-dashboard-api-client";
 import { can } from "life-dashboard-shared-types";
@@ -27,13 +27,15 @@ import { messageOf } from "../errors";
 import { useServices } from "../services";
 import { StatusMessage } from "../StatusMessage";
 import type { TasksState } from "../tasks/useTasks";
-import { colors, spacing, type } from "../theme";
+import { ASSIGNEE_TONE, colors, spacing, type } from "../theme";
+import { Badge } from "../Badge";
+import { ViewSwitch } from "../ViewSwitch";
 import { BudgetComingSoonCard } from "../budget/ComingSoon";
 import { BudgetPreview } from "./BudgetPreview";
 import { CalendarCard } from "./CalendarCard";
 import { ManagerPrompt } from "./ManagerPrompt";
 import { ProjectCards } from "./ProjectCards";
-import { QuestionsCard } from "./QuestionsCard";
+import { QuestionsCard, QuestionsPreview } from "./QuestionsCard";
 import { SpacesMenu } from "./SpacesMenu";
 import { SprintCard } from "./SprintCard";
 import { useBudget } from "./useBudget";
@@ -53,9 +55,14 @@ interface DashboardScreenProps {
   /** Whether budgets show, or Coming soon while they're in preview. */
   budgetOn: boolean;
   onEditLadder: () => void;
+  /** Opens the To-dos tab on this space's list. */
+  onOpenList: (item: Pick<SpaceItem, "kind" | "id">) => void;
   /** Back to Home, from a Workspace's or Project's dashboard. */
   onBack?: () => void;
 }
+
+/** The phone's views of a space (BUDGETS.md, Dashboards); List opens To-dos. Kanban, Tracker and the rest join as their screens are built. */
+type DashboardView = "dashboard" | "list" | "questions";
 
 /**
  * A dashboard as one scrolling screen, in the wireframe's order (BUDGETS.md,
@@ -63,10 +70,11 @@ interface DashboardScreenProps {
  * two-week sprint, open questions, the budget preview, and project (or
  * program) cards.
  */
-export function DashboardScreen({ of, tasksState, currentUserId, budgetOn, visits, onOpenTask, onOpenSpace, onOpenBudget, onEditLadder, onBack }: DashboardScreenProps) {
+export function DashboardScreen({ of, tasksState, currentUserId, budgetOn, visits, onOpenTask, onOpenSpace, onOpenBudget, onEditLadder, onOpenList, onBack }: DashboardScreenProps) {
   const { api } = useServices();
   const { allTasks, directory, updateTask, removeTask, refresh } = tasksState;
   const [error, setError] = useState<string | null>(null);
+  const [view, setView] = useState<DashboardView>("dashboard");
   const today = localToday();
   const ofId = of.kind === "home" ? "" : of.id;
   const space: DriveSpace = of.kind === "home" ? { kind: "home", id: "me" } : of;
@@ -92,9 +100,44 @@ export function DashboardScreen({ of, tasksState, currentUserId, budgetOn, visit
     }
   }
 
+  const groups = questionGroups(scope, tasks, trackers, today, { costs: budgetOn });
+  const views: { view: DashboardView; label: string }[] = [
+    { view: "dashboard", label: "Dashboard" },
+    ...(of.kind === "home" ? [] : [{ view: "list" as const, label: "List" }]),
+    { view: "questions", label: "Questions" },
+  ];
+  const header = (
+    <Header
+      of={of}
+      directory={directory}
+      today={today}
+      onBack={onBack}
+      onOpenWorkspace={(id) => onOpenSpace({ kind: "workspace", id })}
+      switcher={<ViewSwitch views={views} current={view} onChange={(next) => (next === "list" && of.kind !== "home" ? onOpenList(of) : setView(next))} />}
+    />
+  );
+
+  if (view === "questions") {
+    return (
+      <ScrollView contentContainerStyle={styles.content}>
+        {header}
+        {error && <StatusMessage text={error} error />}
+        <QuestionsCard
+          groups={groups}
+          directory={directory}
+          today={today}
+          spaceName={spaceName(of, directory)}
+          onUpdateTask={(task, fields) => void updateTask(task, fields)}
+          onRemoveTask={(task) => void removeTask(task)}
+          onAnswerTracker={answerTracker}
+        />
+      </ScrollView>
+    );
+  }
+
   return (
     <ScrollView contentContainerStyle={styles.content}>
-      <Header of={of} directory={directory} today={today} onBack={onBack} />
+      {header}
       <ManagerPrompt space={space} kind={of.kind} onChanged={() => void refresh()} />
       <SpacesMenu items={spaceItems(allTasks, directory)} directory={directory} visits={visits} current={of.kind === "home" ? undefined : of} onOpen={onOpenSpace} onEditLadder={onEditLadder} />
       <CalendarCard tasks={tasks} today={today} onOpenTask={onOpenTask} />
@@ -105,15 +148,7 @@ export function DashboardScreen({ of, tasksState, currentUserId, budgetOn, visit
         onOpenTask={onOpenTask}
         onComplete={(task) => void updateTask(task, statusChange("Done"))}
       />
-      <QuestionsCard
-        groups={questionGroups(scope, tasks, trackers, today, { costs: budgetOn })}
-        directory={directory}
-        today={today}
-        onUpdateTask={(task, fields) => void updateTask(task, fields)}
-        onRemoveTask={(task) => void removeTask(task)}
-        onAnswerTracker={answerTracker}
-      />
-      {error && <StatusMessage text={error} error />}
+      <QuestionsPreview groups={groups} directory={directory} onOpen={() => setView("questions")} />
       {!budgetOn ? (
         <BudgetComingSoonCard onOpen={() => onOpenBudget(null)} />
       ) : (
@@ -131,25 +166,55 @@ function canSeeBudget(of: DashboardOf, directory: TaskDirectory): boolean {
   return !role || can(role, "budget", "view");
 }
 
-function Header({ of, directory, today, onBack }: { of: DashboardOf; directory: TaskDirectory; today: string; onBack?: () => void }) {
+/** "Home", or the Workspace's or Project's name. */
+function spaceName(of: DashboardOf, directory: TaskDirectory): string {
+  if (of.kind === "home") return "Home";
+  return (of.kind === "workspace" ? directory.workspace(of.id)?.name : directory.project(of.id)?.name) ?? "this space";
+}
+
+interface HeaderProps {
+  of: DashboardOf;
+  directory: TaskDirectory;
+  today: string;
+  onBack?: () => void;
+  onOpenWorkspace: (id: string) => void;
+  switcher: ReactNode;
+}
+
+/** The wireframes' header: the date or a "PMI / Project" breadcrumb, the name with its kind badge, then the view switch. */
+function Header({ of, directory, today, onBack, onOpenWorkspace, switcher }: HeaderProps) {
   const project = of.kind === "project" ? directory.project(of.id) : undefined;
-  const workspace = of.kind === "workspace" ? directory.workspace(of.id) : project?.workspaceId ? directory.workspace(project.workspaceId) : undefined;
-  const above = of.kind === "home" ? new Date(`${today}T12:00:00`).toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" }) : of.kind === "workspace" ? "Workspace" : workspace ? `${workspace.name} / Project` : "Project";
-  const name = of.kind === "home" ? "Home" : of.kind === "workspace" ? (workspace?.name ?? "Workspace") : (project?.name ?? "Project");
+  const parent = project?.workspaceId ? directory.workspace(project.workspaceId) : undefined;
+  const kind = of.kind === "home" ? null : of.kind === "workspace" ? "Workspace" : project?.shared ? "Shared" : "Project";
   return (
     <View style={styles.header}>
       {onBack && <Button label="‹ Home" onPress={onBack} quiet />}
-      <Text style={styles.above}>{above}</Text>
-      <Text style={styles.title} accessibilityRole="header">
-        {name}
-      </Text>
+      {of.kind === "home" ? (
+        <Text style={styles.above}>{new Date(`${today}T12:00:00`).toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })}</Text>
+      ) : parent ? (
+        <Text style={styles.above}>
+          <Text style={styles.crumb} accessibilityRole="link" onPress={() => onOpenWorkspace(parent.id)}>
+            {parent.name}
+          </Text>{" "}
+          / Project
+        </Text>
+      ) : null}
+      <View style={styles.titleRow}>
+        <Text style={styles.title} accessibilityRole="header">
+          {spaceName(of, directory)}
+        </Text>
+        {kind && <Badge label={kind} tone={ASSIGNEE_TONE} />}
+      </View>
+      {switcher}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   content: { padding: spacing.md, gap: spacing.lg, paddingBottom: spacing.xl * 2 },
-  header: { paddingHorizontal: spacing.xs },
+  header: { paddingHorizontal: spacing.xs, gap: spacing.sm },
   above: { ...type.small, color: colors.muted },
+  crumb: { color: colors.accent, textDecorationLine: "underline" },
+  titleRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
   title: { ...type.display, color: colors.text },
 });

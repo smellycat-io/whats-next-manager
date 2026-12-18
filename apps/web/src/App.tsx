@@ -23,6 +23,9 @@ import { filterKey, type TaskFilter } from "life-dashboard-task-rules";
 import { hashFor } from "./tasks/filter";
 import { TodosPage } from "./tasks/TodosPage";
 import { useTasks } from "./tasks/useTasks";
+import { ChatPage } from "./chat/ChatPage";
+import { chatTargetFromHash } from "./chat/chat-hash";
+import { useWorkspaceChats } from "./chat/useWorkspaceChats";
 import { useTaskFilter } from "./tasks/useTaskFilter";
 
 /**
@@ -133,6 +136,10 @@ function SignedInApp({ onSignOut, joinToken, onJoinDone }: SignedInAppProps) {
   const budgetScope = budgetScopeFromHash(hash);
   const budgetOn = usePreview("budget");
   useVisitCounting(filter);
+  const workspaces = tasksState.directory.workspacesByName();
+  const teamChats = useWorkspaceChats(workspaces.map((workspace) => workspace.id));
+  const chatTarget = chatTargetFromHash(hash);
+  const chatWorkspace = chatTarget && tasksState.directory.workspace(chatTarget.workspaceId);
 
   if (joinToken) {
     return (
@@ -154,8 +161,22 @@ function SignedInApp({ onSignOut, joinToken, onJoinDone }: SignedInAppProps) {
     );
   }
   return (
-    <AppShell tasksState={tasksState} filter={filter} onSignOut={onSignOut}>
-      {hash === HOME_HASH ? (
+    <AppShell tasksState={tasksState} filter={filter} onSignOut={onSignOut} teamChats={teamChats.chats}>
+      {chatTarget ? (
+        chatWorkspace ? (
+          <ChatPage
+            workspace={chatWorkspace}
+            chatId={chatTarget.chatId}
+            chats={teamChats.chats.get(chatWorkspace.id)}
+            onChatsChanged={teamChats.reload}
+            currentUserId={currentUserId}
+          />
+        ) : (
+          <PlainPage>
+            <p className="empty">Loading…</p>
+          </PlainPage>
+        )
+      ) : hash === HOME_HASH ? (
         <HomePage tasksState={tasksState} currentUserId={currentUserId} />
       ) : budgetScope !== undefined ? (
         budgetOn ? (

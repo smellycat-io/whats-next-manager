@@ -1,42 +1,49 @@
 import type { Task } from "life-dashboard-shared-types";
-import { groupByProject, type TaskDirectory, waitingLookup } from "life-dashboard-task-rules";
+import { groupTasks, type TaskDirectory, type TaskGrouping, waitingLookup } from "life-dashboard-task-rules";
 import { TaskCard } from "./TaskCard";
 
 interface TaskListProps {
+  /** Open tasks, already narrowed and sorted. */
   tasks: Task[];
+  grouping: TaskGrouping;
   directory: TaskDirectory;
+  today: string;
   selectedTaskId: string | null;
   onSelect: (taskId: string) => void;
   onComplete: (taskId: string) => void;
+  onPriority: (taskId: string, importance: number | null) => void;
 }
 
-/** Open tasks grouped by project, in Priority Ladder order. */
-export function TaskList({ tasks, directory, selectedTaskId, onSelect, onComplete }: TaskListProps) {
-  const groups = groupByProject(
-    tasks.filter((task) => !task.completed),
-    directory,
-  );
+/** Open tasks in their groups, each a box with its count (ARCHITECTURE.md, To-Dos view switcher). Done tasks show in Kanban. */
+export function TaskList({ tasks, grouping, directory, today, selectedTaskId, onSelect, onComplete, onPriority }: TaskListProps) {
+  const groups = groupTasks(tasks, grouping, directory);
   const waitingOn = waitingLookup(tasks);
   if (groups.length === 0) return <p className="empty">Nothing open. Add a task above.</p>;
 
   return (
     <div className="task-list">
       {groups.map((group) => (
-        <section key={group.name} className="task-group">
-          <h2>{group.name}</h2>
+        <section key={group.key} className="task-group" aria-label={group.name}>
+          <h2>
+            {group.name} <span className="count">{group.tasks.length}</span>
+          </h2>
           {group.tasks.map((task) => (
             <TaskCard
               key={task.id}
+              layout="row"
               task={task}
               directory={directory}
+              today={today}
               waiting={waitingOn(task)}
               selected={task.id === selectedTaskId}
               onSelect={onSelect}
               onComplete={onComplete}
+              onPriority={onPriority}
             />
           ))}
         </section>
       ))}
+      <p className="hint">Priority runs P1 (most important) to P10, inside each Priority Ladder level. Done tasks are hidden here and shown in Kanban.</p>
     </div>
   );
 }
