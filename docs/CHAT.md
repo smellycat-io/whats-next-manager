@@ -6,8 +6,8 @@ manager reads the main channel: when people talk about new work, it makes
 the Project, adds its tasks, and saves what it learns to the Workspace's
 Documents so later answers have that context. It doesn't wait to be asked.
 
-Status: designed, not built. Elise asked for it on 2026-12-15. The questions
-at the end need her answers before the build starts.
+Status: designed, building step 1. Elise asked for it on 2026-12-15; her
+notes on the Dec 17 wireframes settled the open questions (Decided, below).
 
 ## Conversations
 
@@ -186,20 +186,12 @@ clicking or tapping it opens that chat.
    the three accounts.
 5. **WebSockets**, which also need infrastructure sign-off.
 
-## Open questions for Elise
+## Decided (Dec 17 wireframe notes)
 
-1. **Automatic or confirm?** Should the manager make Projects and tasks on
-   its own with an Undo, as designed above, or propose them in the
-   channel for someone to tap "Make it" (the Manager view does this
-   today)?
-2. **Private chats:** between people, with the manager kept out, as
-   above? Or do you also want private chats with the manager? Those
-   already exist in the Manager view.
-3. **Channels:** is one `#general` per Workspace enough to start, or do
-   you want more channels now (one per Project, or ones people make)?
-4. **Which spaces:** only Workspaces (PIN, with its people), or do you
-   also want a chat for yourself? A personal chat could feed your
-   Unsorted inbox and life Areas, with the manager filing things as you
-   talk.
-5. **Which app first:** the web, then the phone (the order above), or the
-   phone first?
+1. **Automatic, with Undo.** The manager makes Projects and tasks in
+   `#general` on its own and reports them with an Undo, as designed above.
+2. **Private chats are people only.** The manager never reads them; private
+   chats with the manager stay in the Manager view.
+3. **One `#general` per Workspace** to start. More channels come later.
+4. **Workspaces only.** No personal chat.
+5. **Web first, then the phone.**
