@@ -2,12 +2,12 @@ import { Request, Router } from "express";
 import { requireUserId } from "../auth/current-user";
 import { isDelegated } from "../auth/delegation";
 import { usePersonalTasks, useSharedProjectTasks } from "../auth/task-partition";
-import { TableItem, getItem, queryByPk, updateItem } from "../db/client";
+import { TableItem, getItem, queryByPk, updateItem, userPk } from "../db/client";
 import { sortKeys } from "../db/keys";
 import { notFound } from "../http/errors";
 import { assertIsoDate, bodyOf, pickDefinedFields } from "../http/request-body";
 import { sharedTasksFor } from "../lib/my-tasks";
-import { assertAtMostOneWorkArea } from "../lib/areas";
+import { assertAtMostOneWorkArea, hiddenByArchive } from "../lib/areas";
 import { assertValidFilingReason, listFilingLessons, recordFilingLesson, verdictOf } from "../lib/filing-lessons";
 import { TaskFields, deleteTask, normalizeSubtasks, toTask, validBlockers, withoutHiddenCosts } from "../lib/tasks";
 import { TaskTarget, assertFitsTarget, assertValidProgram, assertValidTaskFields, createTask } from "../lib/task-create";
@@ -103,7 +103,9 @@ sharedProjectTasksRouter.use(useSharedProjectTasks, taskRoutes);
 taskRoutes.get("/", async (req, res) => {
   const filters = req.query as TaskListFilters;
   const items = await queryByPk(req.taskPk, sortKeys.task.prefix);
-  res.json(items.filter((item) => matchesFilters(item, filters)).map(shownTo(req)));
+  // A person's own tasks filed only under archived Areas are hidden with them.
+  const hidden = req.taskPk === userPk(req.userId) ? await hiddenByArchive(req.userId) : () => false;
+  res.json(items.filter((item) => !hidden(item) && matchesFilters(item, filters)).map(shownTo(req)));
 });
 
 taskRoutes.post("/", async (req, res) => {
@@ -120,6 +122,9 @@ taskRoutes.put("/:id", async (req, res) => {
   await assertFitsTarget(taskTargetOf(req), body);
   const updates = pickDefinedFields(body, UPDATABLE_FIELDS);
   if (body.subtasks !== undefined) updates.subtasks = normalizeSubtasks(body.subtasks);
+  // Kept only while true; an estimate answers the question.
+  if (body.costUnknown !== undefined) updates.costUnknown = body.costUnknown ? true : null;
+  if (typeof body.estimatedCost === "number" && !body.costUnknown) updates.costUnknown = null;
   if (body.blockedByTaskIds !== undefined) {
     updates.blockedByTaskIds = await validBlockers(req.taskPk, req.params.id, body.blockedByTaskIds);
   }

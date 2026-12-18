@@ -12,3 +12,4 @@ export * from "./time";
 export * from "./tracker";
 export * from "./tracker-import";
 export * from "./xlsx";
+export * from "./manager";

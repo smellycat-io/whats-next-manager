@@ -1,19 +1,11 @@
 import { useState } from "react";
 import type { DriveSpace } from "life-dashboard-api-client";
 import type { TaskInput } from "life-dashboard-shared-types";
-import { addDays, CONFIRM_FILING, moveTargets, moveTo, type OpenQuestion, type TaskDirectory, type TaskQuestion } from "life-dashboard-task-rules";
+import { addDays, CONFIRM_FILING, moveTargets, moveTo, type OpenQuestion, type QuestionGroup, type TaskDirectory, type TaskQuestion } from "life-dashboard-task-rules";
 import { Switcher } from "./Switcher";
 
 /** Questions shown in a group before "See N more". */
 const SHOWN = 3;
-
-export type DashboardQuestion = { kind: "task"; question: TaskQuestion } | { kind: "tracker"; space: DriveSpace; question: OpenQuestion };
-
-export interface QuestionGroup {
-  key: string;
-  label: string;
-  questions: DashboardQuestion[];
-}
 
 interface OpenQuestionsProps {
   groups: QuestionGroup[];
@@ -32,10 +24,9 @@ interface OpenQuestionsProps {
 export function OpenQuestions({ groups, directory, today, onUpdateTask, onRemoveTask, onAnswerTracker }: OpenQuestionsProps) {
   const [index, setIndex] = useState(0);
   const [all, setAll] = useState(false);
-  const shownGroups = groups.filter((group) => group.questions.length > 0);
-  const total = shownGroups.reduce((count, group) => count + group.questions.length, 0);
+  const total = groups.reduce((count, group) => count + group.questions.length, 0);
   if (total === 0) return null;
-  const group = shownGroups[Math.min(index, shownGroups.length - 1)];
+  const group = groups[Math.min(index, groups.length - 1)];
   const questions = all ? group.questions : group.questions.slice(0, SHOWN);
 
   return (
@@ -48,8 +39,8 @@ export function OpenQuestions({ groups, directory, today, onUpdateTask, onRemove
       </header>
       <Switcher
         label="Question groups"
-        options={shownGroups.map(({ key, label, questions: each }) => ({ key, label, count: each.length }))}
-        index={shownGroups.indexOf(group)}
+        options={groups.map(({ key, label, questions: each }) => ({ key, label, count: each.length }))}
+        index={groups.indexOf(group)}
         onChange={(at) => {
           setIndex(at);
           setAll(false);
@@ -117,6 +108,14 @@ function TaskQuestionRow({ question, directory, today, onUpdateTask, onRemoveTas
       </li>
     );
   }
+  if (question.kind === "cost") {
+    return (
+      <li>
+        <p>How much will “{task.name}” cost?</p>
+        <CostAnswer taskName={task.name} onSave={(estimatedCost) => onUpdateTask(task.id, { estimatedCost, costUnknown: false })} />
+      </li>
+    );
+  }
   if (question.kind === "overdue") {
     const members = shared ? directory.membersOf(shared.id).filter((member) => member.role !== "none" && member.userId !== task.assignedToUserId) : [];
     return (
@@ -152,6 +151,29 @@ function TaskQuestionRow({ question, directory, today, onUpdateTask, onRemoveTas
         </button>
       </div>
     </li>
+  );
+}
+
+/** An estimate for a task whose cost was unknown; saving it answers the question. */
+export function CostAnswer({ taskName, onSave }: { taskName: string; onSave: (amount: number) => void }) {
+  const [text, setText] = useState("");
+  const amount = Number(text.replace(/[$,\s]/g, ""));
+  const valid = text.trim() !== "" && Number.isFinite(amount) && amount >= 0;
+  return (
+    <form
+      className="question-actions"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (valid) onSave(amount);
+      }}
+    >
+      <span className="money-field">
+        $<input aria-label={`Estimated cost of "${taskName}"`} inputMode="decimal" placeholder="Estimate" value={text} onChange={(event) => setText(event.target.value)} />
+      </span>
+      <button type="submit" disabled={!valid}>
+        Save estimate
+      </button>
+    </form>
   );
 }
 

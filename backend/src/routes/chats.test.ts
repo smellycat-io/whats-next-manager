@@ -123,6 +123,24 @@ describe("a chat with the manager", () => {
     expect((await undo(0)).status).toBe(409);
   });
 
+  it("adds a task whose cost is unknown, or known", async () => {
+    claude
+      .mockResolvedValueOnce(answer([
+        { type: "tool_use", id: "a", name: "add_task", input: { name: "Get insurance quotes", cost_unknown: true } },
+        { type: "tool_use", id: "b", name: "add_task", input: { name: "Pay the vet", estimated_cost: 180, cost_unknown: true } },
+      ] as Anthropic.ContentBlock[], "tool_use"))
+      .mockResolvedValueOnce(says("Added both."));
+    const { chat } = await ask("/areas/health", "Insurance, no idea what it costs, and the vet is $180");
+    const [, reply] = await messagesOf("/areas/health", chat.id);
+    expect(allItems().find((item) => item.name === "Get insurance quotes")).toMatchObject({ costUnknown: true });
+    expect(allItems().find((item) => item.name === "Pay the vet")).toMatchObject({ estimatedCost: 180 });
+    expect(allItems().find((item) => item.name === "Pay the vet")?.costUnknown).toBeUndefined();
+    expect(reply.actions.map((action: { fields: object }) => action.fields)).toEqual([
+      expect.objectContaining({ costUnknown: 1 }),
+      expect.objectContaining({ estimatedCost: 180 }),
+    ]);
+  });
+
   it("files documents into folders it makes, nested by kind, and undoes it in order", async () => {
     const note = (await request(app).post("/areas/health/drive").send({ kind: "note", name: "Dr Lee visit", body: "notes" }).expect(201)).body;
     const folderIdIn = (params: { messages: Anthropic.MessageParam[] }) => /folder_id is ([\w-]+)/.exec(JSON.stringify(params.messages.at(-1)!.content))![1];

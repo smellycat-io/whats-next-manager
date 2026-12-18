@@ -45,6 +45,7 @@ function task(id: string, fields: Partial<Task> = {}): Task {
     filingReason: null,
     estimatedCost: null,
     actualCost: null,
+    costUnknown: false,
     programId: null,
     ...fields,
   };

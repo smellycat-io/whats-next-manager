@@ -42,6 +42,8 @@ export interface TasksState {
   showProject: (project: Project) => void;
   /** Shows a Workspace's saved changes (its name). */
   showWorkspace: (workspace: Workspace) => void;
+  /** Shows a saved change to an Area. */
+  showArea: (area: Area) => void;
   /** Reloads everything, after a change that moves tasks or projects (sharing, leaving, joining). */
   refresh: () => Promise<void>;
 }
@@ -108,6 +110,7 @@ export function useTasks(): TasksState {
 
   const showProject = useCallback((project: Project) => setDirectory((current) => current.withProject(project)), []);
   const showWorkspace = useCallback((workspace: Workspace) => setDirectory((current) => current.withWorkspace(workspace)), []);
+  const showArea = useCallback((area: Area) => setDirectory((current) => current.withArea(area)), []);
 
   // Saves a new Area or project and adds it to the directory; throws on failure.
   const saveArea = useCallback(async (fields: AreaInput) => {
@@ -265,6 +268,7 @@ export function useTasks(): TasksState {
     createWorkspace,
     showProject,
     showWorkspace,
+    showArea,
     refresh,
   };
 }

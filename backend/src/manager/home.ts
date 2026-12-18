@@ -1,7 +1,7 @@
 import type Anthropic from "@anthropic-ai/sdk";
 import { TableItem, deleteItem, getItem, putItem, queryByPk, updateItem, userPk } from "../db/client";
 import { SETTINGS_SK, sortKeys } from "../db/keys";
-import { AREA_KINDS, type AreaKind, assertAtMostOneWorkArea } from "../lib/areas";
+import { AREA_KINDS, type AreaKind, activeAreas, assertAtMostOneWorkArea } from "../lib/areas";
 import { deletePersonalProject } from "../lib/personal-projects";
 import { listSharedProjects } from "../lib/shared-projects";
 import { spaceAccess } from "../lib/space-access";
@@ -200,7 +200,7 @@ export async function homeContext(space: Space, base: Omit<SpaceContext, "text">
   const userId = space.ownerId as string;
   const pk = userPk(userId);
   const [areas, personal, shared, workspaces, levels] = await Promise.all([
-    queryByPk(pk, sortKeys.area.prefix),
+    activeAreas(userId),
     queryByPk(pk, sortKeys.project.prefix),
     listSharedProjects(userId),
     listWorkspaces(userId),
@@ -293,6 +293,8 @@ export function propose(
   const fields: StoredAction["fields"] = {
     name: (input.name as string | undefined) ?? (rows ? `${rows} row${rows === 1 ? "" : "s"}` : (input.document_id as string | undefined)),
     deadline: input.deadline as string | undefined,
+    estimatedCost: typeof input.estimated_cost === "number" ? input.estimated_cost : undefined,
+    costUnknown: input.cost_unknown === true && typeof input.estimated_cost !== "number" ? 1 : undefined,
     personal: name === "add_personal_project" ? 1 : undefined,
     change: name === "add_tracker_rows" ? "added" : name === "update_tracker_rows" ? "updated" : undefined,
   };

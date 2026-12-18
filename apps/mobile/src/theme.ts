@@ -1,23 +1,43 @@
 import type { AgentState, TaskStatus } from "life-dashboard-shared-types";
 import type { DueUrgency } from "life-dashboard-task-rules";
 
-/** The web app's light palette (apps/web/src/styles.css), so both apps look alike. */
+/** The What's Next design system's light tokens, as on the web (apps/web/src/styles.css). */
 export const colors = {
-  bg: "#f6f5f2",
+  bg: "#eff5f1",
   surface: "#ffffff",
-  surfaceSunk: "#eeece7",
-  text: "#1d1c1a",
-  muted: "#6b6862",
-  border: "#dedad2",
+  surfaceSunk: "#e3ece7",
+  text: "#0f2a23",
+  muted: "#50645d",
+  border: "#d5e0da",
   accent: "#2f6f5e",
   accentText: "#ffffff",
   error: "#b3261e",
   errorBg: "#fbe9e7",
+  /** The Next card's evergreen, and the text on it. */
+  brand: "#0f332b",
+  brandText: "#ffffff",
+  brandMuted: "#b9d6ca",
+  /** Leaf: only ever on the Next card, never on a light background. */
+  signal: "#c5ec6e",
+  signalText: "#0f332b",
 } as const;
 
 export const spacing = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24 } as const;
 
 export const radius = 8;
+/** Dashboard cards and the Next card. */
+export const radiusCard = 20;
+export const radiusPill = 999;
+
+/** The design system's type scale. */
+export const type = {
+  display: { fontSize: 32, lineHeight: 36, fontWeight: "700" },
+  title: { fontSize: 24, lineHeight: 29, fontWeight: "700" },
+  heading: { fontSize: 17, lineHeight: 22, fontWeight: "600" },
+  body: { fontSize: 15, lineHeight: 22 },
+  label: { fontSize: 13, lineHeight: 18, fontWeight: "600" },
+  small: { fontSize: 13, lineHeight: 18 },
+} as const;
 
 /** A badge's text and background colors. */
 export interface BadgeTone {

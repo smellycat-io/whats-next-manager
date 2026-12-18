@@ -42,6 +42,7 @@ export function assertValidTaskFields(body: Partial<TaskFields>): void {
   assertValidImportance(body.importance);
   assertNonNegativeNumber(body.estimatedCost ?? undefined, "estimatedCost");
   assertNonNegativeNumber(body.actualCost ?? undefined, "actualCost");
+  if (body.costUnknown !== undefined && body.costUnknown !== null && typeof body.costUnknown !== "boolean") throw badRequest("costUnknown must be true or false");
   if (body.agentState === "claimed") throw badRequest(CLAIM_ONLY_MESSAGE);
 }
 
@@ -136,6 +137,7 @@ export async function createTask(target: TaskTarget, body: Partial<TaskFields>):
     agentState: body.agentState,
     estimatedCost: body.estimatedCost ?? undefined,
     actualCost: body.actualCost ?? undefined,
+    costUnknown: body.costUnknown && typeof body.estimatedCost !== "number" ? true : undefined,
     programId: body.programId ?? undefined,
     createdAt: now,
     updatedAt: now,

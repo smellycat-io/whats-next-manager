@@ -34,7 +34,9 @@ for everyone for now; gating it to the paid plan comes later.
 
 The current space is highlighted. **Edit ladder** opens the Priority
 Ladder screen (`#ladder`), where levels are renamed and reordered and
-each Workspace and project is placed on one. Placing them is
+each Area, Workspace and project is placed on one. An Area's level is its
+`defaultPriorityLevelId`, also set in its **Area settings** with its name
+and kind. Placing them is
 `PUT /workspaces/:id/level` and `PUT /projects/:id` with
 `priorityLevelId`; the level is kept on the person's own lookup (or a
 personal project's item).
@@ -69,6 +71,7 @@ dashboard.
 one group per Project, switched like the sprint's lists:
 - a filing guess to confirm ("I filed X under Studio. Is that right?"),
   or a task with nowhere to go (AGENT-WORKERS.md, Filing checks);
+- a task whose cost is marked unknown: give an estimate;
 - an overdue task: reassign it, or move it to tomorrow;
 - a task no one has changed in 21 days: keep it, or remove it;
 - a tracker's open questions (TRACKER.md, `openQuestions`).
@@ -79,6 +82,13 @@ someone else or moving it to tomorrow, keeping a stale task (which counts
 as touching it) or deleting it. A typed answer to a tracker question is
 added to the row's client answer, as "<column>: <answer>", for the
 manager to fold into the row.
+
+**On the phone**, Home's tab is the dashboard as one scrolling screen, in
+this order: manager prompt, spaces menu, calendar, sprint, open
+questions, budget preview, project cards. The sprint and the open
+questions swipe between their lists, with arrows and dots. Picking a
+Workspace or Project opens its dashboard; picking an Area opens its
+to-do list. The phone's manager prompt has no attach button yet.
 
 ## Budget page
 
@@ -93,7 +103,10 @@ Workspace, Project or Area. Under them:
   budgeted, actual, and what's left (still to come, for income).
   Anything over budget shows in the error color.
 
-**Add a line** adds a line to the scoped space. Budgets are one running
+**Add a line** adds a line to the scoped space (on Everything, to a
+space the person picks). The phone's **Budget** tab has the same chips,
+totals and lines, each line as a bar against its budget; it leaves out
+Where it comes from. Budgets are one running
 total for now, with no monthly reset.
 
 ## Budgets
@@ -102,7 +115,13 @@ A budget is income and expense lines: a category, a budgeted amount, an
 actual amount once there is one, and notes. A program's lines sit in its
 space with the row's id as `programId`. Tasks carry an estimated and an
 actual cost, and on a project with a tracker, the program they're part of
-(`programId`). A task's costs count as an expense.
+(`programId`). A task's costs count as an expense. When its cost
+isn't known yet, the estimate can be marked **Unknown** (`costUnknown`):
+the task is asked about in Open questions, and listed under **Questions
+to be answered** on the Budget page (as a placed row with `costUnknown`
+and no amounts), until someone gives an estimate, which clears it. The AI
+manager can add a task with `estimated_cost` or `cost_unknown`; either
+needs budget edit on that space.
 
 ## Adding up
 

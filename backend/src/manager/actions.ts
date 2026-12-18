@@ -88,6 +88,9 @@ export interface TaskInput {
   deadline?: string;
   importance?: number;
   assigneeEmail?: string;
+  /** Costs are the budget section's: the asker needs budget:edit to set them. */
+  estimatedCost?: number;
+  costUnknown?: boolean;
   projectId?: string;
   trackerRowId?: string;
 }
@@ -95,26 +98,31 @@ export interface TaskInput {
 export async function addTask(actions: ActionContext, input: TaskInput): Promise<string> {
   const { space } = actions;
   assertAskerCan(actions.role, "tasks:edit");
-  const task = { name: input.name, description: input.description, deadline: input.deadline, importance: input.importance };
+  const costs = { estimatedCost: input.estimatedCost, costUnknown: input.costUnknown };
+  const hasCost = costs.estimatedCost !== undefined || costs.costUnknown !== undefined;
+  const task = { name: input.name, description: input.description, deadline: input.deadline, importance: input.importance, ...costs };
+  // What the reply shows: the amount, or 1 for an unknown cost.
+  const costFields = { estimatedCost: costs.estimatedCost, costUnknown: costs.costUnknown ? 1 : undefined };
   if (space.ownerId) {
     if (input.assigneeEmail) throw new ToolInputError("Tasks in a personal space have no assignee");
     if (input.trackerRowId) throw new ToolInputError("A personal space has no tracker");
     const target: TaskTarget = { pk: userPk(space.ownerId), userId: space.ownerId, actorUserId: actions.askedBy };
     const placed = space.kind === "area" ? { areaIds: [space.id] } : { projectId: space.id };
     const taskId = sortKeys.task.idOf(await asToolInput(() => createTask(target, { ...task, ...placed })));
-    record(actions, { kind: "task", fields: { name: input.name, deadline: input.deadline }, resultId: taskId });
+    record(actions, { kind: "task", fields: { name: input.name, deadline: input.deadline, ...costFields }, resultId: taskId });
     return taskId;
   }
   if (space.kind === "workspace" && !input.projectId) throw new ToolInputError("On a Workspace, project_id says which Project the task goes into");
   const { space: project, role } = await targetSpace(actions, input.projectId);
   assertAskerCan(role, "tasks:edit");
+  if (hasCost) assertAskerCan(role, "budget:edit");
   const email = input.assigneeEmail?.toLowerCase();
   const assignee = email ? (await listProjectPeople(project.id)).find((person) => (person.email as string | null)?.toLowerCase() === email) : undefined;
   if (email && !assignee) throw new ToolInputError(`${input.assigneeEmail} isn't on that Project`);
   const target: TaskTarget = { pk: project.pk, sharedProjectId: project.id, userId: actions.askedBy, actorUserId: actions.askedBy };
   const taskId = sortKeys.task.idOf(await asToolInput(() => createTask(target, { ...task, assignedToUserId: assignee?.userId })));
   if (input.trackerRowId) await asToolInput(() => updateTrackerRow(project, actions.askedBy, input.trackerRowId!, { taskId }, role));
-  record(actions, { kind: "task", fields: { name: input.name, deadline: input.deadline, assigneeEmail: input.assigneeEmail, projectId: input.projectId }, resultId: taskId });
+  record(actions, { kind: "task", fields: { name: input.name, deadline: input.deadline, assigneeEmail: input.assigneeEmail, projectId: input.projectId, ...costFields }, resultId: taskId });
   return taskId;
 }
 

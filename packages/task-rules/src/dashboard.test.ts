@@ -1,7 +1,30 @@
 import { describe, expect, it } from "vitest";
-import type { Project, Task } from "life-dashboard-shared-types";
+import type { PlacedBudgetLine, Project, Task, TrackerRow } from "life-dashboard-shared-types";
 import { TaskDirectory } from "./directory";
-import { dayLabel, ladderGroups, nextTask, progressOf, rangeLabel, spaceItems, spacesByMostUsed, sprintDays, sprintLists, sprintTasks, sprintWeeks, taskQuestions } from "./dashboard";
+import {
+  budgetScopes,
+  contextOf,
+  type DashboardTracker,
+  dayLabel,
+  ladderGroups,
+  mostOver,
+  nextTask,
+  programsOf,
+  progressOf,
+  projectCards,
+  questionGroups,
+  rangeLabel,
+  spaceItems,
+  spacesByMostUsed,
+  sprintDays,
+  sprintLists,
+  sprintTasks,
+  sprintWeeks,
+  taskQuestions,
+  trackerSpaces,
+  whenDue,
+  withAnswer,
+} from "./dashboard";
 
 const TODAY = "2026-12-17";
 const ME = "me";
@@ -68,6 +91,7 @@ function task(id: string, fields: Partial<Task> = {}): Task {
     filingReason: null,
     estimatedCost: null,
     actualCost: null,
+    costUnknown: false,
     programId: null,
     ...fields,
   };
@@ -154,19 +178,20 @@ describe("areas, workspaces and projects", () => {
 });
 
 describe("open questions and progress", () => {
-  it("asks about filing guesses, unfiled tasks, overdue tasks and stale ones, each task once", () => {
+  it("asks about filing guesses, unfiled tasks, unknown costs, overdue tasks and stale ones, each task once", () => {
     const questions = taskQuestions(
       [
         task("guess", { filingReason: "Sounds like Studio", deadline: "2026-12-01", areaIds: ["household"] }),
         task("lenses"),
         task("late", { deadline: "2026-12-16", areaIds: ["household"] }),
+        task("insurance", { costUnknown: true, deadline: "2026-12-10", areaIds: ["household"] }),
         task("gate", { updatedAt: "2026-11-20T10:00:00Z", areaIds: ["household"] }),
         task("fresh", { updatedAt: "2026-12-01T10:00:00Z", areaIds: ["household"] }),
         task("done-late", { deadline: "2026-12-01", completed: true }),
       ],
       TODAY,
     );
-    expect(questions.map((question) => `${question.kind} ${question.task.id}`)).toEqual(["filing guess", "unfiled lenses", "overdue late", "stale gate"]);
+    expect(questions.map((question) => `${question.kind} ${question.task.id}`)).toEqual(["filing guess", "unfiled lenses", "cost insurance", "overdue late", "stale gate"]);
   });
 
   it("counts done, overdue and the next deadline", () => {
@@ -176,5 +201,114 @@ describe("open questions and progress", () => {
       overdue: 1,
       nextDue: "2026-12-18",
     });
+  });
+});
+
+const row = (id: string, tab: TrackerRow["tab"], cells: Record<string, string>, clientAnswer: string | null = null): TrackerRow => ({
+  id,
+  tab,
+  ledBy: null,
+  position: 0,
+  cells,
+  clientAnswer,
+  taskId: null,
+  updatedAt: "2026-12-01T00:00:00Z",
+  updatedBy: ME,
+});
+
+describe("project cards and the open question groups", () => {
+  const harbor: DashboardTracker = {
+    space: { kind: "project", id: "harbor" },
+    name: "Harbor Studio site",
+    rows: [row("design", "programs", { name: "Design", questions: "Which fonts?" }), row("build", "programs", { name: "Build" })],
+  };
+  const tasks = [
+    task("homepage", { projectId: "harbor", programId: "design", deadline: "2026-12-18" }),
+    task("gallery", { projectId: "harbor", programId: "design", completed: true, status: "Done" }),
+    task("hosting", { projectId: "harbor", programId: "build", deadline: "2026-12-16" }),
+    task("frame", { projectId: "canvas", completed: true, status: "Done" }),
+  ];
+
+  it("reads a Project's programs from its tracker", () => {
+    expect(programsOf(harbor)).toEqual([
+      { id: "design", name: "Design" },
+      { id: "build", name: "Build" },
+    ]);
+  });
+
+  it("shows Home only the projects with open tasks, and a Workspace all of its Projects", () => {
+    expect(projectCards({ kind: "home" }, tasks, [harbor], directory, TODAY).map(({ name, detail, openQuestions }) => [name, detail, openQuestions])).toEqual([["Harbor Studio site", "Studio", 1]]);
+    expect(projectCards({ kind: "workspace", id: "studio" }, tasks, [harbor], directory, TODAY).map(({ name, progress }) => [name, progress.done, progress.total, progress.overdue])).toEqual([["Harbor Studio site", 1, 3, 1]]);
+  });
+
+  it("shows a Project its programs, each opening the Project", () => {
+    const cards = projectCards({ kind: "project", id: "harbor", programs: programsOf(harbor) }, tasks, [harbor], directory, TODAY);
+    expect(cards.map(({ name, progress, openQuestions, projectId }) => [name, progress.done, progress.total, progress.nextDue, openQuestions, projectId])).toEqual([
+      ["Design", 1, 2, "2026-12-18", 1, "harbor"],
+      ["Build", 0, 1, null, 0, "harbor"],
+    ]);
+  });
+
+  it("puts What's Next's questions first, then each tracker's, leaving out empty groups", () => {
+    const groups = questionGroups({ kind: "home" }, tasks, [harbor, { space: { kind: "project", id: "quiet" }, name: "Quiet", rows: [] }], TODAY);
+    expect(groups.map(({ label, questions }) => [label, questions.length])).toEqual([
+      ["From What\u2019s Next", 1],
+      ["Harbor Studio site", 1],
+    ]);
+    expect(questionGroups({ kind: "project", id: "harbor", programs: [] }, [], [harbor], TODAY).map(({ label }) => label)).toEqual(["From the project"]);
+  });
+
+  it("adds a typed answer to the row's client answer", () => {
+    const [question] = questionGroups({ kind: "home" }, [], [harbor], TODAY)[0].questions;
+    if (question.kind !== "tracker") throw new Error("expected a tracker question");
+    expect(withAnswer(harbor.rows[0], question.question, "Schibsted")).toBe(`${question.question.column}: Schibsted`);
+    expect(withAnswer(row("design", "programs", {}, "Earlier"), question.question, "Schibsted")).toBe(`Earlier\n${question.question.column}: Schibsted`);
+  });
+
+  it("says when a card is next due", () => {
+    expect([whenDue(TODAY, TODAY), whenDue("2026-12-18", TODAY), whenDue("2026-12-22", TODAY)]).toEqual(["today", "tomorrow", "Dec 22"]);
+  });
+});
+
+describe("the budget preview", () => {
+  const line = (category: string, kind: PlacedBudgetLine["kind"], budgeted: number, actual: number): PlacedBudgetLine => ({
+    kind,
+    category,
+    budgeted,
+    actual,
+    where: { kind: "area", id: "household", name: "Household" },
+  });
+
+  it("names the expense most over its budget", () => {
+    expect(mostOver([line("Dogs", "expense", 160, 188), line("Software", "expense", 150, 142), line("Vet", "expense", 50, 60), line("Paycheck", "income", 1900, 2500)])?.category).toBe("Dogs");
+    expect(mostOver([line("Rent", "expense", 1250, 1250)])).toBeUndefined();
+  });
+});
+
+describe("what each dashboard reads", () => {
+  it("reads every shared Project's tracker on Home, and a Workspace's own first", () => {
+    expect(trackerSpaces({ kind: "home" }, directory).map(({ space }) => `${space.kind}/${space.id}`)).toEqual(["project/harbor"]);
+    expect(trackerSpaces({ kind: "workspace", id: "studio" }, directory).map(({ space }) => `${space.kind}/${space.id}`)).toEqual(["workspace/studio", "project/harbor"]);
+    expect(trackerSpaces({ kind: "project", id: "portfolio" }, directory)).toEqual([]);
+  });
+
+  it("says where a sprint row sits: its program on a Project, its project or Areas elsewhere", () => {
+    const homepage = task("homepage", { projectId: "harbor", programId: "design" });
+    const dogs = task("dogs", { areaIds: ["household"] });
+    expect(contextOf(homepage, { kind: "project", id: "harbor", programs: [{ id: "design", name: "Design" }] }, directory)).toBe("Design");
+    expect(contextOf(homepage, { kind: "home" }, directory)).toBe("Harbor Studio site");
+    expect(contextOf(dogs, { kind: "home" }, directory)).toBe("Household");
+    expect(contextOf(task("loose"), { kind: "home" }, directory)).toBe("Not filed");
+  });
+
+  it("offers the Budget page each Workspace with its Projects, then other projects, then Areas", () => {
+    expect(budgetScopes(directory).map(({ name, canEdit }) => [name, canEdit])).toEqual([
+      ["Studio", true],
+      ["Harbor Studio site", true],
+      ["Canvas", true],
+      ["Portfolio", true],
+      ["Household", true],
+      ["Painting", true],
+    ]);
   });
 });
