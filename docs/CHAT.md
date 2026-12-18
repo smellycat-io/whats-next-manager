@@ -186,7 +186,11 @@ clicking or tapping it opens that chat.
 
 1. **Channels and private chats**, in the API and on the web, with polling.
    This needs no new infrastructure. **Built.**
-2. **Phone** Chat tab.
+2. **Phone** Chat tab. **Built.** The list, the conversation and its
+   polling are shared with the web through `packages/team-chat`
+   (`useConversation`, `useWorkspaceChats`); each app passes a small host
+   saying when it's on screen. On the phone, long-press a message to edit
+   or delete it.
 3. **Manager listening** in `#general`: the lull trigger, the three tools,
    the report message with Undo, and `@manager`. The trigger needs a
    scheduled rule every 2 minutes (EventBridge) that invokes the

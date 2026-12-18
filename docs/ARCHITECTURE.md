@@ -60,9 +60,11 @@ Dashboards) has the same cards on Home, a Workspace and a Project.
 1. **Home** — the dashboards as one scrolling screen; the sprint and the
    open questions swipe between their lists, with arrows as well
 2. **To-dos** — swipe lists of tasks
-3. **Budget** — the Budget page's totals and lines
+3. **Chat** — each Workspace's `#general` and private chats, with a badge
+   for unread private messages and @mentions (`CHAT.md`)
+4. **Budget** — the Budget page's totals and lines
 
-Calendar and Chat tabs join once those screens exist.
+A Calendar tab joins once its screen exists.
 
 **Planned for the full-life plan** (not built): Daily (today's plan, see
 Daily tab logic below), Calendar (see Calendar tab logic below), Goals

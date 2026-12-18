@@ -7,7 +7,7 @@ import { messageOf } from "../errors";
 import { ConfirmButton } from "../projects/ConfirmButton";
 import { chatHash } from "./chat-hash";
 import { ConversationView } from "./ConversationView";
-import type { WorkspaceChats } from "./useWorkspaceChats";
+import type { WorkspaceChats } from "life-dashboard-team-chat";
 import { Heading } from "../layout/Heading";
 
 interface ChatPageProps {

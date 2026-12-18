@@ -10,7 +10,7 @@ import type { TasksState } from "../tasks/useTasks";
 import { useSwipeLeft } from "./swipe";
 import { badgeText } from "life-dashboard-task-rules";
 import { chatHash, chatTargetFromHash } from "../chat/chat-hash";
-import { type WorkspaceChats, chatSummary } from "../chat/useWorkspaceChats";
+import { type WorkspaceChats, chatSummary } from "life-dashboard-team-chat";
 import { Heading } from "./Heading";
 
 interface AppShellProps {
@@ -221,7 +221,7 @@ interface NavItemProps {
 /** A Workspace's Chat (CHAT.md): bold while anything's unread, with a count of unread private messages and @mentions. */
 function ChatLink({ workspaceId, chats, hash }: { workspaceId: string; chats: WorkspaceChats | undefined; hash: string }) {
   const active = chatTargetFromHash(hash)?.workspaceId === workspaceId;
-  const { unread, badge } = chatSummary(chats);
+  const { unread, badge } = chatSummary([chats]);
   return (
     <a className={`nav-item nested${active ? " active" : ""}${unread ? " unread" : ""}`} aria-current={active ? "page" : undefined} href={chatHash(workspaceId)}>
       Chat
