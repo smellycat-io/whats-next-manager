@@ -91,6 +91,7 @@ export class ApiConstruct extends Construct {
         TABLE_NAME: props.table.tableName,
         FILES_BUCKET_NAME: props.filesBucket.bucketName,
         ANTHROPIC_SECRET_ID: anthropicKey.secretName,
+        TOKEN_KEY_ID: props.tokenEncryptionKey.keyId,
       },
     });
     props.table.grantReadWriteData(managerReply);
@@ -99,6 +100,8 @@ export class ApiConstruct extends Construct {
     // files. Undo deletes them through the API.
     managerReply.addToRolePolicy(new iam.PolicyStatement({ actions: ["s3:PutObject"], resources: [props.filesBucket.arnForObjects("drive/*")] }));
     anthropicKey.grantRead(managerReply);
+    // A person's own Anthropic key (PRICING.md): only decrypting, since the API saves it.
+    props.tokenEncryptionKey.grantDecrypt(managerReply);
     managerReply.grantInvoke(handler);
     handler.addEnvironment("MANAGER_REPLY_FUNCTION_NAME", managerReply.functionName);
     this.functions = [handler, managerReply];

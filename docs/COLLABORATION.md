@@ -190,7 +190,7 @@ fails partway can be retried and carries on.
 
 ## Adding a Project to a Workspace
 
-A Workspace page's **+ Add project** starts a new Project in it, or moves
+**Add project**, in a Workspace dashboard's Projects header, starts a new Project in it, or moves
 in one of the caller's own that's in no Workspace yet. A personal project
 is shared into it as above. A shared Project moves in with
 `POST /projects/:id/workspace { workspaceId }`: its owner does, as a

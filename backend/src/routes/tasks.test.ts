@@ -92,6 +92,20 @@ describe("task details", () => {
     ]);
   });
 
+  it("stamps when a task is finished, keeps it while it stays done, and clears it as it reopens", async () => {
+    vi.mocked(getItem).mockResolvedValue(task("t1", { completed: false }));
+    await request(app).put("/tasks/t1").send({ status: "Done", completed: true });
+    const finished = vi.mocked(updateItem).mock.calls[0][2];
+    expect(finished.completedAt).toBe(finished.updatedAt);
+
+    vi.mocked(getItem).mockResolvedValue(task("t1", { completed: true, completedAt: "2026-12-01T00:00:00Z" }));
+    await request(app).put("/tasks/t1").send({ status: "Done", completed: true });
+    expect(vi.mocked(updateItem).mock.calls[1][2]).not.toHaveProperty("completedAt");
+
+    await request(app).put("/tasks/t1").send({ status: "To Do", completed: false });
+    expect(vi.mocked(updateItem).mock.calls[2][2]).toMatchObject({ completedAt: null });
+  });
+
   it("clears importance and the deadline with null", async () => {
     await request(app).put("/tasks/t1").send({ importance: null, deadline: null });
     expect(vi.mocked(updateItem).mock.calls[0][2]).toMatchObject({ importance: null, deadline: null });

@@ -22,3 +22,12 @@ describe("previews", () => {
     expect((await request(app).put("/settings").send({ previews: "budget" })).status).toBe(400);
   });
 });
+
+describe("the archive", () => {
+  it("keeps finished tasks 6 months unless the person picks another period", async () => {
+    expect((await request(app).get("/settings")).body.archiveKeeps).toBe("6m");
+    expect((await request(app).put("/settings").send({ archiveKeeps: "forever" })).body.archiveKeeps).toBe("forever");
+    expect((await request(app).get("/settings")).body.archiveKeeps).toBe("forever");
+    expect((await request(app).put("/settings").send({ archiveKeeps: "2w" })).status).toBe(400);
+  });
+});

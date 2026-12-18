@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { filterKey, ladderGroups, spacesByMostUsed, type SpaceItem, type TaskDirectory } from "life-dashboard-task-rules";
+import { filterKey, ladderLayout, spacesByMostUsed, type SpaceItem, type TaskDirectory } from "life-dashboard-task-rules";
 import { hashFor } from "../tasks/filter";
 import { LADDER_HASH } from "../ladder/LadderPage";
 import { useSpaceVisits } from "./useSpaceVisits";
@@ -13,11 +13,13 @@ interface SpacesMenuProps {
 
 /**
  * "Areas, workspaces and projects" (BUDGETS.md, Dashboards): every space
- * in Priority Ladder order, or by most used on this device.
+ * in Priority Ladder order (spaces with no level in a callout first, empty
+ * levels named in one line), or by most used on this device.
  */
 export function SpacesMenu({ items, directory, current }: SpacesMenuProps) {
   const [order, setOrder] = useState<"ladder" | "used">("ladder");
   const { visits } = useSpaceVisits();
+  const layout = ladderLayout(items, directory);
   const levelName = (item: SpaceItem) => directory.levelsByUrgency().find((level) => level.id === item.levelId)?.name ?? "No level";
   const chip = (item: SpaceItem, showLevel: boolean) => (
     <li key={filterKey(item)}>
@@ -50,17 +52,34 @@ export function SpacesMenu({ items, directory, current }: SpacesMenuProps) {
         </div>
       </header>
       {order === "ladder" ? (
-        <ol className="ladder-groups">
-          {ladderGroups(items, directory).map((group) => (
-            <li key={group.levelId ?? "none"}>
-              <div className="ladder-level">
-                {group.position !== null && <span className="ladder-position">{group.position}</span>}
-                {group.name}
+        <>
+          {layout.unplaced.length > 0 && (
+            <div className="unplaced-callout">
+              <div className="unplaced-text">
+                <strong>
+                  {layout.unplaced.length} space{layout.unplaced.length === 1 ? " isn’t" : "s aren’t"} on your ladder yet
+                </strong>
+                <span className="hint">Until {layout.unplaced.length === 1 ? "it is, its" : "they are, their"} tasks sort after everything else.</span>
               </div>
-              <ul className="space-chips">{group.items.length ? group.items.map((item) => chip(item, false)) : <li className="hint">Nothing here yet</li>}</ul>
-            </li>
-          ))}
-        </ol>
+              <a className="button-link primary-link" href={LADDER_HASH}>
+                Place {layout.unplaced.length === 1 ? "it" : "them"}
+              </a>
+              <ul className="space-chips">{layout.unplaced.map((item) => chip(item, false))}</ul>
+            </div>
+          )}
+          <ol className="ladder-groups">
+            {layout.levels.map((group) => (
+              <li key={group.levelId}>
+                <div className="ladder-level">
+                  <span className="ladder-position">{group.position}</span>
+                  {group.name}
+                </div>
+                <ul className="space-chips">{group.items.map((item) => chip(item, false))}</ul>
+              </li>
+            ))}
+          </ol>
+          {layout.emptyLine && <p className="hint">{layout.emptyLine}</p>}
+        </>
       ) : (
         <ul className="space-chips most-used">{spacesByMostUsed(items, visits).map((item) => chip(item, true))}</ul>
       )}

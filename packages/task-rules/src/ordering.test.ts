@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Subtask, Task } from "life-dashboard-shared-types";
 import { TaskDirectory } from "./directory";
-import { groupByProject, groupByStatus, hasActiveAgent, NO_PROJECT, sortForList, sortSubtasks, sprintWindowEnd, statusChange } from "./ordering";
+import { groupByProject, hasActiveAgent, NO_PROJECT, sortForList, sortSubtasks, sprintWindowEnd, statusChange } from "./ordering";
 import { timeAgo } from "./time";
 
 const directory = new TaskDirectory({
@@ -37,6 +37,7 @@ function task(id: string, fields: Partial<Task> = {}): Task {
     source: "web",
     createdAt: null,
     updatedAt: null,
+    completedAt: null,
     createdBy: null,
     agentState: null,
     agentClaimedBy: null,
@@ -144,15 +145,6 @@ describe("groupByProject", () => {
       ["MAF engagement", ["report"]],
       [NO_PROJECT, ["loose"]],
     ]);
-  });
-});
-
-describe("groupByStatus", () => {
-  it("has every column, empty ones included", () => {
-    const columns = groupByStatus([task("new", { status: "Unsorted" })], directory);
-    expect(Object.keys(columns)).toEqual(["Unsorted", "Backlog", "To Do", "In Progress", "Done"]);
-    expect(columns.Unsorted.map((t) => t.id)).toEqual(["new"]);
-    expect(columns.Done).toEqual([]);
   });
 });
 
