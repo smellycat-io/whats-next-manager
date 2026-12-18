@@ -157,7 +157,7 @@ function SignedInApp({ onSignOut, joinToken, onJoinDone }: SignedInAppProps) {
       ) : hash === CONNECTIONS_HASH ? (
         <ConnectionsPage />
       ) : hash === ACCOUNT_HASH ? (
-        <AccountPage onDeleted={onSignOut} />
+        <AccountPage onDeleted={onSignOut} onAreasChanged={tasksState.refresh} />
       ) : (
         <TodosPage tasksState={tasksState} filter={filter} currentUserId={currentUserId} />
       )}

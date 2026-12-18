@@ -8,11 +8,12 @@ export const LADDER_HASH = "#ladder";
 
 /**
  * The Priority Ladder screen (BUDGETS.md, Dashboards: Edit ladder): rename
- * and reorder levels, and place each Workspace and project on one. The
- * places are the person's own; Areas take theirs in each Area's settings.
+ * and reorder levels, and place each Area, Workspace and project on one.
+ * The places are the person's own. An Area always has a level; the others
+ * may have none.
  */
 export function LadderPage({ tasksState }: { tasksState: TasksState }) {
-  const { directory, refresh, showProject, showWorkspace } = tasksState;
+  const { directory, refresh, showArea, showProject, showWorkspace } = tasksState;
   const [levels, setLevels] = useState<PriorityLevel[]>(directory.levelsByUrgency());
   const [error, setError] = useState<string | null>(null);
   useEffect(() => setLevels(directory.levelsByUrgency()), [directory]);
@@ -37,9 +38,9 @@ export function LadderPage({ tasksState }: { tasksState: TasksState }) {
     });
   }
 
-  const levelSelect = (label: string, value: string | null, onChange: (levelId: string | null) => void) => (
+  const levelSelect = (label: string, value: string | null, onChange: (levelId: string | null) => void, required = false) => (
     <select aria-label={label} value={value ?? ""} onChange={(event) => onChange(event.target.value || null)}>
-      <option value="">No level</option>
+      {!required && <option value="">No level</option>}
       {levels.map((level) => (
         <option key={level.id} value={level.id}>
           {level.name}
@@ -77,9 +78,22 @@ export function LadderPage({ tasksState }: { tasksState: TasksState }) {
             </li>
           ))}
         </ol>
-        <h2>Where your Workspaces and projects sit</h2>
+        <h2>Where your Areas, Workspaces and projects sit</h2>
         <p className="hint">Only you see these. A project with no level of its own sits with its first Area.</p>
         <ul className="ladder-places">
+          {directory.areasByName().map((area) => (
+            <li key={area.id}>
+              <span>
+                {area.name} <span className="hint">Area</span>
+              </span>
+              {levelSelect(
+                `Level for ${area.name}`,
+                area.defaultPriorityLevelId,
+                (levelId) => levelId && void attempt("place the Area", async () => showArea(await api.updateArea(area.id, { defaultPriorityLevelId: levelId }))),
+                true,
+              )}
+            </li>
+          ))}
           {directory.workspacesByName().map((workspace) => (
             <li key={workspace.id}>
               <span>

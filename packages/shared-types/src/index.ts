@@ -117,7 +117,12 @@ export interface Area {
   kind: AreaKind;
   defaultPriorityLevelId: string;
   sharedWorkspaceId: string | null;
+  /** Hidden, with the tasks filed only under it, until it's restored. Left out means false. */
+  archived?: boolean;
 }
+
+/** Where an archived Area's Documents go: they stay with it, or move to a folder in Home's Documents. */
+export type ArchivedDocuments = "keep" | "home";
 
 /**
  * Roles on a shared Project or Workspace, most access first

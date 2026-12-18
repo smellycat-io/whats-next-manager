@@ -24,7 +24,7 @@ task queue, token budgets), see `AGENT-WORKERS.md`.
 | `USER#<id>` | `TASK#<taskId>` | `TASK` | projectId (optional — omitted for standalone tasks), name, description, deadline (`YYYY-MM-DD`), startDate (optional `YYYY-MM-DD` — the task can't start before it), blockedByTaskIds (optional array of the user's other task ids that must be done before it can start; no task may wait on itself, directly or through others; a deleted blocker no longer holds it up), priorityLevelId, importance (optional 1–10, 1 first — orders the task within its project, never across ladder levels), areaIds (optional array — overrides project's tags when set), status (Unsorted/Backlog/To Do/In Progress/Done), completed, subtasks (array of `{id, name, status (Backlog/To Do/In Progress/Done), completed (= status is Done), importance (optional 1–10, orders it within the task), deadline (optional `YYYY-MM-DD`)}`), linkedCalendarEventId (optional — set once a deadline or time-slot triggers calendar sync), assignedToUserId (optional — shared Projects only, see `COLLABORATION.md`), source (phone/web/agent), createdAt, updatedAt, createdBy, agentState, agentClaimedBy, agentClaimedAt, agentHeartbeatAt (agent fields optional — see `AGENT-WORKERS.md`) |
 | `USER#<id>` | `TASK_UPDATE#<taskId>#<timestamp>` | `TASK_UPDATE` | kind (progress/result/error), text, actorUserId — see `AGENT-WORKERS.md` |
 | `USER#<id>` | `PRIORITY_LEVEL#<levelId>` | `PRIORITY_LEVEL` | name, order |
-| `USER#<id>` | `AREA#<areaId>` | `AREA` | name, kind (life/work/project), defaultPriorityLevelId, sharedWorkspaceId (optional — reserved for household sharing, see `ROADMAP.md`; nothing reads it yet) |
+| `USER#<id>` | `AREA#<areaId>` | `AREA` | name, kind (life/work/project), defaultPriorityLevelId, archivedAt (optional — set while archived), sharedWorkspaceId (optional — reserved for household sharing, see `ROADMAP.md`; nothing reads it yet) |
 | `USER#<id>` | `PROJECT#<projectId>` | `PROJECT` | areaIds (array — many-to-many, at most one Work Area), name, isWorkRole (optional boolean), marketRateMin, marketRateMax (reference range, only meaningful when isWorkRole is true) — billing terms live on `CONTRACT`, see `CLIENTS-INVOICING.md` |
 | `USER#<id>` | `CLIENT#<clientId>` | `CLIENT` | name, contactName, contactEmail, billingAddress (optional), sharedWorkspaceId (optional, not yet implemented — see `CLIENTS-INVOICING.md`), notes, archived — see `CLIENTS-INVOICING.md` |
 | `USER#<id>` | `CONTRACT#<contractId>` | `CONTRACT` | name (optional), issuerAreaId (optional — absent when the user is the issuer), clientId, projectIds (array), billingMode (invoiced/tracking), payUnit (hourly/flat/per-project), rate, flatRatePeriod (monthly/one-time), tokenBilling (passthrough/included), tokenMarkup, startDate, endDate, archived — see `CLIENTS-INVOICING.md` |
@@ -74,6 +74,12 @@ Budget tab logic for the phased plan.
   A project or task may have at most one Work Area among its effective
   Area tags — see `CLIENTS-INVOICING.md`.
 - Areas with no `kind` are read as Life Areas.
+- An archived Area (`archivedAt` set) is hidden: `GET /areas` leaves it
+  out unless asked (`?archived=true`), and the person's task list leaves
+  out tasks filed only under archived Areas and in no project. Home's
+  manager and budget skip it, and it doesn't count as the Work Area. Its
+  projects, chats, budget and (unless moved) Documents stay with it, and
+  restoring it brings everything back.
 - **Simple Lists are fully unified with Projects/Tasks — no separate
   entity, no restricted feature set.** A "grocery list" is just a
   `PROJECT` like any other; its items are ordinary `TASK` records with the
@@ -139,6 +145,9 @@ Budget tab logic for the phased plan.
 - `GET /tasks` / `POST /tasks` / `PUT /tasks/:id` / `DELETE /tasks/:id`
 - `GET /areas` / `POST /areas` / `PUT /areas/:id` / `DELETE
   /areas/:id`
+- `POST /areas/:id/archive` — body `{ documents: "keep" | "home" }`;
+  `home` moves its Documents into a new folder, named after it, in Home's
+  Documents. `POST /areas/:id/restore` undoes it.
 - `GET /projects` / `POST /projects` / `PUT /projects/:id` / `DELETE
   /projects/:id` (also covers what were previously "Simple Lists" — see
   unification note above). Deleting a personal project also deletes its

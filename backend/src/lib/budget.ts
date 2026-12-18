@@ -1,3 +1,4 @@
+import { activeAreas } from "./areas";
 import { can, projectRole } from "./project-roles";
 import { sharedProjectsOf } from "./shared-projects";
 import { listWorkspaces } from "./workspaces";
@@ -294,7 +295,7 @@ export async function areaBudget(space: Space, { withShared = true, firstAreaOnl
 export async function homeBudget(userId: string): Promise<Budget> {
   const pk = userPk(userId);
   const [areas, personal, shared, workspaces] = await Promise.all([
-    queryByPk(pk, sortKeys.area.prefix),
+    activeAreas(userId),
     queryByPk(pk, sortKeys.project.prefix),
     sharedProjectsOf(userId),
     listWorkspaces(userId),

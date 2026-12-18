@@ -19,6 +19,23 @@ export function kindOf(area: TableItem): AreaKind {
   return isAreaKind(area.kind) ? area.kind : DEFAULT_AREA_KIND;
 }
 
+/** An archived Area is hidden, with its tasks, until it's restored (DATA-MODEL.md). */
+export const isArchived = (area: TableItem): boolean => typeof area.archivedAt === "string";
+
+/** The user's Areas that aren't archived. */
+export async function activeAreas(userId: string): Promise<TableItem[]> {
+  return (await queryByPk(userPk(userId), sortKeys.area.prefix)).filter((area) => !isArchived(area));
+}
+
+/** A check for tasks filed only under archived Areas (and in no project), which are hidden with them. */
+export async function hiddenByArchive(userId: string): Promise<(task: TableItem) => boolean> {
+  const archived = new Set((await queryByPk(userPk(userId), sortKeys.area.prefix)).filter(isArchived).map((area) => sortKeys.area.idOf(area)));
+  return (task) => {
+    const areaIds = (task.areaIds as string[] | undefined) ?? [];
+    return archived.size > 0 && !task.projectId && areaIds.length > 0 && areaIds.every((id) => archived.has(id));
+  };
+}
+
 /** The user's Areas with these ids. Ids with no Area are skipped. */
 export async function getAreas(userId: string, areaIds: string[]): Promise<TableItem[]> {
   const pk = userPk(userId);
@@ -46,7 +63,7 @@ export async function assertAtMostOneWorkArea(userId: string, areaIds: string[])
 export async function assertCanBecomeWorkArea(userId: string, areaId: string): Promise<void> {
   const pk = userPk(userId);
   const [areas, projects, tasks] = await Promise.all([
-    queryByPk(pk, sortKeys.area.prefix),
+    activeAreas(userId),
     queryByPk(pk, sortKeys.project.prefix),
     queryByPk(pk, sortKeys.task.prefix),
   ]);

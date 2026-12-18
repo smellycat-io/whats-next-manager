@@ -34,7 +34,9 @@ for everyone for now; gating it to the paid plan comes later.
 
 The current space is highlighted. **Edit ladder** opens the Priority
 Ladder screen (`#ladder`), where levels are renamed and reordered and
-each Workspace and project is placed on one. Placing them is
+each Area, Workspace and project is placed on one. An Area's level is its
+`defaultPriorityLevelId`, also set in its **Area settings** with its name
+and kind. Placing them is
 `PUT /workspaces/:id/level` and `PUT /projects/:id` with
 `priorityLevelId`; the level is kept on the person's own lookup (or a
 personal project's item).
