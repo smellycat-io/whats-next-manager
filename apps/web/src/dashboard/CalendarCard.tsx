@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { Task } from "life-dashboard-shared-types";
 import { dayLabel, sprintDays, weekdayOf } from "life-dashboard-task-rules";
+import { Heading } from "../layout/Heading";
 
 interface CalendarCardProps {
   /** Open tasks in the dashboard's scope. */
@@ -22,7 +23,7 @@ export function CalendarCard({ tasks, today, onOpenTask }: CalendarCardProps) {
   return (
     <section className="dash-card calendar-card" aria-labelledby="calendar-title">
       <header className="dash-card-header">
-        <h2 id="calendar-title">Calendar</h2>
+        <Heading level={2} id="calendar-title">Calendar</Heading>
       </header>
       <div className="calendar-days" role="group" aria-label="Pick a day">
         {sprintDays(today).map((date) => {
@@ -42,7 +43,7 @@ export function CalendarCard({ tasks, today, onOpenTask }: CalendarCardProps) {
       <p className="calendar-key hint">
         <span className="mark-event" /> Event <span className="mark-due" /> Task due
       </p>
-      <h3>{dayLabel(chosen, today)}</h3>
+      <Heading level={3}>{dayLabel(chosen, today)}</Heading>
       <ul className="calendar-list">
         {due.map((task) => (
           <li key={task.id}>

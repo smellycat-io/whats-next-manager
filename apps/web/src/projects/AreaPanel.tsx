@@ -7,6 +7,7 @@ import { AREA_KIND_LABELS } from "../tasks/placement";
 import { hashFor } from "../tasks/filter";
 import { ConfirmButton } from "./ConfirmButton";
 import { NameField } from "./NameField";
+import { Heading } from "../layout/Heading";
 
 interface AreaPanelProps {
   area: Area;
@@ -56,7 +57,7 @@ export function AreaPanel({ area, directory, onSaved, onArchived, onClose }: Are
   return (
     <aside className="task-panel project-panel area-panel" aria-label="Area settings">
       <header>
-        <h2>{area.name}</h2>
+        <Heading level={2}>{area.name}</Heading>
         <button type="button" className="quiet" onClick={onClose} aria-label="Close">
           ×
         </button>
@@ -86,7 +87,7 @@ export function AreaPanel({ area, directory, onSaved, onArchived, onClose }: Are
       </label>
       <p className="hint">Work time can be billed. You can have one Work Area.</p>
       <section className="panel-section" aria-label="Archiving">
-        <h3>Archive</h3>
+        <Heading level={3}>Archive</Heading>
         <p className="hint">Hides this Area and the tasks filed only under it. Its projects stay. You can restore it from Account.</p>
         <fieldset className="choice-list" disabled={busy}>
           <legend>Its Documents</legend>

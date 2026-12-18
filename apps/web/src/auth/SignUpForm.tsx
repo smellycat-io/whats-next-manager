@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { authSession } from "../api";
 import { messageOf } from "../errors";
+import { Heading } from "../layout/Heading";
 
 interface SignUpFormProps {
   /** Opened from an invite link, whose join screen follows signing in. */
@@ -54,7 +55,7 @@ export function SignUpForm({ invited, onCancel }: SignUpFormProps) {
     return (
       <main className="sign-in">
         <div>
-          <h1>Check your email</h1>
+          <Heading level={1}>Check your email</Heading>
           <p className="muted">We sent a link to {address}. Open it to verify your account, then sign in.</p>
           {error && <p className="status error">{error}</p>}
           {notice && <p className="status">{notice}</p>}
@@ -72,7 +73,7 @@ export function SignUpForm({ invited, onCancel }: SignUpFormProps) {
   return (
     <main className="sign-in">
       <form onSubmit={submit}>
-        <h1>Create your account</h1>
+        <Heading level={1}>Create your account</Heading>
         {invited && <p className="muted">You were invited to a project. Make an account to join it.</p>}
         <label>
           Email

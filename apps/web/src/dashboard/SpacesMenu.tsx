@@ -3,6 +3,7 @@ import { filterKey, ladderLayout, spacesByMostUsed, type SpaceItem, type TaskDir
 import { hashFor } from "../tasks/filter";
 import { LADDER_HASH } from "../ladder/LadderPage";
 import { useSpaceVisits } from "./useSpaceVisits";
+import { Heading } from "../layout/Heading";
 
 interface SpacesMenuProps {
   items: SpaceItem[];
@@ -38,7 +39,7 @@ export function SpacesMenu({ items, directory }: SpacesMenuProps) {
     <section className="dash-card spaces-menu" aria-labelledby="spaces-menu-title">
       <header className="dash-card-header">
         <div>
-          <h2 id="spaces-menu-title">Areas, workspaces and projects</h2>
+          <Heading level={2} id="spaces-menu-title">Areas, workspaces and projects</Heading>
           <p className="dash-card-sub">{order === "ladder" ? "Most basic needs first" : "Most visited first"}</p>
         </div>
         <div className="segmented" role="group" aria-label="Order">

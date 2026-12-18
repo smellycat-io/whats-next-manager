@@ -3,6 +3,7 @@ import { BUDGET_PLANS } from "life-dashboard-task-rules";
 import { Badge } from "../Badge";
 import { Card } from "../dashboard/Card";
 import { colors, spacing, type } from "../theme";
+import { Heading } from "../Heading";
 
 /** The Budget tab while budgets are in preview. */
 export function BudgetComingSoon() {
@@ -10,9 +11,9 @@ export function BudgetComingSoon() {
     <ScrollView contentContainerStyle={styles.content}>
       <View style={styles.header}>
         <Text style={styles.above}>{new Date().toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })}</Text>
-        <Text style={styles.title} accessibilityRole="header">
+        <Heading level={1} style={styles.title}>
           Budget
-        </Text>
+        </Heading>
       </View>
       <Card title="Budgets are on the way" sub="We’re still building budgets. Here’s what they’ll do." right={<Badge label="Coming soon" />}>
         {BUDGET_PLANS.map(({ name, about }) => (

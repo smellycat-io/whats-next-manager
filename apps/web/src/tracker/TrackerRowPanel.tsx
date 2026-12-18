@@ -3,6 +3,7 @@ import { OWNERSHIP_OPTIONS, TRACKER_TEMPLATE, type TrackerRow, type TrackerRowIn
 import type { DriveSpace } from "life-dashboard-api-client";
 import { columnsOf } from "life-dashboard-task-rules";
 import { BudgetSection } from "../budget/BudgetSection";
+import { Heading } from "../layout/Heading";
 
 interface TrackerRowPanelProps {
   /** The row to edit, or a new row's tab and section. */
@@ -39,7 +40,7 @@ export function TrackerRowPanel({ row, space, canEdit, budget, onSave, onDelete,
   return (
     <aside className="task-panel tracker-row-panel" aria-label={saved ? cells.name : "New row"}>
       <header>
-        <h2>{saved ? saved.cells.name : `New ${TRACKER_TEMPLATE[row.tab as TrackerTab].label} row`}</h2>
+        <Heading level={2}>{saved ? saved.cells.name : `New ${TRACKER_TEMPLATE[row.tab as TrackerTab].label} row`}</Heading>
         <button type="button" className="quiet" onClick={onClose}>
           Close
         </button>

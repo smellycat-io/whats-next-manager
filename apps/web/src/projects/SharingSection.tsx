@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { Project, Workspace } from "life-dashboard-shared-types";
 import { ConfirmButton } from "./ConfirmButton";
+import { Heading } from "../layout/Heading";
 
 interface SharingSectionProps {
   project: Project;
@@ -23,7 +24,7 @@ export function SharingSection({ project, othersOnIt, onItDirectly, busy, worksp
   if (!project.shared) {
     return (
       <section className="panel-section" aria-label="Sharing">
-        <h3>Sharing</h3>
+        <Heading level={3}>Sharing</Heading>
         <p className="hint">
           Share it to invite people. Its tasks keep their priority; their ladder level then comes from your Areas for it, and only
           you see those.
@@ -46,7 +47,7 @@ export function SharingSection({ project, othersOnIt, onItDirectly, busy, worksp
   }
   return (
     <section className="panel-section" aria-label="Sharing">
-      <h3>Sharing</h3>
+      <Heading level={3}>Sharing</Heading>
       {!onItDirectly ? (
         <p className="hint">You reach this project through its Workspace.</p>
       ) : project.workspaceId || othersOnIt || project.role !== "owner" ? (

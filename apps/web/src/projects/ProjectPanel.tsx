@@ -13,6 +13,7 @@ import { ProjectDetails } from "./ProjectDetails";
 import { SharedSettings } from "./SharedSettings";
 import { SharingSection } from "./SharingSection";
 import { usePeople } from "./usePeople";
+import { Heading } from "../layout/Heading";
 
 interface ProjectPanelProps {
   project: Project;
@@ -69,10 +70,10 @@ export function ProjectPanel({ project, directory, currentUserId, onSaved, onMov
   return (
     <aside className="task-panel project-panel" aria-label="Project settings">
       <header>
-        <h2>
+        <Heading level={2}>
           {project.name}
           {project.shared && <span className="shared-badge">Shared</span>}
-        </h2>
+        </Heading>
         <button type="button" className="quiet" onClick={onClose} aria-label="Close">
           ×
         </button>

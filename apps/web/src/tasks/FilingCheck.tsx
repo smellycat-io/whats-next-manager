@@ -1,5 +1,6 @@
 import type { Task, TaskInput } from "life-dashboard-shared-types";
 import { CONFIRM_FILING, moveTargets, moveTo, type MoveTarget, type TaskDirectory, tasksToCheck } from "life-dashboard-task-rules";
+import { Heading } from "../layout/Heading";
 
 interface FilingCheckProps {
   tasks: Task[];
@@ -20,9 +21,9 @@ export function FilingCheck({ tasks, directory, onUpdate }: FilingCheckProps) {
   return (
     <section className="filing-check" aria-labelledby="filing-check-title">
       <div className="filing-check-top">
-        <h2 id="filing-check-title">
+        <Heading level={2} id="filing-check-title">
           I filed {toCheck.length} new to-do{plural ? "s" : ""}. Did I get {plural ? "them" : "it"} right?
-        </h2>
+        </Heading>
         {plural && (
           <button type="button" className="quiet" onClick={() => toCheck.forEach((task) => onUpdate(task.id, CONFIRM_FILING))}>
             All look right

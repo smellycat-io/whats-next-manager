@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { colors, radius, spacing, type } from "../theme";
+import { Heading } from "../Heading";
 
 interface CardProps {
   title: string;
@@ -18,9 +19,9 @@ export function Card({ title, sub, link, right, children }: CardProps) {
     <View style={styles.card}>
       <View style={styles.header}>
         <View style={styles.titles}>
-          <Text style={styles.title} accessibilityRole="header">
+          <Heading level={2} style={styles.title}>
             {title}
-          </Text>
+          </Heading>
           {sub ? <Text style={styles.sub}>{sub}</Text> : null}
         </View>
         {link && <TextLink label={link.label} onPress={link.onPress} />}

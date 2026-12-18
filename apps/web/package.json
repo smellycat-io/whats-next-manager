@@ -13,6 +13,7 @@
   "dependencies": {
     "life-dashboard-api-client": "0.1.0",
     "life-dashboard-auth": "0.1.0",
+    "life-dashboard-brand-text": "0.1.0",
     "life-dashboard-shared-types": "0.1.0",
     "life-dashboard-task-rules": "0.1.0",
     "qrcode": "^1.5.4",

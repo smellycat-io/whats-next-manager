@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { messageOf } from "../errors";
+import { Heading } from "../layout/Heading";
 
 interface SetPasswordFormProps {
   email: string;
@@ -48,7 +49,7 @@ export function SetPasswordForm({ email, save, onSignedIn, sendNewLink }: SetPas
   return (
     <main className="sign-in">
       <form onSubmit={submit}>
-        <h1>Set your password</h1>
+        <Heading level={1}>Set your password</Heading>
         <p className="muted">{email}</p>
         <label>
           New password

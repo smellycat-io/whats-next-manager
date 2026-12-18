@@ -3,6 +3,7 @@ import type { ProjectRole } from "life-dashboard-shared-types";
 import { ConfirmButton } from "./ConfirmButton";
 import { ROLE_HINTS, ROLE_LABELS, rolesGivenBy } from "./members";
 import type { People } from "./usePeople";
+import { Heading } from "../layout/Heading";
 
 /**
  * An Owner or Manager adds people by email: the app emails them, and
@@ -29,7 +30,7 @@ export function InviteByEmail({ people, callerRole }: { people: People; callerRo
 
   return (
     <section className="panel-section" aria-label="Add people by email">
-      <h3>Add people</h3>
+      <Heading level={3}>Add people</Heading>
       <p className="hint">They get an email, and join when they sign in or make an account with that address.</p>
       <form className="invite-link-form" onSubmit={(event) => void send(event)}>
         <input type="email" required aria-label="Email" placeholder="name@example.com" value={email} onChange={(event) => setEmail(event.target.value)} />

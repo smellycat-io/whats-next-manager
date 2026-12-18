@@ -8,6 +8,7 @@ import { FilingCheck } from "./FilingCheck";
 import { SwipeLists } from "./SwipeLists";
 import type { ListVisits } from "./useListVisits";
 import type { TasksState } from "./useTasks";
+import { Heading } from "../Heading";
 
 interface TodosScreenProps {
   tasksState: TasksState;
@@ -24,7 +25,7 @@ export function TodosScreen({ tasksState, listVisits, startAt, onOpenTask, onSig
   return (
     <View style={styles.screen}>
       <View style={styles.header}>
-        <Text style={styles.title}>To-dos</Text>
+        <Heading level={1} style={styles.title}>To-dos</Heading>
         <Button label="Sign out" onPress={onSignOut} quiet />
       </View>
       <AddTaskBar onAdd={addTask} />

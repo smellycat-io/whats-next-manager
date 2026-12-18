@@ -5,6 +5,7 @@ import { dayLabel, nextTask, sprintWeeks, type SprintList } from "life-dashboard
 import { colors, radiusCard, radiusPill, spacing, type } from "../theme";
 import { TextLink } from "./Card";
 import { SwipeCard } from "./SwipeCard";
+import { Heading } from "../Heading";
 
 /** Rows shown in a week before "See N more". */
 const SHOWN = 4;
@@ -52,7 +53,7 @@ function NextCard({ task, detail, onOpen }: { task: Task; detail: string; onOpen
   return (
     <View style={styles.next}>
       <Text style={styles.nextLabel}>Next</Text>
-      <Text style={styles.nextName}>{task.name}</Text>
+      <Heading level={2} onBrand style={styles.nextName}>{task.name}</Heading>
       <Text style={styles.nextDetail}>{detail}</Text>
       <Pressable accessibilityRole="button" onPress={onOpen} style={({ pressed }) => [styles.nextAction, pressed && styles.pressed]}>
         <Text style={styles.nextActionLabel}>Open task</Text>

@@ -1,6 +1,7 @@
 import type { ProjectMember, ProjectUpdate, SharedProjectSettings } from "life-dashboard-shared-types";
 import { IMPORTANCE_MAX, IMPORTANCE_MIN } from "life-dashboard-shared-types";
 import { AssigneePicker } from "./AssigneePicker";
+import { Heading } from "../layout/Heading";
 
 const CUTOFFS = Array.from({ length: IMPORTANCE_MAX - IMPORTANCE_MIN + 1 }, (_, index) => IMPORTANCE_MIN + index);
 
@@ -16,7 +17,7 @@ interface SharedSettingsProps {
 export function SharedSettings({ settings, members, editable, onSave }: SharedSettingsProps) {
   return (
     <section className="panel-section" aria-label="Settings">
-      <h3>Settings</h3>
+      <Heading level={3}>Settings</Heading>
       <label className="check">
         <input
           type="checkbox"
