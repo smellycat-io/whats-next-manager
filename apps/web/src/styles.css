@@ -1666,10 +1666,14 @@ button.danger {
 .mfa-setup button {
   justify-self: start;
 }
-.mfa-setup {
+.mfa-setup,
+.own-key {
   display: grid;
   gap: 0.5rem;
   justify-items: start;
+}
+.own-key input {
+  width: min(28rem, 100%);
 }
 
 /* A Workspace page's "+ Add project": a new one, or one of yours moved in. */

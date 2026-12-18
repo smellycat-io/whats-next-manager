@@ -168,7 +168,8 @@ Each reply records its token usage. Before launch:
    at 30 a month for every account (`backend/src/lib/ai-jobs.ts`); gap
    checks and reports call its `countJobs` once they exist.
 2. **Own key:** store an Anthropic key per person (KMS-encrypted, like
-   Google tokens) and run their manager on it, uncounted.
+   Google tokens) and run their manager on it, uncounted. Built
+   (`backend/src/lib/own-key.ts`; AI-MANAGER.md, Choosing the model).
 3. **Plans:** a plan on each account; Free gets the trial, then the manager
    on Claude is off.
 4. **Billing:** Stripe Checkout and the customer portal, a webhook that

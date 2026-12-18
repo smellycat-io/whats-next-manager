@@ -13,6 +13,7 @@ import type {
   ManagerMessage,
   ManagerQuestion,
   ManagerJobs,
+  OwnKey,
   ManagerSettings,
   Preview,
   Meeting,
@@ -335,6 +336,20 @@ export class ApiClient {
 
   setPreviews(previews: Preview[]): Promise<UserSettings> {
     return this.request("PUT", "/settings", { previews });
+  }
+
+  /** The caller's own Anthropic key, as its last 4 characters (PRICING.md). */
+  getOwnKey(): Promise<OwnKey> {
+    return this.request("GET", "/settings/anthropic-key");
+  }
+
+  /** Checked with Anthropic once; a key it rejects is refused. */
+  saveOwnKey(key: string): Promise<OwnKey> {
+    return this.request("PUT", "/settings/anthropic-key", { key });
+  }
+
+  removeOwnKey(): Promise<OwnKey> {
+    return this.request("DELETE", "/settings/anthropic-key");
   }
 
   /** The caller's AI jobs this month (PRICING.md). */

@@ -362,6 +362,11 @@ export interface WorkspaceMeetings {
   meetings: Meeting[];
 }
 
+/** What the API shows of a person's own Anthropic key: its last 4 characters, or null with none (PRICING.md). */
+export interface OwnKey {
+  last4: string | null;
+}
+
 /** A person's AI jobs this month (PRICING.md, AI jobs); `month` is yyyy-mm, UTC. */
 export interface ManagerJobs {
   month: string;
