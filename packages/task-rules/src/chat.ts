@@ -1,0 +1,55 @@
+import type { ChatMessage, ChatUnread, PrivateChat } from "life-dashboard-shared-types";
+
+/**
+ * How team chat reads in both apps (CHAT.md): messages grouped by sender
+ * and day, private chats named for the other people, and unread badges.
+ */
+
+/** A sender's messages run together while each follows the last within this long. */
+const GROUP_GAP_MS = 5 * 60 * 1000;
+const BADGE_MAX = 99;
+
+/** One sender's run of messages, under the day they were sent. */
+export interface MessageGroup {
+  sentBy: string;
+  /** The day, as yyyy-mm-dd in local time, when it starts a new day; otherwise null. */
+  day: string | null;
+  messages: ChatMessage[];
+}
+
+const localDay = (iso: string) => {
+  const date = new Date(iso);
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+};
+
+/** Groups messages, oldest first, by sender, starting afresh each day and after a pause. */
+export function groupMessages(messages: ChatMessage[]): MessageGroup[] {
+  const groups: MessageGroup[] = [];
+  let lastDay: string | null = null;
+  for (const message of messages) {
+    const day = localDay(message.createdAt);
+    const group = groups.at(-1);
+    const previous = group?.messages.at(-1);
+    const continues = group && previous && group.sentBy === message.sentBy && day === lastDay && Date.parse(message.createdAt) - Date.parse(previous.createdAt) <= GROUP_GAP_MS;
+    if (continues) group.messages.push(message);
+    else groups.push({ sentBy: message.sentBy, day: day === lastDay ? null : day, messages: [message] });
+    lastDay = day;
+  }
+  return groups;
+}
+
+/** A private chat's name: the other people in it, by name. */
+export function privateChatName(chat: Pick<PrivateChat, "memberIds">, currentUserId: string, nameOf: (userId: string) => string): string {
+  const others = chat.memberIds.filter((id) => id !== currentUserId);
+  return others.length === 0 ? "Just you" : others.map(nameOf).join(", ");
+}
+
+/** What a conversation's badge counts: every unread message in a private chat, only @mentions in a channel. */
+export function badgeCount(unread: ChatUnread, isPrivate: boolean): number {
+  return isPrivate ? unread.unread : unread.mentions;
+}
+
+/** A badge's text, capped: "3", "99+". */
+export function badgeText(count: number): string {
+  return count > BADGE_MAX ? `${BADGE_MAX}+` : String(count);
+}

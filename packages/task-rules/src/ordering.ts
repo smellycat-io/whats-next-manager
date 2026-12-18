@@ -1,4 +1,4 @@
-import { TASK_STATUSES, type AgentState, type Subtask, type Task, type TaskInput, type TaskStatus } from "life-dashboard-shared-types";
+import type { AgentState, Subtask, Task, TaskInput, TaskStatus } from "life-dashboard-shared-types";
 import { localToday } from "./availability";
 import type { TaskDirectory } from "./directory";
 
@@ -66,13 +66,6 @@ export function groupByProject(tasks: Task[], directory: TaskDirectory): Project
   return [...groups.entries()]
     .map(([name, groupTasks]) => ({ name, tasks: groupTasks }))
     .sort((a, b) => Number(a.name === NO_PROJECT) - Number(b.name === NO_PROJECT) || a.name.localeCompare(b.name));
-}
-
-/** The Kanban view: every status column, each sorted like the list. */
-export function groupByStatus(tasks: Task[], directory: TaskDirectory): Record<TaskStatus, Task[]> {
-  const columns = Object.fromEntries(TASK_STATUSES.map((status) => [status, [] as Task[]])) as Record<TaskStatus, Task[]>;
-  for (const task of sortForList(tasks, directory)) columns[task.status].push(task);
-  return columns;
 }
 
 /** Moving a card to Done completes the task, and moving it out reopens it (ARCHITECTURE.md). */

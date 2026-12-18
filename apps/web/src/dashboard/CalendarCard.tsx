@@ -12,7 +12,7 @@ interface CalendarCardProps {
 /**
  * The sprint's 14 days (BUDGETS.md, Dashboards): a ring for a day with
  * tasks due, and a dot for one with events. Google Calendar isn't
- * connected yet, so no day has events; their place is kept.
+ * connected yet, so no day has events: a Connect slot keeps their place.
  */
 export function CalendarCard({ tasks, today, onOpenTask }: CalendarCardProps) {
   const [chosen, setChosen] = useState(today);
@@ -52,9 +52,15 @@ export function CalendarCard({ tasks, today, onOpenTask }: CalendarCardProps) {
             </button>
           </li>
         ))}
-        <li className="calendar-events-slot hint">Events show here once Google Calendar is connected.</li>
       </ul>
       {due.length === 0 && <p className="hint">Nothing due.</p>}
+      <div className="connect-slot">
+        <div className="unplaced-text">
+          <strong>Connect Google Calendar</strong>
+          <span className="hint">Your events will show beside what's due.</span>
+        </div>
+        <span className="coming-soon-badge">Coming soon</span>
+      </div>
     </section>
   );
 }

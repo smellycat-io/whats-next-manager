@@ -34,9 +34,13 @@ for everyone for now; gating it to the paid plan comes later.
   Area sits under its `defaultPriorityLevelId`. A Workspace or a project
   sits under its own `priorityLevelId` when it has one, which is the
   person's own placement and stored in their partition, and otherwise
-  under the level of its first Area. Anything still without a level goes
-  in a **No level** group at the end. Each item shows its kind ("Area",
-  "Workspace", "Project in Studio") and its open task count.
+  under the level of its first Area. Anything still without a level is
+  in a callout at the top ("2 spaces aren't on your ladder yet", with
+  **Place them**, which opens the ladder), since its tasks sort after
+  everything else. Levels with nothing on them are left out and named in
+  one line at the end ("Nothing on Safety or Esteem yet.",
+  `ladderLayout`). Each item shows its kind ("Area", "Workspace",
+  "Project in Studio") and its open task count.
 - **Most used** is one list, most visited first. Visits are counted on
   each device, as the phone's swipe lists already do (`byMostVisited`).
   Each item also shows its level.
@@ -65,23 +69,30 @@ arrows: **Your tasks**, **All tasks**, then one per context: each
 Workspace and Area on Home, each Project in a Workspace, each program in
 a Project (by `programId`). Each list splits into this week and next
 ("Dec 17 to 23", "Dec 24 to 30"), with "See N more" past the first few.
+A week with nothing due is left out, and one line ends the list:
+"Nothing else due through Dec 30." (`sprintEndLine`).
 At the top of Your tasks, the **Next** card holds the first task due
 today; its button opens the task. Tasks can be marked done from the list.
 
 **Calendar.** The same 14 days, a dot for a day with events and a ring
 for a day with tasks due. Picking a day lists what's on it. Google
-Calendar isn't connected yet, so it lists tasks due, with a place for
-events once it is.
+Calendar isn't connected yet, so it lists tasks due, and a **Connect
+Google Calendar** slot, marked Coming soon, keeps the events' place.
 
 **Budget.** A preview of the space's budget: what's left over so far,
 income and expenses against what's budgeted, and the line most over its
 budget. It links to the Budget page, scoped to the space. Only people who
 can see the space's budget see it (PERMISSIONS.md).
 
-**Projects** (on Home and a Workspace) or **Programs** (on a Project). A
-card for each, with how many of its tasks are done, its next due date,
-how many are overdue, and how many open questions it has. Each opens its
-dashboard.
+**Projects** (on Home and a Workspace): a card for each, with how many of
+its tasks are done, its next due date, how many are overdue, and how many
+open questions it has. Each opens its dashboard. A Workspace's header has
+**Add project** (COLLABORATION.md, Adding a Project to a Workspace).
+
+**Programs** (on a Project): a compact table of program, tasks done (and
+overdue) and open questions, most open questions first, the first eight
+with "Show all N programs". A shared Project's header has **Add program**,
+which adds a Programs row to its tracker.
 
 **Open questions.** Questions to answer, from **What's Next** first, then
 one group per Project, switched like the sprint's lists:
