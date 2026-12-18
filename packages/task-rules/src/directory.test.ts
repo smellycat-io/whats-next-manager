@@ -50,9 +50,9 @@ describe("TaskDirectory and shared Projects", () => {
     expect(directory.canEdit(task({ projectId: "gig" }))).toBe(false);
   });
 
-  it("names the assignee by name, else email, Unassigned when none, and no one once they've left", () => {
+  it("names the assignee by name, else the start of their email, Unassigned when none, and no one once they've left", () => {
     expect(directory.assigneeName(task({ projectId: "club", assignedToUserId: "ana" }))).toBe("Ana");
-    expect(directory.assigneeName(task({ projectId: "club", assignedToUserId: "bo" }))).toBe("bo@example.com");
+    expect(directory.assigneeName(task({ projectId: "club", assignedToUserId: "bo" }))).toBe("bo");
     expect(directory.assigneeName(task({ projectId: "club", assignedToUserId: "gone" }))).toBeNull();
     expect(directory.assigneeName(task({ projectId: "club" }))).toBe("Unassigned");
     expect(directory.assigneeName(task({ projectId: "own" }))).toBeNull();
