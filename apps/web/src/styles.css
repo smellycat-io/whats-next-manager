@@ -1982,20 +1982,45 @@ button.primary {
   }
 }
 
-/* The sprint and open questions' list switcher. */
+/* The sprint and open questions' list switcher: a segmented control, one list chosen. */
 .switcher {
-  display: grid;
-  gap: var(--space-sm);
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-md);
+}
+.switcher-tabs {
+  flex-wrap: wrap;
+  border-radius: var(--radius);
+}
+.switcher-tabs button {
+  border-radius: calc(var(--radius) - 2px);
+}
+.switcher-tabs button[aria-selected="true"] {
+  background: var(--accent);
+  color: var(--accent-text);
+  font-weight: 600;
+}
+.switcher-count {
+  display: inline-block;
+  min-width: 1.25rem;
+  margin-left: 2px;
+  padding: 0 5px;
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  text-align: center;
+}
+.switcher-tabs button[aria-selected="true"] .switcher-count {
+  background: var(--accent-text);
+  color: var(--accent);
 }
 .switcher-arrows {
+  flex: none;
   display: flex;
   align-items: center;
-  justify-content: flex-end;
-  gap: var(--space-sm);
-}
-.switcher-chips {
-  display: flex;
-  flex-wrap: wrap;
   gap: var(--space-sm);
 }
 
@@ -2228,10 +2253,18 @@ button.calendar-item {
   margin: 0;
   font-size: 13px;
 }
+/* The Budget and Priority Ladder pages scroll and pad like every other page (in .todos-main). */
 .budget-page,
 .ladder-page {
   display: grid;
   gap: var(--space-lg);
+  align-content: start;
+}
+.page-header > .primary {
+  margin-left: auto;
+}
+.budget-table a {
+  color: var(--accent);
 }
 .scope-chips {
   display: flex;

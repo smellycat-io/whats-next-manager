@@ -49,57 +49,59 @@ export function LadderPage({ tasksState }: { tasksState: TasksState }) {
   );
 
   return (
-    <div className="ladder-page">
-      <header className="page-header">
-        <h1>Priority Ladder</h1>
-      </header>
-      <p className="hint">Most basic needs first. Tasks and spaces on a higher level come first everywhere.</p>
-      {error && <p className="status error">{error}</p>}
-      <ol className="ladder-levels">
-        {levels.map((level, index) => (
-          <li key={level.id}>
-            <span className="ladder-position">{index + 1}</span>
-            <input
-              aria-label={`Level ${index + 1} name`}
-              defaultValue={level.name}
-              onBlur={(event) => {
-                const name = event.target.value.trim();
-                if (name && name !== level.name) void attempt("rename the level", () => api.updatePriorityLevels([{ id: level.id, name }]).then(refresh));
-              }}
-            />
-            <button type="button" className="quiet" aria-label={`Move ${level.name} up`} disabled={index === 0} onClick={() => void move(index, -1)}>
-              ↑
-            </button>
-            <button type="button" className="quiet" aria-label={`Move ${level.name} down`} disabled={index === levels.length - 1} onClick={() => void move(index, 1)}>
-              ↓
-            </button>
-          </li>
-        ))}
-      </ol>
-      <h2>Where your Workspaces and projects sit</h2>
-      <p className="hint">Only you see these. A project with no level of its own sits with its first Area.</p>
-      <ul className="ladder-places">
-        {directory.workspacesByName().map((workspace) => (
-          <li key={workspace.id}>
-            <span>
-              {workspace.name} <span className="hint">Workspace</span>
-            </span>
-            {levelSelect(`Level for ${workspace.name}`, workspace.priorityLevelId, (levelId) =>
-              void attempt("place the Workspace", async () => showWorkspace(await api.setWorkspaceLevel(workspace.id, levelId))),
-            )}
-          </li>
-        ))}
-        {directory.projectsByName().map((project) => (
-          <li key={project.id}>
-            <span>
-              {project.name} <span className="hint">{project.workspaceId ? `Project in ${directory.workspace(project.workspaceId)?.name ?? "a Workspace"}` : "Project"}</span>
-            </span>
-            {levelSelect(`Level for ${project.name}`, project.priorityLevelId, (levelId) =>
-              void attempt("place the project", async () => showProject(await api.updateProject(project.id, { priorityLevelId: levelId }))),
-            )}
-          </li>
-        ))}
-      </ul>
+    <div className="todos">
+      <div className="todos-main ladder-page">
+        <header className="page-header">
+          <h1>Priority Ladder</h1>
+        </header>
+        <p className="hint">Most basic needs first. Tasks and spaces on a higher level come first everywhere.</p>
+        {error && <p className="status error">{error}</p>}
+        <ol className="ladder-levels">
+          {levels.map((level, index) => (
+            <li key={level.id}>
+              <span className="ladder-position">{index + 1}</span>
+              <input
+                aria-label={`Level ${index + 1} name`}
+                defaultValue={level.name}
+                onBlur={(event) => {
+                  const name = event.target.value.trim();
+                  if (name && name !== level.name) void attempt("rename the level", () => api.updatePriorityLevels([{ id: level.id, name }]).then(refresh));
+                }}
+              />
+              <button type="button" className="quiet" aria-label={`Move ${level.name} up`} disabled={index === 0} onClick={() => void move(index, -1)}>
+                ↑
+              </button>
+              <button type="button" className="quiet" aria-label={`Move ${level.name} down`} disabled={index === levels.length - 1} onClick={() => void move(index, 1)}>
+                ↓
+              </button>
+            </li>
+          ))}
+        </ol>
+        <h2>Where your Workspaces and projects sit</h2>
+        <p className="hint">Only you see these. A project with no level of its own sits with its first Area.</p>
+        <ul className="ladder-places">
+          {directory.workspacesByName().map((workspace) => (
+            <li key={workspace.id}>
+              <span>
+                {workspace.name} <span className="hint">Workspace</span>
+              </span>
+              {levelSelect(`Level for ${workspace.name}`, workspace.priorityLevelId, (levelId) =>
+                void attempt("place the Workspace", async () => showWorkspace(await api.setWorkspaceLevel(workspace.id, levelId))),
+              )}
+            </li>
+          ))}
+          {directory.projectsByName().map((project) => (
+            <li key={project.id}>
+              <span>
+                {project.name} <span className="hint">{project.workspaceId ? `Project in ${directory.workspace(project.workspaceId)?.name ?? "a Workspace"}` : "Project"}</span>
+              </span>
+              {levelSelect(`Level for ${project.name}`, project.priorityLevelId, (levelId) =>
+                void attempt("place the project", async () => showProject(await api.updateProject(project.id, { priorityLevelId: levelId }))),
+              )}
+            </li>
+          ))}
+        </ul>
+      </div>
     </div>
   );
 }
