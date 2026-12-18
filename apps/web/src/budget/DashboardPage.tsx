@@ -75,7 +75,7 @@ function SpaceDashboard({ of, tasksState, currentUserId, canSeeBudget, onOpenTas
     <div className="dashboard-grid">
       <div className="dashboard-wide">
         <ManagerPrompt space={space} kind={of.kind} shared={of.kind !== "home"} currentUserId={currentUserId} onOpenChats={onOpenChats} onChanged={() => void refresh()} />
-        <SpacesMenu items={spaceItems(allTasks, directory)} directory={directory} current={of.kind === "home" ? undefined : of} />
+        {of.kind === "home" && <SpacesMenu items={spaceItems(allTasks, directory)} directory={directory} />}
         {error && <p className="status error">{error}</p>}
       </div>
       <div className="dashboard-main">

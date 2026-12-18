@@ -9,39 +9,34 @@ interface SpacesMenuProps {
   directory: TaskDirectory;
   /** How often each space was opened on this phone, by filterKey. */
   visits: Record<string, number>;
-  /** The space whose dashboard this is, highlighted; none on Home. */
-  current?: { kind: SpaceItem["kind"]; id: string };
   onOpen: (item: SpaceItem) => void;
   onEditLadder: () => void;
 }
 
 /**
  * "Areas, workspaces and projects" (BUDGETS.md, Dashboards): every space
- * in Priority Ladder order, or by most used on this phone.
+ * in Priority Ladder order, or by most used on this phone. Home only:
+ * personal Areas and the ladder never show on a Workspace or Project.
  */
-export function SpacesMenu({ items, directory, visits, current, onOpen, onEditLadder }: SpacesMenuProps) {
+export function SpacesMenu({ items, directory, visits, onOpen, onEditLadder }: SpacesMenuProps) {
   const [order, setOrder] = useState<"ladder" | "used">("ladder");
   const levelName = (item: SpaceItem) => directory.levelsByUrgency().find((level) => level.id === item.levelId)?.name ?? "No level";
 
-  const chip = (item: SpaceItem, showLevel: boolean) => {
-    const on = current !== undefined && filterKey(current) === filterKey(item);
-    return (
-      <Pressable
-        key={filterKey(item)}
-        accessibilityRole="button"
-        accessibilityState={{ selected: on }}
-        accessibilityLabel={`${item.name}, ${item.detail}, ${item.openCount} open`}
-        onPress={() => onOpen(item)}
-        style={({ pressed }) => [styles.chip, on && styles.chipOn, pressed && styles.pressed]}
-      >
-        <View>
-          <Text style={styles.chipName}>{item.name}</Text>
-          <Text style={styles.chipDetail}>{showLevel ? `${item.detail} · ${levelName(item)}` : item.detail}</Text>
-        </View>
-        <Text style={styles.chipCount}>{item.openCount}</Text>
-      </Pressable>
-    );
-  };
+  const chip = (item: SpaceItem, showLevel: boolean) => (
+    <Pressable
+      key={filterKey(item)}
+      accessibilityRole="button"
+      accessibilityLabel={`${item.name}, ${item.detail}, ${item.openCount} open`}
+      onPress={() => onOpen(item)}
+      style={({ pressed }) => [styles.chip, pressed && styles.pressed]}
+    >
+      <View>
+        <Text style={styles.chipName}>{item.name}</Text>
+        <Text style={styles.chipDetail}>{showLevel ? `${item.detail} · ${levelName(item)}` : item.detail}</Text>
+      </View>
+      <Text style={styles.chipCount}>{item.openCount}</Text>
+    </Pressable>
+  );
 
   return (
     <Card title="Areas, workspaces and projects" sub={order === "ladder" ? "Most basic needs first" : "Most visited first"}>
@@ -82,7 +77,6 @@ const styles = StyleSheet.create({
   levelName: { ...type.label, color: colors.text },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm },
   chip: { flexDirection: "row", alignItems: "center", gap: spacing.md, borderWidth: 1, borderColor: colors.border, borderRadius: radius, paddingVertical: spacing.xs, paddingHorizontal: spacing.sm },
-  chipOn: { borderColor: colors.accent, borderWidth: 2, backgroundColor: colors.surfaceSunk },
   pressed: { backgroundColor: colors.surfaceSunk },
   chipName: { ...type.label, color: colors.text },
   chipDetail: { fontSize: 12, color: colors.muted },

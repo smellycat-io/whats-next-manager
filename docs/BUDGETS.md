@@ -28,7 +28,10 @@ manager on Home), with an attach button and two or three suggested
 questions for that kind of space. The reply shows under the box. It shows
 for everyone for now; gating it to the paid plan comes later.
 
-**Areas, workspaces and projects.** A menu of every space, with a switch:
+**Areas, workspaces and projects.** On Home only: personal Areas and the
+Priority Ladder never show on a Workspace or Project dashboard, which
+shows its Desks in this place instead (DESKS.md). A menu of every space,
+with a switch:
 - **Ladder order** groups every Area, Workspace and Project under the
   person's priority levels, in ladder order, most basic needs first. An
   Area sits under its `defaultPriorityLevelId`. A Workspace or a project

@@ -168,7 +168,7 @@ function TwoStepSignIn() {
       {enabled === false && !setup && (
         <>
           <p>Ask for a code from an authenticator app (like Google Authenticator or 1Password) as well as your password.</p>
-          <button type="button" onClick={() => void start()}>
+          <button type="button" className="outline-button" onClick={() => void start()}>
             Set up two-step sign-in
           </button>
         </>
