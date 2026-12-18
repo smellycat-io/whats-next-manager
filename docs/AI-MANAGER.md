@@ -192,6 +192,14 @@ Built.
 - Each reply records its token usage on the message (`usage`). Each
   person gets 50 Claude replies a UTC day across every space; past that
   the API answers 429. Ollama replies cost nothing and aren't capped. The count is kept on a `MANAGER_USAGE#<date>` item.
+- Dumps on Claude also draw from a monthly pool of AI jobs (`PRICING.md`,
+  AI jobs; `backend/src/lib/ai-jobs.ts`). Each attached file is one job,
+  and a paste over 2,000 characters with no files is one. A reply that
+  read over 150,000 input tokens (input, cache reads and writes, over
+  every round) counts once more. Asking is refused with a 429, "That's
+  this month's AI jobs", when the files would go past the month's 30
+  (`MONTHLY_AI_JOBS`, for every account until plans exist). The reply
+  records `jobsUsed`, and the Manager view shows the jobs left.
   Logging usage as agent time entries (`AGENT-WORKERS.md`) is still to
   come.
 
@@ -270,9 +278,10 @@ Drive.
 | `USER#<id>` | `DRIVE#<area\|project>:<spaceId>#<itemId>` | `DRIVE_ITEM` | kind (folder/note/file/link), name, parentId (null at the root), createdBy, createdAt, updatedBy, updatedAt; note: body or bodyKey; file: mimeType, size, uploadState (uploading/ready); link: googleFileId, googleMimeType, linkedBy, googleAccount (the address it was linked from), webViewLink; extract or extractKey, extractedAt, extractTruncated |
 | `PROJECT#<id>`, `WORKSPACE#<id>` | `DRIVE#<itemId>` | `DRIVE_ITEM` | as above |
 | space partition | `CHAT#<spaceKey>#<chatId>` | `MANAGER_CHAT` | title, startedBy, visibility (public/private), createdAt, lastMessageAt |
-| space partition | `CHAT_MESSAGE#<chatId>#<timestamp>#<messageId>` | `MANAGER_MESSAGE` | chatId, messageId, role (user/manager), sentBy, text, engine (ollama/claude), model, replyState (queued/working/done/failed, on replies), claimedBy, heartbeatAt, attachments (on questions: id, name), actions (kind task/note/project/tracker_row/tracker_import, fields, status done/undone, resultId, confirmedBy, previous cells for a row update; older replies: proposals), usage |
+| space partition | `CHAT_MESSAGE#<chatId>#<timestamp>#<messageId>` | `MANAGER_MESSAGE` | chatId, messageId, role (user/manager), sentBy, text, engine (ollama/claude), model, replyState (queued/working/done/failed, on replies), jobsUsed (AI jobs a reply counted), claimedBy, heartbeatAt, attachments (on questions: id, name), actions (kind task/note/project/tracker_row/tracker_import, fields, status done/undone, resultId, confirmedBy, previous cells for a row update; older replies: proposals), usage |
 | `USER#<id>` | `MANAGER_QUEUE#<messageId>` | `MANAGER_QUEUE` | job (space, chatId, replySk), queuedAt: an Ollama reply for this user's Mac |
 | `USER#<id>` | `MANAGER_USAGE#<date>` | `MANAGER_USAGE` | replies (that UTC day's count) |
+| `USER#<id>` | `MANAGER_JOBS#<yyyy-mm>` | `MANAGER_JOBS` | jobs (that UTC month's AI jobs) |
 | `USER#<id>` | `GOOGLE_ACCOUNT#<address>` | `GOOGLE_ACCOUNT` | refreshToken (KMS-encrypted), scopes, connectedAt; one per connected Google account |
 
 - Chats follow the same pattern: `spaceKey` is `area:<id>` or
@@ -313,6 +322,8 @@ Under each space: `/areas/:id`, `/projects/:id`, `/workspaces/:id`.
   .../chats/:chatId/messages/:messageId/undo` — `{ index }` undoes that
   action and returns the reply with it marked undone (409 if it can't be).
   Viewers read; members and owners ask and undo. Built.
+- `GET /manager/jobs` — `{ month, used, limit }`, the caller's AI jobs
+  this month. Not for agents acting for the user. Built.
 - `GET .../manager` — `{ engine, answeredBy }`, to everyone on the space;
   `PUT .../manager` — `{ engine }`, owners only. Built.
 - `GET /google/connect` + `POST /google/connect` — the OAuth code

@@ -164,7 +164,9 @@ Each reply records its token usage. Before launch:
 ## Build order
 
 1. **The jobs pool:** count file drops, gap checks and reports per person
-   per month, long ones as 2, each file as one job.
+   per month, long ones as 2, each file as one job. Built for file drops,
+   at 30 a month for every account (`backend/src/lib/ai-jobs.ts`); gap
+   checks and reports call its `countJobs` once they exist.
 2. **Own key:** store an Anthropic key per person (KMS-encrypted, like
    Google tokens) and run their manager on it, uncounted.
 3. **Plans:** a plan on each account; Free gets the trial, then the manager

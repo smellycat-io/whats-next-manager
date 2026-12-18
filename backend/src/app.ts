@@ -13,6 +13,7 @@ import { homesRouter } from "./routes/home";
 import { settingsRouter } from "./routes/settings";
 import { timeEntriesRouter } from "./routes/time-entries";
 import { usageRouter } from "./routes/usage";
+import { managerJobsRouter } from "./routes/manager-jobs";
 import { allowedOriginsFromEnv, cors } from "./http/cors";
 import { errorHandler } from "./http/errors";
 import { parseLambdaJsonBody } from "./http/lambda-json-body";
@@ -50,6 +51,7 @@ export function createApp(): Express {
   app.use("/usage", usageRouter);
   app.use("/settings", settingsRouter);
   app.use("/account", accountRouter);
+  app.use("/manager/jobs", managerJobsRouter);
   app.use("/manager", managerWorkerRouter);
   app.use(oauthRouter);
   app.use("/mcp", mcpRouter(app));
