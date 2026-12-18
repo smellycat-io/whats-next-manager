@@ -54,6 +54,22 @@ Schibsted Grotesk, one family for everything (SIL Open Font License).
 
 Section labels are sentence case at `label` size.
 
+**The heading apostrophe.** In headings, the apostrophe takes the logo's
+color: `accent` on light backgrounds and `signal` on evergreen and dark
+ones. Body text, labels and buttons stay one color. The `Heading` component
+does this, so never color an apostrophe by hand. Use `Heading` for every
+heading; a test rejects raw `h1`–`h3` tags.
+
+How it works: `splitApostrophes` in `packages/brand-text` splits text into
+runs. An apostrophe inside a word, or ending one when no quotation is open
+(the clients’ plan), is marked, and a straight one becomes curly (’).
+Quotation marks are left as typed. Web wraps each mark in
+`.heading-apostrophe`, colored by `--apostrophe` (`accent`, so leaf in dark
+mode; `.next-card` sets it to `signal`). The phone's `Heading` colors it
+`accent`, or `signal` with `onBrand`. The web guard is
+`apps/web/src/layout/headings.test.ts`; the phone has no test runner yet,
+so its headings are checked by review.
+
 ## Shape and spacing
 
 Spacing steps are 4, 8, 12, 16 and 24px. Inputs, rows and standard cards

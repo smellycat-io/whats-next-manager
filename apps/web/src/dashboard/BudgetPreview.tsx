@@ -1,5 +1,6 @@
 import type { Budget } from "life-dashboard-shared-types";
 import { dollars as money, mostOver } from "life-dashboard-task-rules";
+import { Heading } from "../layout/Heading";
 
 interface BudgetPreviewProps {
   budget: Budget;
@@ -17,7 +18,7 @@ export function BudgetPreview({ budget, href }: BudgetPreviewProps) {
   return (
     <section className="dash-card budget-preview" aria-labelledby="budget-preview-title">
       <header className="dash-card-header">
-        <h2 id="budget-preview-title">Budget</h2>
+        <Heading level={2} id="budget-preview-title">Budget</Heading>
         <a className="dash-card-link" href={href}>
           Open budget
         </a>

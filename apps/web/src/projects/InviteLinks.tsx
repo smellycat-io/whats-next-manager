@@ -4,6 +4,7 @@ import { ConfirmButton } from "./ConfirmButton";
 import { joinLinkFor } from "./join-link";
 import { ROLE_LABELS } from "./members";
 import type { People } from "./usePeople";
+import { Heading } from "../layout/Heading";
 
 /** A link never makes an owner or Manager (PERMISSIONS.md). */
 const LINK_ROLES: InviteLinkRole[] = ["staff", "partner", "finance", "viewer"];
@@ -33,7 +34,7 @@ export function InviteLinks({ people }: { people: People }) {
 
   return (
     <section className="panel-section" aria-label="Invite links">
-      <h3>Invite links</h3>
+      <Heading level={3}>Invite links</Heading>
       <p className="hint">Anyone signed in who opens a link joins with its role.</p>
       <form className="invite-link-form" onSubmit={create}>
         <select aria-label="Joins as" value={role} onChange={(event) => setRole(event.target.value as InviteLinkRole)}>

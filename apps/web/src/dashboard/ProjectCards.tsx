@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { type ProjectCard, whenDue } from "life-dashboard-task-rules";
 import { hashFor } from "../tasks/filter";
+import { Heading } from "../layout/Heading";
 
 /** Programs the table shows before "Show all N programs". */
 const PROGRAMS_SHOWN = 8;
@@ -26,7 +27,7 @@ export function ProjectCards({ title, cards, today, add }: ProjectCardsProps) {
     <section className="dash-card project-cards" aria-labelledby="project-cards-title">
       <header className="dash-card-header">
         <div>
-          <h2 id="project-cards-title">{title}</h2>
+          <Heading level={2} id="project-cards-title">{title}</Heading>
           {title === "Programs" && cards.length > 0 && (
             <p className="dash-card-sub">
               {cards.length} program{cards.length === 1 ? "" : "s"}, most open questions first

@@ -18,6 +18,7 @@ import { budgetHash } from "./BudgetPage";
 import { BudgetSection } from "./BudgetSection";
 import { BudgetComingSoonCard } from "./ComingSoon";
 import { usePreview } from "../previews/Previews";
+import { Heading } from "../layout/Heading";
 
 /** Whose dashboard: Home, a Workspace, a Project, or an Area (which keeps the simpler one). */
 export type DashboardOf = CardsOf | { kind: "area"; id: string };
@@ -143,7 +144,7 @@ function AreaDashboard({ space, tasksState, canSeeBudget, canEditBudget, onOpenT
         </dl>
         {upcoming.length > 0 && (
           <>
-            <h3>Due next</h3>
+            <Heading level={3}>Due next</Heading>
             <ul className="dashboard-due">
               {upcoming.map(({ task, due }) => (
                 <li key={task.id}>

@@ -5,6 +5,7 @@ import { dollars } from "life-dashboard-task-rules";
 import { hashFor } from "../tasks/filter";
 import { MoneyField } from "./MoneyField";
 import { useBudget } from "./useBudget";
+import { Heading } from "../layout/Heading";
 
 const KIND_LABELS: Record<BudgetLineKind, string> = { income: "Income", expense: "Expenses" };
 const PART_LABELS: Record<BudgetPart["kind"], string> = { program: "Program", project: "Project", task: "Task", area: "Area", workspace: "Workspace" };
@@ -44,7 +45,7 @@ export function BudgetSection({ space, programId, canEdit, onOpenTask }: BudgetS
 
   return (
     <section className="budget" aria-label="Budget">
-      <h2>Budget</h2>
+      <Heading level={2}>Budget</Heading>
       {error && <p className="status error">{error}</p>}
       {!budget ? (
         !error && <p className="empty">Loading…</p>
@@ -92,7 +93,7 @@ export function BudgetSection({ space, programId, canEdit, onOpenTask }: BudgetS
 
           {budget.parts.length > 0 && (
             <>
-              <h3>Adds up from</h3>
+              <Heading level={3}>Adds up from</Heading>
               <ul className="budget-parts">
                 {budget.parts.map((part) => (
                   <li key={`${part.kind}-${part.id}`}>

@@ -2,6 +2,7 @@ import { BUDGET_PLANS } from "life-dashboard-task-rules";
 import { usePreview } from "../previews/Previews";
 import type { TasksState } from "../tasks/useTasks";
 import { BUDGET_HASH, BudgetPage, type BudgetScope } from "./BudgetPage";
+import { Heading } from "../layout/Heading";
 
 /** The Budget page while budgets are in preview. */
 export function BudgetComingSoon() {
@@ -12,7 +13,7 @@ export function BudgetComingSoon() {
         <header className="page-header">
           <div>
             <p className="hint">{today.toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })}</p>
-            <h1>Budget</h1>
+            <Heading level={1}>Budget</Heading>
           </div>
         </header>
         <BudgetPlans />
@@ -31,7 +32,7 @@ function BudgetPlans() {
   return (
     <section className="dash-card coming-soon" aria-labelledby="coming-soon-title">
       <span className="badge">Coming soon</span>
-      <h2 id="coming-soon-title">Budgets are on the way</h2>
+      <Heading level={2} id="coming-soon-title">Budgets are on the way</Heading>
       <p className="hint">We’re still building budgets. Here’s what they’ll do.</p>
       <ul>
         {BUDGET_PLANS.map(({ name, about }) => (
@@ -50,7 +51,7 @@ export function BudgetComingSoonCard() {
   return (
     <section className="dash-card coming-soon-card" aria-labelledby="budget-soon-title">
       <header className="dash-card-header">
-        <h2 id="budget-soon-title">Budget</h2>
+        <Heading level={2} id="budget-soon-title">Budget</Heading>
         <span className="badge">Coming soon</span>
       </header>
       <div className="callout">

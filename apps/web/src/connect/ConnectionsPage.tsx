@@ -3,6 +3,7 @@ import type { ClaudeConnection } from "life-dashboard-shared-types";
 import { api } from "../api";
 import { messageOf } from "../errors";
 import { ConfirmButton } from "../projects/ConfirmButton";
+import { Heading } from "../layout/Heading";
 
 /** How to connect your own Claude, and the connections you've made, to remove (AGENT.md, Claude connector). */
 export function ConnectionsPage() {
@@ -26,7 +27,7 @@ export function ConnectionsPage() {
 
   return (
     <section className="connections" aria-label="Connect Claude">
-      <h1>Connect Claude</h1>
+      <Heading level={1}>Connect Claude</Heading>
       <p>Use What's Next from your own Claude, on the web, desktop or phone: ask it what's due, add tasks, file meeting notes into a tracker, log time.</p>
       <ol>
         <li>
@@ -48,7 +49,7 @@ export function ConnectionsPage() {
         </li>
         <li>Click Connect, then Allow here. Claude acts as you, with your role in each space, and every change shows up here right away.</li>
       </ol>
-      <h2>Your connections</h2>
+      <Heading level={2}>Your connections</Heading>
       {error && <p className="status error">{error}</p>}
       {connections === null ? (
         <p className="empty">Loading…</p>

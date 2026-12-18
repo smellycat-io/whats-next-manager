@@ -40,6 +40,7 @@ import { SpacesMenu } from "./SpacesMenu";
 import { SprintCard } from "./SprintCard";
 import { useBudget } from "./useBudget";
 import { useTrackers } from "./useTrackers";
+import { Heading } from "../Heading";
 
 /** Whose dashboard: Home, a Workspace or a Project. */
 export type DashboardOf = { kind: "home" } | { kind: "workspace"; id: string } | { kind: "project"; id: string };
@@ -200,9 +201,9 @@ function Header({ of, directory, today, onBack, onOpenWorkspace, switcher }: Hea
         </Text>
       ) : null}
       <View style={styles.titleRow}>
-        <Text style={styles.title} accessibilityRole="header">
+        <Heading level={1} style={styles.title}>
           {spaceName(of, directory)}
-        </Text>
+        </Heading>
         {kind && <Badge label={kind} tone={ASSIGNEE_TONE} />}
       </View>
       {switcher}

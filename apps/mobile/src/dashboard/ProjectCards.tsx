@@ -3,22 +3,23 @@ import { type ProjectCard, whenDue } from "life-dashboard-task-rules";
 import { Badge } from "../Badge";
 import { Bar } from "../budget/Meter";
 import { colors, DUE_TONES, radius, spacing, type } from "../theme";
+import { Heading } from "../Heading";
 
 /** Projects on Home and a Workspace, programs on a Project (BUDGETS.md, Dashboards); each opens its dashboard. */
 export function ProjectCards({ title, cards, today, onOpen }: { title: "Projects" | "Programs"; cards: ProjectCard[]; today: string; onOpen: (projectId: string) => void }) {
   if (cards.length === 0) return null;
   return (
     <View style={styles.section}>
-      <Text style={styles.title} accessibilityRole="header">
+      <Heading level={2} style={styles.title}>
         {title}
-      </Text>
+      </Heading>
       {cards.map((card) => {
         const { done, total, overdue, nextDue } = card.progress;
         return (
           <Pressable key={card.key} accessibilityRole="button" onPress={() => onOpen(card.projectId)} style={({ pressed }) => [styles.card, pressed && styles.pressed]}>
             <View style={styles.top}>
               <View style={styles.names}>
-                <Text style={styles.name}>{card.name}</Text>
+                <Heading level={3} style={styles.name}>{card.name}</Heading>
                 <Text style={styles.detail}>{card.detail}</Text>
               </View>
               {overdue > 0 && <Badge label={`${overdue} overdue`} tone={DUE_TONES.overdue} />}

@@ -8,6 +8,7 @@ import { messageOf } from "../errors";
 import { ArchivedAreas } from "../projects/ArchivedAreas";
 import { ConfirmButton } from "../projects/ConfirmButton";
 import { OwnKeySetting } from "./OwnKeySetting";
+import { Heading } from "../layout/Heading";
 
 export const ACCOUNT_HASH = "#account";
 
@@ -42,12 +43,12 @@ export function AccountPage({ onDeleted, onAreasChanged }: { onDeleted: () => vo
 
   return (
     <section className="account" aria-label="Account">
-      <h1>Account</h1>
+      <Heading level={1}>Account</Heading>
       <TwoStepSignIn />
       <TaskArchiveSetting />
       <OwnKeySetting />
       <ArchivedAreas onRestored={onAreasChanged} />
-      <h2>Your data</h2>
+      <Heading level={2}>Your data</Heading>
       <p>Download everything in your own Areas and projects as a file.</p>
       <button type="button" className="quiet" onClick={() => void download()}>
         Download my data
@@ -89,7 +90,7 @@ function TaskArchiveSetting() {
 
   return (
     <>
-      <h2>Tasks</h2>
+      <Heading level={2}>Tasks</Heading>
       <label className="field">
         Keep finished tasks in the archive for
         <select value={keeps ?? ""} disabled={keeps === null} onChange={(event) => void choose(event.target.value as ArchivePeriod)}>
@@ -155,7 +156,7 @@ function TwoStepSignIn() {
 
   return (
     <>
-      <h2>Two-step sign-in</h2>
+      <Heading level={2}>Two-step sign-in</Heading>
       {enabled === null && !error && <p className="empty">Loading…</p>}
       {enabled === true && (
         <>

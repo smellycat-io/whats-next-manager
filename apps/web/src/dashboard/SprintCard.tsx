@@ -2,6 +2,7 @@ import { useState } from "react";
 import type { Task } from "life-dashboard-shared-types";
 import { dayLabel, nextTask, rangeLabel, sprintDays, sprintEndLine, sprintWeeks, type SprintList } from "life-dashboard-task-rules";
 import { Switcher } from "./Switcher";
+import { Heading } from "../layout/Heading";
 
 /** Rows shown in a week before "See N more". */
 const SHOWN = 5;
@@ -33,7 +34,7 @@ export function SprintCard({ lists, today, contextOf, onOpenTask, onComplete }: 
     <section className="dash-card sprint" aria-labelledby="sprint-title">
       <header className="dash-card-header">
         <div>
-          <h2 id="sprint-title">Two-week sprint</h2>
+          <Heading level={2} id="sprint-title">Two-week sprint</Heading>
           <p className="dash-card-sub">{rangeLabel(days[0], days[days.length - 1])}</p>
         </div>
       </header>
@@ -67,7 +68,7 @@ function SprintWeek({ label, tasks, today, contextOf, onOpenTask, onComplete }: 
   const shown = all ? tasks : tasks.slice(0, SHOWN);
   return (
     <div className="sprint-week">
-      <h3>{label}</h3>
+      <Heading level={3}>{label}</Heading>
       <ul className="dash-rows">
         {shown.map((task) => (
           <li key={task.id}>

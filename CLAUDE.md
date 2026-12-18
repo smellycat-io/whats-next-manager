@@ -103,6 +103,8 @@ Status section.
   up" by accident later.
 - Exported functions and classes that aren't self-explanatory get a short
   comment explaining intent, not restating the signature.
+- Headings always use the `Heading` component (web: `layout/Heading`, mobile:
+  `Heading`), so they get the brand apostrophe (docs/BRAND.md).
 
 ## Avoiding duplicate code and bloat
 

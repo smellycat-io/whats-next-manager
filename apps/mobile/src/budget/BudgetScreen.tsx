@@ -12,6 +12,7 @@ import { StatusMessage } from "../StatusMessage";
 import { TextField } from "../TextField";
 import { colors, radius, spacing, type } from "../theme";
 import { Bar, Meter } from "./Meter";
+import { Heading } from "../Heading";
 
 /** What the Budget screen covers: everything (null), or one Workspace, project or Area. */
 export type BudgetScope = BudgetScopeChoice["scope"] | null;
@@ -38,9 +39,9 @@ export function BudgetScreen({ scope, directory, onScope }: BudgetScreenProps) {
     <ScrollView contentContainerStyle={styles.content}>
       <View style={styles.header}>
         <Text style={styles.above}>{new Date().toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })}</Text>
-        <Text style={styles.title} accessibilityRole="header">
+        <Heading level={1} style={styles.title}>
           Budget
-        </Text>
+        </Heading>
       </View>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
         <Pill label="Everything" on={scope === null} onPress={() => onScope(null)} />

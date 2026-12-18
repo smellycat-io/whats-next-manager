@@ -11,6 +11,7 @@ import { InviteLinks } from "./InviteLinks";
 import { NameField } from "./NameField";
 import { PeopleSection } from "./PeopleSection";
 import { usePeople } from "./usePeople";
+import { Heading } from "../layout/Heading";
 
 interface WorkspacePanelProps {
   workspace: Workspace;
@@ -63,10 +64,10 @@ export function WorkspacePanel({ workspace, directory, currentUserId, onSaved, o
   return (
     <aside className="task-panel project-panel" aria-label="Workspace settings">
       <header>
-        <h2>
+        <Heading level={2}>
           {workspace.name}
           <span className="shared-badge">Workspace</span>
-        </h2>
+        </Heading>
         <button type="button" className="quiet" onClick={onClose} aria-label="Close">
           ×
         </button>
@@ -77,7 +78,7 @@ export function WorkspacePanel({ workspace, directory, currentUserId, onSaved, o
         <p className="hint">Everyone in a Workspace reaches all its Projects with their Workspace role.</p>
       </section>
       <section className="panel-section" aria-label="Projects">
-        <h3>Projects</h3>
+        <Heading level={3}>Projects</Heading>
         {projects.length === 0 && <p className="hint">None yet. Add one with the + beside Projects, and choose this Workspace.</p>}
         <ul className="invite-links">
           {projects.map((project) => (

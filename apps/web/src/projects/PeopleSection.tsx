@@ -3,6 +3,7 @@ import { memberName } from "life-dashboard-task-rules";
 import { ConfirmButton } from "./ConfirmButton";
 import { ROLE_LABELS, rolesGivenBy } from "./members";
 import type { People } from "./usePeople";
+import { Heading } from "../layout/Heading";
 
 interface PeopleSectionProps {
   people: People;
@@ -25,7 +26,7 @@ export function PeopleSection({ people, currentUserId, callerRole, canManage, sc
   const choices = rolesGivenBy(callerRole);
   return (
     <section className="panel-section" aria-label="People">
-      <h3>People</h3>
+      <Heading level={3}>People</Heading>
       <ul className="people">
         {people.members.map((member: ProjectMember) => {
           const isYou = member.userId === currentUserId;

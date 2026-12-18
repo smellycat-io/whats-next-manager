@@ -17,6 +17,7 @@ import {
   taskQuestionText,
 } from "life-dashboard-task-rules";
 import { Switcher } from "./Switcher";
+import { Heading } from "../layout/Heading";
 
 /** Questions the dashboard's preview shows before "Answer questions". */
 const PREVIEWED = 3;
@@ -48,7 +49,7 @@ export function QuestionsPreview({ groups, directory, onOpen }: { groups: Questi
     <section className="dash-card open-questions" aria-labelledby="open-questions-title">
       <header className="dash-card-header">
         <div>
-          <h2 id="open-questions-title">Open questions</h2>
+          <Heading level={2} id="open-questions-title">Open questions</Heading>
           <p className="dash-card-sub">{total} to answer</p>
         </div>
         <button type="button" className="link-button" onClick={onOpen}>
@@ -109,7 +110,7 @@ export function QuestionsView({ groups, directory, today, spaceName, onUpdateTas
       <section className="dash-card open-questions" aria-labelledby="questions-title">
         <header className="dash-card-header">
           <div>
-            <h2 id="questions-title">Open questions</h2>
+            <Heading level={2} id="questions-title">Open questions</Heading>
             <p className="dash-card-sub">{total} to answer</p>
           </div>
         </header>
@@ -145,7 +146,7 @@ export function QuestionsView({ groups, directory, today, spaceName, onUpdateTas
       </section>
       {byRow.length > 1 && (
         <nav className="dash-card by-program" aria-label="By program">
-          <h2>By program</h2>
+          <Heading level={2}>By program</Heading>
           <ul>
             <li>
               <button type="button" aria-pressed={row === null} onClick={() => setRow(null)}>

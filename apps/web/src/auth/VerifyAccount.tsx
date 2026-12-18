@@ -3,6 +3,7 @@ import { authSession } from "../api";
 import { messageOf } from "../errors";
 import { cognitoCode } from "life-dashboard-auth";
 import type { EmailLink } from "./email-link";
+import { Heading } from "../layout/Heading";
 
 interface VerifyAccountProps {
   link: EmailLink;
@@ -39,7 +40,7 @@ export function VerifyAccount({ link, onVerified, onCancel }: VerifyAccountProps
   return (
     <main className="sign-in">
       <div>
-        <h1>Verify your account</h1>
+        <Heading level={1}>Verify your account</Heading>
         <p className="muted">{link.email}</p>
         {!error && !notice && <p className="muted">Verifying…</p>}
         {error && <p className="status error">{error}</p>}

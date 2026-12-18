@@ -5,6 +5,7 @@ import { api } from "../api";
 import { messageOf } from "../errors";
 import { ChatView } from "../manager/ChatView";
 import { Composer } from "../manager/Composer";
+import { Heading } from "../layout/Heading";
 
 /** Two or three questions to start with, by kind of dashboard. */
 const SUGGESTIONS: Record<"home" | "workspace" | "project", string[]> = {
@@ -67,7 +68,7 @@ export function ManagerPrompt({ space, kind, shared, currentUserId, onOpenChats,
   return (
     <section className="dash-card manager-prompt" aria-labelledby="manager-prompt-title">
       <header className="dash-card-header">
-        <h2 id="manager-prompt-title">Ask your manager</h2>
+        <Heading level={2} id="manager-prompt-title">Ask your manager</Heading>
         <button type="button" className="link-button" onClick={onOpenChats}>
           Past chats
         </button>

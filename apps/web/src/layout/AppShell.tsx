@@ -11,6 +11,7 @@ import { useSwipeLeft } from "./swipe";
 import { badgeText } from "life-dashboard-task-rules";
 import { chatHash, chatTargetFromHash } from "../chat/chat-hash";
 import { type WorkspaceChats, chatSummary } from "../chat/useWorkspaceChats";
+import { Heading } from "./Heading";
 
 interface AppShellProps {
   tasksState: TasksState;
@@ -188,7 +189,7 @@ function NavSection({ heading, singular, empty, newForm, children }: NavSectionP
   return (
     <section className="nav-section" aria-label={heading}>
       <div className="nav-heading">
-        <h2>{heading}</h2>
+        <Heading level={2}>{heading}</Heading>
         <button
           type="button"
           className="quiet nav-add"

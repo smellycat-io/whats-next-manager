@@ -22,6 +22,8 @@
   --brand-muted: #b9d6ca;
   --signal: #c5ec6e;
   --signal-text: #0f332b;
+  /* A heading's apostrophe (BRAND.md): the logo's color, leaf on evergreen. Dark mode's accent is already leaf. */
+  --apostrophe: var(--accent);
   --error: #b3261e;
   --error-bg: #fbe9e7;
   --queued: #7a5c00;
@@ -246,6 +248,10 @@ button.quiet:hover {
 
 .brand img {
   display: block;
+}
+
+.heading-apostrophe {
+  color: var(--apostrophe);
 }
 
 /* Only on a narrow screen, where the sidebar becomes a menu (below). */
@@ -2252,6 +2258,7 @@ button.primary {
 
 /* The Next card: the one evergreen card, with the screen's one leaf action. */
 .next-card {
+  --apostrophe: var(--signal);
   background: var(--brand);
   color: var(--brand-text);
   border-radius: var(--radius-card);

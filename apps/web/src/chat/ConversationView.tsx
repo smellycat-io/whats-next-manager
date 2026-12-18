@@ -4,6 +4,7 @@ import type { ChatMessage } from "life-dashboard-shared-types";
 import { groupMessages } from "life-dashboard-task-rules";
 import { ConfirmButton } from "../projects/ConfirmButton";
 import { useConversation } from "./useConversation";
+import { Heading } from "../layout/Heading";
 
 interface ConversationViewProps {
   conversation: ConversationRef;
@@ -100,7 +101,7 @@ export function ConversationView({ conversation, title, about, currentUserId, na
     <section className="team-conversation" aria-label={title}>
       <header className="team-conversation-header">
         <div>
-          <h2>{title}</h2>
+          <Heading level={2}>{title}</Heading>
           <p className="chat-meta">{about}</p>
         </div>
         {actions}

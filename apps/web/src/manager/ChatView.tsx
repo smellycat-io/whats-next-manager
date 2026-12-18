@@ -4,6 +4,7 @@ import { managerActionLabel } from "life-dashboard-task-rules";
 import { ConfirmButton } from "../projects/ConfirmButton";
 import { Composer } from "./Composer";
 import { useChat } from "./useChat";
+import { Heading } from "../layout/Heading";
 
 interface ChatViewProps {
   space: DriveSpace;
@@ -33,7 +34,7 @@ export function ChatView({ space, chat, firstMessages, canAsk, shared, currentUs
         <button type="button" className="quiet" onClick={onBack}>
           ← Chats
         </button>
-        <h2>{chat.title}</h2>
+        <Heading level={2}>{chat.title}</Heading>
         {shared && mine && (
           <label className="chat-private">
             <input type="checkbox" checked={chat.visibility === "private"} onChange={(event) => onChange({ ...chat, visibility: event.target.checked ? "private" : "public" })} />

@@ -4,6 +4,7 @@ import { ARCHIVE_PERIOD_LABELS, archiveOf, deadlineChip, taskWhere, type TaskDir
 import { api } from "../api";
 import { ACCOUNT_HASH } from "../account/AccountPage";
 import { ConfirmButton } from "../projects/ConfirmButton";
+import { Heading } from "../layout/Heading";
 
 interface ArchiveViewProps {
   /** The page's tasks, already narrowed; only done ones are used. */
@@ -63,7 +64,7 @@ export function ArchiveView({ tasks, directory, today, onSelect, onReopen, onDel
     <section className="dash-card archive" aria-labelledby="archive-title">
       <header className="dash-card-header">
         <div>
-          <h2 id="archive-title">Archive</h2>
+          <Heading level={2} id="archive-title">Archive</Heading>
           <p className="dash-card-sub">
             Finished more than 2 weeks ago. Yours keeps them {keeps === "forever" ? "forever" : `for ${ARCHIVE_PERIOD_LABELS[keeps]}`} (<a href={ACCOUNT_HASH}>change</a>).
           </p>
