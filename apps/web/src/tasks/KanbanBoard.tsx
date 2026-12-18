@@ -12,13 +12,14 @@ interface KanbanBoardProps {
   onSelect: (taskId: string) => void;
   onMove: (taskId: string, status: TaskStatus) => void;
   onPriority: (taskId: string, importance: number | null) => void;
+  onOpenArchive: () => void;
 }
 
 /**
  * One column per status; drag a card to another column to change its
  * status. Done holds what was finished in the last two weeks.
  */
-export function KanbanBoard({ tasks, directory, today, selectedTaskId, onSelect, onMove, onPriority }: KanbanBoardProps) {
+export function KanbanBoard({ tasks, directory, today, selectedTaskId, onSelect, onMove, onPriority, onOpenArchive }: KanbanBoardProps) {
   const waitingOn = waitingLookup(tasks);
   const [dropTarget, setDropTarget] = useState<TaskStatus | null>(null);
   const done = recentlyDone(
@@ -72,7 +73,10 @@ export function KanbanBoard({ tasks, directory, today, selectedTaskId, onSelect,
             {status === "Done" && (
               <p className="hint">
                 Finished in the last 2 weeks
-                {done.older > 0 && ` · ${done.older} older`}
+                <br />
+                <button type="button" className="link-button" onClick={onOpenArchive}>
+                  Archive{done.older > 0 && ` · ${done.older} older`}
+                </button>
               </p>
             )}
           </section>

@@ -143,6 +143,9 @@ taskRoutes.put("/:id", async (req, res) => {
     Object.assign(updates, { agentClaimedBy: null, agentClaimedAt: null, agentHeartbeatAt: null });
   }
   updates.updatedAt = new Date().toISOString();
+  // When it was finished: set as it's marked done (not again while it stays done), cleared as it reopens.
+  if (body.completed === false) updates.completedAt = null;
+  if (body.completed === true && !(await getItem(req.taskPk, sk))?.completed) updates.completedAt = updates.updatedAt;
 
   // The user's own answers and moves teach the dispatcher, which files only their own tasks.
   const learns = !isDelegated(req) && !req.sharedProjectId && (body.projectId !== undefined || body.areaIds !== undefined || body.filingReason !== undefined);

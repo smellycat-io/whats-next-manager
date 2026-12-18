@@ -29,6 +29,7 @@ import type {
   InvitePreview,
   JoinedByInvite,
   PriorityLevel,
+  ArchivePeriod,
   Project,
   ProjectInput,
   ProjectMember,
@@ -339,6 +340,10 @@ export class ApiClient {
 
   setPreviews(previews: Preview[]): Promise<UserSettings> {
     return this.request("PUT", "/settings", { previews });
+  }
+
+  setArchiveKeeps(archiveKeeps: ArchivePeriod): Promise<UserSettings> {
+    return this.request("PUT", "/settings", { archiveKeeps });
   }
 
   /** The caller's own Anthropic key, as its last 4 characters (PRICING.md). */

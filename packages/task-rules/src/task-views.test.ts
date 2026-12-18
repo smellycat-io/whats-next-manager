@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Project, ProjectMember, Task } from "life-dashboard-shared-types";
 import { TaskDirectory } from "./directory";
-import { deadlineChip, groupTasks, personInitial, recentlyDone, sortTasks, taskWhere } from "./task-views";
+import { archiveOf, deadlineChip, groupTasks, personInitial, recentlyDone, sortTasks, taskWhere } from "./task-views";
 
 const TODAY = "2026-12-18";
 
@@ -30,7 +30,7 @@ const directory = new TaskDirectory({
 });
 
 const task = (id: string, fields: Partial<Task> = {}) =>
-  ({ id, name: id, projectId: null, areaIds: [], assignedToUserId: null, deadline: null, importance: null, priorityLevelId: null, completed: false, createdAt: null, updatedAt: null, ...fields }) as Task;
+  ({ id, name: id, projectId: null, areaIds: [], assignedToUserId: null, deadline: null, importance: null, priorityLevelId: null, completed: false, createdAt: null, updatedAt: null, completedAt: null, ...fields }) as Task;
 
 const tasks = [
   task("p2-late", { importance: 2, deadline: "2026-12-30", createdAt: "2026-12-01" }),
@@ -105,4 +105,23 @@ it("shows Kanban's Done column the last two weeks, counting the rest", () => {
   const { recent, older } = recentlyDone(done, TODAY);
   expect(ids(recent)).toEqual(["new", "unknown"]);
   expect(older).toBe(1);
+});
+
+it("finishes by completedAt when it has one", () => {
+  const done = task("x", { completed: true, completedAt: "2026-12-12T09:00:00Z", updatedAt: "2026-12-17T09:00:00Z" });
+  expect(deadlineChip(done, TODAY).label).toBe("Done Dec 12");
+});
+
+it("archives what was finished before the last two weeks, past the person's period apart", () => {
+  const done = [
+    task("recent", { completedAt: "2026-12-10T00:00:00Z" }),
+    task("month", { completedAt: "2026-11-25T00:00:00Z" }),
+    task("spring", { completedAt: "2026-04-01T00:00:00Z" }),
+    task("autumn", { completedAt: "2026-10-01T00:00:00Z" }),
+  ];
+  const sixMonths = archiveOf(done, "6m", TODAY);
+  expect(ids(sixMonths.kept)).toEqual(["month", "autumn"]);
+  expect(ids(sixMonths.past)).toEqual(["spring"]);
+  expect(ids(archiveOf(done, "1m", TODAY).past)).toEqual(["autumn", "spring"]);
+  expect(archiveOf(done, "forever", TODAY).past).toEqual([]);
 });
