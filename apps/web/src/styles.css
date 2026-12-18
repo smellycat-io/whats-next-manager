@@ -1659,8 +1659,16 @@ button.danger {
   word-break: break-all;
 }
 
-.account h2 {
+.account h2,
+.connections h2 {
   margin-top: 1rem;
+}
+/* Each connection a bordered row, like the rest of the app's lists. */
+.connection-list li {
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
 }
 .account > button,
 .mfa-setup button {
