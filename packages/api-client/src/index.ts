@@ -12,6 +12,11 @@ import type {
   ManagerEngine,
   ManagerMessage,
   ManagerQuestion,
+  ChatChannel,
+  ChatMessage,
+  ManagerJobs,
+  PrivateChat,
+  OwnKey,
   ManagerSettings,
   Preview,
   Meeting,
@@ -336,6 +341,25 @@ export class ApiClient {
     return this.request("PUT", "/settings", { previews });
   }
 
+  /** The caller's own Anthropic key, as its last 4 characters (PRICING.md). */
+  getOwnKey(): Promise<OwnKey> {
+    return this.request("GET", "/settings/anthropic-key");
+  }
+
+  /** Checked with Anthropic once; a key it rejects is refused. */
+  saveOwnKey(key: string): Promise<OwnKey> {
+    return this.request("PUT", "/settings/anthropic-key", { key });
+  }
+
+  removeOwnKey(): Promise<OwnKey> {
+    return this.request("DELETE", "/settings/anthropic-key");
+  }
+
+  /** The caller's AI jobs this month (PRICING.md). */
+  getManagerJobs(): Promise<ManagerJobs> {
+    return this.request("GET", "/manager/jobs");
+  }
+
   getManagerSettings(space: DriveSpace): Promise<ManagerSettings> {
     return this.request("GET", spacePath(space, "manager"));
   }
@@ -471,6 +495,51 @@ export class ApiClient {
     return this.request("PUT", workspacePath(id, "/level"), { priorityLevelId });
   }
 
+  // Team chat (CHAT.md): a Workspace's #general and its private chats.
+
+  listChannels(workspaceId: string): Promise<ChatChannel[]> {
+    return this.request("GET", `/workspaces/${encodeURIComponent(workspaceId)}/channels`);
+  }
+
+  /** The caller's private chats on a Workspace, latest first. */
+  listPrivateChats(workspaceId: string): Promise<PrivateChat[]> {
+    return this.request("GET", `/workspaces/${encodeURIComponent(workspaceId)}/private-chats`);
+  }
+
+  /** With one other person, opens your existing direct message if there is one. */
+  startPrivateChat(workspaceId: string, userIds: string[]): Promise<PrivateChat> {
+    return this.request("POST", `/workspaces/${encodeURIComponent(workspaceId)}/private-chats`, { userIds });
+  }
+
+  addToPrivateChat(chatId: string, userId: string): Promise<PrivateChat> {
+    return this.request("POST", `/private-chats/${encodeURIComponent(chatId)}/people`, { userId });
+  }
+
+  leavePrivateChat(chatId: string): Promise<void> {
+    return this.request("DELETE", `/private-chats/${encodeURIComponent(chatId)}/people/me`);
+  }
+
+  /** Up to 50 messages, oldest first: the newest, those after `after` or those before `before`. */
+  chatMessages(conversation: ConversationRef, page: { after?: string; before?: string } = {}): Promise<ChatMessage[]> {
+    return this.request("GET", `${conversationPath(conversation)}/messages${queryString(page)}`);
+  }
+
+  postChatMessage(conversation: ConversationRef, text: string): Promise<ChatMessage> {
+    return this.request("POST", `${conversationPath(conversation)}/messages`, { text });
+  }
+
+  editChatMessage(conversation: ConversationRef, messageId: string, text: string): Promise<ChatMessage> {
+    return this.request("PUT", `${conversationPath(conversation)}/messages/${encodeURIComponent(messageId)}`, { text });
+  }
+
+  deleteChatMessage(conversation: ConversationRef, messageId: string): Promise<void> {
+    return this.request("DELETE", `${conversationPath(conversation)}/messages/${encodeURIComponent(messageId)}`);
+  }
+
+  markChatRead(conversation: ConversationRef, readThrough: string): Promise<void> {
+    return this.request("PUT", `${conversationPath(conversation)}/read`, { readThrough });
+  }
+
   private async request<T>(method: string, path: string, body?: unknown): Promise<T> {
     const headers: Record<string, string> = { Authorization: `Bearer ${await this.getAccessToken()}` };
     if (body !== undefined) headers["Content-Type"] = "application/json";
@@ -503,6 +572,15 @@ function drivePath(space: DriveSpace, rest?: string): string {
 }
 
 /** A space's chats' path, with `rest` (already encoded) after it. */
+/** A conversation in team chat: a Workspace's channel, or a private chat. */
+export type ConversationRef = { kind: "channel"; workspaceId: string; channelId: string } | { kind: "private"; chatId: string };
+
+function conversationPath(conversation: ConversationRef): string {
+  return conversation.kind === "channel"
+    ? `/workspaces/${encodeURIComponent(conversation.workspaceId)}/channels/${encodeURIComponent(conversation.channelId)}`
+    : `/private-chats/${encodeURIComponent(conversation.chatId)}`;
+}
+
 function chatsPath(space: DriveSpace, rest?: string): string {
   return spacePath(space, "chats", rest);
 }
@@ -516,10 +594,11 @@ function tasksPath(sharedProjectId: string | undefined, taskId?: string): string
   return taskId ? `${tasks}/${encodeURIComponent(taskId)}` : tasks;
 }
 
-function queryString(filters: TaskFilters): string {
+/** A query string from the filters that have a value. */
+function queryString(filters: object): string {
   const params = new URLSearchParams();
   for (const [key, value] of Object.entries(filters)) {
-    if (value) params.set(key, value);
+    if (typeof value === "string" && value) params.set(key, value);
   }
   const query = params.toString();
   return query ? `?${query}` : "";

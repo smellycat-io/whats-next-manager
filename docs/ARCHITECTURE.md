@@ -22,22 +22,21 @@ each tab's behavioral design.
 
 ## Plans
 
-Two plans, so someone can use the app only to work on Projects with
-others:
+Everything is free except the AI manager (see `PRICING.md`, proposed
+2026-12-18, not built):
 
-- **Projects (free).** Create, share and join Projects and Workspaces,
-  invite people, assign tasks, and work in each Project's List and Kanban
-  views, ordered by each task's 1–10 priority. No Priority Ladder, Areas
-  or life tabs.
-- **Full life (paid add-on).** Everything in Projects, plus the Priority
-  Ladder and Areas, Daily, Calendar, Budget, Goals, Journal and the
-  agent, Clients & Invoicing, and agent workers. Shared Projects show up
-  here too, placed on the ladder by the user's own private Area tags (see
-  `COLLABORATION.md`).
+- **Free.** The whole app, with unlimited people: Projects, Workspaces,
+  the Priority Ladder and Areas, every tab, Clients & Invoicing, Documents,
+  the Claude connector and the manager on Ollama. The manager on Claude is
+  a one-time trial.
+- **Pro with your own key.** The manager on Claude, run on the person's
+  own Anthropic API key, uncounted.
+- **Pro.** The manager on Claude, paid for by SmellyCat iO, with a daily
+  question limit and a monthly pool of AI jobs (file drops, gap checks,
+  reports).
 
-Inviting someone never costs them anything: an invitee joins on the free
-plan, whatever plan the inviter is on. Not yet implemented: the plan
-itself and billing. Until they exist every account has every feature.
+Inviting someone never costs them anything. Not yet implemented: the plans
+and billing. Until they exist every account has every feature.
 
 ## Navigation
 
@@ -50,7 +49,8 @@ itself and billing. Until they exist every account has every feature.
    **Projects**, each opening that space's page
 5. **Connections** and **Account** at the foot
 
-Calendar and Chat join the sidebar, after Budget, once their pages exist.
+Each Workspace also gets a **Chat** entry under it, its team chat
+(`CHAT.md`). Calendar joins the sidebar, after Budget, once its page exists.
 
 **Space pages.** A Workspace's and a Project's page has views: Dashboard,
 List, Kanban, Tracker, Documents and Manager. The Dashboard (`BUDGETS.md`,

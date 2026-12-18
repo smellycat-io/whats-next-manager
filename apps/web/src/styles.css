@@ -1768,17 +1768,29 @@ button.danger {
   word-break: break-all;
 }
 
-.account h2 {
+.account h2,
+.connections h2 {
   margin-top: 1rem;
+}
+/* Each connection a bordered row, like the rest of the app's lists. */
+.connection-list li {
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
 }
 .account > button,
 .mfa-setup button {
   justify-self: start;
 }
-.mfa-setup {
+.mfa-setup,
+.own-key {
   display: grid;
   gap: 0.5rem;
   justify-items: start;
+}
+.own-key input {
+  width: min(28rem, 100%);
 }
 
 /* A Workspace page's "+ Add project": a new one, or one of yours moved in. */
@@ -2781,4 +2793,173 @@ button.calendar-item {
 .nav-footer-link[aria-current="page"] {
   color: var(--text);
   font-weight: 600;
+}
+
+/* Team chat (CHAT.md): a Workspace's #general and private chats. */
+.nav-item.unread {
+  font-weight: 700;
+}
+.nav-badge {
+  margin-left: 0.4rem;
+  padding: 0 0.4rem;
+  border-radius: var(--radius-pill);
+  background: var(--signal);
+  color: var(--signal-text);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+.team-chat {
+  display: grid;
+  grid-template-columns: 15rem 1fr;
+  height: 100vh;
+}
+.team-chat-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  padding: 1.5rem 0.75rem;
+  border-right: 1px solid var(--border);
+  overflow: auto;
+}
+.team-chat-list h1 {
+  margin: 0 0 0.75rem 0.5rem;
+  font-size: 1.2rem;
+}
+.team-chat-list h3 {
+  margin: 1rem 0 0.25rem 0.5rem;
+}
+.team-chat-list > p,
+.team-chat-list > button {
+  margin-left: 0.5rem;
+  justify-self: start;
+  align-self: flex-start;
+}
+.team-chat-link {
+  padding: 0.4rem 0.5rem;
+  border-radius: var(--radius);
+  color: inherit;
+  text-decoration: none;
+}
+.team-chat-link.active {
+  background: var(--surface);
+  font-weight: 600;
+}
+.team-chat-link.unread {
+  font-weight: 700;
+}
+.team-chat-main {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding: 1.5rem;
+}
+.team-conversation {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  gap: 0.75rem;
+}
+.team-conversation-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 1rem;
+}
+.team-conversation-header h2 {
+  margin: 0;
+  font-size: 1.2rem;
+  text-transform: none;
+  letter-spacing: normal;
+  color: var(--text);
+}
+.team-conversation-header p {
+  margin: 0.15rem 0 0;
+}
+.team-conversation-actions {
+  display: flex;
+  gap: 0.5rem;
+}
+.team-messages {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+.team-older {
+  align-self: center;
+}
+.team-day {
+  margin: 0.5rem 0;
+  text-align: center;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+.team-sender {
+  margin: 0 0 0.15rem;
+}
+.team-message {
+  display: flex;
+  align-items: baseline;
+  gap: 0.75rem;
+}
+.team-message-text {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.team-message-text.deleted {
+  color: var(--muted);
+  font-style: italic;
+}
+.team-message-text.mentions-me {
+  padding: 0 0.3rem;
+  border-left: 3px solid var(--signal);
+  background: var(--surface);
+}
+.team-message-actions {
+  display: flex;
+  gap: 0.25rem;
+  font-size: 0.85rem;
+  opacity: 0;
+}
+.team-message:hover .team-message-actions,
+.team-message:focus-within .team-message-actions {
+  opacity: 1;
+}
+.team-message-edit {
+  display: grid;
+  gap: 0.35rem;
+}
+.team-message-edit textarea,
+.team-composer textarea {
+  width: 100%;
+  resize: vertical;
+  font: inherit;
+}
+.team-composer {
+  display: flex;
+  gap: 0.5rem;
+  align-items: flex-end;
+}
+.team-people {
+  list-style: none;
+  margin: 0.25rem 0 0 0.5rem;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+@media (max-width: 720px) {
+  .team-chat {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto 1fr;
+    height: auto;
+    min-height: 100vh;
+  }
+  .team-chat-list {
+    border-right: none;
+    border-bottom: 1px solid var(--border);
+  }
 }

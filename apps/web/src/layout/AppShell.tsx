@@ -8,11 +8,16 @@ import { NewProjectForm } from "../tasks/NewProjectForm";
 import { NewWorkspaceForm } from "../tasks/NewWorkspaceForm";
 import type { TasksState } from "../tasks/useTasks";
 import { useSwipeLeft } from "./swipe";
+import { badgeText } from "life-dashboard-task-rules";
+import { chatHash, chatTargetFromHash } from "../chat/chat-hash";
+import { type WorkspaceChats, chatSummary } from "../chat/useWorkspaceChats";
 
 interface AppShellProps {
   tasksState: TasksState;
   filter: TaskFilter;
   onSignOut: () => void;
+  /** Each Workspace's team chat, for its Chat link's unread mark. */
+  teamChats: Map<string, WorkspaceChats>;
   children: ReactNode;
 }
 
@@ -27,7 +32,7 @@ function show(filter: TaskFilter) {
  * of the user's own or shared directly, with a way to add each. On a
  * narrow screen the sidebar is a menu behind a ☰ button (styles.css).
  */
-export function AppShell({ tasksState, filter, onSignOut, children }: AppShellProps) {
+export function AppShell({ tasksState, filter, onSignOut, teamChats, children }: AppShellProps) {
   const { directory, createArea, createProject, createWorkspace } = tasksState;
   const [menuOpen, setMenuOpen] = useState(false);
   const closeMenu = useCallback(() => setMenuOpen(false), []);
@@ -120,6 +125,7 @@ export function AppShell({ tasksState, filter, onSignOut, children }: AppShellPr
           {workspaces.map((workspace) => (
             <div key={workspace.id} className="nav-group">
               <NavItem target={{ kind: "workspace", id: workspace.id }} current={listFilter} label={workspace.name} />
+              <ChatLink workspaceId={workspace.id} chats={teamChats.get(workspace.id)} hash={hash} />
               {directory.projectsInWorkspace(workspace.id).map((project) => projectLink(project, true))}
             </div>
           ))}
@@ -199,6 +205,22 @@ interface NavItemProps {
   shared?: boolean;
   /** Indents a Workspace's Project under it. */
   nested?: boolean;
+}
+
+/** A Workspace's Chat (CHAT.md): bold while anything's unread, with a count of unread private messages and @mentions. */
+function ChatLink({ workspaceId, chats, hash }: { workspaceId: string; chats: WorkspaceChats | undefined; hash: string }) {
+  const active = chatTargetFromHash(hash)?.workspaceId === workspaceId;
+  const { unread, badge } = chatSummary(chats);
+  return (
+    <a className={`nav-item nested${active ? " active" : ""}${unread ? " unread" : ""}`} aria-current={active ? "page" : undefined} href={chatHash(workspaceId)}>
+      Chat
+      {badge > 0 && (
+        <span className="nav-badge" aria-label={`${badge} unread`}>
+          {badgeText(badge)}
+        </span>
+      )}
+    </a>
+  );
 }
 
 function NavItem({ target, current, label, shared = false, nested = false }: NavItemProps) {
