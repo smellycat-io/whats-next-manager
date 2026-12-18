@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from "react";
 import { FlatList, type NativeScrollEvent, type NativeSyntheticEvent, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import type { Task } from "life-dashboard-shared-types";
-import { byMostVisited, filterKey, filterTitle, matchesFilter, swipeLists, type TaskDirectory, type TaskFilter } from "life-dashboard-task-rules";
+import { byMostVisited, filterKey, filterTitle, isSameFilter, matchesFilter, swipeLists, type TaskDirectory, type TaskFilter } from "life-dashboard-task-rules";
 import { colors, spacing } from "../theme";
 import { TaskList } from "./TaskList";
 import type { ListVisits } from "./useListVisits";
@@ -17,8 +17,8 @@ interface SwipeListsProps {
   onRefresh: () => Promise<void>;
   /** How often each list was opened on this phone; shared with the dashboards' Most used. */
   listVisits: ListVisits;
-  /** The list to open on, by filterKey; the most visited otherwise. */
-  startAt?: string;
+  /** The list to open on; the most visited otherwise. */
+  startAt?: TaskFilter;
 }
 
 /**
@@ -33,9 +33,12 @@ export function SwipeLists({ tasks, directory, onOpen, onComplete, onRefresh, li
 
   // Ordered once the visits are read, and again only when lists come or go,
   // so a visit never reshuffles the tabs under the user's thumb.
-  const listKeys = swipeLists(directory).map(filterKey).join("|");
-  const lists = useMemo(() => byMostVisited(swipeLists(directory), visits), [listKeys, loaded]);
-  const [at, setAt] = useState(() => Math.max(0, lists.findIndex((list) => filterKey(list) === startAt)));
+  // A Project opened from its dashboard's List joins the lists while it's open.
+  const base = swipeLists(directory);
+  const all = startAt && !base.some((list) => isSameFilter(list, startAt)) ? [...base, startAt] : base;
+  const listKeys = all.map(filterKey).join("|");
+  const lists = useMemo(() => byMostVisited(all, visits), [listKeys, loaded]);
+  const [at, setAt] = useState(() => Math.max(0, startAt ? lists.findIndex((list) => isSameFilter(list, startAt)) : 0));
   const current = Math.min(at, lists.length - 1);
   const next = lists[(current + 1) % lists.length];
 

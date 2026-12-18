@@ -383,6 +383,23 @@ export function projectCards(scope: DashboardScope, tasks: Task[], trackers: Das
 
 export type DashboardQuestion = { kind: "task"; question: TaskQuestion } | { kind: "tracker"; space: DashboardTracker["space"]; question: OpenQuestion };
 
+/** What What's Next asks about a task, as one sentence. */
+export function taskQuestionText(question: TaskQuestion, directory: TaskDirectory): string {
+  const { task } = question;
+  switch (question.kind) {
+    case "filing":
+      return `I filed “${task.name}” under ${directory.filedUnder(task) || "nothing yet"}. Is that right?`;
+    case "unfiled":
+      return `“${task.name}” has no project. Where does it go?`;
+    case "cost":
+      return `How much will “${task.name}” cost?`;
+    case "overdue":
+      return `“${task.name}” is overdue. What should happen to it?`;
+    case "stale":
+      return `Nobody has touched “${task.name}” in three weeks. Is it still happening?`;
+  }
+}
+
 export interface QuestionGroup {
   key: string;
   label: string;

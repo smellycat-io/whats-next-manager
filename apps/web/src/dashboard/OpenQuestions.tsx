@@ -14,6 +14,7 @@ import {
   questionsMessage,
   type TaskDirectory,
   type TaskQuestion,
+  taskQuestionText,
 } from "life-dashboard-task-rules";
 import { Switcher } from "./Switcher";
 
@@ -170,23 +171,6 @@ function rowCounts(questions: OpenQuestion[]): [string, number][] {
   const counts = new Map<string, number>();
   for (const question of questions) counts.set(question.rowName, (counts.get(question.rowName) ?? 0) + 1);
   return [...counts].sort(([a, countA], [b, countB]) => countB - countA || a.localeCompare(b));
-}
-
-/** What What's Next asks about a task, as one sentence. */
-function taskQuestionText(question: TaskQuestion, directory: TaskDirectory): string {
-  const { task } = question;
-  switch (question.kind) {
-    case "filing":
-      return `I filed “${task.name}” under ${directory.filedUnder(task) || "nothing yet"}. Is that right?`;
-    case "unfiled":
-      return `“${task.name}” has no project. Where does it go?`;
-    case "cost":
-      return `How much will “${task.name}” cost?`;
-    case "overdue":
-      return `“${task.name}” is overdue. What should happen to it?`;
-    case "stale":
-      return `Nobody has touched “${task.name}” in three weeks. Is it still happening?`;
-  }
 }
 
 /** A tracker question's parts, each its own bullet, with its column when it isn't the row's Q's. */

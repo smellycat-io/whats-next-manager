@@ -136,6 +136,20 @@ questions swipe between their lists, with arrows and dots. Picking a
 Workspace or Project opens its dashboard; picking an Area opens its
 to-do list. The phone's manager prompt has no attach button yet.
 
+Each phone dashboard starts with the wireframes' header: the date on
+Home, or a tappable "PMI / Project" breadcrumb, then the name with its
+kind badge (Workspace, Shared, Project). Under it is the view switch,
+which scrolls sideways: Dashboard · List · Questions (Home: Dashboard ·
+Questions). **List** opens To-dos on that space's list; a Project joins
+the swipe lists while it's open. Kanban, Tracker and the rest join the
+switch as their phone screens are built. The dashboard's open questions
+are a preview: how many, a chip per source with its count, the first
+two, and **Answer questions**, which opens the **Questions** view. That
+view swipes between sources, shows three before "See all N", and lists a
+tracker question's parts as bullets under its row's name. **Answer**
+opens a four-line box with Save answer and Cancel. **Copy all as one
+message** opens the phone's share sheet with `questionsMessage`.
+
 ## Budget page
 
 **Budget** is in the sidebar, under Home and To-dos (`#budget`). Scope
