@@ -83,6 +83,13 @@ as touching it) or deleting it. A typed answer to a tracker question is
 added to the row's client answer, as "<column>: <answer>", for the
 manager to fold into the row.
 
+**On the phone**, Home's tab is the dashboard as one scrolling screen, in
+this order: manager prompt, spaces menu, calendar, sprint, open
+questions, budget preview, project cards. The sprint and the open
+questions swipe between their lists, with arrows and dots. Picking a
+Workspace or Project opens its dashboard; picking an Area opens its
+to-do list. The phone's manager prompt has no attach button yet.
+
 ## Budget page
 
 **Budget** is in the sidebar, under Home and To-dos (`#budget`). Scope
@@ -96,7 +103,10 @@ Workspace, Project or Area. Under them:
   budgeted, actual, and what's left (still to come, for income).
   Anything over budget shows in the error color.
 
-**Add a line** adds a line to the scoped space. Budgets are one running
+**Add a line** adds a line to the scoped space (on Everything, to a
+space the person picks). The phone's **Budget** tab has the same chips,
+totals and lines, each line as a bar against its budget; it leaves out
+Where it comes from. Budgets are one running
 total for now, with no monthly reset.
 
 ## Budgets

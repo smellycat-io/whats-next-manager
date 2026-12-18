@@ -1,16 +1,10 @@
-import type { Budget, PlacedBudgetLine } from "life-dashboard-shared-types";
-import { dollars as money } from "life-dashboard-task-rules";
+import type { Budget } from "life-dashboard-shared-types";
+import { dollars as money, mostOver } from "life-dashboard-task-rules";
 
 interface BudgetPreviewProps {
   budget: Budget;
   /** The Budget page, scoped to this space. */
   href: string;
-}
-
-/** The expense line most over its budget, if any is. */
-export function mostOver(placed: PlacedBudgetLine[]): PlacedBudgetLine | undefined {
-  const over = placed.filter((line) => line.kind === "expense" && (line.actual ?? 0) > line.budgeted);
-  return over.sort((a, b) => (b.actual ?? 0) - b.budgeted - ((a.actual ?? 0) - a.budgeted))[0];
 }
 
 /**

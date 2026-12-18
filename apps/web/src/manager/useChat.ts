@@ -1,16 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { DriveSpace } from "life-dashboard-api-client";
 import type { ManagerMessage, ManagerQuestion } from "life-dashboard-shared-types";
+import { isAnswering } from "life-dashboard-task-rules";
 import { api } from "../api";
 import { messageOf } from "../errors";
 
 // How often to look for the manager's reply while it's being written.
 const POLL_MS = 2000;
-
-export function isAnswering(messages: ManagerMessage[]): boolean {
-  const state = messages.at(-1)?.replyState;
-  return state === "queued" || state === "working";
-}
 
 /**
  * One chat's messages, checked again every couple of seconds while the

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import type { DriveSpace } from "life-dashboard-api-client";
-import { type Budget, type BudgetLine, type BudgetPart, can, type PlacedBudgetLine } from "life-dashboard-shared-types";
-import { dollars, type TaskDirectory } from "life-dashboard-task-rules";
+import type { Budget, BudgetLine, BudgetPart, PlacedBudgetLine } from "life-dashboard-shared-types";
+import { budgetScopes, dollars, type TaskDirectory } from "life-dashboard-task-rules";
 import { api } from "../api";
 import { messageOf } from "../errors";
 import { Meter } from "../dashboard/BudgetPreview";
@@ -26,27 +26,6 @@ export function budgetScopeFromHash(hash: string): BudgetScope | undefined {
   return match ? { kind: match[1] as "workspace" | "project" | "area", id: decodeURIComponent(match[2]) } : undefined;
 }
 
-interface ScopeChoice {
-  scope: NonNullable<BudgetScope>;
-  name: string;
-  canEdit: boolean;
-}
-
-/** Every space whose budget the person can see: Workspaces with their Projects, other projects, then Areas. */
-function scopeChoices(directory: TaskDirectory): ScopeChoice[] {
-  const sees = (role: Parameters<typeof can>[0] | null) => role === null || can(role, "budget", "view");
-  const edits = (role: Parameters<typeof can>[0] | null) => role === null || can(role, "budget", "edit");
-  const projectChoice = (project: ReturnType<TaskDirectory["projectsByName"]>[number]): ScopeChoice => ({ scope: { kind: "project", id: project.id }, name: project.name, canEdit: edits(project.role) });
-  return [
-    ...directory.workspacesByName().flatMap((workspace) => [
-      ...(sees(workspace.role) ? [{ scope: { kind: "workspace" as const, id: workspace.id }, name: workspace.name, canEdit: edits(workspace.role) }] : []),
-      ...directory.projectsInWorkspace(workspace.id).filter((project) => sees(project.role)).map(projectChoice),
-    ]),
-    ...directory.projectsByName().filter((project) => !project.workspaceId && sees(project.role)).map(projectChoice),
-    ...directory.areasByName().map((area) => ({ scope: { kind: "area" as const, id: area.id }, name: area.name, canEdit: true })),
-  ];
-}
-
 /**
  * The Budget page (BUDGETS.md, Budget page): totals for income, expenses
  * and left over, where it comes from, and every line, for everything the
@@ -54,7 +33,7 @@ function scopeChoices(directory: TaskDirectory): ScopeChoice[] {
  */
 export function BudgetPage({ scope, tasksState }: { scope: BudgetScope; tasksState: TasksState }) {
   const { directory } = tasksState;
-  const choices = scopeChoices(directory);
+  const choices = budgetScopes(directory);
   const chosen = scope && choices.find((choice) => choice.scope.kind === scope.kind && choice.scope.id === scope.id);
   const space: DriveSpace = scope ?? { kind: "home", id: "me" };
   const [budget, setBudget] = useState<Budget | null>(null);

@@ -1,6 +1,6 @@
 import type { DriveSpace } from "life-dashboard-api-client";
-import type { ManagerAction, ManagerChat, ManagerMessage } from "life-dashboard-shared-types";
-import { TRACKER_TEMPLATE, type TrackerTab } from "life-dashboard-shared-types";
+import type { ManagerChat, ManagerMessage } from "life-dashboard-shared-types";
+import { managerActionLabel } from "life-dashboard-task-rules";
 import { ConfirmButton } from "../projects/ConfirmButton";
 import { Composer } from "./Composer";
 import { useChat } from "./useChat";
@@ -20,39 +20,6 @@ interface ChatViewProps {
   onChanged: () => void;
   onDelete: () => void;
   onBack: () => void;
-}
-
-/** What the manager did, in words: "Added task: Call Sam (due 2027-01-05)". */
-function actionLabel({ kind, fields }: ManagerAction): string {
-  const details = (parts: unknown[]) => {
-    const shown = parts.filter(Boolean);
-    return shown.length ? ` (${shown.join(", ")})` : "";
-  };
-  switch (kind) {
-    case "task":
-      return `Added task: ${fields.name}${details([
-        fields.deadline && `due ${fields.deadline}`,
-        fields.assigneeEmail && `for ${fields.assigneeEmail}`,
-        typeof fields.estimatedCost === "number" && `costs $${fields.estimatedCost}`,
-        fields.costUnknown && "cost unknown",
-      ])}`;
-    case "note":
-      return `Saved note: ${fields.name}`;
-    case "folder":
-      return `Made folder: ${fields.name}${details([fields.parentName && `in ${fields.parentName}`])}`;
-    case "move":
-      return `Filed ${fields.name} in ${fields.folderName ?? "the top of Documents"}`;
-    case "project":
-      return `Made ${fields.personal ? "project" : "Project"}: ${fields.name}`;
-    case "area":
-      return `Made Area: ${fields.name}`;
-    case "workspace":
-      return `Made Workspace: ${fields.name}`;
-    case "tracker_row":
-      return `${fields.change === "added" ? "Added" : "Updated"} ${TRACKER_TEMPLATE[fields.tab as TrackerTab]?.label ?? "tracker"} row: ${fields.name}`;
-    case "tracker_import":
-      return `Imported ${fields.rows} tracker rows from ${fields.document}`;
-  }
 }
 
 /** One conversation with the manager: its messages, what it proposes, and a box to ask more. */
@@ -109,7 +76,7 @@ export function ChatView({ space, chat, firstMessages, canAsk, shared, currentUs
                 {message.actions.map((action, index) => (
                   <li key={index} className={action.status === "undone" || action.status === "declined" ? "undone" : undefined}>
                     <span>
-                      {actionLabel(action)}
+                      {managerActionLabel(action)}
                       {action.whereName && <span className="chat-where"> in {action.whereName}</span>}
                     </span>
                     {action.status === "undone" ? (

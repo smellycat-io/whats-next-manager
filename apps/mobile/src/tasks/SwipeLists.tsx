@@ -4,7 +4,7 @@ import type { Task } from "life-dashboard-shared-types";
 import { byMostVisited, filterKey, filterTitle, matchesFilter, swipeLists, type TaskDirectory, type TaskFilter } from "life-dashboard-task-rules";
 import { colors, spacing } from "../theme";
 import { TaskList } from "./TaskList";
-import { useListVisits } from "./useListVisits";
+import type { ListVisits } from "./useListVisits";
 
 // How much of the next list shows at the right edge, hinting there's more to swipe to.
 const PEEK = 28;
@@ -15,23 +15,27 @@ interface SwipeListsProps {
   onOpen: (taskId: string) => void;
   onComplete: (task: Task) => void;
   onRefresh: () => Promise<void>;
+  /** How often each list was opened on this phone; shared with the dashboards' Most used. */
+  listVisits: ListVisits;
+  /** The list to open on, by filterKey; the most visited otherwise. */
+  startAt?: string;
 }
 
 /**
  * The to-dos as lists to swipe between, most visited first: tabs on top,
  * dots below them, the next list's name, and its edge peeking in.
  */
-export function SwipeLists({ tasks, directory, onOpen, onComplete, onRefresh }: SwipeListsProps) {
+export function SwipeLists({ tasks, directory, onOpen, onComplete, onRefresh, listVisits, startAt }: SwipeListsProps) {
   const { width } = useWindowDimensions();
   const pageWidth = width - PEEK;
-  const { visits, loaded, recordVisit } = useListVisits();
-  const [at, setAt] = useState(0);
+  const { visits, loaded, recordVisit } = listVisits;
   const pages = useRef<FlatList<TaskFilter>>(null);
 
   // Ordered once the visits are read, and again only when lists come or go,
   // so a visit never reshuffles the tabs under the user's thumb.
   const listKeys = swipeLists(directory).map(filterKey).join("|");
   const lists = useMemo(() => byMostVisited(swipeLists(directory), visits), [listKeys, loaded]);
+  const [at, setAt] = useState(() => Math.max(0, lists.findIndex((list) => filterKey(list) === startAt)));
   const current = Math.min(at, lists.length - 1);
   const next = lists[(current + 1) % lists.length];
 
@@ -96,6 +100,7 @@ export function SwipeLists({ tasks, directory, onOpen, onComplete, onRefresh }: 
         decelerationRate="fast"
         disableIntervalMomentum
         onMomentumScrollEnd={settled}
+        initialScrollIndex={current > 0 ? current : undefined}
         getItemLayout={(_, index) => ({ length: pageWidth, offset: pageWidth * index, index })}
         renderItem={({ item }) => (
           <View style={{ width: pageWidth }}>
@@ -124,7 +129,7 @@ const styles = StyleSheet.create({
   count: { opacity: 0.75 },
   dotsRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: spacing.md, paddingTop: spacing.sm },
   dots: { flexDirection: "row", gap: 6 },
-  dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: "#c9c5bc" },
+  dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: colors.border },
   dotOn: { width: 18, backgroundColor: colors.accent },
   nextLabel: { fontSize: 13, fontWeight: "600", color: colors.accent },
 });
