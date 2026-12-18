@@ -17,8 +17,10 @@ import { WorkspacePanel } from "../projects/WorkspacePanel";
 import { AddTaskForm } from "./AddTaskForm";
 import { FilingCheck } from "./FilingCheck";
 import { filterTitle, hashFor, matchesFilter, type TaskFilter } from "./filter";
+import { ArchiveView } from "./ArchiveView";
 import { KanbanBoard } from "./KanbanBoard";
-import { statusChange } from "life-dashboard-task-rules";
+import { localToday, sortTasks, statusChange, type TaskGrouping, type TaskSort } from "life-dashboard-task-rules";
+import { TaskControls } from "./TaskControls";
 import { TaskList } from "./TaskList";
 import { TaskPanel } from "./TaskPanel";
 import type { TasksState } from "./useTasks";
@@ -45,15 +47,25 @@ interface TodosPageProps {
 
 /** The To-Dos tab: add tasks, switch between List and Kanban, open one for its progress. */
 export function TodosPage({ tasksState, filter, currentUserId }: TodosPageProps) {
-  const { tasks, allTasks, directory, loading, error, addTask, updateTask, createProject, showProject, showWorkspace, showArea, refresh } = tasksState;
+  const { tasks, allTasks, directory, loading, error, addTask, updateTask, removeTask, createProject, showProject, showWorkspace, showArea, refresh } = tasksState;
   const budgetOn = usePreview("budget");
   const [view, setView] = useState<View>("kanban");
   const [adding, setAdding] = useState(false);
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  // List and Kanban's controls (ARCHITECTURE.md, To-Dos view switcher): Sort by and Group by stay as you move between pages; Show is the page's own.
+  const [sort, setSort] = useState<TaskSort>("priority");
+  const [grouping, setGrouping] = useState<TaskGrouping>("project");
+  const [showProjectId, setShowProjectId] = useState("");
+  // Kanban's archive, opened from its Done column.
+  const [archiveOpen, setArchiveOpen] = useState(false);
   // A settings panel belongs to the page it was opened on.
   const page = hashFor(filter);
-  useEffect(() => setSettingsOpen(false), [page]);
+  useEffect(() => {
+    setSettingsOpen(false);
+    setShowProjectId("");
+    setArchiveOpen(false);
+  }, [page]);
   // Only a space's page has Documents and a manager; leaving one goes back to its tasks.
   const space: DriveSpace | null = filter.kind === "area" || filter.kind === "project" || filter.kind === "workspace" ? { kind: filter.kind, id: filter.id } : null;
   // The project or Workspace being viewed, if the page is narrowed to one.
@@ -97,6 +109,8 @@ export function TodosPage({ tasksState, filter, currentUserId }: TodosPageProps)
   // The view showing: the one chosen while this page has it, otherwise Kanban.
   const showing: View = views.some((each) => each.view === view) ? view : "kanban";
   const onTasks = showing === "list" || showing === "kanban";
+  // The archive closes as you switch views.
+  useEffect(() => setArchiveOpen(false), [showing]);
   const workspaceOfProject = project?.workspaceId ? directory.workspace(project.workspaceId) : undefined;
   const projectPanelOpen = settingsOpen && project !== undefined;
   const workspacePanelOpen = settingsOpen && workspace !== undefined;
@@ -108,7 +122,16 @@ export function TodosPage({ tasksState, filter, currentUserId }: TodosPageProps)
     setSelectedTaskId(taskId);
     if (taskId) setSettingsOpen(false);
   };
-  const viewProps = { tasks: shownTasks, directory, selectedTaskId, onSelect: selectTask };
+  // Show narrows a Workspace's List and Kanban to one of its Projects.
+  const showOptions = workspace && [{ id: "", label: `All of ${workspace.name}` }, ...directory.projectsInWorkspace(workspace.id).map(({ id, name }) => ({ id, label: name }))];
+  const sortedTasks = sortTasks(
+    showProjectId ? shownTasks.filter((task) => task.projectId === showProjectId) : shownTasks,
+    sort,
+    directory,
+  );
+  const openTasks = sortedTasks.filter((task) => !task.completed);
+  const setPriority = (taskId: string, importance: number | null) => void updateTask(taskId, { importance });
+  const viewProps = { directory, today: localToday(), selectedTaskId, onSelect: selectTask, onPriority: setPriority };
 
   return (
     <div className={`todos${selectedTask || projectPanelOpen || workspacePanelOpen || areaPanelOpen ? " with-panel" : ""}`}>
@@ -140,6 +163,14 @@ export function TodosPage({ tasksState, filter, currentUserId }: TodosPageProps)
           </div>
           <ViewSwitch views={views} current={showing} onChange={setView} />
         </header>
+        {onTasks && (
+          <TaskControls
+            show={showOptions ? { options: showOptions, value: showProjectId, onChange: setShowProjectId } : undefined}
+            grouping={showing === "list" ? { value: grouping, onChange: setGrouping } : undefined}
+            sort={{ value: sort, onChange: setSort, label: showing === "list" ? "Sort by" : "Sort cards by" }}
+            summary={showing === "list" ? `${openTasks.length} open task${openTasks.length === 1 ? "" : "s"}` : undefined}
+          />
+        )}
         {!onTasks || !canAdd ? null : adding ? (
           <AddTaskForm
             directory={directory}
@@ -154,8 +185,8 @@ export function TodosPage({ tasksState, filter, currentUserId }: TodosPageProps)
             onCancel={() => setAdding(false)}
           />
         ) : (
-          <button type="button" className="add-task-toggle" onClick={() => setAdding(true)}>
-            + Add to-do
+          <button type="button" className="primary add-task-button" onClick={() => setAdding(true)}>
+            Add a task
           </button>
         )}
         {error && <p className="status error">{error}</p>}
@@ -211,9 +242,11 @@ export function TodosPage({ tasksState, filter, currentUserId }: TodosPageProps)
         ) : loading ? (
           <p className="empty">Loading…</p>
         ) : showing === "list" ? (
-          <TaskList {...viewProps} onComplete={(taskId) => moveTask(taskId, "Done")} />
+          <TaskList {...viewProps} tasks={openTasks} grouping={grouping} onComplete={(taskId) => moveTask(taskId, "Done")} />
+        ) : archiveOpen ? (
+          <ArchiveView {...viewProps} tasks={sortedTasks} onReopen={(taskId) => moveTask(taskId, "To Do")} onDelete={(taskId) => void removeTask(taskId)} onBack={() => setArchiveOpen(false)} />
         ) : (
-          <KanbanBoard {...viewProps} onMove={moveTask} />
+          <KanbanBoard {...viewProps} tasks={sortedTasks} onMove={moveTask} onOpenArchive={() => setArchiveOpen(true)} />
         )}
       </div>
       {projectPanelOpen && (

@@ -1,14 +1,17 @@
 import { useEffect, useState, type FormEvent } from "react";
 import QRCode from "qrcode";
 import type { MfaSetup } from "life-dashboard-auth";
+import { ARCHIVE_PERIODS, type ArchivePeriod } from "life-dashboard-shared-types";
+import { ARCHIVE_PERIOD_LABELS } from "life-dashboard-task-rules";
 import { api, authSession } from "../api";
 import { messageOf } from "../errors";
 import { ArchivedAreas } from "../projects/ArchivedAreas";
 import { ConfirmButton } from "../projects/ConfirmButton";
+import { OwnKeySetting } from "./OwnKeySetting";
 
 export const ACCOUNT_HASH = "#account";
 
-/** Two-step sign-in, archived Areas to restore, and the person's data to download or delete (SECURITY.md, Your data). */
+/** Two-step sign-in, how long the task archive keeps things, the person's own Anthropic key, archived Areas to restore, and the person's data to download or delete (SECURITY.md, Your data). */
 export function AccountPage({ onDeleted, onAreasChanged }: { onDeleted: () => void; onAreasChanged: () => Promise<void> }) {
   const [error, setError] = useState<string | null>(null);
 
@@ -41,6 +44,8 @@ export function AccountPage({ onDeleted, onAreasChanged }: { onDeleted: () => vo
     <section className="account" aria-label="Account">
       <h1>Account</h1>
       <TwoStepSignIn />
+      <TaskArchiveSetting />
+      <OwnKeySetting />
       <ArchivedAreas onRestored={onAreasChanged} />
       <h2>Your data</h2>
       <p>Download everything in your own Areas and projects as a file.</p>
@@ -56,6 +61,51 @@ export function AccountPage({ onDeleted, onAreasChanged }: { onDeleted: () => vo
       </ConfirmButton>
       {error && <p className="status error">{error}</p>}
     </section>
+  );
+}
+
+/** Tasks: how long the person's archive keeps finished tasks, in every space they're in. */
+function TaskArchiveSetting() {
+  const [keeps, setKeeps] = useState<ArchivePeriod | null>(null);
+  const [status, setStatus] = useState<string | null>(null);
+  useEffect(() => {
+    api.getSettings().then(
+      (settings) => setKeeps(settings.archiveKeeps),
+      (loadError) => setStatus(`Couldn't load it: ${messageOf(loadError)}`),
+    );
+  }, []);
+
+  async function choose(period: ArchivePeriod) {
+    const previous = keeps;
+    setKeeps(period);
+    try {
+      setKeeps((await api.setArchiveKeeps(period)).archiveKeeps);
+      setStatus("Saved.");
+    } catch (saveError) {
+      setKeeps(previous);
+      setStatus(`Couldn't save: ${messageOf(saveError)}`);
+    }
+  }
+
+  return (
+    <>
+      <h2>Tasks</h2>
+      <label className="field">
+        Keep finished tasks in the archive for
+        <select value={keeps ?? ""} disabled={keeps === null} onChange={(event) => void choose(event.target.value as ArchivePeriod)}>
+          {ARCHIVE_PERIODS.map((period) => (
+            <option key={period} value={period}>
+              {ARCHIVE_PERIOD_LABELS[period]}
+            </option>
+          ))}
+        </select>
+      </label>
+      <p className="hint">
+        It covers every space you're in. Kanban's Done column shows the last 2 weeks; the archive has the rest. Tasks past your period are set apart in the archive. Nothing is deleted on
+        its own; you can delete a finished task by hand from the archive.
+      </p>
+      {status && <p className="status">{status}</p>}
+    </>
   );
 }
 

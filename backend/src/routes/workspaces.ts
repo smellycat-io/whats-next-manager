@@ -19,6 +19,7 @@ import { trackerRouter } from "./tracker";
 import { inviteLinksRouter } from "./invite-links";
 import { meetingsRouter } from "./meetings";
 import { membersRouter } from "./members";
+import { workspaceChatRouter } from "./team-chat";
 
 /**
  * Workspaces: named groups, such as a company, whose people reach every
@@ -42,6 +43,7 @@ workspacesRouter.use("/:workspaceId/budget", budgetRouter(workspaceSpace));
 workspacesRouter.use("/:workspaceId/chats", chatsRouter(workspaceSpace));
 workspacesRouter.use("/:workspaceId/manager", managerSettingsRouter(workspaceSpace));
 workspacesRouter.use("/:workspaceId/tracker", trackerRouter(workspaceSpace));
+workspacesRouter.use("/:workspaceId", workspaceChatRouter(workspaceSpace));
 
 interface WorkspaceFields {
   name?: string;
