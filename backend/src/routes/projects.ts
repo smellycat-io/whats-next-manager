@@ -32,11 +32,12 @@ import type { Need } from "../lib/project-roles";
 import type { SpaceAccess } from "../lib/spaces";
 import { deletePersonalProject } from "../lib/personal-projects";
 import { shareProject, unshareProject } from "../lib/project-sharing";
-import { projectToWorkspace } from "../lib/space-conversion";
+import { projectToArea, projectToWorkspace } from "../lib/space-conversion";
 import { projectScope, workspaceScope } from "../lib/scopes";
 import { spaceAccess } from "../lib/space-access";
 import { chatsRouter, managerSettingsRouter } from "./chats";
 import { budgetRouter } from "./budget";
+import { deadlinesRouter } from "./deadlines";
 import { driveRouter } from "./drive";
 import { trackerRouter } from "./tracker";
 import { inviteLinksRouter } from "./invite-links";
@@ -109,6 +110,7 @@ projectsRouter.use("/:projectId/members", membersRouter(scopeOf));
 projectsRouter.use("/:projectId/invite-links", inviteLinksRouter(scopeOf));
 projectsRouter.use("/:projectId/drive", driveRouter(projectSpace));
 projectsRouter.use("/:projectId/budget", budgetRouter(projectSpace));
+projectsRouter.use("/:projectId/deadlines", deadlinesRouter(projectSpace));
 projectsRouter.use("/:projectId/chats", chatsRouter(projectSpace));
 projectsRouter.use("/:projectId/manager", managerSettingsRouter(projectSpace));
 projectsRouter.use("/:projectId/tracker", trackerRouter(projectSpace));
@@ -227,6 +229,13 @@ projectsRouter.post("/:id/make-workspace", async (req, res) => {
   if (isDelegated(req)) throw forbidden();
   if (!(await getItem(userPk(req.userId), sortKeys.project.for(req.params.id)))) await requireProjectRole(req, req.params.id, "settings:edit");
   res.status(201).json(await projectToWorkspace(req.userId, await callerAccount(req), req.params.id));
+});
+
+// Turns a project in no Workspace into an Area (SPACES.md): its owner does, and everyone else leaves it.
+projectsRouter.post("/:id/make-area", async (req, res) => {
+  if (isDelegated(req)) throw forbidden();
+  if (!(await getItem(userPk(req.userId), sortKeys.project.for(req.params.id)))) await requireProjectRole(req, req.params.id, "settings:edit");
+  res.status(201).json(await projectToArea(req.userId, req.params.id));
 });
 
 // Makes a shared Project personal again, once its owner is the only one on it.

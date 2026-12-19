@@ -3244,3 +3244,8 @@ button.calendar-item:hover {
 .chat-notify {
   font-size: 13px;
 }
+
+/* Change its kind (SPACES.md): one choice under another. */
+.change-kind + .change-kind {
+  margin-top: var(--space-md);
+}

@@ -5,6 +5,9 @@ import type {
   Budget,
   BudgetLine,
   BudgetLineInput,
+  Deadline,
+  DeadlineInput,
+  DeadlineLink,
   DriveItem,
   DriveItemInput,
   DriveItemUpdate,
@@ -196,6 +199,16 @@ export class ApiClient {
     return this.request("POST", workspacePath(id, "/make-project"));
   }
 
+  /** Turns a project in no Workspace into an Area; everyone else leaves it (SPACES.md). */
+  makeProjectAnArea(id: string): Promise<Area> {
+    return this.request("POST", projectPath(id, "/make-area"));
+  }
+
+  /** Turns a Workspace into an Area; everyone else leaves it, and its Projects stay shared, filed under the Area (SPACES.md). */
+  makeWorkspaceAnArea(id: string): Promise<Area> {
+    return this.request("POST", workspacePath(id, "/make-area"));
+  }
+
   /** Makes a shared Project personal again, once its owner is the only one on it. */
   unshareProject(id: string): Promise<Project> {
     return this.request("POST", projectPath(id, "/unshare"));
@@ -260,6 +273,33 @@ export class ApiClient {
   }
 
   // A shared Project's or Workspace's project tracker (TRACKER.md).
+
+  /** A space's deadlines, soonest first (DEADLINES.md). */
+  deadlines(space: DriveSpace): Promise<Deadline[]> {
+    return this.request("GET", spacePath(space, "deadlines"));
+  }
+
+  addDeadline(space: DriveSpace, fields: DeadlineInput): Promise<Deadline> {
+    return this.request("POST", spacePath(space, "deadlines"), fields);
+  }
+
+  updateDeadline(space: DriveSpace, deadlineId: string, fields: DeadlineInput): Promise<Deadline> {
+    return this.request("PUT", spacePath(space, "deadlines", encodeURIComponent(deadlineId)), fields);
+  }
+
+  deleteDeadline(space: DriveSpace, deadlineId: string): Promise<void> {
+    return this.request("DELETE", spacePath(space, "deadlines", encodeURIComponent(deadlineId)));
+  }
+
+  /** Links a task to a deadline by hand; also the Undo after an unlink. */
+  linkToDeadline(space: DriveSpace, deadlineId: string, taskId: string): Promise<DeadlineLink> {
+    return this.request("PUT", spacePath(space, "deadlines", `${encodeURIComponent(deadlineId)}/links/${encodeURIComponent(taskId)}`));
+  }
+
+  /** Unlinks a task; the manager's matching won't link it again. */
+  unlinkFromDeadline(space: DriveSpace, deadlineId: string, taskId: string): Promise<void> {
+    return this.request("DELETE", spacePath(space, "deadlines", `${encodeURIComponent(deadlineId)}/links/${encodeURIComponent(taskId)}`));
+  }
 
   /** A dashboard's budget, added up (BUDGETS.md): the space's, or one of its programs'. */
   budget(space: DriveSpace, programId?: string): Promise<Budget> {

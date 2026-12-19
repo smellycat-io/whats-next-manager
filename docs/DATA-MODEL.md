@@ -44,6 +44,12 @@ Shared Projects and Workspaces live in their own `PROJECT#<id>` and
 Project's tasks), with an `INVITEE#<email>` lookup for pending invites.
 Their full schema is in `COLLABORATION.md`.
 
+**Deadlines** (`DEADLINES.md`) live with their space, like its tracker
+and budget: `DEADLINE#<id>` and `DEADLINE_LINK#<deadlineId>#<taskId>` in a
+shared Project's or Workspace's partition, or `DEADLINE#<kind>:<spaceId>#<id>`
+and `DEADLINE_LINK#<kind>:<spaceId>#…` in the user's for an Area or
+personal project.
+
 **GSI:** `GSI1-sharedWorkspace` — partition key `sharedWorkspaceId`, sort
 key `sk`. Sparse: only items with `sharedWorkspaceId` set appear. Built
 for sharing whole Areas, which is now household sharing in `ROADMAP.md`;

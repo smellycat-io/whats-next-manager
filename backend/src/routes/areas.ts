@@ -19,14 +19,14 @@ import {
   DEFAULT_AREA_KIND,
   activeAreas,
   assertCanBecomeWorkArea,
-  isArchived,
-  kindOf,
+  toArea,
 } from "../lib/areas";
 import { createDriveItem, moveDriveIntoFolder, personalDrive } from "../lib/drive";
 import { spaceAccess } from "../lib/space-access";
 import { SpaceAccess, deleteSpaceContent, spaceFrom } from "../lib/spaces";
 import { chatsRouter, managerSettingsRouter } from "./chats";
 import { budgetRouter } from "./budget";
+import { deadlinesRouter } from "./deadlines";
 import { driveRouter } from "./drive";
 
 interface AreaFields {
@@ -35,19 +35,6 @@ interface AreaFields {
   defaultPriorityLevelId: string;
 }
 
-function toArea(item: TableItem) {
-  return {
-    id: sortKeys.area.idOf(item),
-    name: item.name,
-    kind: kindOf(item),
-    defaultPriorityLevelId: item.defaultPriorityLevelId,
-    // Only ever present on shared Areas (sparse GSI1 — household sharing, see ROADMAP.md);
-    // normalized to null here so API consumers always see the field rather
-    // than having to check for its absence.
-    sharedWorkspaceId: item.sharedWorkspaceId ?? null,
-    archived: isArchived(item),
-  };
-}
 
 /** The Area as a space, once it's found among the caller's own. */
 function areaSpace(req: Request): Promise<SpaceAccess> {
@@ -58,6 +45,7 @@ export const areasRouter = Router();
 areasRouter.use(requireUserId);
 areasRouter.use("/:areaId/drive", driveRouter(areaSpace));
 areasRouter.use("/:areaId/budget", budgetRouter(areaSpace));
+areasRouter.use("/:areaId/deadlines", deadlinesRouter(areaSpace));
 areasRouter.use("/:areaId/chats", chatsRouter(areaSpace));
 areasRouter.use("/:areaId/manager", managerSettingsRouter(areaSpace));
 

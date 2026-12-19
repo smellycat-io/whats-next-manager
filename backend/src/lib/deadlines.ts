@@ -1,0 +1,110 @@
+import { randomUUID } from "crypto";
+import type { Deadline, DeadlineInput, DeadlineLink } from "life-dashboard-shared-types";
+import { type TableItem, deleteItem, getItem, putItem, queryByPk, updateItem } from "../db/client";
+import { sortKeys } from "../db/keys";
+import { badRequest, notFound } from "../http/errors";
+import { assertIsoDate, pickDefinedFields } from "../http/request-body";
+import { spaceTasks } from "./space-tasks";
+import type { Space } from "./spaces";
+
+/**
+ * A space's deadlines and their links to tasks (DEADLINES.md). A link is
+ * kept after someone unlinks it by hand, marked `unlinked`, so the
+ * manager's matching never adds that task back.
+ */
+
+const NAME_MAX = 200;
+const DESCRIPTION_MAX = 2000;
+
+function linkKey(deadlineId: string, taskId: string): string {
+  return `${deadlineId}#${taskId}`;
+}
+
+function assertText(value: unknown, field: string, max: number, required: boolean): void {
+  if (value === undefined && !required) return;
+  if (typeof value !== "string" || (required && !value.trim())) throw badRequest(`${field} is required`);
+  if (value.length > max) throw badRequest(`${field} can be up to ${max} characters`);
+}
+
+function checked(input: DeadlineInput, creating: boolean): DeadlineInput {
+  assertText(input.name, "name", NAME_MAX, creating);
+  assertIsoDate(input.date, "date");
+  if (creating && !input.date) throw badRequest("date is required");
+  if (input.description !== undefined && input.description !== null) assertText(input.description, "description", DESCRIPTION_MAX, false);
+  const fields = pickDefinedFields(input, ["name", "date", "description"]);
+  if (typeof fields.name === "string") fields.name = fields.name.trim();
+  // An empty description is none.
+  if (fields.description === "") fields.description = null;
+  return fields;
+}
+
+function toDeadline(space: Space, item: TableItem, links: TableItem[]): Deadline {
+  return {
+    id: space.deadlines.idOf(item),
+    name: item.name as string,
+    date: item.date as string,
+    description: (item.description as string | null | undefined) ?? null,
+    space: { kind: space.kind as Deadline["space"]["kind"], id: space.id },
+    links: links.map(
+      (link): DeadlineLink => ({ taskId: link.taskId as string, source: link.source as DeadlineLink["source"], linkedBy: link.linkedBy as string, linkedAt: link.linkedAt as string }),
+    ),
+  };
+}
+
+async function deadlineItem(space: Space, deadlineId: string): Promise<TableItem> {
+  const item = await getItem(space.pk, space.deadlines.for(deadlineId));
+  if (!item) throw notFound("Deadline");
+  return item;
+}
+
+async function linksOf(space: Space, deadlineId: string): Promise<TableItem[]> {
+  return queryByPk(space.pk, space.deadlineLinks.for(`${deadlineId}#`));
+}
+
+/** The space's deadlines, soonest first, each with its linked tasks that are still in the space. */
+export async function listDeadlines(space: Space): Promise<Deadline[]> {
+  const [items, links, tasks] = await Promise.all([queryByPk(space.pk, space.deadlines.prefix), queryByPk(space.pk, space.deadlineLinks.prefix), spaceTasks(space)]);
+  const taskIds = new Set(tasks.map(({ task }) => sortKeys.task.idOf(task)));
+  const live = links.filter((link) => !link.unlinked && taskIds.has(link.taskId as string)).sort((a, b) => (a.linkedAt as string).localeCompare(b.linkedAt as string));
+  return items
+    .map((item) => toDeadline(space, item, live.filter((link) => link.deadlineId === space.deadlines.idOf(item))))
+    .sort((a, b) => a.date.localeCompare(b.date) || a.name.localeCompare(b.name));
+}
+
+export async function addDeadline(space: Space, userId: string, input: DeadlineInput): Promise<Deadline> {
+  const fields = checked(input, true);
+  const now = new Date().toISOString();
+  const item: TableItem = { pk: space.pk, sk: space.deadlines.for(randomUUID()), type: "DEADLINE", description: null, ...fields, createdBy: userId, createdAt: now, updatedAt: now };
+  await putItem(item);
+  return toDeadline(space, item, []);
+}
+
+export async function updateDeadline(space: Space, deadlineId: string, input: DeadlineInput): Promise<Deadline> {
+  await deadlineItem(space, deadlineId);
+  const item = (await updateItem(space.pk, space.deadlines.for(deadlineId), { ...checked(input, false), updatedAt: new Date().toISOString() }))!;
+  return toDeadline(space, item, (await linksOf(space, deadlineId)).filter((link) => !link.unlinked));
+}
+
+/** Deletes a deadline and its links; its tasks stay as they are. */
+export async function deleteDeadline(space: Space, deadlineId: string): Promise<void> {
+  const item = await deadlineItem(space, deadlineId);
+  await Promise.all((await linksOf(space, deadlineId)).map((link) => deleteItem(link.pk, link.sk)));
+  await deleteItem(item.pk, item.sk);
+}
+
+/** Links a task in the space to the deadline, or links it again after an unlink (Undo). */
+export async function linkTask(space: Space, userId: string, deadlineId: string, taskId: string, source: DeadlineLink["source"] = "manual"): Promise<DeadlineLink> {
+  await deadlineItem(space, deadlineId);
+  if (!(await spaceTasks(space)).some(({ task }) => sortKeys.task.idOf(task) === taskId)) throw notFound("Task");
+  const link: TableItem = { pk: space.pk, sk: space.deadlineLinks.for(linkKey(deadlineId, taskId)), type: "DEADLINE_LINK", deadlineId, taskId, source, linkedBy: userId, linkedAt: new Date().toISOString() };
+  await putItem(link);
+  return { taskId, source, linkedBy: userId, linkedAt: link.linkedAt as string };
+}
+
+/** Unlinks a task, remembering who did, so the manager never links it again. */
+export async function unlinkTask(space: Space, userId: string, deadlineId: string, taskId: string): Promise<void> {
+  const sk = space.deadlineLinks.for(linkKey(deadlineId, taskId));
+  const link = await getItem(space.pk, sk);
+  if (!link || link.unlinked) throw notFound("Link");
+  await updateItem(space.pk, sk, { unlinked: true, unlinkedBy: userId, unlinkedAt: new Date().toISOString() });
+}

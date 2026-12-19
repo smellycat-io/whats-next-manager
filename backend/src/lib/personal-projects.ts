@@ -16,11 +16,7 @@ export async function deletePersonalProject(userId: string, projectId: string): 
   const project = await getItem(pk, sortKeys.project.for(projectId));
   if (!project) throw notFound("Project");
 
-  const [contracts, timeEntries] = await Promise.all([queryByPk(pk, sortKeys.contract.prefix), queryByPk(pk, sortKeys.timeEntry.prefix)]);
-  const billed =
-    contracts.some((contract) => ((contract.projectIds as string[] | undefined) ?? []).includes(projectId)) ||
-    timeEntries.some((entry) => entry.projectId === projectId);
-  if (billed) throw conflict("This project has contracts or logged time, so it can't be deleted");
+  await assertUnbilled(userId, projectId, "deleted");
 
   const { tasks, allTasks } = await personalProjectTasks(pk, projectId);
   assertNoAgentWorking(tasks, "delete the project");
@@ -28,4 +24,14 @@ export async function deletePersonalProject(userId: string, projectId: string): 
   await deleteAll([...(await updatesOf(tasks)), ...tasks]);
   await deleteSpaceContent(spaceFrom({ kind: "project", id: projectId, ownerId: userId }));
   await deleteItem(pk, project.sk);
+}
+
+/** Refuses when the project has contracts or logged time, so billing records never point at nothing (CLIENTS-INVOICING.md). */
+export async function assertUnbilled(userId: string, projectId: string, what: "deleted" | "made an Area"): Promise<void> {
+  const pk = userPk(userId);
+  const [contracts, timeEntries] = await Promise.all([queryByPk(pk, sortKeys.contract.prefix), queryByPk(pk, sortKeys.timeEntry.prefix)]);
+  const billed =
+    contracts.some((contract) => ((contract.projectIds as string[] | undefined) ?? []).includes(projectId)) ||
+    timeEntries.some((entry) => entry.projectId === projectId);
+  if (billed) throw conflict(`This project has contracts or logged time, so it can't be ${what}`);
 }

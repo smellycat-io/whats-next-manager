@@ -5,7 +5,7 @@ import { api } from "../api";
 import { messageOf } from "../errors";
 import type { TaskDirectory } from "life-dashboard-task-rules";
 import { hashFor } from "../tasks/filter";
-import { ChangeKindSection } from "./ChangeKindSection";
+import { ChangeKindSection, type KindChoice } from "./ChangeKindSection";
 import { ConfirmButton } from "./ConfirmButton";
 import { InviteByEmail } from "./InviteByEmail";
 import { InviteLinks } from "./InviteLinks";
@@ -64,6 +64,31 @@ export function ProjectPanel({ project, directory, currentUserId, onSaved, onMov
     }
   }
 
+  // Changing its kind (SPACES.md): the owner of a project in no Workspace can.
+  const othersOnIt = people.members.some((member) => member.userId !== currentUserId);
+  const openAfter = (kind: "workspace" | "area") => async (made: unknown) => {
+    await onMoved();
+    onClose();
+    window.location.hash = hashFor({ kind, id: (made as { id: string }).id });
+  };
+  const kindChoices: KindChoice[] =
+    project.workspaceId || (project.shared && !isOwner)
+      ? []
+      : [
+          {
+            label: "Make it a Workspace",
+            confirmLabel: `Make ${project.name} a Workspace`,
+            hint: `A Workspace called ${project.name} is made with you as its owner. This project moves into it as its first Project, with its tasks, documents and manager chats${project.shared ? ", and everyone on it joins the Workspace with the role they have here" : ""}.${project.areaIds.length ? " The Workspace is filed under the same Area." : ""}`,
+            onConfirm: () => void act(() => api.makeProjectAWorkspace(project.id), "Couldn't make it a Workspace", openAfter("workspace")),
+          },
+          {
+            label: "Make it an Area",
+            confirmLabel: othersOnIt ? `Remove everyone and make ${project.name} an Area` : `Make ${project.name} an Area`,
+            hint: `It becomes one of your Areas, private to you. Its tasks become the Area's own, and its documents and manager chats move to it.${project.shared ? " Its tracker is saved as spreadsheets in the Area's Documents." : ""}${othersOnIt ? " Areas are personal, so everyone else on it loses access." : ""}`,
+            onConfirm: () => void act(() => api.makeProjectAnArea(project.id), "Couldn't make it an Area", openAfter("area")),
+          },
+        ];
+
   async function leave() {
     if (currentUserId && (await people.remove(currentUserId))) onClose();
   }
@@ -99,7 +124,7 @@ export function ProjectPanel({ project, directory, currentUserId, onSaved, onMov
           {canManage && <InviteLinks people={people} />}
         </>
       )}
-      <ChangeKindSection project={project} busy={busy} act={(action, failure, after) => void act(action, failure, after)} onMoved={onMoved} onClose={onClose} />
+      <ChangeKindSection choices={kindChoices} busy={busy} />
       {(!project.shared || isOwner) && (
         <section className="panel-section" aria-label="Deleting">
           <ConfirmButton disabled={busy} confirmLabel="Delete it and its tasks" onConfirm={() => void remove()}>

@@ -113,3 +113,18 @@ export function billingKindOf(project: TableItem, areasById: Map<string, TableIt
     .map(kindOf);
   return (["work", "project", "life"] as const).find((kind) => kinds.includes(kind)) ?? "unassigned";
 }
+
+/** An Area as the API returns it. */
+export function toArea(item: TableItem) {
+  return {
+    id: sortKeys.area.idOf(item),
+    name: item.name,
+    kind: kindOf(item),
+    defaultPriorityLevelId: item.defaultPriorityLevelId,
+    // Only ever present on shared Areas (sparse GSI1 — household sharing, see ROADMAP.md);
+    // normalized to null here so API consumers always see the field rather
+    // than having to check for its absence.
+    sharedWorkspaceId: item.sharedWorkspaceId ?? null,
+    archived: isArchived(item),
+  };
+}
