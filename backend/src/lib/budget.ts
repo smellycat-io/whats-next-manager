@@ -212,16 +212,19 @@ export async function projectBudget(space: Space, name?: string): Promise<Budget
   return budgetOf(lines, [...programs, ...taskParts(loose)], [...placeLines(lines, where), ...placed, ...placeTasks(loose, where)]);
 }
 
-/** A Workspace's: its own lines, its tracker's programs, and its Projects. */
-export async function workspaceBudget(space: Space, name?: string): Promise<Budget> {
+/** A Workspace's: its own lines, its tracker's programs, and the Projects whose budget the viewer sees. */
+export async function workspaceBudget(space: Space, viewerId: string, name?: string): Promise<Budget> {
   const where: BudgetPlace = { kind: "workspace", id: space.id, name: name ?? (await spaceName(space)) };
   const { lines, programs, placed } = await withPrograms(space, []);
   const listings = await queryByPk(workspacePk(space.id), sortKeys.project.prefix);
+  const roles = await Promise.all(listings.map((listing) => projectRole(sortKeys.project.idOf(listing), viewerId)));
   const projects = await Promise.all(
-    listings.map(async (listing) => {
-      const id = sortKeys.project.idOf(listing);
-      return { id, name: listing.name as string, budget: await projectBudget(spaceFrom({ kind: "project", id, ownerId: null }), listing.name as string) };
-    }),
+    listings
+      .filter((_listing, index) => can(roles[index], "budget", "view"))
+      .map(async (listing) => {
+        const id = sortKeys.project.idOf(listing);
+        return { id, name: listing.name as string, budget: await projectBudget(spaceFrom({ kind: "project", id, ownerId: null }), listing.name as string) };
+      }),
   );
   return budgetOf(
     lines,
@@ -315,7 +318,7 @@ export async function homeBudget(userId: string): Promise<Budget> {
       }),
     ...workspaces
       .filter((workspace) => can(workspace.role, "budget", "view"))
-      .map(async (workspace) => partAndPlaced("workspace", workspace.id, workspace.name as string, await workspaceBudget(spaceFrom({ kind: "workspace", id: workspace.id, ownerId: null }), workspace.name as string))),
+      .map(async (workspace) => partAndPlaced("workspace", workspace.id, workspace.name as string, await workspaceBudget(spaceFrom({ kind: "workspace", id: workspace.id, ownerId: null }), userId, workspace.name as string))),
     ...shared
       .filter(({ metadata, role }) => !metadata.workspaceId && can(role, "budget", "view"))
       .map(async ({ projectId, metadata }) => partAndPlaced("project", projectId, metadata.name as string, await projectBudget(spaceFrom({ kind: "project", id: projectId, ownerId: null }), metadata.name as string))),
@@ -325,9 +328,9 @@ export async function homeBudget(userId: string): Promise<Budget> {
 
 const partAndPlaced = (kind: BudgetPart["kind"], id: string, name: string, budget: Budget) => ({ part: partOf(kind, id, name, budget), placed: budget.placed });
 
-/** The budget a space's dashboard shows. */
-export function spaceBudget(space: Space): Promise<Budget> {
-  if (space.kind === "workspace") return workspaceBudget(space);
+/** The budget a space's dashboard shows the viewer. */
+export function spaceBudget(space: Space, viewerId: string): Promise<Budget> {
+  if (space.kind === "workspace") return workspaceBudget(space, viewerId);
   if (space.kind === "area") return areaBudget(space);
   return projectBudget(space);
 }

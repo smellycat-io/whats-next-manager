@@ -16,8 +16,10 @@ export interface People {
   remove: (userId: string) => Promise<boolean>;
   createLink: (role: InviteLinkRole, expiresAt?: string) => Promise<void>;
   revokeLink: (linkId: string) => Promise<void>;
-  /** Resolves the invite, or null if it couldn't be made. */
-  invite: (email: string, role: ProjectRole) => Promise<EmailInvite | null>;
+  /** Resolves the invite, or null if it couldn't be made. For a Workspace, `projectIds` limits them to those Projects. */
+  invite: (email: string, role: ProjectRole, projectIds?: string[] | null) => Promise<EmailInvite | null>;
+  /** On a Workspace: the only Projects someone gets, or null for all. */
+  limitProjects: (userId: string, projectIds: string[] | null) => Promise<void>;
   withdraw: (email: string) => Promise<void>;
 }
 
@@ -91,10 +93,14 @@ export function usePeople(scope: PeopleScope | null, canManage: boolean, onPeopl
     },
     createLink: async (role, expiresAt) => void (await run(() => api.createInviteLink(target(), { role, expiresAt }), "Couldn't make the link")),
     revokeLink: async (linkId) => void (await run(() => api.revokeInviteLink(target(), linkId), "Couldn't turn off the link")),
-    invite: async (email, role) => {
+    invite: async (email, role, projectIds = null) => {
       let made: EmailInvite | null = null;
-      await run(async () => (made = await api.inviteByEmail(target(), email, role)), "Couldn't invite them");
+      await run(async () => (made = await api.inviteByEmail(target(), email, role, projectIds)), "Couldn't invite them");
       return made;
+    },
+    limitProjects: async (userId, projectIds) => {
+      // Losing a Project can hand their tasks there to the backup person.
+      if (await run(() => api.limitToProjects(target().id, userId, projectIds), "Couldn't change their Projects")) await onPeopleChanged();
     },
     withdraw: async (email) => void (await run(() => api.withdrawEmailInvite(target(), email), "Couldn't withdraw the invite")),
   };

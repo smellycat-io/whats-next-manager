@@ -73,13 +73,18 @@ async function outlineOf(space: Space): Promise<string[]> {
   return lines;
 }
 
-export async function spaceContext(space: Space, today: string): Promise<SpaceContext> {
+/**
+ * `readers` are who'll see what the manager says: the person asking, or
+ * everyone in a chat. In a Workspace it draws only on the Projects all of
+ * them reach, as someone may be limited to some (COLLABORATION.md).
+ */
+export async function spaceContext(space: Space, today: string, readers: readonly string[]): Promise<SpaceContext> {
   const name = await nameOf(space);
   const people: Person[] =
     space.ownerId === null
       ? (space.kind === "project" ? await listProjectPeople(space.id) : await listMembers(workspaceScope(space.id))).map(({ userId, email }) => ({ userId, email: email as string | null }))
       : [];
-  const projects = space.kind === "workspace" ? await workspaceProjects(space.id) : [];
+  const projects = space.kind === "workspace" ? await workspaceProjects(space.id, readers) : [];
 
   const tasks = (await spaceTasks(space, projects)).filter(({ task }) => !task.completed);
   const kindLabel = { area: "life Area", project: space.ownerId ? "personal project" : "shared Project", workspace: "Workspace", home: "person's own" }[space.kind];

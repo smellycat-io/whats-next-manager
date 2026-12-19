@@ -4,7 +4,7 @@ import { type TableItem, deleteItem, getItem, putItem, queryByPk, updateItem } f
 import { sortKeys } from "../db/keys";
 import { badRequest, notFound } from "../http/errors";
 import { assertIsoDate, pickDefinedFields } from "../http/request-body";
-import { spaceTasks } from "./space-tasks";
+import { spaceTasks, workspaceProjects } from "./space-tasks";
 import type { Space } from "./spaces";
 
 /**
@@ -57,13 +57,18 @@ async function deadlineItem(space: Space, deadlineId: string): Promise<TableItem
   return item;
 }
 
+/** The space's tasks the person sees: in a Workspace, those of the Projects they reach. */
+async function tasksSeenBy(space: Space, userId: string) {
+  return spaceTasks(space, space.kind === "workspace" ? await workspaceProjects(space.id, [userId]) : []);
+}
+
 async function linksOf(space: Space, deadlineId: string): Promise<TableItem[]> {
   return queryByPk(space.pk, space.deadlineLinks.for(`${deadlineId}#`));
 }
 
-/** The space's deadlines, soonest first, each with its linked tasks that are still in the space. */
-export async function listDeadlines(space: Space): Promise<Deadline[]> {
-  const [items, links, tasks] = await Promise.all([queryByPk(space.pk, space.deadlines.prefix), queryByPk(space.pk, space.deadlineLinks.prefix), spaceTasks(space)]);
+/** The space's deadlines, soonest first, each with its linked tasks that are still in the space and the person sees. */
+export async function listDeadlines(space: Space, userId: string): Promise<Deadline[]> {
+  const [items, links, tasks] = await Promise.all([queryByPk(space.pk, space.deadlines.prefix), queryByPk(space.pk, space.deadlineLinks.prefix), tasksSeenBy(space, userId)]);
   const taskIds = new Set(tasks.map(({ task }) => sortKeys.task.idOf(task)));
   const live = links.filter((link) => !link.unlinked && taskIds.has(link.taskId as string)).sort((a, b) => (a.linkedAt as string).localeCompare(b.linkedAt as string));
   return items
@@ -95,7 +100,7 @@ export async function deleteDeadline(space: Space, deadlineId: string): Promise<
 /** Links a task in the space to the deadline, or links it again after an unlink (Undo). */
 export async function linkTask(space: Space, userId: string, deadlineId: string, taskId: string, source: DeadlineLink["source"] = "manual"): Promise<DeadlineLink> {
   await deadlineItem(space, deadlineId);
-  if (!(await spaceTasks(space)).some(({ task }) => sortKeys.task.idOf(task) === taskId)) throw notFound("Task");
+  if (!(await tasksSeenBy(space, userId)).some(({ task }) => sortKeys.task.idOf(task) === taskId)) throw notFound("Task");
   const link: TableItem = { pk: space.pk, sk: space.deadlineLinks.for(linkKey(deadlineId, taskId)), type: "DEADLINE_LINK", deadlineId, taskId, source, linkedBy: userId, linkedAt: new Date().toISOString() };
   await putItem(link);
   return { taskId, source, linkedBy: userId, linkedAt: link.linkedAt as string };

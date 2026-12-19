@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import type { ProjectRole } from "life-dashboard-shared-types";
 import { ConfirmButton } from "./ConfirmButton";
+import { type ProjectChoice, ProjectPicker, projectsSummary } from "./ProjectPicker";
 import { ROLE_HINTS, ROLE_LABELS, rolesGivenBy } from "./members";
 import type { People } from "./usePeople";
 import { Heading } from "../layout/Heading";
@@ -10,17 +11,21 @@ import { Heading } from "../layout/Heading";
  * whenever they sign in with that email, now or after making an account,
  * they're on. Managers can't make owners (PERMISSIONS.md).
  */
-export function InviteByEmail({ people, callerRole }: { people: People; callerRole: ProjectRole | null }) {
+export function InviteByEmail({ people, callerRole, projects }: { people: People; callerRole: ProjectRole | null; projects?: ProjectChoice[] }) {
   const [email, setEmail] = useState("");
   const [role, setRole] = useState<ProjectRole>("staff");
+  // A Workspace invite can name the only Projects they'll get; an owner has them all.
+  const [projectIds, setProjectIds] = useState<string[] | null>(null);
+  const picksProjects = projects !== undefined && projects.length > 0 && role !== "owner";
   const [notice, setNotice] = useState<string | null>(null);
 
   async function send(event: FormEvent) {
     event.preventDefault();
     setNotice(null);
-    const made = await people.invite(email.trim(), role);
+    const made = await people.invite(email.trim(), role, picksProjects ? projectIds : null);
     if (!made) return;
     setEmail("");
+    setProjectIds(null);
     setNotice(
       made.emailed
         ? `Emailed ${made.email}. They're on as soon as they sign in with that email.`
@@ -41,6 +46,7 @@ export function InviteByEmail({ people, callerRole }: { people: People; callerRo
             </option>
           ))}
         </select>
+        {picksProjects && <ProjectPicker projects={projects} value={projectIds} onChange={setProjectIds} label="Which Projects they get" />}
         <button type="submit" disabled={!email.trim()}>
           Invite
         </button>
@@ -55,7 +61,8 @@ export function InviteByEmail({ people, callerRole }: { people: People; callerRo
                 {invite.email}
                 <span className="hint">
                   {" "}
-                  · {ROLE_LABELS[invite.role]} · invited {new Date(invite.invitedAt).toLocaleDateString()}
+                  · {ROLE_LABELS[invite.role]}
+                  {projects && invite.projectIds ? ` · ${projectsSummary(projects, invite.projectIds)}` : ""} · invited {new Date(invite.invitedAt).toLocaleDateString()}
                   {invite.emailed ? "" : " · email not sent"}
                 </span>
               </span>

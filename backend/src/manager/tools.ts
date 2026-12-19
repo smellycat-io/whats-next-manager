@@ -436,7 +436,7 @@ export async function runHomeTool(tools: ToolContext, name: string, given: Recor
     const { ask, area } = await askFirst(tools.space, space);
     if (ask) return propose(tools, name, input, { where, whereName, area });
   }
-  const inSpace: ToolContext = { ...tools, space, role, context: elsewhere ? await spaceContext(space, new Date().toISOString().slice(0, 10)) : tools.context, actions: [] };
+  const inSpace: ToolContext = { ...tools, space, role, context: elsewhere ? await spaceContext(space, new Date().toISOString().slice(0, 10), [tools.askedBy]) : tools.context, actions: [] };
   if (name === "open_space") return inSpace.context.text;
   const { space: _named, ...rest } = input;
   const result = await runSpaceTool(inSpace, { id: name, name, input: rest });

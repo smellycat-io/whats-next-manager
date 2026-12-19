@@ -20,7 +20,7 @@ export function budgetRouter(spaceOf: SpaceOf): Router {
   router.get("/", async (req, res) => {
     const { space } = await spaceOf(req, "budget:view");
     const program = typeof req.query.program === "string" ? req.query.program : undefined;
-    res.json(program ? await programBudget(space, program) : await spaceBudget(space));
+    res.json(program ? await programBudget(space, program) : await spaceBudget(space, req.userId));
   });
 
   router.get("/lines", async (req, res) => {
