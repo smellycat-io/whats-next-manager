@@ -1,10 +1,10 @@
-import { TableItem, getItem, projectPk, queryByPk, userPk, workspacePk } from "../db/client";
+import { TableItem, getItem, userPk } from "../db/client";
 import { METADATA_SK, sortKeys } from "../db/keys";
 import { driveItems, toDriveItem } from "../lib/drive";
 import { listMembers, listProjectPeople } from "../lib/members";
 import { workspaceScope } from "../lib/scopes";
 import type { Space } from "../lib/spaces";
-import { workspaceProjectIds } from "../lib/workspace-projects";
+import { spaceTasks, workspaceProjects } from "../lib/space-tasks";
 import { areaReach, reachSection } from "./area";
 import { homeContext } from "./home";
 
@@ -35,27 +35,6 @@ export async function nameOf(space: Space): Promise<string> {
     return ((await getItem(userPk(space.ownerId), sortKey.for(space.id)))?.name as string | undefined) ?? "(deleted)";
   }
   return ((await getItem(space.pk, METADATA_SK))?.name as string | undefined) ?? "(deleted)";
-}
-
-/** The space's open tasks, with the project each is in for a Workspace. */
-async function tasksOf(space: Space, projects: { id: string; name: string }[]): Promise<{ task: TableItem; project?: string }[]> {
-  if (space.kind === "workspace") {
-    const perProject = await Promise.all(projects.map(async (project) => (await queryByPk(projectPk(project.id), sortKeys.task.prefix)).map((task) => ({ task, project: project.name }))));
-    return perProject.flat();
-  }
-  const tasks = await queryByPk(space.pk, sortKeys.task.prefix);
-  // Home sees all the person's own tasks; shared ones are in their spaces.
-  if (!space.ownerId || space.kind === "home") return tasks.map((task) => ({ task }));
-  if (space.kind === "project") return tasks.filter((task) => task.projectId === space.id).map((task) => ({ task }));
-  // An Area's tasks: those tagged with it, or untagged in a project tagged with it.
-  const projectAreas = new Map((await queryByPk(space.pk, sortKeys.project.prefix)).map((project) => [sortKeys.project.idOf(project), (project.areaIds as string[] | undefined) ?? []]));
-  return tasks
-    .filter((task) => {
-      const own = (task.areaIds as string[] | undefined) ?? [];
-      const effective = own.length > 0 ? own : (projectAreas.get(task.projectId as string) ?? []);
-      return effective.includes(space.id);
-    })
-    .map((task) => ({ task }));
 }
 
 function taskLine({ task, project }: { task: TableItem; project?: string }, people: Person[]): string {
@@ -100,14 +79,9 @@ export async function spaceContext(space: Space, today: string): Promise<SpaceCo
     space.ownerId === null
       ? (space.kind === "project" ? await listProjectPeople(space.id) : await listMembers(workspaceScope(space.id))).map(({ userId, email }) => ({ userId, email: email as string | null }))
       : [];
-  const projects =
-    space.kind === "workspace"
-      ? await Promise.all(
-          (await workspaceProjectIds(space.id)).map(async (id) => ({ id, name: ((await getItem(workspacePk(space.id), sortKeys.project.for(id)))?.name as string) ?? id })),
-        )
-      : [];
+  const projects = space.kind === "workspace" ? await workspaceProjects(space.id) : [];
 
-  const tasks = (await tasksOf(space, projects)).filter(({ task }) => !task.completed);
+  const tasks = (await spaceTasks(space, projects)).filter(({ task }) => !task.completed);
   const kindLabel = { area: "life Area", project: space.ownerId ? "personal project" : "shared Project", workspace: "Workspace", home: "person's own" }[space.kind];
   const sections = [
     `Today is ${today}. This is the ${kindLabel} "${name}".`,

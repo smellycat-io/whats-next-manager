@@ -16,6 +16,7 @@ import { workspaceToArea, workspaceToProject } from "../lib/space-conversion";
 import { createWorkspace, deleteWorkspace, listWorkspaceProjects, listWorkspaces, renameWorkspace, toWorkspace } from "../lib/workspaces";
 import { chatsRouter, managerSettingsRouter } from "./chats";
 import { budgetRouter } from "./budget";
+import { deadlinesRouter } from "./deadlines";
 import { driveRouter } from "./drive";
 import { trackerRouter } from "./tracker";
 import { inviteLinksRouter } from "./invite-links";
@@ -42,6 +43,7 @@ function workspaceSpace(req: Request, need: Need) {
 }
 workspacesRouter.use("/:workspaceId/drive", driveRouter(workspaceSpace));
 workspacesRouter.use("/:workspaceId/budget", budgetRouter(workspaceSpace));
+workspacesRouter.use("/:workspaceId/deadlines", deadlinesRouter(workspaceSpace));
 workspacesRouter.use("/:workspaceId/chats", chatsRouter(workspaceSpace));
 workspacesRouter.use("/:workspaceId/manager", managerSettingsRouter(workspaceSpace));
 workspacesRouter.use("/:workspaceId/tracker", trackerRouter(workspaceSpace));

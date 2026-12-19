@@ -180,6 +180,7 @@ describe("making a project an Area", () => {
       { pk: me, sk: "AREA#legal", type: "AREA", name: "Legal", kind: "life", defaultPriorityLevelId: "urgent" },
       { pk: me, sk: "PROJECT#case", type: "PROJECT", name: "Sample case", areaIds: ["legal"] },
       { pk: me, sk: "TASK#file", type: "TASK", name: "File the form", projectId: "case", areaIds: [], priorityLevelId: "urgent" },
+      { pk: me, sk: "DEADLINE#project:case#hearing", type: "DEADLINE", name: "Sample hearing", date: "2027-02-01" },
       { pk: me, sk: "DRIVE#project:case#memo", type: "DRIVE_ITEM", kind: "note", name: "Memo", parentId: null, body: "notes", createdAt: "2026-12-01T00:00:00Z", updatedAt: "2026-12-01T00:00:00Z" },
       // A shared project with Sam on it, and a tracker row.
       { pk: "PROJECT#gala", sk: "METADATA", type: "PROJECT", name: "Gala" },
@@ -199,6 +200,7 @@ describe("making a project an Area", () => {
     expect(find(me, "TASK#file")).toMatchObject({ areaIds: ["case"], priorityLevelId: "urgent" });
     expect(find(me, "TASK#file")?.projectId).toBeUndefined();
     expect(find(me, "DRIVE#area:case#memo")).toMatchObject({ body: "notes" });
+    expect(find(me, "DEADLINE#area:case#hearing")).toMatchObject({ name: "Sample hearing" });
   });
 
   it("takes everyone else off a shared project, archiving its tracker", async () => {
