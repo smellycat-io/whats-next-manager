@@ -10,7 +10,8 @@ import type { TasksState } from "../tasks/useTasks";
 import { useSwipeLeft } from "./swipe";
 import { badgeText } from "life-dashboard-task-rules";
 import { chatHash, chatTargetFromHash } from "../chat/chat-hash";
-import { type WorkspaceChats, chatSummary } from "../chat/useWorkspaceChats";
+import { type WorkspaceChats, chatSummary } from "life-dashboard-team-chat";
+import { Heading } from "./Heading";
 
 interface AppShellProps {
   tasksState: TasksState;
@@ -32,6 +33,16 @@ function show(filter: TaskFilter) {
  * of the user's own or shared directly, with a way to add each. On a
  * narrow screen the sidebar is a menu behind a ☰ button (styles.css).
  */
+/** The What's Next logo (BRAND.md): the outlined file, never typed text, since its apostrophe is custom. */
+function Logo() {
+  return (
+    <picture className="brand">
+      <source srcSet="/brand/logo-on-dark.svg" media="(prefers-color-scheme: dark)" />
+      <img src="/brand/logo-on-light.svg" alt="What's Next" width={150} height={18} />
+    </picture>
+  );
+}
+
 export function AppShell({ tasksState, filter, onSignOut, teamChats, children }: AppShellProps) {
   const { directory, createArea, createProject, createWorkspace } = tasksState;
   const [menuOpen, setMenuOpen] = useState(false);
@@ -76,11 +87,11 @@ export function AppShell({ tasksState, filter, onSignOut, teamChats, children }:
         >
           ☰
         </button>
-        <span className="brand">What's Next</span>
+        <Logo />
       </header>
       {menuOpen && <div className="menu-backdrop" onClick={closeMenu} aria-hidden="true" />}
       <nav id="main-nav" className="sidebar" aria-label="Main" onClick={closeOnLink} {...swipe}>
-        <span className="brand">What's Next</span>
+        <Logo />
         <a className={`nav-item${onHome ? " active" : ""}`} aria-current={onHome ? "page" : undefined} href={HOME_HASH}>
           Home
         </a>
@@ -178,7 +189,7 @@ function NavSection({ heading, singular, empty, newForm, children }: NavSectionP
   return (
     <section className="nav-section" aria-label={heading}>
       <div className="nav-heading">
-        <h2>{heading}</h2>
+        <Heading level={2}>{heading}</Heading>
         <button
           type="button"
           className="quiet nav-add"
@@ -210,7 +221,7 @@ interface NavItemProps {
 /** A Workspace's Chat (CHAT.md): bold while anything's unread, with a count of unread private messages and @mentions. */
 function ChatLink({ workspaceId, chats, hash }: { workspaceId: string; chats: WorkspaceChats | undefined; hash: string }) {
   const active = chatTargetFromHash(hash)?.workspaceId === workspaceId;
-  const { unread, badge } = chatSummary(chats);
+  const { unread, badge } = chatSummary([chats]);
   return (
     <a className={`nav-item nested${active ? " active" : ""}${unread ? " unread" : ""}`} aria-current={active ? "page" : undefined} href={chatHash(workspaceId)}>
       Chat

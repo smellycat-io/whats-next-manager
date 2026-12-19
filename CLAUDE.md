@@ -10,8 +10,8 @@ when a specific task seems to require breaking one.
 
 Design context lives in `docs/`: `ARCHITECTURE.md` (stack, deploy flow, tab
 behavior), `DATA-MODEL.md` (DynamoDB schema and API endpoints), `AGENT.md`,
-`COLLABORATION.md`, `CLIENTS-INVOICING.md`, and `PRICING.md` (plans, AI jobs
-and what the manager costs). `README.md` carries the project
+`COLLABORATION.md`, `CLIENTS-INVOICING.md`, `PRICING.md` (plans, AI jobs
+and what the manager costs), and `BRAND.md` (logo, colors, type and voice). `README.md` carries the project
 Status section.
 
 ## Core principles
@@ -103,6 +103,8 @@ Status section.
   up" by accident later.
 - Exported functions and classes that aren't self-explanatory get a short
   comment explaining intent, not restating the signature.
+- Headings always use the `Heading` component (web: `layout/Heading`, mobile:
+  `Heading`), so they get the brand apostrophe (docs/BRAND.md).
 
 ## Avoiding duplicate code and bloat
 

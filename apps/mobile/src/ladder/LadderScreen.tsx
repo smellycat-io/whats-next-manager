@@ -10,6 +10,7 @@ import { StatusMessage } from "../StatusMessage";
 import type { TasksState } from "../tasks/useTasks";
 import { TextField } from "../TextField";
 import { colors, radiusPill, spacing, type } from "../theme";
+import { Heading } from "../Heading";
 
 /**
  * The Priority Ladder screen, as on the web (BUDGETS.md, Dashboards: Edit
@@ -55,9 +56,9 @@ export function LadderScreen({ tasksState, onBack }: { tasksState: TasksState; o
   return (
     <ScrollView contentContainerStyle={styles.content}>
       <Button label="‹ Back" onPress={onBack} quiet />
-      <Text style={styles.title} accessibilityRole="header">
+      <Heading level={1} style={styles.title}>
         Priority Ladder
-      </Text>
+      </Heading>
       <Text style={styles.small}>Most basic needs first. Tasks and spaces on a higher level come first everywhere.</Text>
       {error && <StatusMessage text={error} error />}
       <Card title="Levels">

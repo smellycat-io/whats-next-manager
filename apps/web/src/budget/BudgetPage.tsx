@@ -8,6 +8,7 @@ import { Meter } from "../dashboard/BudgetPreview";
 import { CostAnswer } from "../dashboard/OpenQuestions";
 import type { TasksState } from "../tasks/useTasks";
 import { NewLine } from "./BudgetSection";
+import { Heading } from "../layout/Heading";
 
 export const BUDGET_HASH = "#budget";
 
@@ -86,7 +87,7 @@ export function BudgetPage({ scope, tasksState, embedded = false }: { scope: Bud
             <header className="page-header">
               <div>
                 <p className="hint">{today.toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })}</p>
-                <h1>Budget</h1>
+                <Heading level={1}>Budget</Heading>
               </div>
               {addButton}
             </header>
@@ -148,17 +149,17 @@ function Totals({ budget }: { budget: Budget }) {
   return (
     <div className="budget-totals">
       <section className="dash-card">
-        <h2>Income</h2>
+        <Heading level={2}>Income</Heading>
         <p className="budget-figure">{dollars(income.actual)}</p>
         <Meter label="Income" actual={income.actual} budgeted={income.budgeted} />
       </section>
       <section className="dash-card">
-        <h2>Expenses</h2>
+        <Heading level={2}>Expenses</Heading>
         <p className="budget-figure">{dollars(expense.actual)}</p>
         <Meter label="Expenses" actual={expense.actual} budgeted={expense.budgeted} />
       </section>
       <section className="dash-card">
-        <h2>Left over</h2>
+        <Heading level={2}>Left over</Heading>
         <p className={`budget-figure${left < 0 ? " over" : ""}`}>{dollars(left)}</p>
         <p className="hint">{dollars(income.budgeted - expense.budgeted)} budgeted</p>
       </section>
@@ -172,7 +173,7 @@ function WhereItComesFrom({ parts }: { parts: BudgetPart[] }) {
   if (spaces.length === 0) return null;
   return (
     <section className="budget-table-section" aria-labelledby="where-title">
-      <h2 id="where-title">Where it comes from</h2>
+      <Heading level={2} id="where-title">Where it comes from</Heading>
       <table className="budget-table">
         <thead>
           <tr>
@@ -212,7 +213,7 @@ function UnknownCosts({ rows, tasksState, onAnswered }: { rows: PlacedBudgetLine
     <section className="dash-card" aria-labelledby="unknown-costs-title">
       <header className="dash-card-header">
         <div>
-          <h2 id="unknown-costs-title">Questions to be answered</h2>
+          <Heading level={2} id="unknown-costs-title">Questions to be answered</Heading>
           <p className="dash-card-sub">
             {rows.length} cost{rows.length === 1 ? "" : "s"} not known yet
           </p>
@@ -242,7 +243,7 @@ function UnknownCosts({ rows, tasksState, onAnswered }: { rows: PlacedBudgetLine
 function LinesTable({ title, rows, leftLabel }: { title: string; rows: PlacedBudgetLine[]; leftLabel: string }) {
   return (
     <section className="budget-table-section" aria-labelledby={`${title}-title`}>
-      <h2 id={`${title}-title`}>{title}</h2>
+      <Heading level={2} id={`${title}-title`}>{title}</Heading>
       {rows.length === 0 ? (
         <p className="hint">No {title.toLowerCase()} lines yet.</p>
       ) : (

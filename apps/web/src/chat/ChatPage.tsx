@@ -7,7 +7,8 @@ import { messageOf } from "../errors";
 import { ConfirmButton } from "../projects/ConfirmButton";
 import { chatHash } from "./chat-hash";
 import { ConversationView } from "./ConversationView";
-import type { WorkspaceChats } from "./useWorkspaceChats";
+import type { WorkspaceChats } from "life-dashboard-team-chat";
+import { Heading } from "../layout/Heading";
 
 interface ChatPageProps {
   workspace: Workspace;
@@ -84,11 +85,11 @@ export function ChatPage({ workspace, chatId, chats, onChatsChanged, currentUser
   return (
     <div className="team-chat">
       <nav className="team-chat-list" aria-label={`${workspace.name} chat`}>
-        <h1>{workspace.name}</h1>
+        <Heading level={1}>{workspace.name}</Heading>
         <a href={chatHash(workspace.id)} className={`team-chat-link${!chatId ? " active" : ""}${general?.unread ? " unread" : ""}`} aria-current={!chatId ? "page" : undefined}>
           # general {general && badge(badgeCount(general, false))}
         </a>
-        <h3>Private chats</h3>
+        <Heading level={3}>Private chats</Heading>
         {chats?.privateChats.length === 0 && <p className="chat-meta">None yet.</p>}
         {chats?.privateChats.map((chat) => (
           <a

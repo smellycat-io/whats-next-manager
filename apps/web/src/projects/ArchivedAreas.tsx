@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import type { Area } from "life-dashboard-shared-types";
 import { api } from "../api";
 import { messageOf } from "../errors";
+import { Heading } from "../layout/Heading";
 
 /** The person's archived Areas, each with Restore, which brings back it and its tasks. */
 export function ArchivedAreas({ onRestored }: { onRestored: () => Promise<void> }) {
@@ -27,7 +28,7 @@ export function ArchivedAreas({ onRestored }: { onRestored: () => Promise<void> 
 
   return (
     <>
-      <h2>Archived Areas</h2>
+      <Heading level={2}>Archived Areas</Heading>
       {error && <p className="status error">{error}</p>}
       {archived?.length === 0 && <p className="hint">None. Archive an Area from its settings.</p>}
       {archived && archived.length > 0 && (

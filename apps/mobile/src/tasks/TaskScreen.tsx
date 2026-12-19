@@ -15,6 +15,7 @@ import { Button } from "../Button";
 import { StatusMessage } from "../StatusMessage";
 import { AGENT_TONES, colors, radius, spacing } from "../theme";
 import { useTaskUpdates } from "./useTaskUpdates";
+import { Heading } from "../Heading";
 
 interface TaskScreenProps {
   task: Task;
@@ -49,7 +50,7 @@ export function TaskScreen({ task, tasks, directory, error, onUpdate, onBack }: 
       <View style={styles.back}>
         <Button label="‹ To-dos" onPress={onBack} quiet />
       </View>
-      <Text style={styles.name}>{task.name}</Text>
+      <Heading level={1} style={styles.name}>{task.name}</Heading>
       {task.description && <Text style={styles.description}>{task.description}</Text>}
       {error && <StatusMessage text={error} error />}
       {readOnly && <StatusMessage text="You can see this project's tasks but not change them." />}

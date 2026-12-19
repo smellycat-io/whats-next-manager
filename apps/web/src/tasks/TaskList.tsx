@@ -1,6 +1,7 @@
 import type { Task } from "life-dashboard-shared-types";
 import { groupTasks, type TaskDirectory, type TaskGrouping, waitingLookup } from "life-dashboard-task-rules";
 import { TaskCard } from "./TaskCard";
+import { Heading } from "../layout/Heading";
 
 interface TaskListProps {
   /** Open tasks, already narrowed and sorted. */
@@ -24,9 +25,9 @@ export function TaskList({ tasks, grouping, directory, today, selectedTaskId, on
     <div className="task-list">
       {groups.map((group) => (
         <section key={group.key} className="task-group" aria-label={group.name}>
-          <h2>
+          <Heading level={2}>
             {group.name} <span className="count">{group.tasks.length}</span>
-          </h2>
+          </Heading>
           {group.tasks.map((task) => (
             <TaskCard
               key={task.id}

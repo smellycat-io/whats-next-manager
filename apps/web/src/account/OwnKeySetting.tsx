@@ -3,6 +3,7 @@ import type { OwnKey } from "life-dashboard-shared-types";
 import { api } from "../api";
 import { messageOf } from "../errors";
 import { ConfirmButton } from "../projects/ConfirmButton";
+import { Heading } from "../layout/Heading";
 
 /**
  * The person's own Anthropic API key (PRICING.md, Pro with your own key):
@@ -44,7 +45,7 @@ export function OwnKeySetting() {
 
   return (
     <>
-      <h2>Your own Anthropic API key</h2>
+      <Heading level={2}>Your own Anthropic API key</Heading>
       <p>With your own key, the manager on Claude runs on it, and your replies and AI jobs aren't counted. Anthropic bills you for what it uses.</p>
       {saved === null && !error && <p className="empty">Loading…</p>}
       {saved?.last4 && (

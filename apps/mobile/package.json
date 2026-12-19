@@ -14,8 +14,10 @@
     "expo-status-bar": "~58.0.6",
     "life-dashboard-api-client": "0.1.0",
     "life-dashboard-auth": "0.1.0",
+    "life-dashboard-brand-text": "0.1.0",
     "life-dashboard-shared-types": "0.1.0",
     "life-dashboard-task-rules": "0.1.0",
+    "life-dashboard-team-chat": "0.1.0",
     "react": "19.3.0",
     "react-native": "0.88.2",
     "react-native-safe-area-context": "~5.11.1"

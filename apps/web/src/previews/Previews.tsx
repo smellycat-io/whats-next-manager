@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from "
 import { PREVIEWS, type Preview } from "life-dashboard-shared-types";
 import { api } from "../api";
 import { messageOf } from "../errors";
+import { Heading } from "../layout/Heading";
 
 export const PREVIEWS_HASH = "#previews";
 
@@ -53,7 +54,7 @@ export function PreviewsPage() {
 
   return (
     <section className="account" aria-label="Previews">
-      <h1>Previews</h1>
+      <Heading level={1}>Previews</Heading>
       <p className="hint">Features still being built. Only your account sees the ones you turn on, on the web and the phone.</p>
       {error && <p className="status error">{error}</p>}
       <fieldset className="choice-list">

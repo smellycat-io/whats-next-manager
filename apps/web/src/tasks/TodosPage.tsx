@@ -24,6 +24,7 @@ import { TaskControls } from "./TaskControls";
 import { TaskList } from "./TaskList";
 import { TaskPanel } from "./TaskPanel";
 import type { TasksState } from "./useTasks";
+import { Heading } from "../layout/Heading";
 
 type View = "dashboard" | "list" | "kanban" | "tracker" | "questions" | "budget" | "documents" | "manager";
 
@@ -143,7 +144,7 @@ export function TodosPage({ tasksState, filter, currentUserId }: TodosPageProps)
             </p>
           )}
           <div className="space-title">
-            <h1>{filterTitle(filter, directory)}</h1>
+            <Heading level={1}>{filterTitle(filter, directory)}</Heading>
             {space && <span className="kind-badge">{workspace ? "Workspace" : project?.shared ? "Shared" : project ? "Project" : "Area"}</span>}
             {(project || workspace || area) && (
               <button

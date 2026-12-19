@@ -10,6 +10,7 @@ import { DrivePage } from "../drive/DrivePage";
 import { ManagerPage } from "../manager/ManagerPage";
 import { TaskPanel } from "../tasks/TaskPanel";
 import type { TasksState } from "../tasks/useTasks";
+import { Heading } from "../layout/Heading";
 
 export const HOME_HASH = "#home";
 const HOME: DriveSpace = { kind: "home", id: "me" };
@@ -42,7 +43,7 @@ export function HomePage({ tasksState, currentUserId }: { tasksState: TasksState
         <header className="space-header">
           <p className="breadcrumb">{new Date().toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })}</p>
           <div className="space-title">
-            <h1>Home</h1>
+            <Heading level={1}>Home</Heading>
           </div>
           <ViewSwitch views={VIEWS} current={view} onChange={setView} />
         </header>

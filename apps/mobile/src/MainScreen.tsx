@@ -2,7 +2,11 @@ import { useEffect, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { filterKey, type SpaceItem, type TaskFilter } from "life-dashboard-task-rules";
 import { useServices } from "./services";
+import { chatSummary, useWorkspaceChats } from "life-dashboard-team-chat";
+import { badgeText } from "life-dashboard-task-rules";
 import { BudgetComingSoon } from "./budget/ComingSoon";
+import { ChatScreen } from "./chat/ChatScreen";
+import { chatsHost } from "./chat/host";
 import { BudgetScreen, type BudgetScope } from "./budget/BudgetScreen";
 import { usePreviews } from "./usePreviews";
 import { type DashboardOf, DashboardScreen } from "./dashboard/DashboardScreen";
@@ -11,18 +15,19 @@ import { TaskScreen } from "./tasks/TaskScreen";
 import { TodosScreen } from "./tasks/TodosScreen";
 import { useListVisits } from "./tasks/useListVisits";
 import { useTasks } from "./tasks/useTasks";
-import { colors, spacing, type } from "./theme";
+import { colors, radiusPill, spacing, type } from "./theme";
 
-/** The bottom tabs (ARCHITECTURE.md, Navigation). Calendar and Chat join once those screens exist. */
+/** The bottom tabs (ARCHITECTURE.md, Navigation). Calendar joins once its screen exists. */
 const TABS = [
   { key: "home", label: "Home" },
   { key: "todos", label: "To-dos" },
+  { key: "chat", label: "Chat" },
   { key: "budget", label: "Budget" },
 ] as const;
 type Tab = (typeof TABS)[number]["key"];
 
 /**
- * The signed-in app: Home (the dashboards), To-dos and Budget, sharing one
+ * The signed-in app: Home (the dashboards), To-dos, Chat and Budget, sharing one
  * set of tasks. A task opened anywhere shows over the tabs, as does the
  * Priority Ladder.
  */
@@ -38,6 +43,11 @@ export function MainScreen({ onSignOut }: { onSignOut: () => void }) {
   const [openTaskId, setOpenTaskId] = useState<string | null>(null);
   const [editingLadder, setEditingLadder] = useState(false);
   const { allTasks, directory, error, updateTask } = tasksState;
+  const { api } = useServices();
+  const workspaces = directory.workspacesByName();
+  const teamChats = useWorkspaceChats(api, workspaces.map((workspace) => workspace.id), chatsHost);
+  // The tab's badge: unread private messages and @mentions (CHAT.md, In the apps).
+  const chatBadge = chatSummary(teamChats.chats.values()).badge;
   const openTask = allTasks.find((task) => task.id === openTaskId);
 
   function openSpace(item: Pick<SpaceItem, "kind" | "id">) {
@@ -84,6 +94,7 @@ export function MainScreen({ onSignOut }: { onSignOut: () => void }) {
           />
         )}
         {tab === "todos" && <TodosScreen key={todosStart ? filterKey(todosStart) : "todos"} tasksState={tasksState} listVisits={listVisits} startAt={todosStart} onOpenTask={setOpenTaskId} onSignOut={onSignOut} />}
+        {tab === "chat" && <ChatScreen workspaces={workspaces} chats={teamChats.chats} onChatsChanged={teamChats.reload} currentUserId={currentUserId} />}
         {tab === "budget" && (budgetOn ? <BudgetScreen scope={budgetScope} directory={directory} onScope={setBudgetScope} /> : <BudgetComingSoon />)}
       </View>
       <View style={styles.tabs} accessibilityRole="tablist">
@@ -92,6 +103,7 @@ export function MainScreen({ onSignOut }: { onSignOut: () => void }) {
             key={key}
             accessibilityRole="tab"
             accessibilityState={{ selected: tab === key }}
+            accessibilityLabel={key === "chat" && chatBadge > 0 ? `${label}, ${chatBadge} unread` : label}
             onPress={() => {
               // Home always opens on Home's own dashboard; To-dos on the most visited list.
               if (key === "home") setDashboard({ kind: "home" });
@@ -102,6 +114,7 @@ export function MainScreen({ onSignOut }: { onSignOut: () => void }) {
           >
             <View style={[styles.tabMark, tab === key && styles.tabMarkOn]} />
             <Text style={[styles.tabLabel, tab === key && styles.tabLabelOn]}>{label}</Text>
+            {key === "chat" && chatBadge > 0 && <Text style={styles.tabBadge}>{badgeText(chatBadge)}</Text>}
           </Pressable>
         ))}
       </View>
@@ -128,4 +141,5 @@ const styles = StyleSheet.create({
   tabMarkOn: { backgroundColor: colors.accent },
   tabLabel: { ...type.small, color: colors.muted },
   tabLabelOn: { color: colors.accent, fontWeight: "600" },
+  tabBadge: { position: "absolute", top: -spacing.xs, right: "22%", ...type.label, fontSize: 11, lineHeight: 16, color: colors.accentText, backgroundColor: colors.accent, borderRadius: radiusPill, overflow: "hidden", paddingHorizontal: 6 },
 });

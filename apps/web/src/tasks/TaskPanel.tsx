@@ -18,6 +18,7 @@ import {
 import { ImportanceSlider } from "./ImportanceSlider";
 import { SubtaskEditor } from "./SubtaskEditor";
 import { useTaskUpdates } from "./useTaskUpdates";
+import { Heading } from "../layout/Heading";
 
 interface TaskPanelProps {
   task: Task;
@@ -52,7 +53,7 @@ export function TaskPanel({
   return (
     <aside className="task-panel" aria-label="Task details">
       <header>
-        <h2>{task.name}</h2>
+        <Heading level={2}>{task.name}</Heading>
         <button
           type="button"
           className="quiet"
@@ -188,7 +189,7 @@ export function TaskPanel({
           )}
         </dl>
 
-        <h3>Subtasks</h3>
+        <Heading level={3}>Subtasks</Heading>
         <SubtaskEditor
           subtasks={task.subtasks}
           onChange={(subtasks) => onUpdate(task.id, { subtasks })}
@@ -232,7 +233,7 @@ export function TaskPanel({
         </dl>
       )}
 
-      <h3>Progress</h3>
+      <Heading level={3}>Progress</Heading>
       {error && <p className="status error">{error}</p>}
       {updates.length === 0 && !error && (
         <p className="empty">No progress yet.</p>

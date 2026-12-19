@@ -5,6 +5,7 @@ import { api } from "../api";
 import { messageOf } from "../errors";
 import { HOME_HASH } from "../home/HomePage";
 import type { TasksState } from "../tasks/useTasks";
+import { Heading } from "../layout/Heading";
 
 export const LADDER_HASH = "#ladder";
 
@@ -92,14 +93,14 @@ export function LadderPage({ tasksState }: { tasksState: TasksState }) {
           <p className="breadcrumb">
             <a href={HOME_HASH}>Home</a> / Settings
           </p>
-          <h1>Priority Ladder</h1>
+          <Heading level={1}>Priority Ladder</Heading>
           <p className="hint">Tasks and spaces on a higher level come first everywhere.</p>
         </header>
         {error && <p className="status error">{error}</p>}
         <div className="ladder-columns">
           <section className="dash-card" aria-labelledby="levels-title">
             <header>
-              <h2 id="levels-title">Levels</h2>
+              <Heading level={2} id="levels-title">Levels</Heading>
               <p className="hint">Most basic needs first. Rename them, or reorder with the arrows or by dragging.</p>
             </header>
             <LevelList levels={levels} onMove={(from, to) => void move(from, to)} onRename={(level, name) => void attempt("rename the level", () => api.updatePriorityLevels([{ id: level.id, name }]).then(refresh))} />
@@ -107,7 +108,7 @@ export function LadderPage({ tasksState }: { tasksState: TasksState }) {
           </section>
           <section className="dash-card" aria-labelledby="places-title">
             <header>
-              <h2 id="places-title">Where your spaces sit</h2>
+              <Heading level={2} id="places-title">Where your spaces sit</Heading>
               <p className="hint">Only you see these. Tasks take their space’s level. A project with no level of its own sits with its first Area.</p>
             </header>
             <p className="hint">{levels.map((level, index) => `${index + 1} ${level.name}`).join(" · ")}</p>
@@ -124,7 +125,7 @@ export function LadderPage({ tasksState }: { tasksState: TasksState }) {
             )}
             {placed.map((group) => (
               <div key={group.levelId} className="ladder-place-group">
-                <h3>{group.name}</h3>
+                <Heading level={3}>{group.name}</Heading>
                 <ul className="ladder-places">{group.items.map(placeRow)}</ul>
               </div>
             ))}

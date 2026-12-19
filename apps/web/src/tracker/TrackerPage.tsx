@@ -9,6 +9,7 @@ import { TrackerCell } from "./TrackerCell";
 import { TrackerRowPanel } from "./TrackerRowPanel";
 import { useTracker } from "./useTracker";
 import { readXlsx } from "./xlsx";
+import { Heading } from "../layout/Heading";
 
 interface TrackerPageProps {
   space: DriveSpace;
@@ -131,7 +132,7 @@ export function TrackerPage({ space, name, canEdit, canSeeBudget, canEditBudget,
         {showQuestions && (
           <section className="tracker-questions" aria-label="Open questions">
             <div className="tracker-questions-top">
-              <h2>Open questions for {name}</h2>
+              <Heading level={2}>Open questions for {name}</Heading>
               <button type="button" onClick={() => void copyQuestions()} disabled={questions.length === 0}>
                 Copy as one message
               </button>
@@ -165,7 +166,7 @@ export function TrackerPage({ space, name, canEdit, canSeeBudget, canEditBudget,
             const columns = columnsOf({ tab, ledBy });
             return (
               <section key={ledBy ?? ""} className="tracker-section">
-                {ledBy && <h3>Led by {ledBy}</h3>}
+                {ledBy && <Heading level={3}>Led by {ledBy}</Heading>}
                 <div className="tracker-table-wrap">
                   <table className="tracker-table">
                     <thead>

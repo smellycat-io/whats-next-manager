@@ -7,6 +7,7 @@ import { useServices } from "../services";
 import { StatusMessage } from "../StatusMessage";
 import { TextField } from "../TextField";
 import { colors, spacing } from "../theme";
+import { Heading } from "../Heading";
 
 /**
  * Email and password sign-in, or a link to set a password. Accounts are
@@ -58,7 +59,7 @@ export function SignInScreen({ onSignedIn }: { onSignedIn: () => void }) {
   if (needsCode) {
     return (
       <View style={styles.screen}>
-        <Text style={styles.title}>What's Next</Text>
+        <Heading level={1} style={styles.title}>What's Next</Heading>
         <Text>Enter the 6-digit code from your authenticator app.</Text>
         <TextField placeholder="Code" value={code} onChangeText={setCode} keyboardType="number-pad" textContentType="oneTimeCode" autoComplete="one-time-code" onSubmitEditing={() => void signIn()} />
         {error && <StatusMessage text={error} error />}
@@ -78,7 +79,7 @@ export function SignInScreen({ onSignedIn }: { onSignedIn: () => void }) {
 
   return (
     <View style={styles.screen}>
-      <Text style={styles.title}>What's Next</Text>
+      <Heading level={1} style={styles.title}>What's Next</Heading>
       <TextField
         placeholder="Email"
         value={email}

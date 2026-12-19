@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react";
 import { authSession } from "../api";
 import { messageOf } from "../errors";
 import { isUnconfirmed } from "life-dashboard-auth";
+import { Heading } from "../layout/Heading";
 
 interface SignInFormProps {
   onSignedIn: () => void;
@@ -77,7 +78,7 @@ export function SignInForm({ onSignedIn, onSignUp, invited, initialEmail = "", i
     return (
       <main className="sign-in">
         <form onSubmit={submit}>
-          <h1>What's Next</h1>
+          <Heading level={1}>What's Next</Heading>
           <p className="muted">Enter the 6-digit code from your authenticator app.</p>
           <label>
             Code
@@ -106,7 +107,7 @@ export function SignInForm({ onSignedIn, onSignUp, invited, initialEmail = "", i
   return (
     <main className="sign-in">
       <form onSubmit={submit}>
-        <h1>What's Next</h1>
+        <Heading level={1}>What's Next</Heading>
         {invited && <p className="muted">You were invited to a project. Sign in to join it, or create an account.</p>}
         <label>
           Email

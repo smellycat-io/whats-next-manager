@@ -2,6 +2,7 @@ import { useState, type DragEvent } from "react";
 import { TASK_STATUSES, type Task, type TaskStatus } from "life-dashboard-shared-types";
 import { recentlyDone, type TaskDirectory, waitingLookup } from "life-dashboard-task-rules";
 import { TASK_ID_DRAG_TYPE, TaskCard } from "./TaskCard";
+import { Heading } from "../layout/Heading";
 
 interface KanbanBoardProps {
   /** Tasks, already narrowed and sorted. */
@@ -54,9 +55,9 @@ export function KanbanBoard({ tasks, directory, today, selectedTaskId, onSelect,
             onDragLeave={() => setDropTarget(null)}
             onDrop={(event) => drop(event, status)}
           >
-            <h2>
+            <Heading level={2}>
               {status} <span className="count">{columnOf(status).length}</span>
-            </h2>
+            </Heading>
             {columnOf(status).map((task) => (
               <TaskCard
                 key={task.id}
