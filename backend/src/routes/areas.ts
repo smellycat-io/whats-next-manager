@@ -19,8 +19,7 @@ import {
   DEFAULT_AREA_KIND,
   activeAreas,
   assertCanBecomeWorkArea,
-  isArchived,
-  kindOf,
+  toArea,
 } from "../lib/areas";
 import { createDriveItem, moveDriveIntoFolder, personalDrive } from "../lib/drive";
 import { spaceAccess } from "../lib/space-access";
@@ -35,19 +34,6 @@ interface AreaFields {
   defaultPriorityLevelId: string;
 }
 
-function toArea(item: TableItem) {
-  return {
-    id: sortKeys.area.idOf(item),
-    name: item.name,
-    kind: kindOf(item),
-    defaultPriorityLevelId: item.defaultPriorityLevelId,
-    // Only ever present on shared Areas (sparse GSI1 — household sharing, see ROADMAP.md);
-    // normalized to null here so API consumers always see the field rather
-    // than having to check for its absence.
-    sharedWorkspaceId: item.sharedWorkspaceId ?? null,
-    archived: isArchived(item),
-  };
-}
 
 /** The Area as a space, once it's found among the caller's own. */
 function areaSpace(req: Request): Promise<SpaceAccess> {

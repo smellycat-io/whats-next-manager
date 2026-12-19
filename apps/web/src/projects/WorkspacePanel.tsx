@@ -8,6 +8,7 @@ import { hashFor } from "../tasks/filter";
 import { ConfirmButton } from "./ConfirmButton";
 import { InviteByEmail } from "./InviteByEmail";
 import { InviteLinks } from "./InviteLinks";
+import { ChangeKindSection, type KindChoice } from "./ChangeKindSection";
 import { FiledUnderField } from "./FiledUnderField";
 import { NameField } from "./NameField";
 import { PeopleSection } from "./PeopleSection";
@@ -53,14 +54,37 @@ export function WorkspacePanel({ workspace, directory, currentUserId, onSaved, o
     await act(async () => onSaved(await api.renameWorkspace(workspace.id, name)), "Couldn't rename it");
   }
 
-  async function makeProject() {
+  /** Changing its kind (SPACES.md): runs the change, then opens what it became. */
+  async function changeKind(change: () => Promise<{ id: string }>, kind: "project" | "area", failure: string) {
     let made: { id: string } | undefined;
-    if (await act(async () => (made = await api.makeWorkspaceAProject(workspace.id)), "Couldn't make it a Project")) {
+    if (await act(async () => (made = await change()), failure)) {
       await onChanged();
       onClose();
-      window.location.hash = hashFor({ kind: "project", id: made!.id });
+      window.location.hash = hashFor({ kind, id: made!.id });
     }
   }
+  const othersOnIt = people.members.some((member) => member.userId !== currentUserId);
+  const archived = "#general is saved as a read-only transcript in its Documents, and each private chat only in the Home Documents of the people in it.";
+  const kindChoices: KindChoice[] = !isOwner
+    ? []
+    : [
+        ...(projects.length === 0
+          ? [
+              {
+                label: "Make it a Project",
+                confirmLabel: `Make ${workspace.name} a Project`,
+                hint: `It becomes a shared Project called ${workspace.name}, with the same people and roles, and keeps its documents, tracker and manager chats. A Project has no Chat, so ${archived}`,
+                onConfirm: () => void changeKind(() => api.makeWorkspaceAProject(workspace.id), "project", "Couldn't make it a Project"),
+              },
+            ]
+          : []),
+        {
+          label: "Make it an Area",
+          confirmLabel: othersOnIt ? `Remove everyone and make ${workspace.name} an Area` : `Make ${workspace.name} an Area`,
+          hint: `It becomes one of your Areas, private to you, keeping its documents and manager chats. ${archived.replace("its Documents", "the Area's Documents")} Its tracker is saved there as spreadsheets.${projects.length ? " Its Projects stay shared, now filed under the Area, and you stay on each." : ""}${othersOnIt ? " Areas are personal, so everyone else leaves the Workspace and loses what it gave them." : ""}`,
+          onConfirm: () => void changeKind(() => api.makeWorkspaceAnArea(workspace.id), "area", "Couldn't make it an Area"),
+        },
+      ];
 
   /** Leaving or deleting ends on the user's own to-dos, since the Workspace is gone from their view. */
   async function goAway(action: () => Promise<unknown>, failure: string) {
@@ -100,19 +124,7 @@ export function WorkspacePanel({ workspace, directory, currentUserId, onSaved, o
         </ul>
       </section>
       <PeopleSection people={people} currentUserId={currentUserId} callerRole={workspace.role} canManage={canManage} scopeKind="workspace" />
-      {isOwner && projects.length === 0 && (
-        <section className="panel-section" aria-label="Change its kind">
-          <Heading level={3}>Change its kind</Heading>
-          <ConfirmButton confirmLabel={`Make ${workspace.name} a Project`} onConfirm={() => void makeProject()}>
-            Make it a Project
-          </ConfirmButton>
-          <p className="hint">
-            It becomes a shared Project called {workspace.name}, with the same people and roles, and keeps its documents, tracker and manager
-            chats. A Project has no Chat, so #general is saved as a read-only transcript in its Documents. Each private chat is saved only in
-            the Home Documents of the people in it.
-          </p>
-        </section>
-      )}
+      <ChangeKindSection choices={kindChoices} busy={false} />
       {canManage && <InviteByEmail people={people} callerRole={workspace.role} />}
       {canManage && <InviteLinks people={people} />}
       <section className="panel-section" aria-label="Leaving">

@@ -89,6 +89,11 @@ async function moveKeyed(from: Space, fromKey: SortKey, to: Space, toKey: SortKe
   await Promise.all(items.map((item) => deleteItem(item.pk, item.sk)));
 }
 
+/** Deletes a space's tracker rows, once they're archived elsewhere (SPACES.md). */
+export async function deleteTracker(space: Space): Promise<void> {
+  await deleteKeyed(space, space.tracker);
+}
+
 /** Deletes a space's Drive, chats, tracker and budget, when it goes. */
 export async function deleteSpaceContent(space: Space): Promise<void> {
   await deleteDrive(space.drive);

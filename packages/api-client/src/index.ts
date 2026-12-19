@@ -196,6 +196,16 @@ export class ApiClient {
     return this.request("POST", workspacePath(id, "/make-project"));
   }
 
+  /** Turns a project in no Workspace into an Area; everyone else leaves it (SPACES.md). */
+  makeProjectAnArea(id: string): Promise<Area> {
+    return this.request("POST", projectPath(id, "/make-area"));
+  }
+
+  /** Turns a Workspace into an Area; everyone else leaves it, and its Projects stay shared, filed under the Area (SPACES.md). */
+  makeWorkspaceAnArea(id: string): Promise<Area> {
+    return this.request("POST", workspacePath(id, "/make-area"));
+  }
+
   /** Makes a shared Project personal again, once its owner is the only one on it. */
   unshareProject(id: string): Promise<Project> {
     return this.request("POST", projectPath(id, "/unshare"));

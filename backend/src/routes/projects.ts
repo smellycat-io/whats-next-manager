@@ -32,7 +32,7 @@ import type { Need } from "../lib/project-roles";
 import type { SpaceAccess } from "../lib/spaces";
 import { deletePersonalProject } from "../lib/personal-projects";
 import { shareProject, unshareProject } from "../lib/project-sharing";
-import { projectToWorkspace } from "../lib/space-conversion";
+import { projectToArea, projectToWorkspace } from "../lib/space-conversion";
 import { projectScope, workspaceScope } from "../lib/scopes";
 import { spaceAccess } from "../lib/space-access";
 import { chatsRouter, managerSettingsRouter } from "./chats";
@@ -227,6 +227,13 @@ projectsRouter.post("/:id/make-workspace", async (req, res) => {
   if (isDelegated(req)) throw forbidden();
   if (!(await getItem(userPk(req.userId), sortKeys.project.for(req.params.id)))) await requireProjectRole(req, req.params.id, "settings:edit");
   res.status(201).json(await projectToWorkspace(req.userId, await callerAccount(req), req.params.id));
+});
+
+// Turns a project in no Workspace into an Area (SPACES.md): its owner does, and everyone else leaves it.
+projectsRouter.post("/:id/make-area", async (req, res) => {
+  if (isDelegated(req)) throw forbidden();
+  if (!(await getItem(userPk(req.userId), sortKeys.project.for(req.params.id)))) await requireProjectRole(req, req.params.id, "settings:edit");
+  res.status(201).json(await projectToArea(req.userId, req.params.id));
 });
 
 // Makes a shared Project personal again, once its owner is the only one on it.
