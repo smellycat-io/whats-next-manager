@@ -32,6 +32,7 @@ import type { Need } from "../lib/project-roles";
 import type { SpaceAccess } from "../lib/spaces";
 import { deletePersonalProject } from "../lib/personal-projects";
 import { shareProject, unshareProject } from "../lib/project-sharing";
+import { projectToWorkspace } from "../lib/space-conversion";
 import { projectScope, workspaceScope } from "../lib/scopes";
 import { spaceAccess } from "../lib/space-access";
 import { chatsRouter, managerSettingsRouter } from "./chats";
@@ -219,6 +220,13 @@ projectsRouter.post("/:id/workspace", async (req, res) => {
   await requireProjectRole(req, req.params.id, "settings:edit");
   await assertCanAddToWorkspace(req, workspaceId);
   res.json(await moveIntoWorkspace(req.params.id, workspaceId, req.userId));
+});
+
+// Turns a project into a Workspace holding it as its first Project (SPACES.md): the owner of a personal or shared project in no Workspace does.
+projectsRouter.post("/:id/make-workspace", async (req, res) => {
+  if (isDelegated(req)) throw forbidden();
+  if (!(await getItem(userPk(req.userId), sortKeys.project.for(req.params.id)))) await requireProjectRole(req, req.params.id, "settings:edit");
+  res.status(201).json(await projectToWorkspace(req.userId, await callerAccount(req), req.params.id));
 });
 
 // Makes a shared Project personal again, once its owner is the only one on it.

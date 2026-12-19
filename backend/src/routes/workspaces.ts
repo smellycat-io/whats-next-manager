@@ -12,6 +12,7 @@ import { ownLevel } from "../lib/levels";
 import type { Need } from "../lib/project-roles";
 import { workspaceScope } from "../lib/scopes";
 import { spaceAccess } from "../lib/space-access";
+import { workspaceToProject } from "../lib/space-conversion";
 import { createWorkspace, deleteWorkspace, listWorkspaceProjects, listWorkspaces, renameWorkspace, toWorkspace } from "../lib/workspaces";
 import { chatsRouter, managerSettingsRouter } from "./chats";
 import { budgetRouter } from "./budget";
@@ -70,6 +71,13 @@ workspacesRouter.post("/", async (req, res) => {
 workspacesRouter.put("/:workspaceId", async (req, res) => {
   const role = await requireRole(req, scopeOf(req), "settings:edit");
   res.json(await renameWorkspace(scopeOf(req).id, nameFrom(bodyOf<WorkspaceFields>(req.body)), role));
+});
+
+// Turns a Workspace with no Projects into a shared Project (SPACES.md): its owner does.
+workspacesRouter.post("/:workspaceId/make-project", async (req, res) => {
+  if (isDelegated(req)) throw forbidden();
+  await requireRole(req, scopeOf(req), "settings:edit");
+  res.status(201).json(await workspaceToProject(req.userId, await callerAccount(req), scopeOf(req).id));
 });
 
 /** Saves the caller's own fields for a Workspace on their membership lookup: anyone on it can, and no one else sees them. */

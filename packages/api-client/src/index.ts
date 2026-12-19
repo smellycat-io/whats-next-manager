@@ -186,6 +186,16 @@ export class ApiClient {
     return this.request("POST", projectPath(id, "/workspace"), { workspaceId });
   }
 
+  /** Turns a project in no Workspace into a Workspace of the same name, holding it as its first Project (SPACES.md). */
+  makeProjectAWorkspace(id: string): Promise<Workspace> {
+    return this.request("POST", projectPath(id, "/make-workspace"));
+  }
+
+  /** Turns a Workspace with no Projects into a shared Project of the same name; its chats are archived as transcripts (SPACES.md). */
+  makeWorkspaceAProject(id: string): Promise<Project> {
+    return this.request("POST", workspacePath(id, "/make-project"));
+  }
+
   /** Makes a shared Project personal again, once its owner is the only one on it. */
   unshareProject(id: string): Promise<Project> {
     return this.request("POST", projectPath(id, "/unshare"));

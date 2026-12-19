@@ -11,7 +11,7 @@ import { type Conversation, forgetRead, unreadFor } from "./conversations";
  */
 
 export const GENERAL = "general";
-const CHANNELS = [GENERAL];
+export const CHANNELS = [GENERAL];
 export const channelSk = (channelId: string) => `CHANNEL#${channelId}`;
 
 /** A channel's AI switch (CHAT.md): on unless someone turned it off. */

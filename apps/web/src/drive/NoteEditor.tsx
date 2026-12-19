@@ -15,7 +15,7 @@ interface NoteEditorProps {
 }
 
 /** One note, read or edited in Markdown. Saving writes the whole note; the last save wins. */
-export function NoteEditor({ space, noteId, drive, canEdit, onBack }: NoteEditorProps) {
+export function NoteEditor({ space, noteId, drive, canEdit: canEditSpace, onBack }: NoteEditorProps) {
   const [note, setNote] = useState<DriveItem | null>(null);
   const [name, setName] = useState("");
   const [body, setBody] = useState("");
@@ -33,6 +33,8 @@ export function NoteEditor({ space, noteId, drive, canEdit, onBack }: NoteEditor
       .catch((error) => setLoadError(`Couldn't open the note: ${messageOf(error)}`));
   }, [noteId]); // One editor stays on one space.
 
+  // An archived transcript reads like any note but can't be edited.
+  const canEdit = canEditSpace && note?.readOnly !== true;
   const changed = note !== null && (name.trim() !== note.name || body !== (note.body ?? ""));
 
   async function save() {
@@ -55,7 +57,7 @@ export function NoteEditor({ space, noteId, drive, canEdit, onBack }: NoteEditor
             ← Back
           </button>
         )}
-        {note && <span className="hint">Edited {new Date(note.updatedAt).toLocaleString()}</span>}
+        {note && <span className="hint">{note.readOnly ? "Archived transcript, read-only" : `Edited ${new Date(note.updatedAt).toLocaleString()}`}</span>}
         {canEdit && (
           <button type="button" disabled={!changed || saving || !name.trim()} onClick={() => void save()}>
             {saving ? "Saving…" : "Save"}
