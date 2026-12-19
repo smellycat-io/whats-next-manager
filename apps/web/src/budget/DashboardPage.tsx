@@ -12,6 +12,7 @@ import { AddProgramForm } from "../dashboard/AddProgramForm";
 import { ProjectCards } from "../dashboard/ProjectCards";
 import { AddProjectToWorkspace } from "../tasks/AddProjectToWorkspace";
 import { SpacesMenu } from "../dashboard/SpacesMenu";
+import { ChatCard } from "../dashboard/ChatCard";
 import { SprintCard } from "../dashboard/SprintCard";
 import type { TasksState } from "../tasks/useTasks";
 import { budgetHash } from "./BudgetPage";
@@ -93,6 +94,7 @@ function SpaceDashboard({ of, tasksState, currentUserId, canSeeBudget, onOpenTas
       <div className="dashboard-side">
         <CalendarCard tasks={tasks} today={today} onOpenTask={onOpenTask} />
         {!budgetOn ? <BudgetComingSoonCard /> : budget && <BudgetPreview budget={budget} href={budgetHash(of.kind === "home" ? null : of)} />}
+        <ChatCard of={of} directory={directory} currentUserId={currentUserId} />
       </div>
     </div>
   );

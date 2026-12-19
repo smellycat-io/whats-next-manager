@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ChatMessage } from "life-dashboard-shared-types";
-import { badgeCount, badgeText, groupMessages, privateChatName } from "./chat";
+import { badgeCount, badgeText, groupMessages, mentionsName, privateChatName } from "./chat";
 
 const message = (id: string, sentBy: string, createdAt: string): ChatMessage => ({ id, sentBy, text: id, mentions: [], createdAt, editedAt: null, deleted: false });
 
@@ -35,5 +35,19 @@ describe("badges", () => {
     expect(badgeCount({ unread: 5, mentions: 1 }, true)).toBe(5);
     expect(badgeCount({ unread: 5, mentions: 1 }, false)).toBe(1);
     expect(badgeText(100)).toBe("99+");
+  });
+});
+
+describe("mentionsName", () => {
+  it("finds a project's name as a whole word, in any case", () => {
+    expect(mentionsName("I'll start with the MAF tracker.", "MAF")).toBe(true);
+    expect(mentionsName("maf is next", "MAF")).toBe(true);
+    expect(mentionsName("Added to MAF.", "MAF")).toBe(true);
+    expect(mentionsName("Ask What's Next about it", "What's Next")).toBe(true);
+  });
+
+  it("ignores the name inside another word, and an empty name", () => {
+    expect(mentionsName("The MAFIA show", "MAF")).toBe(false);
+    expect(mentionsName("anything", " ")).toBe(false);
   });
 });
