@@ -1234,6 +1234,11 @@ button.danger {
   font-size: 0.9rem;
 }
 
+/* A Workspace's Project, or its Chat, when the Workspace is filed under an Area. */
+.nav-item.depth-2 {
+  padding-left: 2.4rem;
+}
+
 /* A Workspace and its Projects in the sidebar, laid out like a section's entries. */
 .nav-group {
   display: flex;

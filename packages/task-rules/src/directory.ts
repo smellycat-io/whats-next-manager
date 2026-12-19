@@ -145,10 +145,59 @@ export class TaskDirectory {
     return this.projects.get(id);
   }
 
-  /** The task's own Area tags if it has any, otherwise its project's. */
+  /** The task's own Area tags if it has any, otherwise the Area its project is filed under, directly or through its Workspace. */
   effectiveAreaIds(task: Task): string[] {
     if (task.areaIds.length > 0) return task.areaIds;
-    return (task.projectId && this.projects.get(task.projectId)?.areaIds) || [];
+    const project = task.projectId ? this.projects.get(task.projectId) : undefined;
+    if (!project) return [];
+    if (project.areaIds.length > 0) return project.areaIds;
+    const workspaceArea = this.workspaceAreaId(project.workspaceId);
+    return workspaceArea ? [workspaceArea] : [];
+  }
+
+  // ---- Filing projects and Workspaces under Areas (AREAS.md, Filing) ----
+
+  /** The known Area among a project's or Workspace's areaIds: one at most. */
+  private knownArea(areaIds: string[] | undefined): string | undefined {
+    const id = areaIds?.[0];
+    return id && this.areas.has(id) ? id : undefined;
+  }
+
+  private workspaceAreaId(workspaceId: string | null | undefined): string | undefined {
+    return workspaceId ? this.knownArea(this.workspaces.get(workspaceId)?.areaIds) : undefined;
+  }
+
+  /**
+   * Whether a project is listed under an Area of its own rather than with
+   * its Workspace: it's filed under an Area, and not the one its Workspace
+   * is filed under (where it shows anyway, with the Workspace).
+   */
+  private filedApart(project: Project): string | undefined {
+    const own = this.knownArea(project.areaIds);
+    return own && own !== this.workspaceAreaId(project.workspaceId) ? own : undefined;
+  }
+
+  /** What's filed under an Area, by name: the Workspaces, then the projects listed there in their own right. */
+  filedInArea(areaId: string): { workspaces: Workspace[]; projects: Project[] } {
+    return {
+      workspaces: this.workspacesByName().filter((workspace) => this.knownArea(workspace.areaIds) === areaId),
+      projects: this.projectsByName().filter((project) => this.filedApart(project) === areaId),
+    };
+  }
+
+  /** The Workspaces filed under no Area, for the sidebar's Workspaces section. */
+  unfiledWorkspaces(): Workspace[] {
+    return this.workspacesByName().filter((workspace) => !this.knownArea(workspace.areaIds));
+  }
+
+  /** The projects outside any Workspace and filed under no Area, for the sidebar's Projects section. */
+  unfiledProjects(): Project[] {
+    return this.projectsByName().filter((project) => !project.workspaceId && !this.knownArea(project.areaIds));
+  }
+
+  /** A Workspace's Projects as the sidebar nests them: all but those filed under an Area of their own. */
+  projectsListedInWorkspace(workspaceId: string): Project[] {
+    return this.projectsInWorkspace(workspaceId).filter((project) => !this.filedApart(project));
   }
 
   areaNames(task: Task): string[] {

@@ -52,7 +52,7 @@ const directory = new TaskDirectory({
     { id: "household", name: "Household", kind: "life", defaultPriorityLevelId: "physio", sharedWorkspaceId: null },
     { id: "painting", name: "Painting", kind: "life", defaultPriorityLevelId: "self", sharedWorkspaceId: null },
   ],
-  workspaces: [{ id: "studio", name: "Studio", role: "owner", priorityLevelId: "safety" }],
+  workspaces: [{ id: "studio", name: "Studio", role: "owner", priorityLevelId: "safety", areaIds: [] }],
   projects: [
     project("harbor", { name: "Harbor Studio site", shared: true, role: "owner", workspaceId: "studio", priorityLevelId: "safety" }),
     project("canvas", { name: "Canvas", areaIds: ["painting"] }),
