@@ -64,6 +64,12 @@ describe("an Area's dashboard", () => {
     expect(areaParts("legal", directory).at(-1)?.key).toBe(NOT_IN_A_PROJECT);
   });
 
+  it("offers each filed space and Not in a project as the List's and Kanban's Show choices", () => {
+    const parts = areaParts("legal", directory);
+    expect(parts.map((part) => part.label)).toEqual(["PMI", "Divorce", "Gala", "Lease dispute", "Not in a project"]);
+    expect(parts.map((part) => inLegal.filter(part.matches).map((each) => each.id))).toEqual([["deck"], ["attorney"], [], [], ["will"]]);
+  });
+
   it("names where a row's task sits as the Area and its project", () => {
     expect(contextOf(inLegal[0], scope, directory)).toBe("Legal · Divorce");
     expect(contextOf(inLegal[1], scope, directory)).toBe("Legal");
