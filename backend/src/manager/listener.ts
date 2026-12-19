@@ -1,11 +1,11 @@
 import type Anthropic from "@anthropic-ai/sdk";
-import { CHAT_MANAGER_ID, type ChatMessage } from "life-dashboard-shared-types";
+import type { ChatMessage } from "life-dashboard-shared-types";
 import { getItem, putItem, updateItem, workspacePk } from "../db/client";
 import { METADATA_SK } from "../db/keys";
 import { conflict, notFound } from "../http/errors";
-import { GENERAL, channelConversation, listenedThrough, setListenedThrough, takeQuietChannels } from "../lib/channels";
+import { AI_JOINED, type ChatTarget, aiOn, conversationOf, fromManager, listenedThrough, setListenedThrough, takeQuietConversations } from "../lib/chat-listening";
 import type { StoredAction } from "../lib/chats";
-import { type StoredReport, listMessages, messageItem, messagesSince, postManagerMessage, toChatMessage } from "../lib/conversations";
+import { type Conversation, type StoredReport, listMessages, messageItem, messagesSince, postManagerMessage, toChatMessage } from "../lib/conversations";
 import { listMembers } from "../lib/members";
 import { workspaceScope } from "../lib/scopes";
 import { roleInSpace } from "../lib/space-access";
@@ -18,11 +18,12 @@ import { managerSettings } from "./settings";
 import { CHAT_TOOLS, type ToolContext, runTool } from "./tools";
 
 /**
- * The manager listening in #general (CHAT.md, The manager in the main
- * channel). After a lull it reads what's new, with the messages before it
- * for context, and may make Projects and tasks and note what was decided,
- * at once; then it posts one report with Undo. `@manager` gets an answer
- * straight away. It never reads private chats.
+ * The manager listening in team chat (CHAT.md, The manager in the main
+ * channel): in #general, and in a private chat whose AI switch is on.
+ * After a lull it reads what's new, with the messages before it for
+ * context, and may make Projects and tasks and note what was decided, at
+ * once; then it posts one report with Undo. `@manager` gets an answer
+ * straight away. With the switch off it reads nothing.
  */
 
 /** Passes and @manager answers one Workspace gets in a UTC day. */
@@ -40,7 +41,7 @@ export function asksManager(text: string): boolean {
   return MENTIONS_MANAGER.test(text);
 }
 
-const LISTEN_INSTRUCTIONS = `You're the AI manager of a Workspace in What's Next, a task app for teams. You're reading the team's #general chat. Most messages need nothing from you.
+const LISTEN_INSTRUCTIONS = `You're the AI manager of a Workspace in What's Next, a task app for teams. You're reading one of the team's chats. Most messages need nothing from you.
 
 Act only on clear new work or decisions in the messages marked new:
 - A new client, event or piece of work none of the Workspace's Projects covers: add_project, then its tasks.
@@ -51,13 +52,13 @@ Never act on the earlier messages, which are only context.
 When you've done something, end with one short sentence saying what, like: Made **Website redo** with 3 tasks (Pick a theme, Write copy, Launch) and noted the March 3 launch date.
 When nothing needs doing, reply with exactly ${NOTHING}.`;
 
-const ANSWER_INSTRUCTIONS = `You're the AI manager of a Workspace in What's Next, a task app for teams. Someone in the team's #general chat asked you something with @manager. Answer them in a few plain sentences, using the Workspace's tasks, documents and the chat. You can make Projects and tasks and note decisions if they ask you to; everyone can undo it for a day. Don't use markdown headings.`;
+const ANSWER_INSTRUCTIONS = `You're the AI manager of a Workspace in What's Next, a task app for teams. Someone in the team's chat asked you something with @manager. Answer them in a few plain sentences, using the Workspace's tasks, documents and the chat. You can make Projects and tasks and note decisions if they ask you to; everyone can undo it for a day. Don't use markdown headings.`;
 
-/** Runs every few minutes: one pass for each #general that's been quiet since its last new message. */
+/** Runs every few minutes: one pass for each conversation that's been quiet since its last new message. */
 export async function sweepQuietChannels(now = new Date()): Promise<void> {
-  const workspaceIds = await takeQuietChannels(now);
-  // A failed pass is logged, not thrown, so one Workspace can't stop the others.
-  await Promise.all(workspaceIds.map((id) => listen(id).catch((error) => console.error(`Listening in ${id}'s #general failed`, error))));
+  const targets = await takeQuietConversations(now);
+  // A failed pass is logged, not thrown, so one conversation can't stop the others.
+  await Promise.all(targets.map((target) => listen(target).catch((error) => console.error(`Listening in ${JSON.stringify(target)} failed`, error))));
 }
 
 /** Today's count of passes and answers for a Workspace, and whether it's already said it's stopping. */
@@ -75,47 +76,56 @@ async function takeTurn(workspaceId: string, now: Date): Promise<"go" | "capped"
   return "go";
 }
 
-/** Reads #general's new messages and acts on them; with `answering`, answers that @manager message whatever it finds. */
-export async function listen(workspaceId: string, answering?: string, now = new Date()): Promise<void> {
-  if (!(await getItem(workspacePk(workspaceId), METADATA_SK))) return;
+/** Reads a conversation's new messages and acts on them; with `answering`, answers that @manager message whatever it finds. */
+export async function listen(target: ChatTarget, answering?: string, now = new Date()): Promise<void> {
+  const { workspaceId } = target;
+  if (!(await getItem(workspacePk(workspaceId), METADATA_SK)) || !(await aiOn(target))) return;
   const space = spaceFrom({ kind: "workspace", id: workspaceId, ownerId: null });
-  const conversation = channelConversation(workspaceId, GENERAL);
-  const through = await listenedThrough(workspaceId);
-  const { earlier, since } = through ? await messagesSince(conversation, through, NEW_MESSAGES, CONTEXT_MESSAGES) : { earlier: [], since: await listMessages(conversation, {}) };
-  const fromPeople = since.filter((message) => message.sentBy !== CHAT_MANAGER_ID && !message.deleted);
+  const conversation = conversationOf(target);
+  const through = await listenedThrough(target);
+  const read = through ? await messagesSince(conversation, through, NEW_MESSAGES, CONTEXT_MESSAGES) : { earlier: [], since: await listMessages(conversation, {}) };
+  const { since } = read;
+  const earlier = sinceJoined(read.earlier);
+  const fromPeople = since.filter((message) => !fromManager(message.sentBy) && !message.deleted);
   const question = answering ? since.find((message) => message.id === answering) : undefined;
   if (fromPeople.length === 0 && !question) return;
   const last = since.at(-1)!.id;
 
   if ((await managerSettings(space)).engine !== "claude") {
     // A Workspace on Ollama would hand this to its owner's Mac, which can't do it yet.
-    if (question) await postManagerMessage(conversation, "This Workspace's manager runs on Ollama, which can't answer in #general yet. Ask in the Manager view instead.");
-    return setListenedThrough(workspaceId, last);
+    if (question) await postManagerMessage(conversation, "This Workspace's manager runs on Ollama, which can't answer in team chat yet. Ask in the Manager view instead.");
+    return setListenedThrough(target, last);
   }
   const turn = await takeTurn(workspaceId, now);
   if (turn !== "go") {
-    if (turn === "capped") await postManagerMessage(conversation, `That's ${CHAT_PASSES_PER_DAY} times reading #general today, so I'll stop until tomorrow (UTC).`);
-    return setListenedThrough(workspaceId, last);
+    if (turn === "capped") await postManagerMessage(conversation, `That's ${CHAT_PASSES_PER_DAY} times reading this Workspace's chats today, so I'll stop until tomorrow (UTC).`);
+    return setListenedThrough(target, last);
   }
 
   // The changes are made as the person who asked, or who last spoke, so their role decides what's allowed.
   const askedBy = (question ?? fromPeople.at(-1)!).sentBy;
   const role = await roleInSpace(space, askedBy);
-  if (!role) return setListenedThrough(workspaceId, last);
+  if (!role) return setListenedThrough(target, last);
   const context = await spaceContext(space, now.toISOString().slice(0, 10));
   const tools: ToolContext = { space, context, askedBy, role, actions: [], readsPdfs: false };
   const text = await converse(tools, question ? ANSWER_INSTRUCTIONS : LISTEN_INSTRUCTIONS, await transcript(workspaceId, earlier, since, question));
 
   const report: StoredReport | undefined = tools.actions.length ? { actions: tools.actions, undoUntil: new Date(now.getTime() + UNDO_MS).toISOString(), undone: false } : undefined;
   if (question || report) await postManagerMessage(conversation, text === NOTHING || !text ? "Done." : text, report);
-  await setListenedThrough(workspaceId, last);
+  await setListenedThrough(target, last);
+}
+
+/** What was said before the AI last joined stays private: context starts after its notice. */
+function sinceJoined(earlier: ChatMessage[]): ChatMessage[] {
+  const joined = earlier.map((message) => fromManager(message.sentBy) && message.text === AI_JOINED).lastIndexOf(true);
+  return earlier.slice(joined + 1);
 }
 
 /** The chat as the model reads it: earlier messages for context, then the new ones. */
 async function transcript(workspaceId: string, earlier: ChatMessage[], since: ChatMessage[], question?: ChatMessage): Promise<string> {
   const people = await listMembers(workspaceScope(workspaceId));
   const nameOf = (userId: string) => {
-    if (userId === CHAT_MANAGER_ID) return "Manager";
+    if (fromManager(userId)) return "Manager";
     const person = people.find((member) => member.userId === userId);
     return (person?.displayName as string | null) || (person?.email as string | null) || "Someone";
   };
@@ -164,8 +174,7 @@ async function converse(tools: ToolContext, instructions: string, chat: string):
  * be undone (someone changed it since) is left and named in the error;
  * the rest stays undone.
  */
-export async function undoReport(space: Space, messageId: string, userId: string, now = new Date()): Promise<ChatMessage> {
-  const conversation = channelConversation(space.id, GENERAL);
+export async function undoReport(space: Space, conversation: Conversation, messageId: string, userId: string, now = new Date()): Promise<ChatMessage> {
   const item = await messageItem(conversation, messageId);
   const report = item?.report as StoredReport | undefined;
   if (!item || !report) throw notFound("Report");

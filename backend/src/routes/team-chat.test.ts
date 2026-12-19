@@ -35,7 +35,7 @@ const messages = async (path: string, headers = {}, query = "") => (await reques
 
 describe("#general", () => {
   it("is made with the Workspace's chat, and everyone on it talks there", async () => {
-    expect((await request(app).get("/workspaces/pin/channels")).body).toEqual([{ id: "general", name: "general", unread: 0, mentions: 0 }]);
+    expect((await request(app).get("/workspaces/pin/channels")).body).toEqual([{ id: "general", name: "general", ai: true, unread: 0, mentions: 0 }]);
     const sent = await post(general, "Kickoff is Monday", as("sam"));
     expect(sent.status).toBe(201);
     expect(sent.body).toMatchObject({ sentBy: "sam", text: "Kickoff is Monday", editedAt: null, deleted: false });

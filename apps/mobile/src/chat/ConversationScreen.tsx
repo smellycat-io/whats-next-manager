@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from "react";
-import { Alert, BackHandler, KeyboardAvoidingView, Platform, Pressable, ScrollView, type ScrollViewInstance, StyleSheet, Text, View } from "react-native";
+import { Alert, BackHandler, KeyboardAvoidingView, Platform, Pressable, ScrollView, type ScrollViewInstance, StyleSheet, Switch, Text, View } from "react-native";
 import { type PrivateChat, type ProjectMember, type Workspace, can } from "life-dashboard-shared-types";
 import { useConversation } from "life-dashboard-team-chat";
-import { canUndoReport, groupMessages, managerActionLabel, memberName, privateChatName, senderName } from "life-dashboard-task-rules";
+import { AI_ON_NOTICE, canUndoReport, groupMessages, managerActionLabel, memberName, privateChatName, senderName } from "life-dashboard-task-rules";
 import { Button } from "../Button";
 import { Heading } from "../Heading";
 import { StatusMessage } from "../StatusMessage";
@@ -18,6 +18,8 @@ interface ConversationScreenProps {
   chatId: string | null;
   /** The private chat, once the list has it. */
   chat: PrivateChat | undefined;
+  /** Whether the conversation's AI switch is on (CHAT.md). */
+  ai: boolean;
   people: ProjectMember[];
   currentUserId: string | null;
   onChatsChanged: () => Promise<void>;
@@ -32,7 +34,7 @@ const timeOf = (iso: string) => new Date(iso).toLocaleTimeString(undefined, { ho
  * and day, and a box that the keyboard pushes up. Long-press your own
  * message to edit or delete it; owners can delete anyone's in #general.
  */
-export function ConversationScreen({ workspace, chatId, chat, people, currentUserId, onChatsChanged, onBack }: ConversationScreenProps) {
+export function ConversationScreen({ workspace, chatId, chat, ai, people, currentUserId, onChatsChanged, onBack }: ConversationScreenProps) {
   const { api } = useServices();
   const conversation = chatId ? ({ kind: "private", chatId } as const) : ({ kind: "channel", workspaceId: workspace.id, channelId: "general" } as const);
   const { messages, hasOlder, error, loadOlder, send, edit, remove, undoReport } = useConversation(api, conversation, conversationHost);
@@ -50,7 +52,9 @@ export function ConversationScreen({ workspace, chatId, chat, people, currentUse
     return person ? memberName(person) : "Someone";
   };
   const title = chatId ? (chat ? privateChatName(chat, currentUserId ?? "", nameOf) : "Private chat") : "# general";
-  const about = chatId ? "Private: only the people in it can see it. The manager never reads it." : `Everyone on ${workspace.name} reads it.`;
+  const about = chatId ? "Only the people in it can see it." : `Everyone on ${workspace.name} reads it.`;
+  // Anyone in a private chat; for #general, those who run the Workspace.
+  const switchesAi = Boolean(chatId) || can(workspace.role, "settings", "edit");
   const canPost = chatId ? true : can(workspace.role, "chat", "edit");
   const moderates = !chatId && can(workspace.role, "settings", "edit");
 
@@ -130,6 +134,13 @@ export function ConversationScreen({ workspace, chatId, chat, people, currentUse
         <Button label={`‹ ${workspace.name}`} onPress={onBack} quiet />
         <Heading level={2}>{title}</Heading>
         <Text style={styles.meta}>{about}</Text>
+        {switchesAi && (
+          <View style={styles.aiSwitch}>
+            <Text style={styles.aiLabel}>AI</Text>
+            <Switch value={ai} accessibilityLabel="AI in this chat" onValueChange={(on) => void attempt(() => api.setChatAi(conversation, on), on ? "Couldn't add the AI" : "Couldn't take the AI out").then(onChatsChanged)} />
+          </View>
+        )}
+        {ai && <Text style={styles.aiNotice}>{AI_ON_NOTICE}</Text>}
         {chat && (
           <View style={styles.actions}>
             <Button label={adding ? "Cancel" : "Add someone"} onPress={() => setAdding(!adding)} quiet />
@@ -182,7 +193,7 @@ export function ConversationScreen({ workspace, chatId, chat, people, currentUse
                         {message.report.undone ? (
                           <Text style={styles.meta}>Undone</Text>
                         ) : (
-                          canPost && !chatId && canUndoReport(message.report) && <Button label="Undo" onPress={() => void undoReport(workspace.id, message.id)} quiet />
+                          canPost && canUndoReport(message.report) && <Button label="Undo" onPress={() => void undoReport(message.id)} quiet />
                         )}
                       </View>
                     )}
@@ -223,6 +234,9 @@ const styles = StyleSheet.create({
   meta: { ...type.small, color: colors.muted },
   report: { marginTop: spacing.xs, padding: spacing.sm, borderRadius: radius, backgroundColor: colors.surfaceSunk, gap: 2 },
   reportLine: { ...type.small, color: colors.text },
+  aiSwitch: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
+  aiLabel: { ...type.small, fontWeight: "600", color: colors.text },
+  aiNotice: { ...type.small, color: colors.text, padding: spacing.sm, borderRadius: radius, backgroundColor: colors.surfaceSunk, borderLeftWidth: 3, borderLeftColor: colors.signal },
   reportUndone: { color: colors.muted, textDecorationLine: "line-through" },
   composer: { padding: spacing.md, gap: spacing.xs, borderTopWidth: 1, borderTopColor: colors.border, backgroundColor: colors.surface },
   composerRow: { flexDirection: "row", alignItems: "flex-end", gap: spacing.sm },

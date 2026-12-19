@@ -2,7 +2,7 @@ import type Anthropic from "@anthropic-ai/sdk";
 import request from "supertest";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createApp } from "../app";
-import { LULL_MS } from "../lib/channels";
+import { AI_JOINED, AI_LEFT, LULL_MS } from "../lib/chat-listening";
 import { askClaude } from "../manager/claude";
 import { CHAT_PASSES_PER_DAY, UNDO_MS, listen, sweepQuietChannels } from "../manager/listener";
 import { invokeReplyFunction } from "../manager/reply-function";
@@ -88,11 +88,64 @@ describe("listening after a lull", () => {
     expect(chat).not.toMatch(/New since you last read[\s\S]*Kickoff/);
   });
 
-  it("never hears private chats", async () => {
+  it("doesn't hear a private chat while its AI switch is off", async () => {
     const chat = await request(app).post("/workspaces/pin/private-chats").send({ userIds: ["sam"] });
+    expect(chat.body.ai).toBe(false);
     await request(app).post(`/private-chats/${chat.body.id}/messages`).send({ text: "Make a Project for the gala" });
     await sweepQuietChannels(later());
     expect(claude).not.toHaveBeenCalled();
+  });
+});
+
+describe("the AI switch", () => {
+  const notices = async (path: string) => (await request(app).get(`${path}/messages`)).body.filter((message: { sentBy: string }) => message.sentBy === "manager").map((message: { text: string }) => message.text);
+
+  it("turns a private chat's AI on for anyone in it, says so, and then the manager listens there", async () => {
+    const chat = (await request(app).post("/workspaces/pin/private-chats").send({ userIds: ["sam"] })).body;
+    const path = `/private-chats/${chat.id}`;
+    await request(app).post(`${path}/messages`).send({ text: "Before the AI joined" });
+    await request(app).put(`${path}/ai`).set(as("sam")).send({ on: true }).expect(204);
+    expect(await notices(path)).toEqual([AI_JOINED]);
+    expect((await request(app).get("/workspaces/pin/private-chats")).body[0].ai).toBe(true);
+
+    await request(app).post(`${path}/messages`).send({ text: "Let's add a gala task" });
+    claude.mockResolvedValueOnce(says("NOTHING"));
+    await sweepQuietChannels(later());
+    const read = claude.mock.calls[0][0].messages[0].content as string;
+    expect(read).toMatch(/Let's add a gala task/);
+    expect(read).not.toMatch(/Before the AI joined/);
+
+    await request(app).put(`${path}/ai`).send({ on: false }).expect(204);
+    expect(await notices(path)).toEqual([AI_JOINED, AI_LEFT]);
+    await request(app).post(`${path}/messages`).send({ text: "Just between us" });
+    await sweepQuietChannels(later());
+    expect(claude).toHaveBeenCalledTimes(1);
+  });
+
+  it("asks @manager in a private chat only while it's on", async () => {
+    process.env.MANAGER_REPLY_FUNCTION_NAME = "reply";
+    const chat = (await request(app).post("/workspaces/pin/private-chats").send({ userIds: ["sam"] })).body;
+    await request(app).post(`/private-chats/${chat.id}/messages`).send({ text: "@manager are you there?" });
+    expect(invokeReplyFunction).not.toHaveBeenCalled();
+    await request(app).put(`/private-chats/${chat.id}/ai`).send({ on: true });
+    const sent = (await request(app).post(`/private-chats/${chat.id}/messages`).send({ text: "@manager now?" })).body;
+    expect(invokeReplyFunction).toHaveBeenCalledWith({ kind: "chat_answer", workspaceId: "pin", chatId: chat.id, messageId: sent.id });
+  });
+
+  it("turns #general's off for owners and managers only; off, it reads nothing", async () => {
+    await request(app).put(`${general}/ai`).set(as("sam")).send({ on: false }).expect(403);
+    await request(app).put(`${general}/ai`).send({ on: false }).expect(204);
+    expect((await request(app).get("/workspaces/pin/channels")).body[0].ai).toBe(false);
+    expect(await notices(general)).toEqual([AI_LEFT]);
+    await post("Add the KAWS show", as("sam"));
+    await sweepQuietChannels(later());
+    expect(claude).not.toHaveBeenCalled();
+  });
+
+  it("does nothing, and says nothing, when it's already that way", async () => {
+    await request(app).put(`${general}/ai`).send({ on: true }).expect(204);
+    expect(await notices(general)).toEqual([]);
+    await request(app).put(`${general}/ai`).send({ on: "yes" }).expect(400);
   });
 });
 
@@ -145,7 +198,7 @@ describe("@manager", () => {
     const sent = (await post("@manager what's due this week?", as("sam"))).body;
     expect(invokeReplyFunction).toHaveBeenCalledWith({ kind: "chat_answer", workspaceId: "pin", messageId: sent.id });
     claude.mockResolvedValueOnce(says("Nothing's due this week."));
-    await listen("pin", sent.id);
+    await listen({ workspaceId: "pin" }, sent.id);
     expect((await messages()).at(-1)).toMatchObject({ sentBy: "manager", text: "Nothing's due this week." });
     expect((await messages()).at(-1).report).toBeUndefined();
   });

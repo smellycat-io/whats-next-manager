@@ -546,9 +546,14 @@ export class ApiClient {
     return this.request("DELETE", `${conversationPath(conversation)}/messages/${encodeURIComponent(messageId)}`);
   }
 
-  /** Undoes everything one of the manager's reports in #general did (CHAT.md); returns the report, marked undone. */
-  undoChatReport(workspaceId: string, messageId: string): Promise<ChatMessage> {
-    return this.request("POST", `/workspaces/${encodeURIComponent(workspaceId)}/channels/general/messages/${encodeURIComponent(messageId)}/undo`);
+  /** Undoes everything one of the manager's reports did (CHAT.md); returns the report, marked undone. */
+  undoChatReport(conversation: ConversationRef, messageId: string): Promise<ChatMessage> {
+    return this.request("POST", `${conversationPath(conversation)}/messages/${encodeURIComponent(messageId)}/undo`);
+  }
+
+  /** Turns the AI on or off in a conversation (CHAT.md, The AI switch); the manager says so in the chat. */
+  setChatAi(conversation: ConversationRef, on: boolean): Promise<void> {
+    return this.request("PUT", `${conversationPath(conversation)}/ai`, { on });
   }
 
   markChatRead(conversation: ConversationRef, readThrough: string): Promise<void> {

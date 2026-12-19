@@ -17,7 +17,7 @@ export async function handler(job: ReplyJob | BackgroundJob): Promise<void> {
       return guessImportance(job.pk, job.sk);
     case "chat_answer":
       // Logged, not thrown: a retried invocation would answer twice.
-      return listen(job.workspaceId, job.messageId).catch((error) => console.error("Answering @manager failed", error));
+      return listen({ workspaceId: job.workspaceId, ...(job.chatId ? { chatId: job.chatId } : {}) }, job.messageId).catch((error) => console.error("Answering @manager failed", error));
     case "chat_sweep":
       return sweepQuietChannels();
   }

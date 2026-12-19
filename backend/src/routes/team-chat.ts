@@ -1,10 +1,12 @@
 import { Request, Router } from "express";
 import { requireUserId } from "../auth/current-user";
 import { isDelegated } from "../auth/delegation";
-import { forbidden } from "../http/errors";
+import { badRequest, forbidden } from "../http/errors";
 import { bodyOf } from "../http/request-body";
 import type { ChatMessage } from "life-dashboard-shared-types";
-import { channelConversation, listChannels, markWaiting } from "../lib/channels";
+import { channelConversation, listChannels } from "../lib/channels";
+import { type ChatTarget, aiOn, conversationOf, markWaiting, setAi } from "../lib/chat-listening";
+import { type Space, type SpaceAccess, spaceFrom } from "../lib/spaces";
 import { asksManager, undoReport } from "../manager/listener";
 import { invokeReplyFunction } from "../manager/reply-function";
 import type { Mentionable } from "../lib/conversations";
@@ -20,7 +22,6 @@ import {
   startPrivateChat,
   touchPrivateChat,
 } from "../lib/private-chats";
-import type { SpaceAccess } from "../lib/spaces";
 import type { Need } from "../lib/project-roles";
 import { conversationMessagesRouter } from "./conversation-messages";
 
@@ -33,10 +34,18 @@ import { conversationMessagesRouter } from "./conversation-messages";
 const workspacePeople = (workspaceId: string) => async (): Promise<Mentionable[]> =>
   (await listMembers(workspaceScope(workspaceId))).map(({ userId, email, displayName }) => ({ userId, email: email as string | null, displayName: displayName as string | null }));
 
-/** The manager reads #general once it's quiet, and answers @manager at once (CHAT.md). */
-async function heardInGeneral(workspaceId: string, message: ChatMessage): Promise<void> {
-  await markWaiting(workspaceId, message.createdAt);
-  if (asksManager(message.text) && process.env.MANAGER_REPLY_FUNCTION_NAME) await invokeReplyFunction({ kind: "chat_answer", workspaceId, messageId: message.id });
+/** With the AI switch on, the manager reads the conversation once it's quiet, and answers @manager at once (CHAT.md). */
+async function heard(target: ChatTarget, message: ChatMessage): Promise<void> {
+  if (!(await aiOn(target))) return;
+  await markWaiting(target, message.createdAt);
+  if (asksManager(message.text) && process.env.MANAGER_REPLY_FUNCTION_NAME) await invokeReplyFunction({ kind: "chat_answer", ...target, messageId: message.id });
+}
+
+/** `{ on }` from a request body: the AI switch's new state. */
+function switchFrom(body: unknown): boolean {
+  const { on } = bodyOf<{ on?: unknown }>(body);
+  if (typeof on !== "boolean") throw badRequest("on must be true or false");
+  return on;
 }
 
 /** Under /workspaces/:workspaceId: its channels and the caller's private chats there. */
@@ -56,7 +65,7 @@ export function workspaceChatRouter(access: (req: Request, need: Need) => Promis
         conversation: channelConversation(space.id, req.params.channelId as string),
         people: workspacePeople(space.id),
         moderates: can(role, "settings", "edit"),
-        onPosted: (message) => heardInGeneral(space.id, message),
+        onPosted: (message) => heard({ workspaceId: space.id }, message),
       };
     }),
   );
@@ -64,7 +73,14 @@ export function workspaceChatRouter(access: (req: Request, need: Need) => Promis
   // Undoes everything one of the manager's reports did (CHAT.md): anyone who can post, for a day.
   router.post("/channels/general/messages/:messageId/undo", async (req, res) => {
     const { space } = await access(req, "chat:edit");
-    res.json(await undoReport(space, req.params.messageId as string, req.userId));
+    res.json(await undoReport(space, conversationOf({ workspaceId: space.id }), req.params.messageId as string, req.userId));
+  });
+
+  // #general's AI switch: { on }. It changes the chat for everyone, so it's for those who run the Workspace.
+  router.put("/channels/general/ai", async (req, res) => {
+    const { space } = await access(req, "settings:edit");
+    await setAi({ workspaceId: space.id }, switchFrom(req.body));
+    res.status(204).end();
   });
 
   // Anyone on the Workspace, viewers too, can talk privately.
@@ -97,10 +113,32 @@ privateChatsRouter.use(
       conversation: privateConversation(chatId),
       people: workspacePeople(chat.workspaceId as string),
       moderates: false,
-      onPosted: (message) => touchPrivateChat(chatId, message.createdAt),
+      onPosted: async (message) => {
+        await touchPrivateChat(chatId, message.createdAt);
+        await heard({ workspaceId: chat.workspaceId as string, chatId }, message);
+      },
     };
   }),
 );
+
+/** The private chat a request names, as the manager's target and its Workspace. */
+async function chatTarget(req: Request): Promise<{ target: ChatTarget; space: Space }> {
+  const chat = await chatOf(req);
+  const workspaceId = chat.workspaceId as string;
+  return { target: { workspaceId, chatId: req.params.chatId as string }, space: spaceFrom({ kind: "workspace", id: workspaceId, ownerId: null }) };
+}
+
+// A private chat's AI switch: { on }, for anyone in it. It starts off.
+privateChatsRouter.put("/:chatId/ai", async (req, res) => {
+  const { target } = await chatTarget(req);
+  await setAi(target, switchFrom(req.body));
+  res.status(204).end();
+});
+
+privateChatsRouter.post("/:chatId/messages/:messageId/undo", async (req, res) => {
+  const { target, space } = await chatTarget(req);
+  res.json(await undoReport(space, conversationOf(target), req.params.messageId as string, req.userId));
+});
 
 privateChatsRouter.post("/:chatId/people", async (req, res) => {
   res.json(await addToPrivateChat(await chatOf(req), bodyOf<{ userId?: unknown }>(req.body).userId, req.userId));

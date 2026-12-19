@@ -59,6 +59,11 @@ export function ChatPage({ workspace, chatId, chats, onChatsChanged, currentUser
     }, "Couldn't start the chat");
   }
 
+  async function switchAi(on: boolean) {
+    await attempt(() => api.setChatAi(conversation, on), on ? "Couldn't add the AI" : "Couldn't take the AI out");
+    await onChatsChanged();
+  }
+
   async function leave() {
     if (!chatId) return;
     await attempt(() => api.leavePrivateChat(chatId), "Couldn't leave");
@@ -115,7 +120,10 @@ export function ChatPage({ workspace, chatId, chats, onChatsChanged, currentUser
             key={chatId ?? "general"}
             conversation={conversation}
             title={open ? privateChatName(open, currentUserId ?? "", nameOf) : "# general"}
-            about={open ? `Private: only ${open.memberIds.length === 2 ? "the two of you" : "the people in it"} can see it. The manager never reads it.` : `Everyone on ${workspace.name} reads it.`}
+            about={open ? `Only ${open.memberIds.length === 2 ? "the two of you" : "the people in it"} can see it.` : `Everyone on ${workspace.name} reads it.`}
+            ai={(open ?? general)?.ai ?? false}
+            // Anyone in a private chat; for #general, those who run the Workspace.
+            onSwitchAi={open || can(workspace.role, "settings", "edit") ? (on) => void switchAi(on) : undefined}
             currentUserId={currentUserId}
             nameOf={nameOf}
             canPost={open ? true : can(workspace.role, "chat", "edit")}

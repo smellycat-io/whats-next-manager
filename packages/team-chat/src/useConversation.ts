@@ -109,9 +109,9 @@ export function useConversation(api: ApiClient, conversation: ConversationRef, h
       if (edited) setMessages((current) => mergeMessages(current ?? [], [edited]));
       return edited !== null;
     },
-    /** Undoes a manager report in a Workspace's #general. */
-    async undoReport(workspaceId: string, messageId: string) {
-      const undone = await attempt(() => api.undoChatReport(workspaceId, messageId), "Couldn't undo it");
+    /** Undoes one of the manager's reports. */
+    async undoReport(messageId: string) {
+      const undone = await attempt(() => api.undoChatReport(conversation, messageId), "Couldn't undo it");
       if (undone) setMessages((current) => mergeMessages(current ?? [], [undone]));
     },
     async remove(messageId: string) {

@@ -70,3 +70,6 @@ export function senderName(sentBy: string, currentUserId: string | null, nameOf:
 export function canUndoReport(report: ChatReport, now = new Date()): boolean {
   return !report.undone && now.toISOString() < report.undoUntil;
 }
+
+/** The banner both apps show while a conversation's AI switch is on (CHAT.md, The AI switch). */
+export const AI_ON_NOTICE = "AI has joined the chat. Your chats aren't private: the manager reads what's said here from now on.";

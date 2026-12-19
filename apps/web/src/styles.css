@@ -3223,3 +3223,21 @@ button.calendar-item:hover {
   text-decoration: line-through;
   color: var(--muted);
 }
+
+/* The AI switch in a conversation's header, and the notice while it's on (CHAT.md). */
+.ai-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.ai-notice {
+  margin: 0 0 var(--space-sm);
+  padding: var(--space-sm) var(--space-md);
+  border-radius: var(--radius);
+  background: var(--surface-sunk);
+  border-left: 3px solid var(--signal);
+  font-size: 13px;
+}

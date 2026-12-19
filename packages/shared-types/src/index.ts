@@ -712,6 +712,8 @@ export interface ChatUnread {
 export interface ChatChannel extends ChatUnread {
   id: string;
   name: string;
+  /** The AI switch (CHAT.md): while on, the manager reads it, and the apps say it isn't private. On unless turned off. */
+  ai: boolean;
 }
 
 /** A private chat between two or more people on a Workspace; two is a direct message. */
@@ -720,4 +722,6 @@ export interface PrivateChat extends ChatUnread {
   workspaceId: string;
   memberIds: string[];
   lastMessageAt: string;
+  /** The AI switch: off until someone in the chat turns it on. */
+  ai: boolean;
 }
