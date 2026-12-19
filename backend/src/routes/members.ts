@@ -7,7 +7,7 @@ import { getItem } from "../db/client";
 import { sortKeys } from "../db/keys";
 import { callerAccount } from "../auth/account";
 import { inviteByEmail, listEmailInvites, withdrawEmailInvite } from "../lib/email-invites";
-import { changeRole, listMembers, listProjectPeople, removeMember } from "../lib/members";
+import { changeRole, limitToProjects, listMembers, listProjectPeople, removeMember } from "../lib/members";
 import { NO_ACCESS, type ProjectRole } from "../lib/project-roles";
 import { forbidden } from "../http/errors";
 import { toRole } from "life-dashboard-shared-types";
@@ -42,7 +42,8 @@ export function membersRouter(scopeOf: (req: Request) => Scope): Router {
     const callerRole = await requireRole(req, scope, "people:edit");
     const role = roleFrom(req.body);
     if (role === "owner" && callerRole !== "owner") throw forbidden();
-    const invite = await inviteByEmail(scope, bodyOf<{ email: string }>(req.body).email, role, req.userId, await callerAccount(req));
+    const { email, projectIds = null } = bodyOf<{ email: string; projectIds: string[] | null }>(req.body);
+    const invite = await inviteByEmail(scope, email, role, req.userId, await callerAccount(req), projectIds);
     audit("people.invited", { by: req.userId, scope: `${scope.kind}:${scope.id}`, role });
     res.status(201).json(invite);
   });
@@ -64,6 +65,18 @@ export function membersRouter(scopeOf: (req: Request) => Scope): Router {
     if (callerRole !== "owner" && (role === "owner" || (await isOwner(scope, req.params.userId)))) throw forbidden();
     const changed = await changeRole(scope, req.params.userId, role);
     audit("people.role_changed", { by: req.userId, scope: `${scope.kind}:${scope.id}`, userId: req.params.userId, role });
+    res.json(changed);
+  });
+
+  // { projectIds }: on a Workspace, the only Projects it gives them, or null for all.
+  router.put("/:userId/projects", async (req, res) => {
+    const scope = scopeOf(req);
+    const callerRole = await requireRole(req, scope, "people:edit");
+    if (scope.kind !== "workspace") throw badRequest("Only a Workspace's people can be limited to some of its Projects");
+    if (callerRole !== "owner" && (await isOwner(scope, req.params.userId))) throw forbidden();
+    const { projectIds = null } = bodyOf<{ projectIds: string[] | null }>(req.body);
+    const changed = await limitToProjects(scope.id, req.params.userId, projectIds);
+    audit("people.projects_changed", { by: req.userId, scope: `${scope.kind}:${scope.id}`, userId: req.params.userId, projectIds });
     res.json(changed);
   });
 

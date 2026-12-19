@@ -1,25 +1,34 @@
 import { type TableItem, getItem, projectPk, queryByPk, workspacePk } from "../db/client";
 import { sortKeys } from "../db/keys";
 import type { Space } from "./spaces";
+import { projectRole } from "./project-roles";
 import { workspaceProjectIds } from "./workspace-projects";
 
-/** A Workspace's Projects, by id and name. */
-export async function workspaceProjects(workspaceId: string): Promise<{ id: string; name: string }[]> {
-  return Promise.all(
+export type ProjectRef = { id: string; name: string };
+
+/**
+ * A Workspace's Projects that every one of `seenBy` reaches, by id and
+ * name: someone may be limited to some of them (COLLABORATION.md).
+ */
+export async function workspaceProjects(workspaceId: string, seenBy: readonly string[]): Promise<ProjectRef[]> {
+  const all = await Promise.all(
     (await workspaceProjectIds(workspaceId)).map(async (id) => ({ id, name: ((await getItem(workspacePk(workspaceId), sortKeys.project.for(id)))?.name as string) ?? id })),
   );
+  const seen = await Promise.all(all.map(async (project) => (await Promise.all(seenBy.map((userId) => projectRole(project.id, userId)))).every(Boolean)));
+  return all.filter((_project, index) => seen[index]);
 }
 
 /**
  * A space's tasks, done ones included, with the Project each is in for a
- * Workspace (whose tasks are all in its Projects). Home has all the
+ * Workspace (whose tasks are all in its Projects, so the caller names
+ * which, from `workspaceProjects`). Home has all the
  * person's own; an Area those tagged with it, or untagged in a project
  * tagged with it.
  */
-export async function spaceTasks(space: Space, projects?: { id: string; name: string }[]): Promise<{ task: TableItem; project?: string }[]> {
+export async function spaceTasks(space: Space, projects: ProjectRef[]): Promise<{ task: TableItem; project?: string }[]> {
   if (space.kind === "workspace") {
     const perProject = await Promise.all(
-      (projects ?? (await workspaceProjects(space.id))).map(async (project) => (await queryByPk(projectPk(project.id), sortKeys.task.prefix)).map((task) => ({ task, project: project.name }))),
+      projects.map(async (project) => (await queryByPk(projectPk(project.id), sortKeys.task.prefix)).map((task) => ({ task, project: project.name }))),
     );
     return perProject.flat();
   }

@@ -16,6 +16,9 @@ Decided (Dec 18):
 - **Gaps are checked only when someone taps Check for gaps.**
 - **Desk reports can search the web.** Ordinary chat questions can't.
 - **Desks are on Workspaces and projects, shared or personal.** Areas have none.
+- **People can be limited to some desks** (Dec 18), like being limited
+  to some of a Workspace's Projects (PERMISSIONS.md): the invite and
+  People pick which desks apply to a person. Built with desks.
 
 ## Where desks show
 

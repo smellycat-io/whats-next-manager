@@ -8,6 +8,7 @@ import type { StoredAction } from "../lib/chats";
 import { notifyMessage } from "../notify/chat-notifications";
 import { type Conversation, type StoredReport, listMessages, messageItem, messagesSince, postManagerMessage, toChatMessage } from "../lib/conversations";
 import { listMembers } from "../lib/members";
+import { privateChatMembers } from "../lib/private-chats";
 import { workspaceScope } from "../lib/scopes";
 import { roleInSpace } from "../lib/space-access";
 import { type Space, spaceFrom } from "../lib/spaces";
@@ -107,7 +108,9 @@ export async function listen(target: ChatTarget, answering?: string, now = new D
   const askedBy = (question ?? fromPeople.at(-1)!).sentBy;
   const role = await roleInSpace(space, askedBy);
   if (!role) return setListenedThrough(target, last);
-  const context = await spaceContext(space, now.toISOString().slice(0, 10));
+  // Everyone in the chat reads the answer, so it uses only what all of them can see.
+  const readers = target.chatId ? await privateChatMembers(target.chatId) : (await listMembers(workspaceScope(workspaceId))).map((member) => member.userId);
+  const context = await spaceContext(space, now.toISOString().slice(0, 10), readers);
   const tools: ToolContext = { space, context, askedBy, role, actions: [], readsPdfs: false };
   const text = await converse(tools, question ? ANSWER_INSTRUCTIONS : LISTEN_INSTRUCTIONS, await transcript(workspaceId, earlier, since, question));
 

@@ -1,5 +1,5 @@
 import { type ProjectRole, type Section, can, toRole } from "life-dashboard-shared-types";
-import { getItem, projectPk } from "../db/client";
+import { type TableItem, getItem, projectPk } from "../db/client";
 import { METADATA_SK, sortKeys } from "../db/keys";
 import { forbidden, notFound } from "../http/errors";
 import { type Scope, workspaceScope } from "./scopes";
@@ -22,15 +22,29 @@ export async function directRole(scope: Scope, userId: string): Promise<ProjectR
 /**
  * The user's role on a shared Project (PERMISSIONS.md): their role on the
  * Project when it sets one, higher or lower, or "none"; otherwise their
- * role on its Workspace, if it's in one. Undefined when they reach it
- * neither way.
+ * role on its Workspace, if it's in one and the Workspace gives them this
+ * Project (they may be limited to some of its Projects). Undefined when
+ * they reach it neither way.
  */
 export async function projectRole(projectId: string, userId: string): Promise<ProjectRole | undefined> {
   const pk = projectPk(projectId);
   const [member, metadata] = await Promise.all([getItem(pk, sortKeys.member.for(userId)), getItem(pk, METADATA_SK)]);
   if (member) return toRole(member.role);
   const workspaceId = metadata?.workspaceId as string | undefined;
-  return workspaceId ? directRole(workspaceScope(workspaceId), userId) : undefined;
+  if (!workspaceId) return undefined;
+  const inWorkspace = await getItem(workspaceScope(workspaceId).pk, sortKeys.member.for(userId));
+  return inWorkspace && reachesProject(inWorkspace, projectId) ? toRole(inWorkspace.role) : undefined;
+}
+
+/**
+ * Whether a Workspace member's Workspace role carries to one of its
+ * Projects: always, unless they're limited to some Projects (`projectIds`
+ * on their Workspace membership) and this isn't one of them. A Project
+ * added later isn't theirs until it's added to their list.
+ */
+export function reachesProject(workspaceMember: TableItem, projectId: string): boolean {
+  const only = workspaceMember.projectIds as string[] | undefined;
+  return !only || only.includes(projectId);
 }
 
 /** The user's role on a Project (counting its Workspace) or on a Workspace. */

@@ -123,9 +123,9 @@ export function WorkspacePanel({ workspace, directory, currentUserId, onSaved, o
           ))}
         </ul>
       </section>
-      <PeopleSection people={people} currentUserId={currentUserId} callerRole={workspace.role} canManage={canManage} scopeKind="workspace" />
+      <PeopleSection people={people} currentUserId={currentUserId} callerRole={workspace.role} canManage={canManage} scopeKind="workspace" projects={projects} />
       <ChangeKindSection choices={kindChoices} busy={false} />
-      {canManage && <InviteByEmail people={people} callerRole={workspace.role} />}
+      {canManage && <InviteByEmail people={people} callerRole={workspace.role} projects={projects} />}
       {canManage && <InviteLinks people={people} />}
       <section className="panel-section" aria-label="Leaving">
         {currentUserId && (

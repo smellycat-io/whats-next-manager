@@ -224,7 +224,7 @@ async function runInSpace({ userId }: Caller, name: string, input: Record<string
   const { kind, id } = spaceArg(input);
   // Each tool checks the section it changes against the person's role there (PERMISSIONS.md).
   const { space, role } = await spaceAccess(userId, kind, id, "settings:view").catch(inputError);
-  const context = await spaceContext(space, new Date().toISOString().slice(0, 10));
+  const context = await spaceContext(space, new Date().toISOString().slice(0, 10), [userId]);
   if (name === "open_space") return context.text;
   const { space: _space, ...rest } = input;
   const result = await runTool({ space, context, askedBy: userId, role, actions: [], readsPdfs: false }, { id: name, name, input: rest });

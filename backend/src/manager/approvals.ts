@@ -19,7 +19,7 @@ export async function approveAction(space: Space, message: TableItem, index: num
   const chosen = proposalAt(space, actions, index);
   const area = always ? chosen.alwaysAllowArea : undefined;
   if (area) await setAllowedAreaIds(userId, [...(await allowedAreaIds(userId)), area.id]);
-  const tools: ToolContext = { space, context: await spaceContext(space, new Date().toISOString().slice(0, 10)), askedBy: userId, role: "owner", actions: [], readsPdfs: false };
+  const tools: ToolContext = { space, context: await spaceContext(space, new Date().toISOString().slice(0, 10), [userId]), askedBy: userId, role: "owner", actions: [], readsPdfs: false };
   const result: StoredAction[] = [];
   for (const [at, action] of actions.entries()) {
     const sameArea = area && action.status === "proposed" && action.tool && action.alwaysAllowArea?.id === area.id;
