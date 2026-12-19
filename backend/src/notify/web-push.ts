@@ -31,11 +31,18 @@ async function readKeys(): Promise<WebPushKeys | null> {
   }
 }
 
+/** The keys, read once they're set; until then each call looks again, so setting them needs no redeploy. */
 export function webPushKeys(): Promise<WebPushKeys | null> {
-  loaded ??= readKeys().catch((error) => {
-    loaded = undefined;
-    throw error;
-  });
+  loaded ??= readKeys().then(
+    (keys) => {
+      if (!keys) loaded = undefined;
+      return keys;
+    },
+    (error) => {
+      loaded = undefined;
+      throw error;
+    },
+  );
   return loaded;
 }
 

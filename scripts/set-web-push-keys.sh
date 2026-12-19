@@ -27,4 +27,4 @@ process.stdout.write(JSON.stringify({ ...generateVAPIDKeys(), subject: process.e
 ')"
 aws secretsmanager put-secret-value --secret-id "$SECRET_ID" --secret-string "$VALUE" --query VersionId --output text >/dev/null
 unset VALUE CURRENT
-echo "Saved. The API picks the keys up on its next cold start."
+echo "Saved. Desktop notifications can be turned on now."
