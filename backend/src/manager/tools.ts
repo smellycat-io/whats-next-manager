@@ -17,6 +17,7 @@ import {
   addTrackerRows,
   importTracker,
   readTracker,
+  saveContext,
   updateTrackerRows,
 } from "./actions";
 import { nameOf, spaceContext } from "./context";
@@ -186,6 +187,16 @@ export const MANAGER_TOOLS: Anthropic.Tool[] = [
   },
 ];
 
+/** Team chat's own tool (CHAT.md): what #general decided goes into the month's Chat notes. */
+const SAVE_CONTEXT_TOOL: Anthropic.Tool = {
+  name: "save_context",
+  description: "Adds to this month's Chat notes in the Workspace's Documents: a decision, a date, who's doing what, or a client detail from the chat, so later chats with the manager know it. One or two plain sentences.",
+  input_schema: { type: "object", properties: { text: { type: "string" } }, required: ["text"] },
+};
+
+/** What the manager can do in #general (CHAT.md): make Projects and tasks, and note what was decided. */
+export const CHAT_TOOLS: Anthropic.Tool[] = [...MANAGER_TOOLS.filter((tool) => tool.name === "add_project" || tool.name === "add_task"), SAVE_CONTEXT_TOOL];
+
 /** What a tool run needs: the space, who asked, and the actions the reply has taken. */
 export interface ToolContext extends ActionContext {
   /** Whether the model reads PDFs itself (Claude does; the local model doesn't yet). */
@@ -335,6 +346,7 @@ function costOf(input: Record<string, unknown>): { estimatedCost?: number; costU
 
 /** The changing tools, which act at once as the person asking. */
 const ACTIONS: Record<string, (tools: ToolContext, input: Record<string, unknown>) => Promise<string>> = {
+  save_context: (tools, input) => saveContext(tools, stringField(input, "text", true)!),
   async add_task(tools, input) {
     const deadline = stringField(input, "deadline");
     if (deadline && !/^\d{4}-\d{2}-\d{2}$/.test(deadline)) throw new ToolInputError("deadline must be YYYY-MM-DD");

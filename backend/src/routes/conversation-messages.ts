@@ -1,4 +1,5 @@
 import { Request, Router } from "express";
+import type { ChatMessage } from "life-dashboard-shared-types";
 import { bodyOf } from "../http/request-body";
 import { type Conversation, type Mentionable, deleteMessage, editMessage, listMessages, markRead, postMessage } from "../lib/conversations";
 
@@ -9,8 +10,8 @@ export interface ConversationAccess {
   people: () => Promise<Mentionable[]>;
   /** Whether the caller may delete others' messages. */
   moderates: boolean;
-  /** After a message is posted, at its time. */
-  onPosted?: (at: string) => Promise<void>;
+  /** After a message is posted. */
+  onPosted?: (message: ChatMessage) => Promise<void>;
 }
 
 /** Reading needs `read`; posting, editing and deleting need `post`. */
@@ -33,7 +34,7 @@ export function conversationMessagesRouter(resolve: (req: Request, need: Convers
   router.post("/messages", async (req, res) => {
     const { conversation, people, onPosted } = await resolve(req, "post");
     const message = await postMessage(conversation, req.userId, bodyOf<{ text?: unknown }>(req.body).text, await people());
-    await onPosted?.(message.createdAt);
+    await onPosted?.(message);
     res.status(201).json(message);
   });
 

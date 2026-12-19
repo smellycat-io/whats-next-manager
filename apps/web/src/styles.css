@@ -3199,3 +3199,27 @@ button.calendar-item:hover {
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
+
+/* A manager report in #general: what it did, and Undo for a day (CHAT.md). */
+.team-report {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  margin-top: var(--space-xs);
+  padding: var(--space-sm) var(--space-md);
+  border-radius: var(--radius);
+  background: var(--surface-sunk);
+}
+
+.team-report ul {
+  margin: 0;
+  padding-left: 1.1rem;
+  font-size: 13px;
+}
+
+.team-report li.undone {
+  text-decoration: line-through;
+  color: var(--muted);
+}

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import type { ConversationRef } from "life-dashboard-api-client";
 import type { ChatMessage } from "life-dashboard-shared-types";
-import { groupMessages } from "life-dashboard-task-rules";
+import { canUndoReport, groupMessages, managerActionLabel, senderName } from "life-dashboard-task-rules";
 import { ConfirmButton } from "../projects/ConfirmButton";
 import { useConversation } from "./useConversation";
 import { Heading } from "../layout/Heading";
@@ -26,7 +26,7 @@ const timeOf = (iso: string) => new Date(iso).toLocaleTimeString(undefined, { ho
 
 /** A conversation in team chat: its messages by sender and day, and a box to write in (CHAT.md, In the apps). */
 export function ConversationView({ conversation, title, about, currentUserId, nameOf, canPost, moderates, actions }: ConversationViewProps) {
-  const { messages, hasOlder, error, loadOlder, send, edit, remove } = useConversation(conversation);
+  const { messages, hasOlder, error, loadOlder, send, edit, remove, undoReport } = useConversation(conversation);
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
   const [editing, setEditing] = useState<{ id: string; text: string } | null>(null);
@@ -81,6 +81,28 @@ export function ConversationView({ conversation, title, about, currentUserId, na
           {message.text}
           {message.editedAt && <span className="chat-meta"> (edited)</span>}
         </p>
+        {message.report && (
+          <div className="team-report">
+            <ul>
+              {message.report.actions.map((action, index) => (
+                <li key={index} className={action.status === "undone" ? "undone" : undefined}>
+                  {managerActionLabel(action)}
+                </li>
+              ))}
+            </ul>
+            {message.report.undone ? (
+              <span className="chat-meta">Undone</span>
+            ) : (
+              canPost &&
+              conversation.kind === "channel" &&
+              canUndoReport(message.report) && (
+                <button type="button" className="outline-button small" onClick={() => void undoReport(conversation.workspaceId, message.id)}>
+                  Undo
+                </button>
+              )
+            )}
+          </div>
+        )}
         {canPost && (mine || moderates) && (
           <span className="team-message-actions">
             {mine && (
@@ -119,7 +141,7 @@ export function ConversationView({ conversation, title, about, currentUserId, na
             <div key={group.messages[0].id} className="team-group">
               {group.day && <p className="team-day">{dayLabel(group.day)}</p>}
               <p className="team-sender">
-                <strong>{group.sentBy === currentUserId ? "You" : nameOf(group.sentBy)}</strong> <span className="chat-meta">{timeOf(group.messages[0].createdAt)}</span>
+                <strong>{senderName(group.sentBy, currentUserId, nameOf)}</strong> <span className="chat-meta">{timeOf(group.messages[0].createdAt)}</span>
               </p>
               {group.messages.map((message) => (
                 <div key={message.id}>{messageBody(message)}</div>

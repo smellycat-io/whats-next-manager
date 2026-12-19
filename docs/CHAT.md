@@ -131,8 +131,10 @@ clicking or tapping it opens that chat.
 
 | PK | SK | type | attributes |
 |---|---|---|---|
-| `WORKSPACE#<id>` | `CHANNEL#<channelId>` | `CHANNEL` | name, createdAt, listenedThrough (the last message the manager read), listenUsage (date, passes) |
-| `WORKSPACE#<id>` | `CHANNEL_MESSAGE#<channelId>#<messageId>` | `CHAT_MESSAGE` | sentBy (user id, or `manager`), text, mentions, createdAt, editedAt, deleted, madeBy (for the manager's report: what it made, for Undo), undoneBy |
+| `WORKSPACE#<id>` | `CHANNEL#<channelId>` | `CHANNEL` | name, createdAt, listenedThrough (the last message the manager read) |
+| `WORKSPACE#<id>` | `CHANNEL_MESSAGE#<channelId>#<messageId>` | `CHAT_MESSAGE` | sentBy (user id, or `manager`), text, mentions, createdAt, editedAt, deleted, report (the manager's: actions, undoUntil, undone) |
+| `WORKSPACE#<id>` | `CHAT_MANAGER_DAY#<yyyy-mm-dd>` | `CHAT_MANAGER_DAY` | used (passes and @manager answers that UTC day), toldThem (the cap message is posted) |
+| `CHAT_WAITING` | `WORKSPACE#<id>` | `CHAT_WAITING` | workspaceId, lastMessageAt: #general has messages the manager hasn't read; the sweep finds every one in one query and takes it off once it's quiet |
 | `WORKSPACE#<id>` | `PRIVATE_CHAT#<chatId>` | `PRIVATE_CHAT_REF` | so deleting the Workspace finds its private chats |
 | `PRIVATE_CHAT#<id>` | `METADATA` | `PRIVATE_CHAT` | workspaceId, memberIds, createdBy, createdAt, lastMessageAt |
 | `PRIVATE_CHAT#<id>` | `MESSAGE#<messageId>` | `CHAT_MESSAGE` | sentBy, text, mentions, createdAt, editedAt, deleted |
@@ -160,8 +162,9 @@ clicking or tapping it opens that chat.
 - `POST .../messages` `{ text }`. `PUT .../messages/:messageId` `{ text }`
   (sender only). `DELETE .../messages/:messageId` (sender, or a Workspace
   owner).
-- `POST .../messages/:messageId/undo`: undoes a manager pass (members, for
-  24 hours).
+- `POST /workspaces/:id/channels/general/messages/:messageId/undo`: undoes
+  everything one manager report did, newest first (anyone who can post,
+  for 24 hours). What someone changed since stays, and the error names it.
 - `PUT .../read` `{ readThrough }`.
 - `GET /workspaces/:id/private-chats`, `POST /workspaces/:id/private-chats`
   `{ userIds }` (returns the existing DM for one other person), and the
@@ -204,10 +207,25 @@ clicking or tapping it opens that chat.
    saying when it's on screen. On the phone, long-press a message to edit
    or delete it.
 3. **Manager listening** in `#general`: the lull trigger, the three tools,
-   the report message with Undo, and `@manager`. The trigger needs a
-   scheduled rule every 2 minutes (EventBridge) that invokes the
-   `ManagerReply` Lambda for channels with a lull. That's new
-   infrastructure, with its `cdk diff` for sign-off.
+   the report message with Undo, and `@manager`. **Built**
+   (`backend/src/manager/listener.ts`):
+   - Posting in `#general` puts a `CHAT_WAITING` item. A scheduled rule
+     (EventBridge, every 2 minutes) runs `ManagerReply` with
+     `{ kind: "chat_sweep" }`, which takes the channels quiet for 2
+     minutes and runs each one's pass in the same invocation, so the
+     function never needs to invoke itself.
+   - A pass reads up to 100 messages since `listenedThrough`, with the 30
+     before them marked as context only, on Haiku with `add_project`,
+     `add_task` and `save_context`. The changes are made as the person
+     who spoke last (or who asked, for `@manager`), so their role decides
+     what's allowed. "NOTHING" means no message.
+   - `save_context` appends a dated line to "Chat notes, <Month Year>" at
+     the top of the Workspace's Documents, making it the first time. Undo
+     takes the line back out only while the note is unchanged.
+   - `@manager` invokes `ManagerReply` with `{ kind: "chat_answer" }` at
+     once; the answer always posts, with a report when it changed things.
+   - A Workspace on Ollama doesn't listen yet: its Mac worker can't take
+     these passes, and `@manager` says so.
 4. **Notifications** (above): first on the desktop, which only needs the
    VAPID secret; then on the phone, which needs the app's own build and
    the three accounts.

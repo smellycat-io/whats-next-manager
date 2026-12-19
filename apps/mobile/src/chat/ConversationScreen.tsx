@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Alert, BackHandler, KeyboardAvoidingView, Platform, Pressable, ScrollView, type ScrollViewInstance, StyleSheet, Text, View } from "react-native";
 import { type PrivateChat, type ProjectMember, type Workspace, can } from "life-dashboard-shared-types";
 import { useConversation } from "life-dashboard-team-chat";
-import { groupMessages, memberName, privateChatName } from "life-dashboard-task-rules";
+import { canUndoReport, groupMessages, managerActionLabel, memberName, privateChatName, senderName } from "life-dashboard-task-rules";
 import { Button } from "../Button";
 import { Heading } from "../Heading";
 import { StatusMessage } from "../StatusMessage";
@@ -35,7 +35,7 @@ const timeOf = (iso: string) => new Date(iso).toLocaleTimeString(undefined, { ho
 export function ConversationScreen({ workspace, chatId, chat, people, currentUserId, onChatsChanged, onBack }: ConversationScreenProps) {
   const { api } = useServices();
   const conversation = chatId ? ({ kind: "private", chatId } as const) : ({ kind: "channel", workspaceId: workspace.id, channelId: "general" } as const);
-  const { messages, hasOlder, error, loadOlder, send, edit, remove } = useConversation(api, conversation, conversationHost);
+  const { messages, hasOlder, error, loadOlder, send, edit, remove, undoReport } = useConversation(api, conversation, conversationHost);
   const [text, setText] = useState("");
   const [editingId, setEditingId] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
@@ -161,7 +161,7 @@ export function ConversationScreen({ workspace, chatId, chat, people, currentUse
             <View key={group.messages[0].id} style={styles.group}>
               {group.day && <Text style={styles.day}>{dayLabel(group.day)}</Text>}
               <Text style={styles.sender}>
-                {group.sentBy === currentUserId ? "You" : nameOf(group.sentBy)} <Text style={styles.meta}>{timeOf(group.messages[0].createdAt)}</Text>
+                {senderName(group.sentBy, currentUserId, nameOf)} <Text style={styles.meta}>{timeOf(group.messages[0].createdAt)}</Text>
               </Text>
               {group.messages.map((message) => {
                 const mine = message.sentBy === currentUserId;
@@ -172,6 +172,20 @@ export function ConversationScreen({ workspace, chatId, chat, people, currentUse
                       {message.deleted ? "Message deleted" : message.text}
                       {message.editedAt && !message.deleted && <Text style={styles.meta}> (edited)</Text>}
                     </Text>
+                    {message.report && !message.deleted && (
+                      <View style={styles.report}>
+                        {message.report.actions.map((action, index) => (
+                          <Text key={index} style={[styles.reportLine, action.status === "undone" && styles.reportUndone]}>
+                            • {managerActionLabel(action)}
+                          </Text>
+                        ))}
+                        {message.report.undone ? (
+                          <Text style={styles.meta}>Undone</Text>
+                        ) : (
+                          canPost && !chatId && canUndoReport(message.report) && <Button label="Undo" onPress={() => void undoReport(workspace.id, message.id)} quiet />
+                        )}
+                      </View>
+                    )}
                   </Pressable>
                 );
               })}
@@ -207,6 +221,9 @@ const styles = StyleSheet.create({
   deleted: { color: colors.muted, fontStyle: "italic" },
   mentionsMe: { backgroundColor: colors.surfaceSunk, borderRadius: radius, paddingHorizontal: spacing.xs },
   meta: { ...type.small, color: colors.muted },
+  report: { marginTop: spacing.xs, padding: spacing.sm, borderRadius: radius, backgroundColor: colors.surfaceSunk, gap: 2 },
+  reportLine: { ...type.small, color: colors.text },
+  reportUndone: { color: colors.muted, textDecorationLine: "line-through" },
   composer: { padding: spacing.md, gap: spacing.xs, borderTopWidth: 1, borderTopColor: colors.border, backgroundColor: colors.surface },
   composerRow: { flexDirection: "row", alignItems: "flex-end", gap: spacing.sm },
   box: { flex: 1, maxHeight: 120 },

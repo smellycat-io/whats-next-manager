@@ -11,14 +11,14 @@ import { SpaceContext, spaceContext } from "./context";
  * instructions, the space's context and the chat so far.
  */
 
-/** A manager reply to write: the unfinished reply message, in its chat and space. */
-/** Other work the reply function does in the background: guessing a new task's importance. */
-export interface BackgroundJob {
-  kind: "guess_importance";
-  pk: string;
-  sk: string;
-}
+/**
+ * Other work the reply function does in the background: guessing a new
+ * task's importance, answering @manager in #general, and the scheduled
+ * sweep for quiet #general channels (CHAT.md).
+ */
+export type BackgroundJob = { kind: "guess_importance"; pk: string; sk: string } | { kind: "chat_answer"; workspaceId: string; messageId: string } | { kind: "chat_sweep" };
 
+/** A manager reply to write: the unfinished reply message, in its chat and space. */
 export interface ReplyJob {
   space: SpaceRef;
   chatId: string;

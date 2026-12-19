@@ -407,11 +407,12 @@ export interface ManagerChat {
  * changed, or a tracker it imported.
  */
 export interface ManagerAction {
-  kind: "task" | "note" | "folder" | "move" | "unzip" | "project" | "area" | "workspace" | "tracker_row" | "tracker_import";
+  kind: "task" | "note" | "note_append" | "folder" | "move" | "unzip" | "project" | "area" | "workspace" | "tracker_row" | "tracker_import";
   /**
    * A task: name, description?, deadline?, importance?, assigneeEmail?,
    * estimatedCost?, costUnknown? (1 when its cost is unknown),
-   * projectId? (on a Workspace). A note: name, body, folderId?. A folder:
+   * projectId? (on a Workspace). A note: name, body, folderId?. Text added
+   * to a note (team chat's "Chat notes"): name, added. A folder:
    * name, parentName?. A move: name, folderName (null for the top). An
    * unzip: name (the zip's), folderName, files (how many). A Project:
    * name, personal? (1 for a personal project). An Area or Workspace
@@ -685,6 +686,18 @@ export interface ChatMessage {
   editedAt: string | null;
   /** Deleted messages keep their place, with no text. */
   deleted: boolean;
+  /** What the manager did on a pass through #general, which anyone can undo for a day (CHAT.md); on its messages only. */
+  report?: ChatReport;
+}
+
+/** The manager's sender id on its own messages in #general. */
+export const CHAT_MANAGER_ID = "manager";
+
+export interface ChatReport {
+  actions: ManagerAction[];
+  /** Until when Undo works, as an ISO time. */
+  undoUntil: string;
+  undone: boolean;
 }
 
 /** What the caller hasn't read in a conversation. */

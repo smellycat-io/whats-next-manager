@@ -3,7 +3,10 @@ import { requireUserId } from "../auth/current-user";
 import { isDelegated } from "../auth/delegation";
 import { forbidden } from "../http/errors";
 import { bodyOf } from "../http/request-body";
-import { channelConversation, listChannels } from "../lib/channels";
+import type { ChatMessage } from "life-dashboard-shared-types";
+import { channelConversation, listChannels, markWaiting } from "../lib/channels";
+import { asksManager, undoReport } from "../manager/listener";
+import { invokeReplyFunction } from "../manager/reply-function";
 import type { Mentionable } from "../lib/conversations";
 import { listMembers } from "../lib/members";
 import { can } from "../lib/project-roles";
@@ -30,6 +33,12 @@ import { conversationMessagesRouter } from "./conversation-messages";
 const workspacePeople = (workspaceId: string) => async (): Promise<Mentionable[]> =>
   (await listMembers(workspaceScope(workspaceId))).map(({ userId, email, displayName }) => ({ userId, email: email as string | null, displayName: displayName as string | null }));
 
+/** The manager reads #general once it's quiet, and answers @manager at once (CHAT.md). */
+async function heardInGeneral(workspaceId: string, message: ChatMessage): Promise<void> {
+  await markWaiting(workspaceId, message.createdAt);
+  if (asksManager(message.text) && process.env.MANAGER_REPLY_FUNCTION_NAME) await invokeReplyFunction({ kind: "chat_answer", workspaceId, messageId: message.id });
+}
+
 /** Under /workspaces/:workspaceId: its channels and the caller's private chats there. */
 export function workspaceChatRouter(access: (req: Request, need: Need) => Promise<SpaceAccess>) {
   const router = Router({ mergeParams: true });
@@ -47,9 +56,16 @@ export function workspaceChatRouter(access: (req: Request, need: Need) => Promis
         conversation: channelConversation(space.id, req.params.channelId as string),
         people: workspacePeople(space.id),
         moderates: can(role, "settings", "edit"),
+        onPosted: (message) => heardInGeneral(space.id, message),
       };
     }),
   );
+
+  // Undoes everything one of the manager's reports did (CHAT.md): anyone who can post, for a day.
+  router.post("/channels/general/messages/:messageId/undo", async (req, res) => {
+    const { space } = await access(req, "chat:edit");
+    res.json(await undoReport(space, req.params.messageId as string, req.userId));
+  });
 
   // Anyone on the Workspace, viewers too, can talk privately.
   router.get("/private-chats", async (req, res) => {
@@ -81,7 +97,7 @@ privateChatsRouter.use(
       conversation: privateConversation(chatId),
       people: workspacePeople(chat.workspaceId as string),
       moderates: false,
-      onPosted: (at) => touchPrivateChat(chatId, at),
+      onPosted: (message) => touchPrivateChat(chatId, message.createdAt),
     };
   }),
 );
