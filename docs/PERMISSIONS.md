@@ -24,6 +24,14 @@ budget, or let someone handle the budget without seeing everything else.
   person's role on a Project, when they have one, replaces their
   Workspace role there. A Workspace's Staff can be given less on one
   Project (Viewer, or No access); a partner can be given a Project alone.
+- **Someone can be limited to some of a Workspace's Projects** (an agent
+  who works only on MAF). Their Workspace role then reaches only those;
+  every other Project, including ones added later, is as if it weren't
+  there until an Owner or Manager adds it to their list or gives them a
+  role of their own on it. Owners always have every Project. Workspace-
+  wide views follow: its List, Kanban, Deadlines and budget count only
+  the viewer's Projects, and its manager draws only on Projects everyone
+  reading its answer can see (in #general, every member).
 
 ## Sections
 

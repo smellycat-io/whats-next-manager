@@ -237,8 +237,14 @@ export class ApiClient {
   }
 
   /** Invites an email and emails them; whoever signs in with it joins. */
-  inviteByEmail(scope: PeopleScope, email: string, role: ProjectRole): Promise<EmailInvite> {
-    return this.request("POST", scopePath(scope, "/members/invites"), { email, role });
+  /** For a Workspace, `projectIds` limits them to those Projects; null gives them all. */
+  inviteByEmail(scope: PeopleScope, email: string, role: ProjectRole, projectIds: string[] | null = null): Promise<EmailInvite> {
+    return this.request("POST", scopePath(scope, "/members/invites"), { email, role, projectIds });
+  }
+
+  /** Limits a Workspace member to some of its Projects, or with null gives them all (COLLABORATION.md). */
+  limitToProjects(workspaceId: string, userId: string, projectIds: string[] | null): Promise<ProjectMember> {
+    return this.request("PUT", scopePath({ kind: "workspace", id: workspaceId }, `/members/${encodeURIComponent(userId)}/projects`), { projectIds });
   }
 
   withdrawEmailInvite(scope: PeopleScope, email: string): Promise<void> {

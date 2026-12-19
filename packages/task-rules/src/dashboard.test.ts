@@ -21,6 +21,7 @@ import {
   sprintLists,
   sprintTasks,
   sprintEndLine,
+  PRIORITY_FILL,
   sprintWeeks,
   taskQuestions,
   trackerSpaces,
@@ -134,8 +135,7 @@ describe("the two-week sprint", () => {
   });
 
   it("lists Your tasks, All tasks, then each context with something due", () => {
-    const sprint = sprintTasks(tasks, directory, TODAY);
-    const lists = (scope: Parameters<typeof sprintLists>[1]) => sprintLists(sprint, scope, directory, ME).map((list) => `${list.label} ${list.tasks.length}`);
+    const lists = (scope: Parameters<typeof sprintLists>[1]) => sprintLists(tasks, scope, directory, ME, TODAY).map((list) => `${list.label} ${list.tasks.length}`);
     // Personal tasks and ones assigned to me are mine; Painting has nothing due.
     expect(lists({ kind: "home" })).toEqual(["Your tasks 3", "All tasks 5", "Studio 3", "Household 2"]);
     expect(lists({ kind: "workspace", id: "studio" })).toEqual(["Your tasks 3", "All tasks 5", "Harbor Studio site 3"]);
@@ -150,6 +150,28 @@ describe("the two-week sprint", () => {
         ],
       }),
     ).toEqual(["Your tasks 3", "All tasks 5", "Design 2", "Launch 1"]);
+  });
+
+  it("shows the top open tasks by priority when nothing's due", () => {
+    const undatedOnly = [
+      task("later", { areaIds: ["household"], deadline: "2027-02-01" }),
+      task("urgent", { areaIds: ["household"], priorityLevelId: "physio" }),
+      task("someday", { areaIds: ["household"] }),
+      task("finished", { areaIds: ["household"], priorityLevelId: "physio", completed: true }),
+      ...["a", "b", "c", "d"].map((id) => task(`more-${id}`, { areaIds: ["household"] })),
+    ];
+    const [yours, all] = sprintLists(undatedOnly, { kind: "home" }, directory, ME, TODAY);
+    expect(yours.byPriority).toBe(true);
+    expect(yours.tasks).toHaveLength(PRIORITY_FILL);
+    expect(yours.tasks[0].id).toBe("urgent");
+    expect(yours.tasks.map((one) => one.id)).not.toContain("finished");
+    expect(all.byPriority).toBe(true);
+    expect(sprintEndLine(yours, true, TODAY)).toBe("Nothing due through Dec 30, so these are the top priorities.");
+
+    // Something due wins, and nothing open at all stays empty.
+    expect(sprintLists(tasks, { kind: "home" }, directory, ME, TODAY)[0].byPriority).toBeUndefined();
+    const [empty] = sprintLists([], { kind: "home" }, directory, ME, TODAY);
+    expect([empty.tasks, empty.byPriority]).toEqual([[], undefined]);
   });
 
   it("labels days the way the cards show them", () => {

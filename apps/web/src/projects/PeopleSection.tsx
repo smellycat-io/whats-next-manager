@@ -2,6 +2,7 @@ import type { ProjectMember, ProjectRole } from "life-dashboard-shared-types";
 import { memberName } from "life-dashboard-task-rules";
 import { useState } from "react";
 import { ConfirmButton } from "./ConfirmButton";
+import { type ProjectChoice, ProjectPicker, projectsSummary } from "./ProjectPicker";
 import { ROLE_LABELS, type RoleChoice, roleChangeSummary, rolesGivenBy } from "./members";
 import type { People } from "./usePeople";
 import { Heading } from "../layout/Heading";
@@ -14,6 +15,8 @@ interface PeopleSectionProps {
   canManage: boolean;
   /** What these are the people of. */
   scopeKind: ProjectMember["via"];
+  /** On a Workspace, its Projects: each person but an owner can be limited to some of them. */
+  projects?: ProjectChoice[];
 }
 
 /**
@@ -23,9 +26,16 @@ interface PeopleSectionProps {
  * (PERMISSIONS.md). Managers never change or remove owners. A role change
  * waits for a confirm that says what it means. Leaving is under Sharing.
  */
-export function PeopleSection({ people, currentUserId, callerRole, canManage, scopeKind }: PeopleSectionProps) {
+export function PeopleSection({ people, currentUserId, callerRole, canManage, scopeKind, projects }: PeopleSectionProps) {
   const choices = rolesGivenBy(callerRole);
   const [pending, setPending] = useState<{ userId: string; choice: RoleChoice } | null>(null);
+  const [limiting, setLimiting] = useState<{ userId: string; projectIds: string[] | null } | null>(null);
+
+  async function saveProjects() {
+    if (!limiting) return;
+    await people.limitProjects(limiting.userId, limiting.projectIds);
+    setLimiting(null);
+  }
 
   function confirm(userId: string, choice: RoleChoice) {
     setPending(null);
@@ -87,6 +97,30 @@ export function PeopleSection({ people, currentUserId, callerRole, canManage, sc
                 <ConfirmButton confirmLabel="Remove" onConfirm={() => void people.remove(member.userId)}>
                   Remove
                 </ConfirmButton>
+              )}
+              {projects && projects.length > 0 && member.role !== "owner" && (
+                <div className="person-projects">
+                  {limiting?.userId === member.userId ? (
+                    <>
+                      <ProjectPicker projects={projects} value={limiting.projectIds} onChange={(projectIds) => setLimiting({ userId: member.userId, projectIds })} label={`Which Projects ${isYou ? "you get" : `${memberName(member)} gets`}`} />
+                      <button type="button" onClick={() => void saveProjects()}>
+                        Save
+                      </button>
+                      <button type="button" className="quiet" onClick={() => setLimiting(null)}>
+                        Cancel
+                      </button>
+                    </>
+                  ) : (
+                    <>
+                      <span className="hint">{projectsSummary(projects, member.projectIds)}</span>
+                      {manageable && (
+                        <button type="button" className="quiet" onClick={() => setLimiting({ userId: member.userId, projectIds: member.projectIds ?? null })}>
+                          Change
+                        </button>
+                      )}
+                    </>
+                  )}
+                </div>
               )}
             </li>
           );

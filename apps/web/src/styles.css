@@ -1772,9 +1772,11 @@ button.danger {
 
 /* Connect Claude (AGENT.md, Claude connector): a sidebar link above Sign out, and its page. */
 /* Connect Claude and Account, above Sign out at the foot of the nav. */
+/* The first of the app's own links (Connect Claude) has a thin line above it, setting them apart from the spaces. */
 .nav-footer-link {
   margin-top: auto;
-  padding: 0.25rem 0.5rem;
+  border-top: 1px solid var(--border);
+  padding: 0.75rem 0.5rem 0.25rem;
   color: var(--muted);
   text-decoration: none;
 }
@@ -1784,6 +1786,8 @@ button.danger {
 .nav-footer-link + .nav-footer-link,
 .nav-footer-link + .sign-out {
   margin-top: 0;
+  border-top: 0;
+  padding-top: 0.25rem;
 }
 .connections,
 .account {
@@ -3248,4 +3252,31 @@ button.calendar-item:hover {
 /* Change its kind (SPACES.md): one choice under another. */
 .change-kind + .change-kind {
   margin-top: var(--space-md);
+}
+
+/* Which of a Workspace's Projects someone gets (COLLABORATION.md). */
+.person-projects {
+  flex-basis: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.project-picker {
+  flex-basis: 100%;
+  border: 0;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  font-size: 0.9rem;
+}
+
+.project-picker-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  padding-left: 1.5rem;
 }

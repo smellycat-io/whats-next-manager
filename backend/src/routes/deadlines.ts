@@ -14,7 +14,7 @@ export function deadlinesRouter(spaceOf: SpaceOf): Router {
 
   router.get("/", async (req, res) => {
     const { space } = await spaceOf(req, "tasks:view");
-    res.json(await listDeadlines(space));
+    res.json(await listDeadlines(space, req.userId));
   });
 
   router.post("/", async (req, res) => {

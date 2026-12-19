@@ -36,7 +36,10 @@ the order under Build order.
   tasks. A personal project becomes shared when its owner shares it (see
   Sharing an existing project).
 - **Workspace.** A named group, such as a company. Its members reach
-  every Project in it with their Workspace role. A Project belongs to at
+  every Project in it with their Workspace role, unless they're limited
+  to some of its Projects: picked when they're invited by email, or
+  later in its People ("Only MAF"), and kept as `projectIds` on their
+  Workspace `MEMBER` (PERMISSIONS.md). A Project belongs to at
   most one Workspace and can still have its own members from outside it.
 - **Member.** A person with a role on a Project or a Workspace.
 

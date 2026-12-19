@@ -53,10 +53,10 @@ describe("an Area's dashboard", () => {
   });
 
   it("lists the sprint by filed space, then Not in a project", () => {
-    const lists = sprintLists(inLegal, scope, directory, ME);
+    const lists = sprintLists(inLegal, scope, directory, ME, TODAY);
     expect(lists.map((list) => [list.label, list.tasks.map((each) => each.id)])).toEqual([
       ["Your tasks", ["attorney", "will"]],
-      ["All tasks", ["attorney", "will", "deck"]],
+      ["All tasks", ["attorney", "deck", "will"]],
       ["PMI", ["deck"]],
       ["Divorce", ["attorney"]],
       ["Not in a project", ["will"]],

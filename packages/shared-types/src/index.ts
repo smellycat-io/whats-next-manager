@@ -270,6 +270,8 @@ export interface ProjectMember {
   joinedAt: string | null;
   /** On a Project's list: on it directly, or reaching it through its Workspace (managed there). */
   via: "project" | "workspace";
+  /** On a Workspace's list: the only Projects it gives them, or null for all (COLLABORATION.md). */
+  projectIds?: string[] | null;
 }
 
 /** Anyone with the link joins with this role; never owner (or manager, who can invite). */
@@ -283,6 +285,8 @@ export interface EmailInvite {
   invitedAt: string;
   /** False when the email couldn't be sent; the invite still works. */
   emailed: boolean;
+  /** For a Workspace, the only Projects they'll get; null for all. */
+  projectIds: string[] | null;
 }
 
 /** Something the caller joined on signing in, through an email invite. */

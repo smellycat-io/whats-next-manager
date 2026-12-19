@@ -4,9 +4,10 @@ import { METADATA_SK, sortKeys } from "../db/keys";
 import { badRequest, conflict } from "../http/errors";
 import type { Account } from "../auth/account";
 import { sendEmail } from "./mailer";
-import { join } from "./members";
+import { join, limitToProjects } from "./members";
 import type { ProjectRole } from "./project-roles";
 import { type Scope, scopeOf } from "./scopes";
+import { workspaceProjectIds } from "./workspace-projects";
 
 /**
  * Inviting someone by email (COLLABORATION.md, Joining): the invite is
@@ -35,6 +36,8 @@ function toEmailInvite(item: TableItem) {
     invitedBy: item.invitedBy as string,
     invitedAt: item.invitedAt as string,
     emailed: item.emailed === true,
+    /** For a Workspace, the only Projects they'll get; null for all. */
+    projectIds: (item.projectIds as string[] | undefined) ?? null,
   };
 }
 
@@ -69,19 +72,29 @@ function inviteMessage({ email, spaceName, inviter, webOrigin }: InviteEmail) {
  * again changes the role and sends the email again. Someone already on it
  * can't be invited.
  */
-export async function inviteByEmail(scope: Scope, rawEmail: unknown, role: ProjectRole, inviterId: string, inviter: Account): Promise<EmailInvite> {
+export async function inviteByEmail(scope: Scope, rawEmail: unknown, role: ProjectRole, inviterId: string, inviter: Account, projectIds: string[] | null = null): Promise<EmailInvite> {
   const email = normalizedEmail(rawEmail);
+  if (projectIds !== null) await assertLimitable(scope, role, projectIds);
+  const only = projectIds === null ? {} : { projectIds: [...new Set(projectIds)] };
   const members = await queryByPk(scope.pk, sortKeys.member.prefix);
   if (members.some((member) => typeof member.email === "string" && member.email.toLowerCase() === email)) {
     throw conflict(`${email} is already on this ${scope.label}`);
   }
   const metadata = await getItem(scope.pk, METADATA_SK);
   const invitedAt = new Date().toISOString();
-  await putItem({ pk: invitedEmailPk(email), sk: scopeSk(scope), type: "INVITED_EMAIL", scopeKind: scope.kind, scopeId: scope.id, role, invitedBy: inviterId, invitedAt });
+  await putItem({ pk: invitedEmailPk(email), sk: scopeSk(scope), type: "INVITED_EMAIL", scopeKind: scope.kind, scopeId: scope.id, role, invitedBy: inviterId, invitedAt, ...only });
   const emailed = await sendEmail({ to: email, ...inviteMessage({ email, spaceName: (metadata?.name as string) ?? `this ${scope.label}`, inviter, webOrigin: process.env.WEB_ORIGIN }) });
-  const item = { pk: scope.pk, sk: sortKeys.emailInvite.for(email), type: "EMAIL_INVITE", email, role, invitedBy: inviterId, invitedAt, emailed };
+  const item = { pk: scope.pk, sk: sortKeys.emailInvite.for(email), type: "EMAIL_INVITE", email, role, invitedBy: inviterId, invitedAt, emailed, ...only };
   await putItem(item);
   return toEmailInvite(item);
+}
+
+/** Only a Workspace's people can be limited to some of its Projects, and never its owners. */
+async function assertLimitable(scope: Scope, role: ProjectRole, projectIds: unknown): Promise<void> {
+  if (scope.kind !== "workspace") throw badRequest("Only a Workspace invite can name Projects");
+  if (role === "owner") throw badRequest("A Workspace owner has all its Projects");
+  const inWorkspace = await workspaceProjectIds(scope.id);
+  if (!Array.isArray(projectIds) || projectIds.some((id) => typeof id !== "string" || !inWorkspace.includes(id))) throw badRequest("projectIds must be Projects in this Workspace");
 }
 
 export async function withdrawEmailInvite(scope: Scope, rawEmail: unknown): Promise<boolean> {
@@ -109,7 +122,13 @@ export async function claimEmailInvites(userId: string, account: Account): Promi
     const scope = scopeOf(invite.scopeKind as Scope["kind"], invite.scopeId as string);
     const metadata = await getItem(scope.pk, METADATA_SK);
     if (metadata) {
+      const existing = await getItem(scope.pk, sortKeys.member.for(userId));
       const role = await join(scope, userId, account, toRole(invite.role) as ProjectRole, "email");
+      // Projects that left the Workspace since the invite are dropped from their list.
+      if (!existing && invite.projectIds) {
+        const stillThere = await workspaceProjectIds(scope.id);
+        await limitToProjects(scope.id, userId, (invite.projectIds as string[]).filter((id) => stillThere.includes(id)));
+      }
       claimed.push({ kind: scope.kind, id: scope.id, name: metadata.name as string, role });
     }
     await deleteItem(invite.pk, invite.sk);

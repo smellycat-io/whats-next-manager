@@ -3,7 +3,7 @@ import { METADATA_SK, sortKeys } from "../db/keys";
 import { badRequest, conflict, notFound } from "../http/errors";
 import type { Account } from "../auth/account";
 import { toRole } from "life-dashboard-shared-types";
-import { NO_ACCESS, type ProjectRole, canBeAssigned, directRole, projectRole } from "./project-roles";
+import { NO_ACCESS, type ProjectRole, canBeAssigned, directRole, projectRole, reachesProject } from "./project-roles";
 import { type Scope, projectScope, workspaceScope } from "./scopes";
 import { workspaceProjectIds } from "./workspace-projects";
 import { forgetChannelsFor } from "./channels";
@@ -19,6 +19,8 @@ function toMember(scope: Scope, item: TableItem) {
     joinedAt: item.joinedAt ?? null,
     /** Whether they're on it directly or, for a Project, through its Workspace. */
     via: scope.kind,
+    /** On a Workspace, the only Projects it gives them; null for all of them. */
+    projectIds: scope.kind === "workspace" ? ((item.projectIds as string[] | undefined) ?? null) : undefined,
   };
 }
 
@@ -41,7 +43,8 @@ export async function listProjectPeople(projectId: string) {
   const metadata = await getItem(projectPk(projectId), METADATA_SK);
   const workspaceId = metadata?.workspaceId as string | undefined;
   if (!workspaceId) return direct;
-  const inWorkspace = await listMembers(workspaceScope(workspaceId));
+  // Workspace members limited to other Projects don't reach this one.
+  const inWorkspace = (await memberItems(workspaceScope(workspaceId))).filter((item) => reachesProject(item, projectId)).map((item) => toMember(workspaceScope(workspaceId), item));
   const workspaceRoles = new Map(inWorkspace.map((member) => [member.userId, member.role]));
   const onProject = new Set(direct.map((member) => member.userId));
   // Someone on both has their own role here, in place of the Workspace's (PERMISSIONS.md).
@@ -132,9 +135,36 @@ export async function changeRole(scope: Scope, userId: string, role: ProjectRole
   if (role === NO_ACCESS && current.joinedVia !== "override") throw badRequest("Only a Workspace member can be given no access to one of its Projects");
   if (current.role === "owner" && role !== "owner") await assertAnotherOwnerRemains(scope, userId);
 
-  const updated = { ...current, role };
+  // An owner has all of a Workspace's Projects.
+  const updated = { ...current, role, ...(scope.kind === "workspace" && role === "owner" ? { projectIds: undefined } : {}) };
   await putItem(updated);
   if (!canBeAssigned(toRole(role))) await Promise.all((await affectedProjectIds(scope)).map((projectId) => handOffIfUnassignable(projectId, userId)));
+  return toMember(scope, updated);
+}
+
+/**
+ * Limits a Workspace member to some of its Projects, or with null gives
+ * them all again. They lose the others at once: their tasks there are
+ * handed off and their private filing of them goes. Someone given their
+ * own role on a Project keeps it either way. An owner always has all.
+ */
+export async function limitToProjects(workspaceId: string, userId: string, projectIds: string[] | null) {
+  const scope = workspaceScope(workspaceId);
+  const current = await getItem(scope.pk, sortKeys.member.for(userId));
+  if (!current) throw notFound("Member");
+  const inWorkspace = await workspaceProjectIds(workspaceId);
+  if (projectIds !== null) {
+    if (!Array.isArray(projectIds) || projectIds.some((id) => typeof id !== "string" || !inWorkspace.includes(id))) throw badRequest("projectIds must be Projects in this Workspace");
+    if (current.role === "owner") throw badRequest("A Workspace owner has all its Projects");
+  }
+  const updated = (await updateItem(scope.pk, current.sk, { projectIds: projectIds === null ? null : [...new Set(projectIds)] }))!;
+  await Promise.all(
+    inWorkspace.map(async (projectId) => {
+      if (await projectRole(projectId, userId)) return;
+      await deleteItem(userPk(userId), sortKeys.projectMembership.for(projectId));
+      await handOffIfUnassignable(projectId, userId);
+    }),
+  );
   return toMember(scope, updated);
 }
 

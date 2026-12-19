@@ -92,6 +92,7 @@ export function sprintWeeks(tasks: Task[], today: string = localToday()): [Sprin
  */
 export function sprintEndLine(list: SprintList, shownAny: boolean, today: string = localToday()): string {
   const through = shortDate(addDays(today, SPRINT_DAYS - 1));
+  if (list.byPriority) return `Nothing due through ${through}, so these are the top priorities.`;
   if (shownAny) return `Nothing else due through ${through}.`;
   return list.key === "yours" ? `Nothing due for you through ${through}.` : `Nothing due through ${through}.`;
 }
@@ -107,7 +108,12 @@ export interface SprintList {
   key: string;
   label: string;
   tasks: Task[];
+  /** Nothing's due in it, so it shows the top open tasks by priority instead. */
+  byPriority?: boolean;
 }
+
+/** How many open tasks a sprint list with nothing due shows, by priority. */
+export const PRIORITY_FILL = 5;
 
 /** The scope's own tasks: everything on Home, or a Workspace's or Project's. */
 export function tasksInScope(tasks: Task[], scope: DashboardScope, directory: TaskDirectory): Task[] {
@@ -124,9 +130,17 @@ export function isYours(task: Task, directory: TaskDirectory, userId: string | n
  * The sprint card's lists: Your tasks, All tasks, then one per context
  * (each Workspace and Area on Home, each filed space and "Not in a
  * project" on an Area, each Project in a Workspace, each program in a
- * Project). Contexts with nothing due are left out.
+ * Project). Contexts with nothing due are left out. When Your tasks or
+ * All tasks has nothing due, it shows its top open tasks by priority, in
+ * the List view's order, so the sprint is never empty while there's work.
  */
-export function sprintLists(sprint: Task[], scope: DashboardScope, directory: TaskDirectory, userId: string | null): SprintList[] {
+export function sprintLists(tasks: Task[], scope: DashboardScope, directory: TaskDirectory, userId: string | null, today: string = localToday()): SprintList[] {
+  const sprint = sprintTasks(tasks, directory, today);
+  const byPriority = (list: SprintList, of: Task[]): SprintList => {
+    if (list.tasks.length > 0) return list;
+    const top = sortForList(of.filter((task) => !task.completed), directory, today).slice(0, PRIORITY_FILL);
+    return top.length ? { ...list, tasks: top, byPriority: true } : list;
+  };
   const contexts: SprintList[] =
     scope.kind === "home"
       ? [
@@ -138,9 +152,10 @@ export function sprintLists(sprint: Task[], scope: DashboardScope, directory: Ta
         : scope.kind === "workspace"
           ? directory.projectsInWorkspace(scope.id).map((project) => contextList(sprint, { kind: "project", id: project.id }, project.name, directory))
           : scope.programs.map((program) => ({ key: `program/${program.id}`, label: program.name, tasks: sprint.filter((task) => task.programId === program.id) }));
+  const yours = (task: Task) => isYours(task, directory, userId);
   return [
-    { key: "yours", label: "Your tasks", tasks: sprint.filter((task) => isYours(task, directory, userId)) },
-    { key: "all", label: "All tasks", tasks: sprint },
+    byPriority({ key: "yours", label: "Your tasks", tasks: sprint.filter(yours) }, tasks.filter(yours)),
+    byPriority({ key: "all", label: "All tasks", tasks: sprint }, tasks),
     ...contexts.filter((list) => list.tasks.length > 0),
   ];
 }
