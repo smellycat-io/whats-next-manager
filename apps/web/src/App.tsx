@@ -26,6 +26,7 @@ import { useTasks } from "./tasks/useTasks";
 import { ChatPage } from "./chat/ChatPage";
 import { chatTargetFromHash } from "./chat/chat-hash";
 import { useWorkspaceChats } from "./chat/useWorkspaceChats";
+import { TeamChatsProvider } from "./chat/TeamChatsContext";
 import { useTaskFilter } from "./tasks/useTaskFilter";
 
 /**
@@ -161,47 +162,49 @@ function SignedInApp({ onSignOut, joinToken, onJoinDone }: SignedInAppProps) {
     );
   }
   return (
-    <AppShell tasksState={tasksState} filter={filter} onSignOut={onSignOut} teamChats={teamChats.chats}>
-      {chatTarget ? (
-        chatWorkspace ? (
-          <ChatPage
-            workspace={chatWorkspace}
-            chatId={chatTarget.chatId}
-            chats={teamChats.chats.get(chatWorkspace.id)}
-            onChatsChanged={teamChats.reload}
-            currentUserId={currentUserId}
-          />
-        ) : (
+    <TeamChatsProvider value={teamChats}>
+      <AppShell tasksState={tasksState} filter={filter} onSignOut={onSignOut}>
+        {chatTarget ? (
+          chatWorkspace ? (
+            <ChatPage
+              workspace={chatWorkspace}
+              chatId={chatTarget.chatId}
+              chats={teamChats.chats.get(chatWorkspace.id)}
+              onChatsChanged={teamChats.reload}
+              currentUserId={currentUserId}
+            />
+          ) : (
+            <PlainPage>
+              <p className="empty">Loading…</p>
+            </PlainPage>
+          )
+        ) : hash === HOME_HASH ? (
+          <HomePage tasksState={tasksState} currentUserId={currentUserId} />
+        ) : budgetScope !== undefined ? (
+          budgetOn ? (
+            <BudgetPage scope={budgetScope} tasksState={tasksState} />
+          ) : (
+            <BudgetComingSoon />
+          )
+        ) : hash === LADDER_HASH ? (
+          <LadderPage tasksState={tasksState} />
+        ) : hash === CONNECTIONS_HASH ? (
           <PlainPage>
-            <p className="empty">Loading…</p>
+            <ConnectionsPage />
           </PlainPage>
-        )
-      ) : hash === HOME_HASH ? (
-        <HomePage tasksState={tasksState} currentUserId={currentUserId} />
-      ) : budgetScope !== undefined ? (
-        budgetOn ? (
-          <BudgetPage scope={budgetScope} tasksState={tasksState} />
+        ) : hash === PREVIEWS_HASH ? (
+          <PlainPage>
+            <PreviewsPage />
+          </PlainPage>
+        ) : hash === ACCOUNT_HASH ? (
+          <PlainPage>
+            <AccountPage onDeleted={onSignOut} onAreasChanged={tasksState.refresh} />
+          </PlainPage>
         ) : (
-          <BudgetComingSoon />
-        )
-      ) : hash === LADDER_HASH ? (
-        <LadderPage tasksState={tasksState} />
-      ) : hash === CONNECTIONS_HASH ? (
-        <PlainPage>
-          <ConnectionsPage />
-        </PlainPage>
-      ) : hash === PREVIEWS_HASH ? (
-        <PlainPage>
-          <PreviewsPage />
-        </PlainPage>
-      ) : hash === ACCOUNT_HASH ? (
-        <PlainPage>
-          <AccountPage onDeleted={onSignOut} onAreasChanged={tasksState.refresh} />
-        </PlainPage>
-      ) : (
-        <TodosPage tasksState={tasksState} filter={filter} currentUserId={currentUserId} />
-      )}
-    </AppShell>
+          <TodosPage tasksState={tasksState} filter={filter} currentUserId={currentUserId} />
+        )}
+      </AppShell>
+    </TeamChatsProvider>
   );
 }
 

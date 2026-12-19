@@ -182,6 +182,18 @@ clicking or tapping it opens that chat.
   private chats for each Workspace, with the same conversation screen. The
   keyboard pushes the box up on both iPhone and Android.
 
+- **Dashboards** (Dec 17 wireframes): Home has a **Chat** card listing
+  conversations with something new across Workspaces, and a Chat view
+  listing all of them. A Workspace's dashboard shows its latest three
+  `#general` messages ("PMI · 3 new"). A project in a Workspace shows only
+  the `#general` messages that name it as a whole word (`mentionsName`).
+  Each card has Open chat and Reply in #general, and reading a preview
+  doesn't mark anything read. **Chat** sits in the view switch between
+  Questions and Budget; on a Workspace or its project it opens the
+  Workspace's `#general`. The unread counts are loaded once for the app
+  and shared through `TeamChatsContext`. Undo on a manager report comes
+  with step 3.
+
 ## Build order
 
 1. **Channels and private chats**, in the API and on the web, with polling.

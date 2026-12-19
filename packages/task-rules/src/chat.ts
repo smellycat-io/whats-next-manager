@@ -53,3 +53,9 @@ export function badgeCount(unread: ChatUnread, isPrivate: boolean): number {
 export function badgeText(count: number): string {
   return count > BADGE_MAX ? `${BADGE_MAX}+` : String(count);
 }
+
+/** Whether a message names a project, as a whole word in any case: "MAF" in "the MAF tracker", not in "MAFIA". */
+export function mentionsName(text: string, name: string): boolean {
+  const escaped = name.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return escaped !== "" && new RegExp(`(^|[^\\p{L}\\p{N}])${escaped}($|[^\\p{L}\\p{N}])`, "iu").test(text);
+}

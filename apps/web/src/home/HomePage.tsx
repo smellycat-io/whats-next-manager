@@ -4,6 +4,7 @@ import type { DriveSpace } from "life-dashboard-api-client";
 import { BudgetView } from "../budget/ComingSoon";
 import { DashboardPage } from "../budget/DashboardPage";
 import { QuestionsPage } from "../dashboard/QuestionsPage";
+import { ChatCard } from "../dashboard/ChatCard";
 import { ViewSwitch } from "../layout/ViewSwitch";
 import { hashFor } from "../tasks/filter";
 import { DrivePage } from "../drive/DrivePage";
@@ -15,12 +16,13 @@ import { Heading } from "../layout/Heading";
 export const HOME_HASH = "#home";
 const HOME: DriveSpace = { kind: "home", id: "me" };
 
-type View = "dashboard" | "questions" | "budget" | "manager" | "documents";
+type View = "dashboard" | "questions" | "chat" | "budget" | "manager" | "documents";
 
-/** Home's views, in the wireframes' order; Chat joins them once it's built. */
+/** Home's views, in the wireframes' order. */
 const VIEWS: { view: View; label: string }[] = [
   { view: "dashboard", label: "Dashboard" },
   { view: "questions", label: "Questions" },
+  { view: "chat", label: "Chat" },
   { view: "budget", label: "Budget" },
   { view: "manager", label: "Manager" },
   { view: "documents", label: "Documents" },
@@ -72,6 +74,7 @@ export function HomePage({ tasksState, currentUserId }: { tasksState: TasksState
         {view === "questions" && (
           <QuestionsPage of={{ kind: "home" }} tasksState={tasksState} spaceName="Home" onOpenTracker={(where) => (window.location.hash = hashFor(where))} />
         )}
+        {view === "chat" && <ChatCard of={{ kind: "home" }} directory={directory} currentUserId={currentUserId} everything />}
         {view === "budget" && <BudgetView scope={null} tasksState={tasksState} />}
         {view === "documents" && <DrivePage space={HOME} canEdit />}
       </div>

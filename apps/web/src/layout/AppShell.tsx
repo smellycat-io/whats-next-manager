@@ -11,6 +11,7 @@ import { useSwipeLeft } from "./swipe";
 import { badgeText } from "life-dashboard-task-rules";
 import { chatHash, chatTargetFromHash } from "../chat/chat-hash";
 import { type WorkspaceChats, chatSummary } from "life-dashboard-team-chat";
+import { useTeamChats } from "../chat/TeamChatsContext";
 import { Heading } from "./Heading";
 
 interface AppShellProps {
@@ -18,7 +19,6 @@ interface AppShellProps {
   filter: TaskFilter;
   onSignOut: () => void;
   /** Each Workspace's team chat, for its Chat link's unread mark. */
-  teamChats: Map<string, WorkspaceChats>;
   children: ReactNode;
 }
 
@@ -43,7 +43,8 @@ function Logo() {
   );
 }
 
-export function AppShell({ tasksState, filter, onSignOut, teamChats, children }: AppShellProps) {
+export function AppShell({ tasksState, filter, onSignOut, children }: AppShellProps) {
+  const teamChats = useTeamChats().chats;
   const { directory, createArea, createProject, createWorkspace } = tasksState;
   const [menuOpen, setMenuOpen] = useState(false);
   const closeMenu = useCallback(() => setMenuOpen(false), []);
