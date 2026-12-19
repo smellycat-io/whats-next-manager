@@ -11,6 +11,7 @@ import type { Account } from "../auth/account";
 import { conflict } from "../http/errors";
 import type { StoredAction } from "../lib/chats";
 import { type ActionContext, ToolInputError, addProject, asToolInput, record } from "./actions";
+import { AREA_INSTRUCTIONS, areaReach } from "./area";
 import { type SpaceContext, spaceContext } from "./context";
 
 /**
@@ -29,10 +30,21 @@ From Home you work across everything they have:
 - The person approves changes outside Home before they happen: making an Area, project or Workspace always waits for their OK, and so does any change in a Workspace or its Projects, or in an Area they haven't allowed. A tool tells you when something is waiting; carry on as if it will happen.
 - Say at the end what you did and what's waiting for their OK.`;
 
+/** Whether a space's manager works across other spaces too: Home's across everything, an Area's across what's filed under it. */
+export const reaches = (space: Space): boolean => space.kind === "home" || space.kind === "area";
+
+/** The instructions added for a manager that reaches other spaces. */
+export function reachInstructions(space: Space): string | undefined {
+  return space.kind === "home" ? HOME_INSTRUCTIONS : space.kind === "area" ? AREA_INSTRUCTIONS : undefined;
+}
+
 const SPACE = {
-  type: "string",
-  description: '"home", or "area:<id>", "project:<id>" or "workspace:<id>" from the context.',
+  home: { type: "string", description: '"home", or "area:<id>", "project:<id>" or "workspace:<id>" from the context.' },
+  area: { type: "string", description: 'Leave out for this Area; "project:<id>" or "workspace:<id>" from the context\'s filed list for one filed under it.' },
 } as const;
+
+/** An Area's own tools: looking into a space, and a new project filed under the Area. */
+const AREA_TOOLS = new Set(["open_space", "add_personal_project"]);
 
 /** Home's own tools; the space manager's tools are added with a space argument. */
 const OWN_TOOLS: Anthropic.Tool[] = [
@@ -75,19 +87,26 @@ const OWN_TOOLS: Anthropic.Tool[] = [
   },
 ];
 
-/** The space manager's tools, each taking the space it works in. */
-export function homeTools(spaceTools: Anthropic.Tool[]): Anthropic.Tool[] {
+/** Home's or an Area's tools: its own, and the space manager's, each taking the space it works in. */
+export function reachingTools(kind: "home" | "area", spaceTools: Anthropic.Tool[]): Anthropic.Tool[] {
   const inSpace = spaceTools
     .filter((tool) => tool.name !== "add_project")
     .map((tool) => ({
       ...tool,
       input_schema: {
         ...tool.input_schema,
-        properties: { space: SPACE, ...(tool.input_schema.properties as Record<string, unknown>) },
-        required: ["space", ...((tool.input_schema.required as string[] | undefined) ?? [])],
+        properties: { space: SPACE[kind], ...(tool.input_schema.properties as Record<string, unknown>) },
+        // An Area's tools work in the Area itself when no space is named.
+        required: [...(kind === "home" ? ["space"] : []), ...((tool.input_schema.required as string[] | undefined) ?? [])],
       },
     }));
-  return [...OWN_TOOLS, ...inSpace];
+  if (kind === "home") return [...OWN_TOOLS, ...inSpace];
+  const own = OWN_TOOLS.filter((tool) => AREA_TOOLS.has(tool.name)).map((tool) =>
+    tool.name === "add_personal_project"
+      ? { ...tool, description: "Makes a personal project filed under this Area. Returns its id for space tools (project:<id>).", input_schema: { type: "object" as const, properties: { name: { type: "string" } }, required: ["name"] } }
+      : tool,
+  );
+  return [...own, ...inSpace];
 }
 
 function text(input: Record<string, unknown>, name: string, required = false): string | undefined {
@@ -100,12 +119,20 @@ function text(input: Record<string, unknown>, name: string, required = false): s
   return value.trim();
 }
 
-/** The space a Home tool names, which the person must be able to use at `minimum`. */
+/**
+ * The space a Home or Area tool names. An Area's tools work in the Area
+ * when none is named, and reach only what's filed under it (`areaReach`).
+ */
 export async function namedSpace(home: Space, input: Record<string, unknown>): Promise<SpaceAccess> {
-  const named = text(input, "space", true)!;
-  if (named === "home") return { space: home, role: "owner" };
+  const named = text(input, "space", home.kind === "home") ?? `area:${home.id}`;
+  if (named === "home" && home.kind === "home") return { space: home, role: "owner" };
   const match = /^(area|project|workspace):(.+)$/.exec(named);
-  if (!match) throw new ToolInputError('space must be "home", "area:<id>", "project:<id>" or "workspace:<id>"');
+  if (!match) throw new ToolInputError(home.kind === "home" ? 'space must be "home", "area:<id>", "project:<id>" or "workspace:<id>"' : 'space must be "area:<id>", "project:<id>" or "workspace:<id>"');
+  if (home.kind === "area") {
+    if (match[1] === "area" && match[2] === home.id) return { space: home, role: "owner" };
+    const reached = await areaReach(home.ownerId as string, home.id);
+    if (!reached.some((each) => each.kind === match[1] && each.id === match[2])) throw new ToolInputError("That isn't filed under this Area, or the person's role there doesn't include the manager");
+  }
   // Each tool then checks its section against the person's role there (PERMISSIONS.md).
   return asToolInput(() => spaceAccess(home.ownerId as string, match[1] as SpaceKind, match[2], "settings:view"));
 }
@@ -259,13 +286,16 @@ export async function setAllowedAreaIds(userId: string, areaIds: string[]): Prom
 
 /**
  * Whether a change in this space waits for the person's OK, and the Area
- * they could allow from then on. Home's own space never waits; an Area, or
- * a personal project filed under one, waits until they allow that Area;
- * Workspaces and shared Projects always wait.
+ * they could allow from then on. The manager's own space never waits. For
+ * Home, an Area or a personal project filed under one waits until they
+ * allow that Area; for an Area, its own projects don't wait. Workspaces
+ * and shared Projects always wait.
  */
 export async function askFirst(home: Space, space: Space): Promise<{ ask: boolean; area?: { id: string; name: string } }> {
   if (space === home) return { ask: false };
   if (!space.ownerId) return { ask: true };
+  // An Area's manager works in the person's own projects filed under it without asking.
+  if (home.kind === "area") return { ask: false };
   const userId = home.ownerId as string;
   const areaIds =
     space.kind === "area" ? [space.id] : (((await getItem(userPk(userId), sortKeys.project.for(space.id)))?.areaIds as string[] | undefined) ?? []);

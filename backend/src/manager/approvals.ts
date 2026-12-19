@@ -4,11 +4,11 @@ import { type StoredAction, actionsOf, setActions } from "../lib/chats";
 import type { Space } from "../lib/spaces";
 import { ToolInputError } from "./actions";
 import { spaceContext } from "./context";
-import { allowedAreaIds, setAllowedAreaIds } from "./home";
+import { allowedAreaIds, reaches, setAllowedAreaIds } from "./home";
 import { type ToolContext, runHomeTool } from "./tools";
 
 /**
- * Approving and declining what Home's manager proposed (HOME.md, Asking
+ * Approving and declining what Home's or an Area's manager proposed (HOME.md, Asking
  * first). Approving runs the proposed tool call now, as the person, with
  * the id a new space was promised; `always` also allows the proposal's
  * Area from then on, and approves its other proposals in the same reply.
@@ -58,6 +58,6 @@ function assertReplyDone(message: TableItem): void {
 
 function proposalAt(space: Space, actions: StoredAction[], index: number): StoredAction {
   const action = actions[index];
-  if (space.kind !== "home" || action?.status !== "proposed" || !action.tool) throw conflict("That isn't waiting for an OK");
+  if (!reaches(space) || action?.status !== "proposed" || !action.tool) throw conflict("That isn't waiting for an OK");
   return action;
 }

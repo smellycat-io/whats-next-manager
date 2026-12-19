@@ -6,7 +6,7 @@ import { spaceFrom } from "../lib/spaces";
 import { askClaude } from "./claude";
 import { INSTRUCTIONS, ReplyJob, conversationFor } from "./conversation";
 import { type ModelChoice, jobsAsked, modelFor } from "./model";
-import { HOME_INSTRUCTIONS } from "./home";
+import { reachInstructions } from "./home";
 import { ToolContext, runTool, toolsFor } from "./tools";
 
 function textOf(content: Anthropic.ContentBlock[]): string {
@@ -41,7 +41,7 @@ async function converse(job: ReplyJob, reply: TableItem, ownKey: string | null, 
       // Caches the instructions, context and chat so far across the tool rounds.
       cache_control: { type: "ephemeral" },
       system: [
-        { type: "text", text: space.kind === "home" ? `${INSTRUCTIONS}\n\n${HOME_INSTRUCTIONS}` : INSTRUCTIONS },
+        { type: "text", text: [INSTRUCTIONS, reachInstructions(space)].filter(Boolean).join("\n\n") },
         { type: "text", text: context.text },
       ],
       tools: streamed(toolsFor(space)),
