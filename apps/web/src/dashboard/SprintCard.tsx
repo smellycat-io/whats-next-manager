@@ -27,8 +27,8 @@ export function SprintCard({ lists, today, contextOf, onOpenTask, onComplete }: 
   const next = list.key === "yours" ? nextTask(list.tasks, today) : undefined;
   const rest = list.tasks.filter((task) => task !== next);
   const days = sprintDays(today);
-  // Empty weeks are left out; the Next card counts as its week's task.
-  const weeks = sprintWeeks(rest, today).filter((week) => week.tasks.length > 0);
+  // Empty weeks are left out; the Next card counts as its week's task. With nothing due, the top priorities stand in.
+  const weeks = list.byPriority ? [{ label: "Top priorities", tasks: rest }] : sprintWeeks(rest, today).filter((week) => week.tasks.length > 0);
 
   return (
     <section className="dash-card sprint" aria-labelledby="sprint-title">
@@ -75,8 +75,8 @@ function SprintWeek({ label, tasks, today, contextOf, onOpenTask, onComplete }: 
             <button type="button" className="mark-done" aria-label={`Mark "${task.name}" done`} onClick={() => onComplete(task.id)} />
             <button type="button" className="dash-row-main" onClick={() => onOpenTask(task.id)}>
               <span>{task.name}</span>
-              <span className={`dash-row-detail${(task.deadline as string).slice(0, 10) < today ? " overdue" : ""}`}>
-                {dayLabel(task.deadline as string, today)} · {contextOf(task)}
+              <span className={`dash-row-detail${task.deadline !== null && task.deadline.slice(0, 10) < today ? " overdue" : ""}`}>
+                {task.deadline !== null ? dayLabel(task.deadline, today) : "No date"} · {contextOf(task)}
               </span>
             </button>
           </li>

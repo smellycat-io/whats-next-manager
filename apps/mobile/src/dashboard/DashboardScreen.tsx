@@ -14,7 +14,6 @@ import {
   type SpaceItem,
   spaceItems,
   sprintLists,
-  sprintTasks,
   statusChange,
   type TaskDirectory,
   tasksInScope,
@@ -143,7 +142,7 @@ export function DashboardScreen({ of, tasksState, currentUserId, budgetOn, visit
       {of.kind === "home" && <SpacesMenu items={spaceItems(allTasks, directory)} directory={directory} visits={visits} onOpen={onOpenSpace} onEditLadder={onEditLadder} />}
       <CalendarCard tasks={tasks} today={today} onOpenTask={onOpenTask} />
       <SprintCard
-        lists={sprintLists(sprintTasks(tasks, directory, today), scope, directory, currentUserId)}
+        lists={sprintLists(tasks, scope, directory, currentUserId, today)}
         today={today}
         contextOf={(task) => contextOf(task, scope, directory)}
         onOpenTask={onOpenTask}
