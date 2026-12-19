@@ -90,6 +90,7 @@ describe("shared Project settings", () => {
   });
 
   it("lets anyone file it under their own Areas, without changing anyone else's", async () => {
+    seedProject([{ pk: `USER#${VIEWER}`, sk: "AREA#work", type: "AREA", name: "Work", kind: "work" }]);
     const response = await request(app).put(`/projects/${PROJECT}`).set(as(VIEWER)).send({ areaIds: ["work"] });
     expect(response.body.areaIds).toEqual(["work"]);
     expect(find(`USER#${OWNER}`, `PROJECT_MEMBERSHIP#${PROJECT}`)?.areaIds).toBeUndefined();

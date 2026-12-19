@@ -1,5 +1,6 @@
 import type { Project, ProjectUpdate } from "life-dashboard-shared-types";
 import type { TaskDirectory } from "life-dashboard-task-rules";
+import { FiledUnderField } from "./FiledUnderField";
 import { NameField } from "./NameField";
 
 interface ProjectDetailsProps {
@@ -8,15 +9,9 @@ interface ProjectDetailsProps {
   onSave: (fields: ProjectUpdate) => void;
 }
 
-/** A project's name and the Areas it's filed under; on a shared Project, those Areas are the user's own. */
+/** A project's name and the Area it's filed under; on a shared Project, that filing is the user's own. */
 export function ProjectDetails({ project, directory, onSave }: ProjectDetailsProps) {
   const canRename = !project.shared || project.role === "owner";
-
-  function toggleArea(areaId: string, on: boolean) {
-    onSave({ areaIds: on ? [...project.areaIds, areaId] : project.areaIds.filter((id) => id !== areaId) });
-  }
-
-  const areas = directory.areasByName();
   return (
     <section className="panel-section" aria-label="Details">
       <NameField
@@ -25,17 +20,7 @@ export function ProjectDetails({ project, directory, onSave }: ProjectDetailsPro
         disabled={!canRename}
         disabledReason="Only the project's owners can rename it"
       />
-      <fieldset className="field">
-        <legend>{project.shared ? "Your Areas for it" : "Areas"}</legend>
-        {project.shared && <p className="hint">Only you see these. They place its tasks on your own ladder.</p>}
-        {areas.length === 0 && <p className="hint">You have no Areas yet.</p>}
-        {areas.map((area) => (
-          <label key={area.id} className="check">
-            <input type="checkbox" checked={project.areaIds.includes(area.id)} onChange={(event) => toggleArea(area.id, event.target.checked)} />
-            {area.name}
-          </label>
-        ))}
-      </fieldset>
+      <FiledUnderField what="project" areaIds={project.areaIds} directory={directory} shared={project.shared} onChange={(areaIds) => onSave({ areaIds })} />
     </section>
   );
 }

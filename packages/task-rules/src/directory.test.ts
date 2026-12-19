@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { Project, ProjectMember, Task } from "life-dashboard-shared-types";
+import type { Area, Project, ProjectMember, Task, Workspace } from "life-dashboard-shared-types";
 import { TaskDirectory } from "./directory";
 
 const project = (id: string, shared: boolean): Project => ({
@@ -77,5 +77,48 @@ describe("TaskDirectory.filedUnder", () => {
 
   it("is empty for an Unsorted task", () => {
     expect(filing.filedUnder(task({}))).toBe("");
+  });
+});
+
+describe("filing under Areas (AREAS.md, Filing)", () => {
+  const area = (id: string) => ({ id, name: id, kind: "life", defaultPriorityLevelId: null }) as unknown as Area;
+  const space = (id: string, fields: Partial<Project>): Project => ({ ...project(id, false), name: id, ...fields });
+  const workspace = (id: string, areaIds: string[]): Workspace => ({ id, name: id, role: "owner", priorityLevelId: null, areaIds });
+  const filing = new TaskDirectory({
+    areas: [area("legal"), area("health")],
+    workspaces: [workspace("pmi", ["legal"]), workspace("pen", [])],
+    projects: [
+      space("divorce", { areaIds: ["legal"] }),
+      space("will", { areaIds: ["gone"] }),
+      space("errands", {}),
+      space("maf", { shared: true, workspaceId: "pmi", areaIds: [] }),
+      space("pin", { shared: true, workspaceId: "pmi", areaIds: ["health"] }),
+      space("kaws", { shared: true, workspaceId: "pmi", areaIds: ["legal"] }),
+      space("gala", { shared: true, workspaceId: "pen", areaIds: ["health"] }),
+    ],
+  });
+  const names = (items: { name: string }[]) => items.map((item) => item.name);
+
+  it("lists a Workspace under its Area, with the Projects that go with it", () => {
+    expect(names(filing.filedInArea("legal").workspaces)).toEqual(["pmi"]);
+    expect(names(filing.projectsListedInWorkspace("pmi"))).toEqual(["kaws", "maf"]);
+  });
+
+  it("moves a Project filed under another Area there, out of its Workspace", () => {
+    expect(names(filing.filedInArea("health").projects)).toEqual(["gala", "pin"]);
+    expect(names(filing.projectsListedInWorkspace("pen"))).toEqual([]);
+  });
+
+  it("leaves unfiled spaces, and those filed under an Area that's gone, in their own sections", () => {
+    expect(names(filing.filedInArea("legal").projects)).toEqual(["divorce"]);
+    expect(names(filing.unfiledWorkspaces())).toEqual(["pen"]);
+    expect(names(filing.unfiledProjects())).toEqual(["errands", "will"]);
+  });
+
+  it("gives a task its Workspace's Area when neither it nor its Project is filed", () => {
+    expect(filing.effectiveAreaIds(task({ projectId: "maf" }))).toEqual(["legal"]);
+    expect(filing.effectiveAreaIds(task({ projectId: "pin" }))).toEqual(["health"]);
+    expect(filing.effectiveAreaIds(task({ projectId: "maf", areaIds: ["health"] }))).toEqual(["health"]);
+    expect(filing.effectiveAreaIds(task({ projectId: "gala" }))).toEqual(["health"]);
   });
 });

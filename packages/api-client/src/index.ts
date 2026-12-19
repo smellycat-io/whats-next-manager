@@ -502,6 +502,11 @@ export class ApiClient {
   }
 
   /** The caller's own ladder level for a Workspace; null clears it (BUDGETS.md, Dashboards). */
+  /** Files a Workspace under one of the caller's Areas, or none: their own filing (AREAS.md, Filing). */
+  fileWorkspace(id: string, areaIds: string[]): Promise<Workspace> {
+    return this.request("PUT", workspacePath(id, "/area"), { areaIds });
+  }
+
   setWorkspaceLevel(id: string, priorityLevelId: string | null): Promise<Workspace> {
     return this.request("PUT", workspacePath(id, "/level"), { priorityLevelId });
   }

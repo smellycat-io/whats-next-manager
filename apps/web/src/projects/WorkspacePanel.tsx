@@ -8,6 +8,7 @@ import { hashFor } from "../tasks/filter";
 import { ConfirmButton } from "./ConfirmButton";
 import { InviteByEmail } from "./InviteByEmail";
 import { InviteLinks } from "./InviteLinks";
+import { FiledUnderField } from "./FiledUnderField";
 import { NameField } from "./NameField";
 import { PeopleSection } from "./PeopleSection";
 import { usePeople } from "./usePeople";
@@ -76,6 +77,7 @@ export function WorkspacePanel({ workspace, directory, currentUserId, onSaved, o
       <section className="panel-section" aria-label="Details">
         <NameField name={workspace.name} onSave={(name) => void rename(name)} disabled={!isOwner} disabledReason="Only the Workspace's owners can rename it" />
         <p className="hint">Everyone in a Workspace reaches all its Projects with their Workspace role.</p>
+        <FiledUnderField what="Workspace" areaIds={workspace.areaIds} directory={directory} shared onChange={(areaIds) => void act(async () => onSaved(await api.fileWorkspace(workspace.id, areaIds)), "Couldn't file it")} />
       </section>
       <section className="panel-section" aria-label="Projects">
         <Heading level={3}>Projects</Heading>

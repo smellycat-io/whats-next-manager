@@ -218,7 +218,7 @@ export interface SharedProjectSettings {
 export interface Project {
   id: string;
   name: string;
-  /** On a shared Project, the caller's own private Areas for it. */
+  /** The Area it's filed under: none or one (AREAS.md, Filing). On a shared Project, the caller's own, private to them. */
   areaIds: string[];
   isWorkRole: boolean;
   marketRateMin: number | null;
@@ -242,6 +242,8 @@ export interface Workspace {
   role: ProjectRole;
   /** The caller's own place for it on their Priority Ladder, if they've given one. */
   priorityLevelId: string | null;
+  /** The Area the caller filed it under: none or one, private to them (AREAS.md, Filing). */
+  areaIds: string[];
 }
 
 /** The fields a client sends to create an Area. */

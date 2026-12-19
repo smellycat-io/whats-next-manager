@@ -112,7 +112,7 @@ describe("making a shared Project personal again", () => {
     const response = await request(app).post("/projects/garden/unshare");
 
     expect(response.status).toBe(200);
-    expect(response.body).toMatchObject({ id: "garden", name: "Garden", areaIds: ["home", "money"], shared: false });
+    expect(response.body).toMatchObject({ id: "garden", name: "Garden", areaIds: ["home"], shared: false });
     const dig = find(userKey, "TASK#dig");
     expect(dig).toMatchObject({ projectId: "garden", importance: 3, priorityLevelId: "safety", areaIds: [] });
     expect(dig?.assignedToUserId).toBeUndefined();

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type MouseEvent, type ReactNode } from "react";
-import type { Project } from "life-dashboard-shared-types";
+import type { Project, Workspace } from "life-dashboard-shared-types";
 import { ALL_TASKS, MY_TASKS, hashFor, isSameFilter, type TaskFilter } from "../tasks/filter";
 import { BUDGET_HASH, budgetScopeFromHash } from "../budget/BudgetPage";
 import { HOME_HASH } from "../home/HomePage";
@@ -77,12 +77,19 @@ export function AppShell({ tasksState, filter, onSignOut, children }: AppShellPr
   function closeOnLink(event: MouseEvent) {
     if (event.target instanceof Element && event.target.closest("a")) closeMenu();
   }
+  // What's filed under an Area is listed beneath it, and a Workspace's Projects beneath the Workspace (AREAS.md, Filing).
   const areas = directory.areasByName();
-  const workspaces = directory.workspacesByName();
-  // A Workspace's Projects are listed under it instead.
-  const projects = directory.projectsByName().filter((project) => !project.workspaceId);
-  const projectLink = (project: Project, nested = false) => (
-    <NavItem key={project.id} target={{ kind: "project", id: project.id }} current={listFilter} label={project.name} shared={project.shared} nested={nested} />
+  const workspaces = directory.unfiledWorkspaces();
+  const projects = directory.unfiledProjects();
+  const projectLink = (project: Project, depth = 0) => (
+    <NavItem key={project.id} target={{ kind: "project", id: project.id }} current={listFilter} label={project.name} shared={project.shared} depth={depth} />
+  );
+  const workspaceGroup = (workspace: Workspace, depth = 0) => (
+    <div key={workspace.id} className="nav-group">
+      <NavItem target={{ kind: "workspace", id: workspace.id }} current={listFilter} label={workspace.name} depth={depth} />
+      <ChatLink workspaceId={workspace.id} chats={teamChats.get(workspace.id)} hash={hash} depth={depth + 1} />
+      {directory.projectsListedInWorkspace(workspace.id).map((project) => projectLink(project, depth + 1))}
+    </div>
   );
 
   return (
@@ -126,14 +133,22 @@ export function AppShell({ tasksState, filter, onSignOut, children }: AppShellPr
             />
           )}
         >
-          {areas.map((area) => (
-            <NavItem key={area.id} target={{ kind: "area", id: area.id }} current={listFilter} label={area.name} />
-          ))}
+          {areas.map((area) => {
+            const filed = directory.filedInArea(area.id);
+            return (
+              <div key={area.id} className="nav-group">
+                <NavItem target={{ kind: "area", id: area.id }} current={listFilter} label={area.name} />
+                {filed.workspaces.map((workspace) => workspaceGroup(workspace, 1))}
+                {filed.projects.map((project) => projectLink(project, 1))}
+              </div>
+            );
+          })}
         </NavSection>
         <NavSection
           heading="Workspaces"
           singular="Workspace"
-          empty={workspaces.length === 0}
+          // "None yet" only when there are none: filed ones are listed under their Areas.
+          empty={directory.workspacesByName().length === 0}
           newForm={(close) => (
             <NewWorkspaceForm
               onCreate={createWorkspace}
@@ -144,18 +159,12 @@ export function AppShell({ tasksState, filter, onSignOut, children }: AppShellPr
             />
           )}
         >
-          {workspaces.map((workspace) => (
-            <div key={workspace.id} className="nav-group">
-              <NavItem target={{ kind: "workspace", id: workspace.id }} current={listFilter} label={workspace.name} />
-              <ChatLink workspaceId={workspace.id} chats={teamChats.get(workspace.id)} hash={hash} />
-              {directory.projectsInWorkspace(workspace.id).map((project) => projectLink(project, true))}
-            </div>
-          ))}
+          {workspaces.map((workspace) => workspaceGroup(workspace))}
         </NavSection>
         <NavSection
           heading="Projects"
           singular="project"
-          empty={projects.length === 0}
+          empty={!directory.projectsByName().some((project) => !project.workspaceId)}
           newForm={(close) => (
             <NewProjectForm
               directory={directory}
@@ -225,16 +234,19 @@ interface NavItemProps {
   label: string;
   /** Marks a shared Project. */
   shared?: boolean;
-  /** Indents a Workspace's Project under it. */
-  nested?: boolean;
+  /** How far it's indented: 1 under a Workspace or Area, 2 for a Workspace's Project under an Area. */
+  depth?: number;
 }
 
+/** The class that indents a sidebar entry `depth` levels. */
+const indent = (depth: number) => (depth > 0 ? ` nested depth-${depth}` : "");
+
 /** A Workspace's Chat (CHAT.md): bold while anything's unread, with a count of unread private messages and @mentions. */
-function ChatLink({ workspaceId, chats, hash }: { workspaceId: string; chats: WorkspaceChats | undefined; hash: string }) {
+function ChatLink({ workspaceId, chats, hash, depth }: { workspaceId: string; chats: WorkspaceChats | undefined; hash: string; depth: number }) {
   const active = chatTargetFromHash(hash)?.workspaceId === workspaceId;
   const { unread, badge } = chatSummary([chats]);
   return (
-    <a className={`nav-item nested${active ? " active" : ""}${unread ? " unread" : ""}`} aria-current={active ? "page" : undefined} href={chatHash(workspaceId)}>
+    <a className={`nav-item${indent(depth)}${active ? " active" : ""}${unread ? " unread" : ""}`} aria-current={active ? "page" : undefined} href={chatHash(workspaceId)}>
       Chat
       {badge > 0 && (
         <span className="nav-badge" aria-label={`${badge} unread`}>
@@ -245,11 +257,11 @@ function ChatLink({ workspaceId, chats, hash }: { workspaceId: string; chats: Wo
   );
 }
 
-function NavItem({ target, current, label, shared = false, nested = false }: NavItemProps) {
+function NavItem({ target, current, label, shared = false, depth = 0 }: NavItemProps) {
   const active = current !== undefined && isSameFilter(target, current);
   return (
     <a
-      className={`nav-item${active ? " active" : ""}${nested ? " nested" : ""}`}
+      className={`nav-item${active ? " active" : ""}${indent(depth)}`}
       aria-current={active ? "page" : undefined}
       href={hashFor(target)}
     >
