@@ -1156,6 +1156,18 @@ button.nav-add[aria-expanded="true"] {
   text-overflow: ellipsis;
 }
 
+.people li {
+  flex-wrap: wrap;
+}
+
+/* A role change waiting for its confirm, on its own line under the person. */
+.people .role-confirm {
+  flex-basis: 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
 .invite-links li.expired {
   opacity: 0.6;
 }
