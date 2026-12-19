@@ -53,6 +53,9 @@ or **edit** (add, change, delete) on each:
 | Viewer | view | view | view | view | none | view | no | read |
 
 Only owners rename or delete the space and change its manager model.
+Changing someone's role in People waits for a confirm that says what the
+new role allows ("Sam becomes Viewer: sees everything but the budget."),
+with Keep to back out (decided Dec 18).
 Today's **member** role becomes **Staff**: the team doing the day-to-day
 work. Stored `member` records are read as `staff`, and are rewritten
 when someone's role next changes, so no migration is needed. One thing
