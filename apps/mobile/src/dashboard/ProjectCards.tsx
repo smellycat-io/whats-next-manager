@@ -6,7 +6,7 @@ import { colors, DUE_TONES, radius, spacing, type } from "../theme";
 import { Heading } from "../Heading";
 
 /** Projects on Home and a Workspace, programs on a Project (BUDGETS.md, Dashboards); each opens its dashboard. */
-export function ProjectCards({ title, cards, today, onOpen }: { title: "Projects" | "Programs"; cards: ProjectCard[]; today: string; onOpen: (projectId: string) => void }) {
+export function ProjectCards({ title, cards, today, onOpen }: { title: "Projects" | "Programs"; cards: ProjectCard[]; today: string; onOpen: (space: ProjectCard["opens"]) => void }) {
   if (cards.length === 0) return null;
   return (
     <View style={styles.section}>
@@ -16,7 +16,7 @@ export function ProjectCards({ title, cards, today, onOpen }: { title: "Projects
       {cards.map((card) => {
         const { done, total, overdue, nextDue } = card.progress;
         return (
-          <Pressable key={card.key} accessibilityRole="button" onPress={() => onOpen(card.projectId)} style={({ pressed }) => [styles.card, pressed && styles.pressed]}>
+          <Pressable key={card.key} accessibilityRole="button" onPress={() => onOpen(card.opens)} style={({ pressed }) => [styles.card, pressed && styles.pressed]}>
             <View style={styles.top}>
               <View style={styles.names}>
                 <Heading level={3} style={styles.name}>{card.name}</Heading>

@@ -155,7 +155,7 @@ export function DashboardScreen({ of, tasksState, currentUserId, budgetOn, visit
       ) : (
         budget && <BudgetPreview budget={budget} onOpen={() => onOpenBudget(of.kind === "home" ? null : of)} />
       )}
-      <ProjectCards title={of.kind === "project" ? "Programs" : "Projects"} cards={projectCards(scope, tasks, trackers, directory, today)} today={today} onOpen={(id) => onOpenSpace({ kind: "project", id })} />
+      <ProjectCards title={of.kind === "project" ? "Programs" : "Projects"} cards={projectCards(scope, tasks, trackers, directory, today)} today={today} onOpen={onOpenSpace} />
     </ScrollView>
   );
 }

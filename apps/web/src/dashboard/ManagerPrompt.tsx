@@ -8,8 +8,9 @@ import { Composer } from "../manager/Composer";
 import { Heading } from "../layout/Heading";
 
 /** Two or three questions to start with, by kind of dashboard. */
-const SUGGESTIONS: Record<"home" | "workspace" | "project", string[]> = {
+const SUGGESTIONS: Record<"home" | "area" | "workspace" | "project", string[]> = {
   home: ["What should I do first?", "Plan my next two weeks", "What did I miss yesterday?"],
+  area: ["What should I do first here?", "What is due soon?", "What is blocked?"],
   workspace: ["Who has too much this week?", "What is blocked?", "Draft a client update"],
   project: ["What is left before launch?", "What is blocked?", "Draft an update for the client"],
 };
