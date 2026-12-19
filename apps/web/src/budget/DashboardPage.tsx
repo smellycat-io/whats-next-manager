@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import type { DriveSpace } from "life-dashboard-api-client";
 import type { Budget } from "life-dashboard-shared-types";
-import { contextOf, localToday, projectCards, spaceItems, sprintLists, sprintTasks, statusChange } from "life-dashboard-task-rules";
+import { contextOf, localToday, projectCards, spaceItems, sprintLists, statusChange } from "life-dashboard-task-rules";
 import { api } from "../api";
 import { BudgetPreview } from "../dashboard/BudgetPreview";
 import { CalendarCard } from "../dashboard/CalendarCard";
@@ -85,7 +85,7 @@ export function DashboardPage({ of, tasksState, currentUserId, canSeeBudget, onO
       </div>
       <div className="dashboard-main">
         <SprintCard
-          lists={sprintLists(sprintTasks(tasks, directory, today), scope, directory, currentUserId)}
+          lists={sprintLists(tasks, scope, directory, currentUserId, today)}
           today={today}
           contextOf={(task) => contextOf(task, scope, directory)}
           onOpenTask={onOpenTask}

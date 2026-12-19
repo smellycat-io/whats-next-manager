@@ -38,6 +38,11 @@ export function SprintCard({ lists, today, ...rows }: SprintCardProps) {
             {next && <NextCard task={next} detail={`Due today · ${rows.contextOf(next)}`} onOpen={() => rows.onOpenTask(next.id)} />}
             {list.tasks.length === 0 ? (
               <Text style={styles.empty}>Nothing due in the next two weeks.</Text>
+            ) : list.byPriority ? (
+              <>
+                <SprintWeek label="Top priorities" tasks={rest} today={today} {...rows} />
+                <Text style={styles.empty}>Nothing due in the next two weeks, so these are the top priorities.</Text>
+              </>
             ) : (
               sprintWeeks(rest, today).map((week) => <SprintWeek key={week.label} label={week.label} tasks={week.tasks} today={today} {...rows} />)
             )}
@@ -70,7 +75,7 @@ function SprintWeek({ label, tasks, today, contextOf, onOpenTask, onComplete }: 
       <Text style={styles.weekLabel}>{label}</Text>
       {tasks.length === 0 && <Text style={styles.empty}>Nothing due.</Text>}
       {shown.map((task) => {
-        const when = dayLabel(task.deadline as string, today);
+        const when = task.deadline !== null ? dayLabel(task.deadline, today) : "No date";
         return (
           <View key={task.id} style={styles.row}>
             <Pressable
