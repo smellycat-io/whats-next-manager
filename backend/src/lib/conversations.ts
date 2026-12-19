@@ -1,7 +1,8 @@
 import { randomUUID } from "crypto";
-import type { ChatMessage, ChatUnread } from "life-dashboard-shared-types";
+import { CHAT_MANAGER_ID, type ChatMessage, type ChatUnread } from "life-dashboard-shared-types";
 import { TableItem, deleteItem, getItem, putItem, queryPage, updateItem, userPk } from "../db/client";
 import { badRequest, forbidden, notFound } from "../http/errors";
+import { type StoredAction, shownAction } from "./chats";
 
 /**
  * The messages of one conversation in team chat (CHAT.md): a Workspace's
@@ -34,9 +35,18 @@ export interface Mentionable {
 const readSk = (conversationId: string) => `CHAT_READ#${conversationId}`;
 const messageSk = (conversation: Conversation, messageId: string) => `${conversation.prefix}${messageId}`;
 
+/** What the manager did on one pass through #general, stored on its message. */
+export interface StoredReport {
+  actions: StoredAction[];
+  undoUntil: string;
+  undone: boolean;
+}
+
 export function toChatMessage(conversation: Conversation, item: TableItem): ChatMessage {
   const deleted = item.deleted === true;
+  const report = item.report as StoredReport | undefined;
   return {
+    ...(report && !deleted ? { report: { ...report, actions: report.actions.map(shownAction) } } : {}),
     id: item.sk.slice(conversation.prefix.length),
     sentBy: item.sentBy as string,
     text: deleted ? "" : (item.text as string),
@@ -95,6 +105,37 @@ export async function postMessage(conversation: Conversation, sentBy: string, ra
   // Sending a message reads everything before it.
   await markRead(sentBy, conversation, toChatMessage(conversation, item).id);
   return toChatMessage(conversation, item);
+}
+
+/** The manager's own message in #general: an @manager answer, or a pass's report with what it did. */
+export async function postManagerMessage(conversation: Conversation, text: string, report?: StoredReport): Promise<ChatMessage> {
+  const createdAt = new Date().toISOString();
+  const item: TableItem = {
+    pk: conversation.pk,
+    sk: messageSk(conversation, `${createdAt}_${randomUUID()}`),
+    type: "CHAT_MESSAGE",
+    sentBy: CHAT_MANAGER_ID,
+    text: text.slice(0, MESSAGE_MAX_CHARS),
+    mentions: [],
+    createdAt,
+    ...(report ? { report } : {}),
+  };
+  await putItem(item);
+  return toChatMessage(conversation, item);
+}
+
+/** One message's stored item, if it's there and not deleted. */
+export async function messageItem(conversation: Conversation, messageId: string): Promise<TableItem | undefined> {
+  const item = await getItem(conversation.pk, messageSk(conversation, messageId));
+  return item && item.deleted !== true ? item : undefined;
+}
+
+/** Messages after one (or from the start), oldest first, up to `limit`; and the `before` messages just before them. */
+export async function messagesSince(conversation: Conversation, after: string | undefined, limit: number, before: number): Promise<{ earlier: ChatMessage[]; since: ChatMessage[] }> {
+  const since = await queryPage(conversation.pk, conversation.prefix, { after: after ? messageSk(conversation, after) : undefined, limit });
+  const first = since[0]?.sk ?? (after ? messageSk(conversation, after) : undefined);
+  const earlier = first ? (await queryPage(conversation.pk, conversation.prefix, { before: first, limit: before, newestFirst: true })).reverse() : [];
+  return { earlier: earlier.map((item) => toChatMessage(conversation, item)), since: since.map((item) => toChatMessage(conversation, item)) };
 }
 
 async function ownMessage(conversation: Conversation, messageId: string): Promise<TableItem> {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ChatMessage } from "life-dashboard-shared-types";
-import { badgeCount, badgeText, groupMessages, mentionsName, privateChatName } from "./chat";
+import { badgeCount, badgeText, canUndoReport, groupMessages, mentionsName, privateChatName, senderName } from "./chat";
 
 const message = (id: string, sentBy: string, createdAt: string): ChatMessage => ({ id, sentBy, text: id, mentions: [], createdAt, editedAt: null, deleted: false });
 
@@ -49,5 +49,23 @@ describe("mentionsName", () => {
   it("ignores the name inside another word, and an empty name", () => {
     expect(mentionsName("The MAFIA show", "MAF")).toBe(false);
     expect(mentionsName("anything", " ")).toBe(false);
+  });
+});
+
+describe("senderName", () => {
+  it("says You, Manager, or the person's name", () => {
+    const nameOf = (userId: string) => (userId === "sam" ? "Sam" : "Someone");
+    expect(senderName("me", "me", nameOf)).toBe("You");
+    expect(senderName("manager", "me", nameOf)).toBe("Manager");
+    expect(senderName("sam", "me", nameOf)).toBe("Sam");
+  });
+});
+
+describe("canUndoReport", () => {
+  const report = { actions: [], undoUntil: "2026-12-19T12:00:00.000Z", undone: false };
+  it("works for a day, once", () => {
+    expect(canUndoReport(report, new Date("2026-12-19T11:00:00Z"))).toBe(true);
+    expect(canUndoReport(report, new Date("2026-12-19T13:00:00Z"))).toBe(false);
+    expect(canUndoReport({ ...report, undone: true }, new Date("2026-12-19T11:00:00Z"))).toBe(false);
   });
 });

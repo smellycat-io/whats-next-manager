@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import type { ChatMessage, ProjectMember, Workspace } from "life-dashboard-shared-types";
-import { badgeCount, badgeText, memberName, mentionsName, privateChatName, type TaskDirectory } from "life-dashboard-task-rules";
+import { badgeCount, badgeText, memberName, mentionsName, privateChatName, senderName, type TaskDirectory } from "life-dashboard-task-rules";
 import { api } from "../api";
 import { chatHash } from "../chat/chat-hash";
 import { useTeamChats } from "../chat/TeamChatsContext";
@@ -127,7 +127,7 @@ function GeneralPreview({ workspace, aboutProject }: { workspace: Workspace; abo
         <ul className="chat-card-messages">
           {shown.map((message) => (
             <li key={message.id}>
-              <strong>{nameOf(message.sentBy)}</strong> {message.text}
+              <strong>{senderName(message.sentBy, null, nameOf)}</strong> {message.text}
             </li>
           ))}
         </ul>

@@ -2,6 +2,8 @@ import { Construct } from "constructs";
 import { Duration, Lazy, Stack } from "aws-cdk-lib";
 import * as apigateway from "aws-cdk-lib/aws-apigateway";
 import * as dynamodb from "aws-cdk-lib/aws-dynamodb";
+import * as events from "aws-cdk-lib/aws-events";
+import * as targets from "aws-cdk-lib/aws-events-targets";
 import * as iam from "aws-cdk-lib/aws-iam";
 import type * as lambda from "aws-cdk-lib/aws-lambda-nodejs";
 import * as cognito from "aws-cdk-lib/aws-cognito";
@@ -104,6 +106,13 @@ export class ApiConstruct extends Construct {
     props.tokenEncryptionKey.grantDecrypt(managerReply);
     managerReply.grantInvoke(handler);
     handler.addEnvironment("MANAGER_REPLY_FUNCTION_NAME", managerReply.functionName);
+    // The manager listening in #general (CHAT.md): every two minutes it reads
+    // the channels that have gone quiet since their last message. A pass on
+    // a channel with nothing new costs one table query.
+    new events.Rule(this, "ChatListening", {
+      schedule: events.Schedule.rate(Duration.minutes(2)),
+      targets: [new targets.LambdaFunction(managerReply, { event: events.RuleTargetInput.fromObject({ kind: "chat_sweep" }), retryAttempts: 0 })],
+    });
     this.functions = [handler, managerReply];
 
     // Google Meet (MEETINGS.md): the OAuth client and each Workspace's one

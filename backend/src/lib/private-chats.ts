@@ -12,7 +12,8 @@ import { workspaceScope } from "./scopes";
  * partition, PRIVATE_CHAT#<id>, so everyone in it reads the same messages;
  * each person keeps a link to it in theirs, to list their chats, and the
  * Workspace keeps one too, so deleting the Workspace finds them. The AI
- * manager never reads them.
+ * manager reads one only while someone in it has its AI switch on
+ * (chat-listening.ts).
  */
 
 const LINK_PREFIX = "PRIVATE_CHAT#";
@@ -24,6 +25,11 @@ export function privateConversation(chatId: string): Conversation {
 }
 
 const memberIdsOf = (metadata: TableItem) => metadata.memberIds as string[];
+
+/** A private chat's AI switch (CHAT.md): off until someone in it turns it on. */
+export function privateAiOn(metadata: TableItem | undefined): boolean {
+  return metadata?.aiOn === true;
+}
 const idOf = (metadata: TableItem) => metadata.pk.slice("PRIVATE_CHAT#".length);
 
 async function toPrivateChat(metadata: TableItem, userId: string): Promise<PrivateChat> {
@@ -33,6 +39,7 @@ async function toPrivateChat(metadata: TableItem, userId: string): Promise<Priva
     workspaceId: metadata.workspaceId as string,
     memberIds: memberIdsOf(metadata),
     lastMessageAt: metadata.lastMessageAt as string,
+    ai: privateAiOn(metadata),
     ...(await unreadFor(userId, privateConversation(chatId))),
   };
 }

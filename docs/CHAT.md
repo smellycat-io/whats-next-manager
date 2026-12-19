@@ -17,7 +17,8 @@ notes on the Dec 17 wireframes settled the open questions (Decided, below).
   post in it. Viewers only read.
 - **Private chats.** Two or more people on the same Workspace, viewers
   included. Only they
-  see them, and the AI manager never reads them. Anyone in a private chat
+  see them, and the AI manager reads one only while its AI switch is on
+  (below). Anyone in a private chat
   can add someone from the Workspace, and anyone can leave. A two-person
   chat is a direct message. Starting a DM with someone you already have a
   DM with opens the existing one.
@@ -61,6 +62,24 @@ notes on the Dec 17 wireframes settled the open questions (Decided, below).
   Past the cap it stops listening until the next day, and posts once to
   say so. A Workspace set to Ollama hands each pass to its owner's Mac, as
   manager replies already do.
+
+## The AI switch
+
+Every conversation has an AI switch in its header (decided Dec 18).
+
+- `#general` starts **on**. Its owners and managers (settings:edit) can
+  turn it off, since it changes the chat for everyone.
+- A private chat starts **off**. Anyone in it can turn it on or off.
+- Turning it on posts "AI has joined the chat. Your chats aren't private…"
+  from the manager, and the apps show a notice under the header for as
+  long as it's on. Turning it off posts "AI has left the chat."
+- While it's on, the manager listens after a lull and answers `@manager`
+  there, as in `#general`, with the same report, Undo and daily cap.
+- It reads only what's said after it joined: its read mark starts at the
+  notice, and the earlier messages it reads for context stop there too.
+- Stored as `aiOn` on the channel's item or the private chat's
+  `METADATA`; `PUT .../ai { on }` on a channel or private chat sets it.
+  Channels and private chats in the lists carry `ai`.
 
 ## Delivery
 
@@ -131,10 +150,12 @@ clicking or tapping it opens that chat.
 
 | PK | SK | type | attributes |
 |---|---|---|---|
-| `WORKSPACE#<id>` | `CHANNEL#<channelId>` | `CHANNEL` | name, createdAt, listenedThrough (the last message the manager read), listenUsage (date, passes) |
-| `WORKSPACE#<id>` | `CHANNEL_MESSAGE#<channelId>#<messageId>` | `CHAT_MESSAGE` | sentBy (user id, or `manager`), text, mentions, createdAt, editedAt, deleted, madeBy (for the manager's report: what it made, for Undo), undoneBy |
+| `WORKSPACE#<id>` | `CHANNEL#<channelId>` | `CHANNEL` | name, createdAt, aiOn, listenedThrough (the last message the manager read) |
+| `WORKSPACE#<id>` | `CHANNEL_MESSAGE#<channelId>#<messageId>` | `CHAT_MESSAGE` | sentBy (user id, or `manager`), text, mentions, createdAt, editedAt, deleted, report (the manager's: actions, undoUntil, undone) |
+| `WORKSPACE#<id>` | `CHAT_MANAGER_DAY#<yyyy-mm-dd>` | `CHAT_MANAGER_DAY` | used (passes and @manager answers that UTC day), toldThem (the cap message is posted) |
+| `CHAT_WAITING` | `CONVERSATION#<workspaceId>#<general or chatId>` | `CHAT_WAITING` | workspaceId, chatId, lastMessageAt: a conversation with the AI on has messages the manager hasn't read; the sweep finds every one in one query and takes it off once it's quiet |
 | `WORKSPACE#<id>` | `PRIVATE_CHAT#<chatId>` | `PRIVATE_CHAT_REF` | so deleting the Workspace finds its private chats |
-| `PRIVATE_CHAT#<id>` | `METADATA` | `PRIVATE_CHAT` | workspaceId, memberIds, createdBy, createdAt, lastMessageAt |
+| `PRIVATE_CHAT#<id>` | `METADATA` | `PRIVATE_CHAT` | workspaceId, memberIds, createdBy, createdAt, lastMessageAt, aiOn, listenedThrough |
 | `PRIVATE_CHAT#<id>` | `MESSAGE#<messageId>` | `CHAT_MESSAGE` | sentBy, text, mentions, createdAt, editedAt, deleted |
 | `USER#<id>` | `PRIVATE_CHAT#<chatId>` | `PRIVATE_CHAT_LINK` | workspaceId: so a person can list their private chats (the apps name them from the Workspace's people) |
 | `USER#<id>` | `CHAT_READ#<conversationId>` | `CHAT_READ` | readThrough (a message id); a channel's conversation id is `workspace:<workspaceId>:<channelId>`, a private chat's is its id |
@@ -160,8 +181,11 @@ clicking or tapping it opens that chat.
 - `POST .../messages` `{ text }`. `PUT .../messages/:messageId` `{ text }`
   (sender only). `DELETE .../messages/:messageId` (sender, or a Workspace
   owner).
-- `POST .../messages/:messageId/undo`: undoes a manager pass (members, for
-  24 hours).
+- `PUT /workspaces/:id/channels/general/ai` `{ on }` (settings:edit) and
+  `PUT /private-chats/:chatId/ai` `{ on }` (anyone in it): the AI switch.
+- `POST .../messages/:messageId/undo` on #general or a private chat: undoes
+  everything one manager report did, newest first (anyone who can post,
+  for 24 hours). What someone changed since stays, and the error names it.
 - `PUT .../read` `{ readThrough }`.
 - `GET /workspaces/:id/private-chats`, `POST /workspaces/:id/private-chats`
   `{ userIds }` (returns the existing DM for one other person), and the
@@ -204,10 +228,25 @@ clicking or tapping it opens that chat.
    saying when it's on screen. On the phone, long-press a message to edit
    or delete it.
 3. **Manager listening** in `#general`: the lull trigger, the three tools,
-   the report message with Undo, and `@manager`. The trigger needs a
-   scheduled rule every 2 minutes (EventBridge) that invokes the
-   `ManagerReply` Lambda for channels with a lull. That's new
-   infrastructure, with its `cdk diff` for sign-off.
+   the report message with Undo, and `@manager`. **Built**
+   (`backend/src/manager/listener.ts`):
+   - Posting in `#general` puts a `CHAT_WAITING` item. A scheduled rule
+     (EventBridge, every 2 minutes) runs `ManagerReply` with
+     `{ kind: "chat_sweep" }`, which takes the channels quiet for 2
+     minutes and runs each one's pass in the same invocation, so the
+     function never needs to invoke itself.
+   - A pass reads up to 100 messages since `listenedThrough`, with the 30
+     before them marked as context only, on Haiku with `add_project`,
+     `add_task` and `save_context`. The changes are made as the person
+     who spoke last (or who asked, for `@manager`), so their role decides
+     what's allowed. "NOTHING" means no message.
+   - `save_context` appends a dated line to "Chat notes, <Month Year>" at
+     the top of the Workspace's Documents, making it the first time. Undo
+     takes the line back out only while the note is unchanged.
+   - `@manager` invokes `ManagerReply` with `{ kind: "chat_answer" }` at
+     once; the answer always posts, with a report when it changed things.
+   - A Workspace on Ollama doesn't listen yet: its Mac worker can't take
+     these passes, and `@manager` says so.
 4. **Notifications** (above): first on the desktop, which only needs the
    VAPID secret; then on the phone, which needs the app's own build and
    the three accounts.
@@ -217,8 +256,9 @@ clicking or tapping it opens that chat.
 
 1. **Automatic, with Undo.** The manager makes Projects and tasks in
    `#general` on its own and reports them with an Undo, as designed above.
-2. **Private chats are people only.** The manager never reads them; private
-   chats with the manager stay in the Manager view.
+2. **Private chats are people only, unless they ask.** The manager reads
+   one only after someone in it turns on its AI switch (decided Dec 18).
+   Private chats with the manager stay in the Manager view.
 3. **One `#general` per Workspace** to start. More channels come later.
 4. **Workspaces only.** No personal chat.
 5. **Web first, then the phone.**
