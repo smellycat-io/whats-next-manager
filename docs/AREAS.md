@@ -62,9 +62,20 @@ Home, Workspaces and Projects have, limited to the Area:
   filed spaces' trackers (Workspaces, and shared projects whose programs
   the person can see). Documents and Manager are the Area's own.
 
-Next: the Area manager reads filed shared spaces where the person's
-role includes the manager (not Partner or Viewer), and a change in one
-asks first (Do it or Skip), as Home's manager does.
+## Manager
+
+An Area's manager works in the Area and in what's filed under it, the
+way Home's manager works across everything (`backend/src/manager/area.ts`):
+- Its context lists what it reaches: filed Workspaces with the Projects
+  listed under them, and filed projects, by the sidebar's rules. A
+  shared space is reached only where the person's role includes the
+  manager (not Partner or Viewer).
+- Its tools work in the Area itself unless they name one of those spaces
+  (`project:<id>`, `workspace:<id>`). It can open a space and make a
+  project filed under the Area; it can't make Areas or Workspaces.
+- A change in a shared space, and a new project, asks first (Do it or
+  Skip). The Area itself and the person's own projects filed under it
+  don't.
 
 List and Kanban get a Show choice: All of the Area, each filed space,
 and Not in a project.
