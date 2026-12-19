@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import type { DriveSpace } from "life-dashboard-api-client";
 import type { TaskStatus } from "life-dashboard-shared-types";
-import { DashboardPage, type DashboardOf } from "../budget/DashboardPage";
+import { DashboardPage } from "../budget/DashboardPage";
 import { BudgetView } from "../budget/ComingSoon";
 import { QuestionsPage } from "../dashboard/QuestionsPage";
 import { DrivePage } from "../drive/DrivePage";
@@ -88,18 +88,19 @@ export function TodosPage({ tasksState, filter, currentUserId }: TodosPageProps)
       ["list", true],
       ["kanban", true],
       ["tracker", hasTracker && space !== null],
-      ["questions", Boolean(workspace || project)],
+      ["questions", Boolean(workspace || project || area)],
       ["chat", chatWorkspaceId !== null],
       ["budget", space !== null && may("budget", "view")],
       ["documents", space !== null],
       ["manager", space !== null && may("manager", "view")],
     ] as const
   ).flatMap(([each, shown]) => (shown ? [{ view: each, label: VIEW_LABELS[each] }] : []));
+  // A Workspace's, a project's and an Area's page open on its dashboard (BUDGETS.md, Dashboards; AREAS.md), once it has loaded.
+  const opensOnDashboard = Boolean(workspace || project || area);
   useEffect(() => {
-    // A Workspace's and a project's page open on its dashboard (BUDGETS.md, Dashboards).
-    if (workspace || project) setView("dashboard");
+    if (opensOnDashboard) setView("dashboard");
     else setView((current) => (views.some((each) => each.view === current) ? current : "kanban"));
-  }, [page, hasTracker]);
+  }, [page, hasTracker, opensOnDashboard]);
   // A shared Project's or Workspace's page shows all its tasks, by
   // in-project priority with no one's ladder (COLLABORATION.md); every
   // other view shows the user's own.
@@ -206,21 +207,20 @@ export function TodosPage({ tasksState, filter, currentUserId }: TodosPageProps)
         {showing === "dashboard" && space ? (
           <DashboardPage
             key={`dashboard:${page}`}
-            of={space as DashboardOf}
+            of={space}
             tasksState={tasksState}
             currentUserId={currentUserId}
             canSeeBudget={may("budget", "view")}
-            canEditBudget={may("budget", "edit")}
             onOpenTask={selectTask}
             onOpenChats={() => setView("manager")}
             onOpenQuestions={() => setView("questions")}
             canAddProjects={may("projects", "edit")}
             canAddPrograms={Boolean(project?.shared) && may("programs", "edit")}
           />
-        ) : showing === "questions" && (workspace || project) ? (
+        ) : showing === "questions" && space && space.kind !== "home" ? (
           <QuestionsPage
             key={`questions:${page}`}
-            of={workspace ? { kind: "workspace", id: workspace.id } : { kind: "project", id: (project as NonNullable<typeof project>).id }}
+            of={{ kind: space.kind, id: space.id }}
             tasksState={tasksState}
             spaceName={filterTitle(filter, directory)}
             onOpenTracker={(where) => (where.kind === filter.kind && where.id === space?.id ? setView("tracker") : (window.location.hash = hashFor(where)))}

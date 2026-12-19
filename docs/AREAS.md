@@ -46,19 +46,25 @@ The rules are `filedInArea`, `unfiledWorkspaces`, `unfiledProjects` and
 
 ## Dashboard
 
-Next (decided Dec 18; not built yet): the Area dashboard reuses Home's
-cards, limited to the Area:
-- Ask your manager, for this Area and what's filed under it. It reads a
-  filed shared space only where the person's role includes the manager
-  (not Partner or Viewer), and a change in a shared space asks first (Do
-  it or Skip), as Home's manager does.
-- "In <Area>": a card for each filed project and Workspace, Add project
-  (a new project filed under the Area) and a tile to file one here.
-- The two-week sprint (Your tasks, All tasks, one list per filed space,
-  and Not in a project), Goals and habits (Coming soon), Calendar and the
-  Budget card (Coming soon).
-- Questions collects the open questions of every filed space. Documents
-  and Manager are the Area's own. No Chat and no Desks.
+An Area opens on its dashboard (decided Dec 18). It reuses the dashboard
+Home, Workspaces and Projects have, limited to the Area:
+- Ask your manager, with suggestions for an Area.
+- "In <Area>": a card for each filed Workspace and project (kind,
+  progress, next due, open questions), all of them even with nothing
+  open; Add project (a new personal project filed under the Area); and a
+  dashed tile to file one of the person's other projects or Workspaces
+  here.
+- The two-week sprint: Your tasks, All tasks, one list per filed space,
+  and Not in a project (the Area's own tasks; `areaParts`).
+- Goals and habits (Coming soon), Calendar (only this Area's tasks) and
+  the Budget card (Coming soon while budgets are in preview).
+- No Chat and no Desks. Questions collects the open questions of the
+  filed spaces' trackers (Workspaces, and shared projects whose programs
+  the person can see). Documents and Manager are the Area's own.
 
-List and Kanban get the Show dropdown a Workspace has: All of the Area,
-each filed space, and Not in a project.
+Next: the Area manager reads filed shared spaces where the person's
+role includes the manager (not Partner or Viewer), and a change in one
+asks first (Do it or Skip), as Home's manager does.
+
+List and Kanban get a Show choice: All of the Area, each filed space,
+and Not in a project.

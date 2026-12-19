@@ -267,7 +267,7 @@ describe("project cards and the open question groups", () => {
 
   it("shows a Project its programs, each opening the Project", () => {
     const cards = projectCards({ kind: "project", id: "harbor", programs: programsOf(harbor) }, tasks, [harbor], directory, TODAY);
-    expect(cards.map(({ name, progress, openQuestions, projectId }) => [name, progress.done, progress.total, progress.nextDue, openQuestions, projectId])).toEqual([
+    expect(cards.map(({ name, progress, openQuestions, opens }) => [name, progress.done, progress.total, progress.nextDue, openQuestions, opens.id])).toEqual([
       ["Design", 1, 2, "2026-12-18", 1, "harbor"],
       ["Build", 0, 1, null, 0, "harbor"],
     ]);

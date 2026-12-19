@@ -38,6 +38,32 @@ export function matchesFilter(task: Task, filter: TaskFilter, directory: TaskDir
   return true;
 }
 
+/** One part of an Area's tasks (AREAS.md): a Workspace or project filed under it, or the rest. */
+export interface AreaPart {
+  key: string;
+  label: string;
+  /** Whether one of the Area's tasks is in this part. */
+  matches: (task: Task) => boolean;
+}
+
+/**
+ * What an Area's tasks divide into, for its sprint lists and its Show
+ * choice: each Workspace and project filed under it, then "Not in a
+ * project" for the rest (its own tasks). Meant for tasks already in the
+ * Area.
+ */
+export function areaParts(areaId: string, directory: TaskDirectory): AreaPart[] {
+  const { workspaces, projects } = directory.filedInArea(areaId);
+  const filed: AreaPart[] = [
+    ...workspaces.map((workspace) => ({ kind: "workspace" as const, id: workspace.id, name: workspace.name })),
+    ...projects.map((project) => ({ kind: "project" as const, id: project.id, name: project.name })),
+  ].map(({ name, ...filter }) => ({ key: filterKey(filter), label: name, matches: (task: Task) => matchesFilter(task, filter, directory) }));
+  return [...filed, { key: NOT_IN_A_PROJECT, label: "Not in a project", matches: (task) => !filed.some((part) => part.matches(task)) }];
+}
+
+/** The key of an Area's own tasks, in no project filed under it. */
+export const NOT_IN_A_PROJECT = "not-in-a-project";
+
 /** The filter's title; "To-Dos" when it shows everything or its Area, project or Workspace is unknown. */
 export function filterTitle(filter: TaskFilter, directory: TaskDirectory): string {
   if (filter.kind === "area") return directory.area(filter.id)?.name ?? "To-Dos";
