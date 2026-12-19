@@ -606,6 +606,34 @@ export interface ConnectRequest {
 export const BUDGET_LINE_KINDS = ["income", "expense"] as const;
 export type BudgetLineKind = (typeof BUDGET_LINE_KINDS)[number];
 
+/**
+ * A date something has to be done by, in a Workspace, Project or Area
+ * (DEADLINES.md), linked to the tasks that lead up to it. Linking never
+ * changes a task's due date.
+ */
+export interface Deadline {
+  id: string;
+  name: string;
+  /** YYYY-MM-DD. */
+  date: string;
+  /** What has to be true by then. */
+  description: string | null;
+  /** The space it belongs to. */
+  space: { kind: "area" | "project" | "workspace"; id: string };
+  /** Its linked tasks, in the order they were linked. */
+  links: DeadlineLink[];
+}
+
+export interface DeadlineLink {
+  taskId: string;
+  /** Linked by the manager's matching, or by a person. */
+  source: "auto" | "manual";
+  linkedBy: string;
+  linkedAt: string;
+}
+
+export type DeadlineInput = Partial<Pick<Deadline, "name" | "date" | "description">>;
+
 /** One line of a space's or program's budget. */
 export interface BudgetLine {
   id: string;

@@ -26,6 +26,7 @@ import { spaceAccess } from "../lib/space-access";
 import { SpaceAccess, deleteSpaceContent, spaceFrom } from "../lib/spaces";
 import { chatsRouter, managerSettingsRouter } from "./chats";
 import { budgetRouter } from "./budget";
+import { deadlinesRouter } from "./deadlines";
 import { driveRouter } from "./drive";
 
 interface AreaFields {
@@ -44,6 +45,7 @@ export const areasRouter = Router();
 areasRouter.use(requireUserId);
 areasRouter.use("/:areaId/drive", driveRouter(areaSpace));
 areasRouter.use("/:areaId/budget", budgetRouter(areaSpace));
+areasRouter.use("/:areaId/deadlines", deadlinesRouter(areaSpace));
 areasRouter.use("/:areaId/chats", chatsRouter(areaSpace));
 areasRouter.use("/:areaId/manager", managerSettingsRouter(areaSpace));
 
