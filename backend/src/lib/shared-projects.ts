@@ -1,3 +1,4 @@
+import { filedUnder } from "./areas";
 import { randomUUID } from "crypto";
 import { TableItem, deleteItem, getItem, projectPk, putItem, queryByPk, updateItem, userPk, workspacePk } from "../db/client";
 import { METADATA_SK, sortKeys } from "../db/keys";
@@ -45,7 +46,7 @@ export function toSharedProject(projectId: string, metadata: TableItem, role: Pr
   return {
     id: projectId,
     name: metadata.name,
-    areaIds: (membership?.areaIds as string[] | undefined) ?? [],
+    areaIds: filedUnder(membership),
     isWorkRole: false,
     marketRateMin: null,
     marketRateMax: null,

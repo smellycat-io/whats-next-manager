@@ -16,7 +16,7 @@ import {
 import { METADATA_SK, sortKeys } from "../db/keys";
 import { badRequest, conflict, forbidden, notFound } from "../http/errors";
 import { bodyOf, pickDefinedFields } from "../http/request-body";
-import { assertAtMostOneWorkArea } from "../lib/areas";
+import { assertFilingAreas, filedUnder } from "../lib/areas";
 import {
   SETTINGS_FIELDS,
   SharedProjectSettings,
@@ -63,7 +63,7 @@ function toProject(item: TableItem) {
   return {
     id: sortKeys.project.idOf(item),
     name: item.name,
-    areaIds: (item.areaIds as string[] | undefined) ?? [],
+    areaIds: filedUnder(item),
     // The market-rate range is a reference for what a work role is worth,
     // only meaningful when isWorkRole is true. What is actually charged
     // lives on CONTRACT (see CLIENTS-INVOICING.md). Normalized to
@@ -119,9 +119,9 @@ projectsRouter.get("/", async (req, res) => {
 });
 
 projectsRouter.post("/", async (req, res) => {
-  const { name, areaIds = [], shared, workspaceId } = bodyOf<ProjectFields>(req.body);
+  const { name, shared, workspaceId, ...fields } = bodyOf<ProjectFields>(req.body);
   if (!name) throw badRequest("name is required");
-  await assertAtMostOneWorkArea(req.userId, areaIds);
+  const areaIds = await assertFilingAreas(req.userId, fields.areaIds ?? []);
 
   if (shared || workspaceId) {
     if (isDelegated(req)) throw forbidden();
@@ -143,7 +143,7 @@ projectsRouter.post("/", async (req, res) => {
 
 projectsRouter.put("/:id", async (req, res) => {
   const body = bodyOf<ProjectFields>(req.body);
-  if (body.areaIds) await assertAtMostOneWorkArea(req.userId, body.areaIds);
+  if (body.areaIds !== undefined) await assertFilingAreas(req.userId, body.areaIds);
   const priorityLevelId = await ownLevel(req.userId, body.priorityLevelId);
 
   if (!(await isSharedProject(req, req.params.id))) {

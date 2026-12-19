@@ -11,12 +11,17 @@ import { workspaceScope } from "./scopes";
 import { forgetChannelsFor } from "./channels";
 import { forgetWorkspaceWaiting } from "./chat-listening";
 import { deleteWorkspaceChats } from "./private-chats";
+import { filedUnder } from "./areas";
 
-/** A Workspace as the API returns it: its name and the caller's role on it. */
-/** A Workspace as the API returns it; `lookup` is the caller's own membership lookup, with their ladder level for it. */
+/**
+ * A Workspace as the API returns it; `lookup` is the caller's own
+ * membership lookup, with their ladder level for it and the Area they
+ * filed it under (AREAS.md, Filing).
+ */
 export function toWorkspace(workspaceId: string, metadata: TableItem, role: ProjectRole, lookup?: TableItem) {
-  return { id: workspaceId, name: metadata.name, role, priorityLevelId: (lookup?.priorityLevelId as string | undefined) ?? null };
+  return { id: workspaceId, name: metadata.name, role, priorityLevelId: (lookup?.priorityLevelId as string | undefined) ?? null, areaIds: filedUnder(lookup) };
 }
+
 
 /** Creates a Workspace with its creator as owner (COLLABORATION.md). */
 export async function createWorkspace(name: string, creatorId: string, creator: Account, workspaceId: string = randomUUID()) {
@@ -52,7 +57,6 @@ export async function renameWorkspace(workspaceId: string, name: string, role: P
   return toWorkspace(workspaceId, metadata, role);
 }
 
-/** A Workspace's Projects, by name, from its listing. */
 /** A Workspace's Projects, leaving out any the user has been given no access to (PERMISSIONS.md). */
 export async function listWorkspaceProjects(workspaceId: string, userId: string) {
   const listings = await queryByPk(workspacePk(workspaceId), sortKeys.project.prefix);

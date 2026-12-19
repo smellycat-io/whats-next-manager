@@ -7,6 +7,7 @@ import { getItem, updateItem, userPk, workspacePk } from "../db/client";
 import { METADATA_SK, sortKeys } from "../db/keys";
 import { badRequest, forbidden, notFound } from "../http/errors";
 import { bodyOf } from "../http/request-body";
+import { assertFilingAreas } from "../lib/areas";
 import { ownLevel } from "../lib/levels";
 import type { Need } from "../lib/project-roles";
 import { workspaceScope } from "../lib/scopes";
@@ -71,14 +72,25 @@ workspacesRouter.put("/:workspaceId", async (req, res) => {
   res.json(await renameWorkspace(scopeOf(req).id, nameFrom(bodyOf<WorkspaceFields>(req.body)), role));
 });
 
-// The caller's own ladder level for the Workspace (BUDGETS.md, Dashboards): anyone on it can place it.
-workspacesRouter.put("/:workspaceId/level", async (req, res) => {
+/** Saves the caller's own fields for a Workspace on their membership lookup: anyone on it can, and no one else sees them. */
+async function saveOwn(req: Request, fields: Record<string, unknown>) {
   const role = await requireRole(req, scopeOf(req), "settings:view");
-  const priorityLevelId = await ownLevel(req.userId, bodyOf<{ priorityLevelId?: string | null }>(req.body).priorityLevelId ?? null);
-  const lookup = await updateItem(userPk(req.userId), sortKeys.workspaceMembership.for(scopeOf(req).id), { priorityLevelId });
+  const lookup = await updateItem(userPk(req.userId), sortKeys.workspaceMembership.for(scopeOf(req).id), fields);
   const metadata = await getItem(workspacePk(scopeOf(req).id), METADATA_SK);
   if (!lookup || !metadata) throw notFound("Workspace");
-  res.json(toWorkspace(scopeOf(req).id, metadata, role, lookup));
+  return toWorkspace(scopeOf(req).id, metadata, role, lookup);
+}
+
+// The caller's own ladder level for the Workspace (BUDGETS.md, Dashboards).
+workspacesRouter.put("/:workspaceId/level", async (req, res) => {
+  const priorityLevelId = await ownLevel(req.userId, bodyOf<{ priorityLevelId?: string | null }>(req.body).priorityLevelId ?? null);
+  res.json(await saveOwn(req, { priorityLevelId }));
+});
+
+// The Area the caller files the Workspace under, { areaIds: [] or [areaId] } (AREAS.md, Filing).
+workspacesRouter.put("/:workspaceId/area", async (req, res) => {
+  const areaIds = await assertFilingAreas(req.userId, bodyOf<{ areaIds?: unknown }>(req.body).areaIds);
+  res.json(await saveOwn(req, { areaIds }));
 });
 
 workspacesRouter.delete("/:workspaceId", async (req, res) => {

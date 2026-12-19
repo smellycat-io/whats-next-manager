@@ -52,7 +52,7 @@ const directory = new TaskDirectory({
     { id: "household", name: "Household", kind: "life", defaultPriorityLevelId: "physio", sharedWorkspaceId: null },
     { id: "painting", name: "Painting", kind: "life", defaultPriorityLevelId: "self", sharedWorkspaceId: null },
   ],
-  workspaces: [{ id: "studio", name: "Studio", role: "owner", priorityLevelId: "safety" }],
+  workspaces: [{ id: "studio", name: "Studio", role: "owner", priorityLevelId: "safety", areaIds: [] }],
   projects: [
     project("harbor", { name: "Harbor Studio site", shared: true, role: "owner", workspaceId: "studio", priorityLevelId: "safety" }),
     project("canvas", { name: "Canvas", areaIds: ["painting"] }),
@@ -267,7 +267,7 @@ describe("project cards and the open question groups", () => {
 
   it("shows a Project its programs, each opening the Project", () => {
     const cards = projectCards({ kind: "project", id: "harbor", programs: programsOf(harbor) }, tasks, [harbor], directory, TODAY);
-    expect(cards.map(({ name, progress, openQuestions, projectId }) => [name, progress.done, progress.total, progress.nextDue, openQuestions, projectId])).toEqual([
+    expect(cards.map(({ name, progress, openQuestions, opens }) => [name, progress.done, progress.total, progress.nextDue, openQuestions, opens.id])).toEqual([
       ["Design", 1, 2, "2026-12-18", 1, "harbor"],
       ["Build", 0, 1, null, 0, "harbor"],
     ]);

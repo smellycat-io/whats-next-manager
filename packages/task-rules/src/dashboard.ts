@@ -1,7 +1,7 @@
 import { type Area, can, type PlacedBudgetLine, type Project, type ProjectRole, type Task, type TrackerRow, type Workspace } from "life-dashboard-shared-types";
 import { localToday } from "./availability";
 import type { TaskDirectory } from "./directory";
-import { byMostVisited, filterKey, matchesFilter, type TaskFilter } from "./filters";
+import { areaParts, byMostVisited, filterKey, matchesFilter, type TaskFilter } from "./filters";
 import { tasksToCheck } from "./filing";
 import { sortForList } from "./ordering";
 import { type OpenQuestion, openQuestions } from "./tracker";
@@ -99,6 +99,7 @@ export function sprintEndLine(list: SprintList, shownAny: boolean, today: string
 /** What a dashboard covers: Home, a Workspace, or a Project with its programs. */
 export type DashboardScope =
   | { kind: "home" }
+  | { kind: "area"; id: string }
   | { kind: "workspace"; id: string }
   | { kind: "project"; id: string; programs: { id: string; name: string }[] };
 
@@ -121,8 +122,9 @@ export function isYours(task: Task, directory: TaskDirectory, userId: string | n
 
 /**
  * The sprint card's lists: Your tasks, All tasks, then one per context
- * (each Workspace and Area on Home, each Project in a Workspace, each
- * program in a Project). Contexts with nothing due are left out.
+ * (each Workspace and Area on Home, each filed space and "Not in a
+ * project" on an Area, each Project in a Workspace, each program in a
+ * Project). Contexts with nothing due are left out.
  */
 export function sprintLists(sprint: Task[], scope: DashboardScope, directory: TaskDirectory, userId: string | null): SprintList[] {
   const contexts: SprintList[] =
@@ -131,9 +133,11 @@ export function sprintLists(sprint: Task[], scope: DashboardScope, directory: Ta
           ...directory.workspacesByName().map((workspace) => contextList(sprint, { kind: "workspace", id: workspace.id }, workspace.name, directory)),
           ...directory.areasByName().map((area) => contextList(sprint, { kind: "area", id: area.id }, area.name, directory)),
         ]
-      : scope.kind === "workspace"
-        ? directory.projectsInWorkspace(scope.id).map((project) => contextList(sprint, { kind: "project", id: project.id }, project.name, directory))
-        : scope.programs.map((program) => ({ key: `program/${program.id}`, label: program.name, tasks: sprint.filter((task) => task.programId === program.id) }));
+      : scope.kind === "area"
+        ? areaParts(scope.id, directory).map((part) => ({ key: part.key, label: part.label, tasks: sprint.filter(part.matches) }))
+        : scope.kind === "workspace"
+          ? directory.projectsInWorkspace(scope.id).map((project) => contextList(sprint, { kind: "project", id: project.id }, project.name, directory))
+          : scope.programs.map((program) => ({ key: `program/${program.id}`, label: program.name, tasks: sprint.filter((task) => task.programId === program.id) }));
   return [
     { key: "yours", label: "Your tasks", tasks: sprint.filter((task) => isYours(task, directory, userId)) },
     { key: "all", label: "All tasks", tasks: sprint },
@@ -319,17 +323,29 @@ export function programsOf(tracker: DashboardTracker | undefined): Program[] {
  * shared Project's on Home, a Workspace's own and its Projects', a shared
  * Project's own. Only those whose Programs the person's role can see.
  */
-export function trackerSpaces(of: { kind: "home" } | { kind: "workspace" | "project"; id: string }, directory: TaskDirectory): Omit<DashboardTracker, "rows">[] {
+export function trackerSpaces(of: { kind: "home" } | { kind: "area" | "workspace" | "project"; id: string }, directory: TaskDirectory): Omit<DashboardTracker, "rows">[] {
   const project = of.kind === "project" ? directory.project(of.id) : undefined;
-  const projects = of.kind === "home" ? directory.projectsByName().filter((each) => each.shared) : of.kind === "workspace" ? directory.projectsInWorkspace(of.id) : project?.shared ? [project] : [];
+  // An Area reads the trackers of what's filed under it: its Workspaces (and their Projects listed with them) and its shared projects.
+  const filed = of.kind === "area" ? directory.filedInArea(of.id) : undefined;
+  const workspaces = filed ? filed.workspaces : of.kind === "workspace" ? [directory.workspace(of.id)].filter((each) => each !== undefined) : [];
+  const projects =
+    of.kind === "home"
+      ? directory.projectsByName().filter((each) => each.shared)
+      : filed
+        ? [...workspaces.flatMap((workspace) => directory.projectsListedInWorkspace(workspace.id)), ...filed.projects.filter((each) => each.shared)]
+        : of.kind === "workspace"
+          ? directory.projectsInWorkspace(of.id)
+          : project?.shared
+            ? [project]
+            : [];
   const visible = projects.filter((each) => each.role && can(each.role, "programs", "view")).map((each) => ({ space: { kind: "project" as const, id: each.id }, name: each.name }));
-  const workspace = of.kind === "workspace" ? directory.workspace(of.id) : undefined;
-  return workspace ? [{ space: { kind: "workspace" as const, id: workspace.id }, name: workspace.name }, ...visible] : visible;
+  return [...workspaces.map((workspace) => ({ space: { kind: "workspace" as const, id: workspace.id }, name: workspace.name })), ...visible];
 }
 
-/** Where a sprint row's task sits: its program on a Project; elsewhere its project, or its Areas. */
+/** Where a sprint row's task sits: its program on a Project; the Area and its project on an Area ("Legal · Divorce"); elsewhere its project, or its Areas. */
 export function contextOf(task: Task, scope: DashboardScope, directory: TaskDirectory): string {
   if (scope.kind === "project") return scope.programs.find((program) => program.id === task.programId)?.name ?? directory.project(scope.id)?.name ?? "";
+  if (scope.kind === "area") return [directory.area(scope.id)?.name, directory.projectName(task)].filter(Boolean).join(" · ");
   return directory.projectName(task) ?? (directory.areaNames(task).join(", ") || "Not filed");
 }
 
@@ -341,12 +357,12 @@ export function trackerOf(trackers: DashboardTracker[], projectId: string | unde
 export interface ProjectCard {
   key: string;
   name: string;
-  /** "Studio", "Project", "Program". */
+  /** "Studio", "Project", "Program", "Workspace · filed under Legal". */
   detail: string;
   progress: Progress;
   openQuestions: number;
-  /** The Project whose dashboard it opens (a program's opens its Project). */
-  projectId: string;
+  /** The space whose dashboard it opens (a program's opens its Project). */
+  opens: { kind: "project" | "workspace"; id: string };
 }
 
 /** Projects on Home (those with open tasks) and a Workspace (all of them); programs on a Project, most open questions first. */
@@ -361,10 +377,11 @@ export function projectCards(scope: DashboardScope, tasks: Task[], trackers: Das
         detail: "Program",
         progress: progressOf(tasks.filter((task) => task.programId === program.id), today),
         openQuestions: openQuestions(rows.filter((row) => row.id === program.id)).length,
-        projectId: scope.id,
+        opens: { kind: "project" as const, id: scope.id },
       }))
       .sort((a, b) => b.openQuestions - a.openQuestions || a.name.localeCompare(b.name));
   }
+  if (scope.kind === "area") return areaCards(scope.id, tasks, trackers, directory, today);
   const projects = scope.kind === "workspace" ? directory.projectsInWorkspace(scope.id) : directory.projectsByName();
   return projects
     .map((project) => {
@@ -375,10 +392,39 @@ export function projectCards(scope: DashboardScope, tasks: Task[], trackers: Das
         detail: scope.kind === "workspace" ? "Project" : (workspace?.name ?? (project.shared ? "Shared project" : "Project")),
         progress: progressOf(tasks.filter((task) => task.projectId === project.id), today),
         openQuestions: openQuestions(trackerOf(trackers, project.id)?.rows ?? []).length,
-        projectId: project.id,
+        opens: { kind: "project" as const, id: project.id },
       };
     })
     .filter((card) => scope.kind === "workspace" || card.progress.total > card.progress.done);
+}
+
+/** An Area's "In" cards: one for each Workspace and project filed under it, all of them, Workspaces first. */
+function areaCards(areaId: string, tasks: Task[], trackers: DashboardTracker[], directory: TaskDirectory, today: string): ProjectCard[] {
+  const filedUnder = `filed under ${directory.area(areaId)?.name ?? "this Area"}`;
+  const questionsIn = (spaces: { kind: "project" | "workspace"; id: string }[]) =>
+    trackers.filter((tracker) => spaces.some((space) => space.kind === tracker.space.kind && space.id === tracker.space.id)).reduce((count, tracker) => count + openQuestions(tracker.rows).length, 0);
+  const { workspaces, projects } = directory.filedInArea(areaId);
+  return [
+    ...workspaces.map((workspace) => {
+      const listed = directory.projectsListedInWorkspace(workspace.id);
+      return {
+        key: `workspace/${workspace.id}`,
+        name: workspace.name,
+        detail: `Workspace · ${filedUnder}`,
+        progress: progressOf(tasks.filter((task) => listed.some((project) => project.id === task.projectId)), today),
+        openQuestions: questionsIn([{ kind: "workspace", id: workspace.id }, ...listed.map((project) => ({ kind: "project" as const, id: project.id }))]),
+        opens: { kind: "workspace" as const, id: workspace.id },
+      };
+    }),
+    ...projects.map((project) => ({
+      key: `project/${project.id}`,
+      name: project.name,
+      detail: `${project.shared ? "Shared project" : "Project"} · ${filedUnder}`,
+      progress: progressOf(tasks.filter((task) => task.projectId === project.id), today),
+      openQuestions: questionsIn([{ kind: "project", id: project.id }]),
+      opens: { kind: "project" as const, id: project.id },
+    })),
+  ];
 }
 
 export type DashboardQuestion = { kind: "task"; question: TaskQuestion } | { kind: "tracker"; space: DashboardTracker["space"]; question: OpenQuestion };

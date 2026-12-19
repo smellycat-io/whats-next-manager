@@ -7,21 +7,25 @@ import { Heading } from "../layout/Heading";
 const PROGRAMS_SHOWN = 8;
 
 interface ProjectCardsProps {
-  title: "Projects" | "Programs";
+  /** "Projects", "Programs" (shown as a table), or "In Legal" on an Area. */
+  title: string;
   cards: ProjectCard[];
   today: string;
   /** Add project or Add program in the header: its label, and the form it opens, given a way to close it. */
   add?: { label: string; form: (close: () => void) => ReactNode };
+  /** A last tile after the cards: an Area's "File a project or Workspace here". */
+  tile?: ReactNode;
 }
 
 /**
- * Projects on Home and a Workspace, as cards; programs on a Project, as a
- * compact table with the most open questions first (BUDGETS.md, Dashboards).
+ * Projects on Home and a Workspace, and what's filed under an Area, as
+ * cards; programs on a Project, as a compact table with the most open
+ * questions first (BUDGETS.md, Dashboards; AREAS.md, Dashboard).
  */
-export function ProjectCards({ title, cards, today, add }: ProjectCardsProps) {
+export function ProjectCards({ title, cards, today, add, tile }: ProjectCardsProps) {
   const [adding, setAdding] = useState(false);
   const [all, setAll] = useState(false);
-  if (cards.length === 0 && !add) return null;
+  if (cards.length === 0 && !add && !tile) return null;
   const shown = title === "Programs" && !all ? cards.slice(0, PROGRAMS_SHOWN) : cards;
   return (
     <section className="dash-card project-cards" aria-labelledby="project-cards-title">
@@ -41,7 +45,7 @@ export function ProjectCards({ title, cards, today, add }: ProjectCardsProps) {
         )}
       </header>
       {add && adding && add.form(() => setAdding(false))}
-      {title === "Programs" ? <ProgramTable cards={shown} /> : <ProjectList cards={shown} today={today} />}
+      {title === "Programs" ? <ProgramTable cards={shown} /> : <ProjectList cards={shown} today={today} tile={tile} />}
       {title === "Programs" && cards.length > PROGRAMS_SHOWN && (
         <button type="button" className="link-button" onClick={() => setAll((open) => !open)}>
           {all ? "Show fewer" : `Show all ${cards.length} programs`}
@@ -81,13 +85,13 @@ function ProgramTable({ cards }: { cards: ProjectCard[] }) {
   );
 }
 
-function ProjectList({ cards, today }: { cards: ProjectCard[]; today: string }) {
-  if (cards.length === 0) return <p className="hint">No projects yet.</p>;
+function ProjectList({ cards, today, tile }: { cards: ProjectCard[]; today: string; tile?: ReactNode }) {
+  if (cards.length === 0 && !tile) return <p className="hint">No projects yet.</p>;
   return (
     <ul>
       {cards.map((card) => (
         <li key={card.key}>
-          <a className="project-card" href={hashFor({ kind: "project", id: card.projectId })}>
+          <a className="project-card" href={hashFor(card.opens)}>
             <span className="project-card-top">
               <strong>{card.name}</strong>
               {card.progress.overdue > 0 && <span className="badge over">{card.progress.overdue} overdue</span>}
@@ -102,6 +106,7 @@ function ProjectList({ cards, today }: { cards: ProjectCard[]; today: string }) 
           </a>
         </li>
       ))}
+      {tile && <li>{tile}</li>}
     </ul>
   );
 }

@@ -20,8 +20,8 @@ import { usePreview } from "../previews/Previews";
 import type { TasksState } from "../tasks/useTasks";
 import { useTrackers } from "./useTrackers";
 
-/** A space with the full dashboard and a Questions view: Home, a Workspace or a Project. */
-export type CardsOf = { kind: "home" } | { kind: "workspace"; id: string } | { kind: "project"; id: string };
+/** A space with the full dashboard and a Questions view: Home, an Area, a Workspace or a Project. */
+export type CardsOf = { kind: "home" } | { kind: "area" | "workspace" | "project"; id: string };
 
 export interface SpaceQuestions {
   scope: DashboardScope;
@@ -50,7 +50,7 @@ export function useSpaceQuestions(of: CardsOf, tasksState: TasksState): SpaceQue
   const spaces = useMemo(() => trackerSpaces(of, directory), [of.kind, ofId, directory]);
   const { trackers, reload } = useTrackers(spaces);
   const programs = useMemo(() => programsOf(trackerOf(trackers, of.kind === "project" ? of.id : undefined)), [trackers, of.kind, ofId]);
-  const scope: DashboardScope = of.kind === "project" ? { kind: "project", id: of.id, programs } : of;
+  const scope: DashboardScope = of.kind === "project" ? { kind: "project", id: of.id, programs } : of.kind === "home" ? of : { kind: of.kind, id: of.id };
   const tasks = tasksInScope(allTasks, scope, directory);
 
   async function answerTracker(where: DriveSpace, question: OpenQuestion, answer: string): Promise<boolean> {

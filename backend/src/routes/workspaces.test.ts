@@ -142,11 +142,17 @@ describe("Projects in a Workspace", () => {
   });
 
   it("let a Workspace member file one under their own Areas, and show its tasks in My tasks", async () => {
-    seed([{ pk: projectKey, sk: "TASK#urgent", name: "urgent", projectId: PROJECT, importance: 1 }]);
+    seed([{ pk: projectKey, sk: "TASK#urgent", name: "urgent", projectId: PROJECT, importance: 1 }, { pk: `USER#${COLLEAGUE}`, sk: "AREA#work", type: "AREA", name: "Work", kind: "work" }]);
     const filed = await request(app).put(`/projects/${PROJECT}`).set(as(COLLEAGUE)).send({ areaIds: ["work"] });
     expect(filed.body).toMatchObject({ areaIds: ["work"], role: "staff" });
     const mine = await request(app).get("/tasks/mine?today=2026-12-07").set(as(COLLEAGUE));
     expect(mine.body.map((t: { name: string }) => t.name)).toEqual(["urgent"]);
+  });
+
+  it("refuse more than one Area, or an Area the person doesn't have", async () => {
+    seed([{ pk: `USER#${COLLEAGUE}`, sk: "AREA#work", type: "AREA", name: "Work", kind: "work" }, { pk: `USER#${COLLEAGUE}`, sk: "AREA#home", type: "AREA", name: "Home", kind: "life" }]);
+    expect((await request(app).put(`/projects/${PROJECT}`).set(as(COLLEAGUE)).send({ areaIds: ["work", "home"] })).status).toBe(400);
+    expect((await request(app).put(`/projects/${PROJECT}`).set(as(COLLEAGUE)).send({ areaIds: ["someone-elses"] })).status).toBe(400);
   });
 
   it("keep their Workspace listing's name in step", async () => {
@@ -206,6 +212,22 @@ describe("leaving a Workspace", () => {
   });
 });
 
+describe("filing a Workspace under an Area (AREAS.md, Filing)", () => {
+  it("is each person's own: it changes nothing for anyone else", async () => {
+    seed([{ pk: `USER#${COLLEAGUE}`, sk: "AREA#legal", type: "AREA", name: "Legal", kind: "life" }]);
+    const filed = await request(app).put(`/workspaces/${WS}/area`).set(as(COLLEAGUE)).send({ areaIds: ["legal"] });
+    expect(filed.body).toMatchObject({ id: WS, areaIds: ["legal"] });
+    expect((await request(app).get("/workspaces").set(as(COLLEAGUE))).body[0].areaIds).toEqual(["legal"]);
+    expect((await request(app).get("/workspaces")).body[0].areaIds).toEqual([]);
+    expect((await request(app).put(`/workspaces/${WS}/area`).set(as(COLLEAGUE)).send({ areaIds: [] })).body.areaIds).toEqual([]);
+  });
+
+  it("is for people on the Workspace, under their own Areas", async () => {
+    expect((await request(app).put(`/workspaces/${WS}/area`).set(as(OUTSIDER)).send({ areaIds: [] })).status).toBe(404);
+    expect((await request(app).put(`/workspaces/${WS}/area`).set(as(COLLEAGUE)).send({ areaIds: ["legal"] })).status).toBe(400);
+  });
+});
+
 describe("Workspace invite links", () => {
   it("join the Workspace with the link's role", async () => {
     const link = await request(app).post(`/workspaces/${WS}/invite-links`).send({ role: "member" });
@@ -215,7 +237,7 @@ describe("Workspace invite links", () => {
     expect(preview.body).toEqual({ kind: "workspace", name: "PIN", role: "staff", currentRole: null });
 
     const accepted = await request(app).post("/invites/accept").set(as(OUTSIDER)).send({ token: link.body.token });
-    expect(accepted.body).toEqual({ kind: "workspace", workspace: { id: WS, name: "PIN", role: "staff", priorityLevelId: null } });
+    expect(accepted.body).toEqual({ kind: "workspace", workspace: { id: WS, name: "PIN", role: "staff", priorityLevelId: null, areaIds: [] } });
     expect((await request(app).get("/projects").set(as(OUTSIDER))).body.map((p: { id: string }) => p.id)).toEqual([PROJECT]);
   });
 

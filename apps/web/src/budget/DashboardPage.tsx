@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import type { DriveSpace } from "life-dashboard-api-client";
 import type { Budget } from "life-dashboard-shared-types";
-import { contextOf, dueLabel, localToday, projectCards, spaceItems, sprintLists, sprintTasks, statusChange } from "life-dashboard-task-rules";
+import { contextOf, localToday, projectCards, spaceItems, sprintLists, sprintTasks, statusChange } from "life-dashboard-task-rules";
 import { api } from "../api";
 import { BudgetPreview } from "../dashboard/BudgetPreview";
 import { CalendarCard } from "../dashboard/CalendarCard";
@@ -9,6 +9,8 @@ import { ManagerPrompt } from "../dashboard/ManagerPrompt";
 import { QuestionsPreview } from "../dashboard/OpenQuestions";
 import { type CardsOf, useSpaceQuestions } from "../dashboard/useSpaceQuestions";
 import { AddProgramForm } from "../dashboard/AddProgramForm";
+import { AddProjectToArea } from "../dashboard/AddProjectToArea";
+import { FileHereTile } from "../dashboard/FileHereTile";
 import { ProjectCards } from "../dashboard/ProjectCards";
 import { AddProjectToWorkspace } from "../tasks/AddProjectToWorkspace";
 import { SpacesMenu } from "../dashboard/SpacesMenu";
@@ -16,20 +18,14 @@ import { ChatCard } from "../dashboard/ChatCard";
 import { SprintCard } from "../dashboard/SprintCard";
 import type { TasksState } from "../tasks/useTasks";
 import { budgetHash } from "./BudgetPage";
-import { BudgetSection } from "./BudgetSection";
-import { BudgetComingSoonCard } from "./ComingSoon";
+import { BudgetComingSoonCard, GoalsComingSoonCard } from "./ComingSoon";
 import { usePreview } from "../previews/Previews";
-import { Heading } from "../layout/Heading";
-
-/** Whose dashboard: Home, a Workspace, a Project, or an Area (which keeps the simpler one). */
-export type DashboardOf = CardsOf | { kind: "area"; id: string };
 
 interface DashboardPageProps {
-  of: DashboardOf;
+  of: CardsOf;
   tasksState: TasksState;
   currentUserId: string | null;
   canSeeBudget: boolean;
-  canEditBudget: boolean;
   onOpenTask: (taskId: string) => void;
   /** Opens the space's Manager view, with every chat. */
   onOpenChats: () => void;
@@ -42,25 +38,22 @@ interface DashboardPageProps {
 
 /**
  * A space's dashboard (BUDGETS.md, Dashboards). Home, a Workspace and a
- * Project have the same cards, top to bottom: the manager prompt, the
- * spaces menu, the two-week sprint, the calendar, the budget preview,
- * project (or program) cards and open questions. An Area keeps its
- * simpler dashboard.
+ * Project have the same cards: the manager prompt, the spaces menu, the
+ * two-week sprint, open questions, project (or program) cards, the
+ * calendar, the budget preview and the chat. An Area (AREAS.md,
+ * Dashboard) puts what's filed under it at the top, has Goals and habits
+ * in place of open questions, and no chat.
  */
-export function DashboardPage(props: DashboardPageProps) {
-  const { of } = props;
-  if (of.kind === "area") return <AreaDashboard {...props} space={{ kind: "area", id: of.id }} />;
-  return <SpaceDashboard {...props} of={of} />;
-}
-
-function SpaceDashboard({ of, tasksState, currentUserId, canSeeBudget, onOpenTask, onOpenChats, onOpenQuestions, canAddProjects, canAddPrograms }: DashboardPageProps & { of: CardsOf }) {
-  const { allTasks, directory, updateTask, refresh, createProject } = tasksState;
+export function DashboardPage({ of, tasksState, currentUserId, canSeeBudget, onOpenTask, onOpenChats, onOpenQuestions, canAddProjects, canAddPrograms }: DashboardPageProps) {
+  const { allTasks, directory, updateTask, refresh, createProject, showProject, showWorkspace } = tasksState;
   const today = localToday();
   const space: DriveSpace = of.kind === "home" ? { kind: "home", id: "me" } : of;
   const { scope, tasks, trackers, groups, error, reloadTrackers } = useSpaceQuestions(of, tasksState);
   const workspace = of.kind === "workspace" ? directory.workspace(of.id) : undefined;
-  const add =
-    workspace && canAddProjects
+  const area = of.kind === "area" ? directory.area(of.id) : undefined;
+  const add = area
+    ? { label: "Add project", form: () => <AddProjectToArea area={area} createProject={createProject} /> }
+    : workspace && canAddProjects
       ? {
           label: "Add project",
           form: (close: () => void) => (
@@ -72,13 +65,23 @@ function SpaceDashboard({ of, tasksState, currentUserId, canSeeBudget, onOpenTas
         : undefined;
   const budgetOn = usePreview("budget");
   const budget = useSpaceBudget(space, budgetOn && canSeeBudget);
+  const cards = (
+    <ProjectCards
+      title={area ? `In ${area.name}` : of.kind === "project" ? "Programs" : "Projects"}
+      cards={projectCards(scope, tasks, trackers, directory, today)}
+      today={today}
+      add={add}
+      tile={area && <FileHereTile area={area} directory={directory} onProjectFiled={showProject} onWorkspaceFiled={showWorkspace} />}
+    />
+  );
 
   return (
     <div className="dashboard-grid">
       <div className="dashboard-wide">
-        <ManagerPrompt space={space} kind={of.kind} shared={of.kind !== "home"} currentUserId={currentUserId} onOpenChats={onOpenChats} onChanged={() => void refresh()} />
+        <ManagerPrompt space={space} kind={of.kind} shared={of.kind === "workspace" || of.kind === "project"} currentUserId={currentUserId} onOpenChats={onOpenChats} onChanged={() => void refresh()} />
         {of.kind === "home" && <SpacesMenu items={spaceItems(allTasks, directory)} directory={directory} />}
         {error && <p className="status error">{error}</p>}
+        {area && cards}
       </div>
       <div className="dashboard-main">
         <SprintCard
@@ -88,13 +91,19 @@ function SpaceDashboard({ of, tasksState, currentUserId, canSeeBudget, onOpenTas
           onOpenTask={onOpenTask}
           onComplete={(taskId) => void updateTask(taskId, statusChange("Done"))}
         />
-        <QuestionsPreview groups={groups} directory={directory} onOpen={onOpenQuestions} />
-        <ProjectCards title={of.kind === "project" ? "Programs" : "Projects"} cards={projectCards(scope, tasks, trackers, directory, today)} today={today} add={add} />
+        {area ? (
+          <GoalsComingSoonCard />
+        ) : (
+          <>
+            <QuestionsPreview groups={groups} directory={directory} onOpen={onOpenQuestions} />
+            {cards}
+          </>
+        )}
       </div>
       <div className="dashboard-side">
         <CalendarCard tasks={tasks} today={today} onOpenTask={onOpenTask} />
         {!budgetOn ? <BudgetComingSoonCard /> : budget && <BudgetPreview budget={budget} href={budgetHash(of.kind === "home" ? null : of)} />}
-        <ChatCard of={of} directory={directory} currentUserId={currentUserId} />
+        {!area && <ChatCard of={of} directory={directory} currentUserId={currentUserId} />}
       </div>
     </div>
   );
@@ -112,55 +121,4 @@ function useSpaceBudget(space: DriveSpace, canSee: boolean): Budget | null {
     };
   }, [space.kind, space.id, canSee]);
   return budget;
-}
-
-const UPCOMING = 5;
-
-/** An Area's dashboard: where its tasks stand, what's due next, and its budget. */
-function AreaDashboard({ space, tasksState, canSeeBudget, canEditBudget, onOpenTask }: DashboardPageProps & { space: DriveSpace }) {
-  const { tasks: own, directory } = tasksState;
-  const budgetOn = usePreview("budget");
-  const today = localToday();
-  const tasks = own.filter((task) => directory.effectiveAreaIds(task).includes(space.id));
-  const open = tasks.filter((task) => !task.completed);
-  const labelled = open.filter((task) => task.deadline).map((task) => ({ task, due: dueLabel(task.deadline as string, today) }));
-  const overdue = labelled.filter(({ due }) => due.urgency === "overdue").length;
-  const upcoming = labelled.sort((a, b) => (a.task.deadline as string).localeCompare(b.task.deadline as string)).slice(0, UPCOMING);
-
-  return (
-    <div className="dashboard">
-      <section className="dashboard-tasks" aria-label="Tasks">
-        <dl className="dashboard-stats">
-          <div>
-            <dt>Open</dt>
-            <dd>{open.length}</dd>
-          </div>
-          <div className={overdue > 0 ? "overdue" : undefined}>
-            <dt>Overdue</dt>
-            <dd>{overdue}</dd>
-          </div>
-          <div>
-            <dt>Done</dt>
-            <dd>{tasks.length - open.length}</dd>
-          </div>
-        </dl>
-        {upcoming.length > 0 && (
-          <>
-            <Heading level={3}>Due next</Heading>
-            <ul className="dashboard-due">
-              {upcoming.map(({ task, due }) => (
-                <li key={task.id}>
-                  <button type="button" className="link-button" onClick={() => onOpenTask(task.id)}>
-                    {task.name}
-                  </button>
-                  <span className={`badge due ${due.urgency}`}>{due.label}</span>
-                </li>
-              ))}
-            </ul>
-          </>
-        )}
-      </section>
-      {!budgetOn ? <BudgetComingSoonCard /> : canSeeBudget && <BudgetSection space={space} canEdit={canEditBudget} onOpenTask={onOpenTask} />}
-    </div>
-  );
 }

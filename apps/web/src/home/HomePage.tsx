@@ -65,7 +65,6 @@ export function HomePage({ tasksState, currentUserId }: { tasksState: TasksState
             tasksState={tasksState}
             currentUserId={currentUserId}
             canSeeBudget
-            canEditBudget
             onOpenTask={setSelectedTaskId}
             onOpenChats={() => setView("manager")}
             onOpenQuestions={() => setView("questions")}

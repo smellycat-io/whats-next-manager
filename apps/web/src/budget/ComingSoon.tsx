@@ -46,6 +46,22 @@ function BudgetPlans() {
   );
 }
 
+/** An Area dashboard's Goals and habits card, until goals are built (AREAS.md, Dashboard). */
+export function GoalsComingSoonCard() {
+  return (
+    <section className="dash-card coming-soon-card" aria-labelledby="goals-soon-title">
+      <header className="dash-card-header">
+        <Heading level={2} id="goals-soon-title">Goals and habits</Heading>
+        <span className="badge">Coming soon</span>
+      </header>
+      <div className="callout">
+        <strong>Goals are on the way</strong>
+        <p className="hint">Set what you’re working toward in this Area, and the habits that get you there.</p>
+      </div>
+    </section>
+  );
+}
+
 /** A dashboard's Budget card while budgets are in preview. */
 export function BudgetComingSoonCard() {
   return (

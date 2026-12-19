@@ -5,6 +5,7 @@ import { listMembers, listProjectPeople } from "../lib/members";
 import { workspaceScope } from "../lib/scopes";
 import type { Space } from "../lib/spaces";
 import { workspaceProjectIds } from "../lib/workspace-projects";
+import { areaReach, reachSection } from "./area";
 import { homeContext } from "./home";
 
 /** Enough to keep the context small however big a space gets; the manager reads documents on demand. */
@@ -118,5 +119,6 @@ export async function spaceContext(space: Space, today: string): Promise<SpaceCo
   if (people.length) sections.push("## People", ...people.map((person) => `- ${person.email ?? person.userId}`));
   if (projects.length) sections.push("## Projects (a new task goes into one of these)", ...projects.map((project) => `- ${project.name} id: ${project.id}`));
   if (space.kind === "home") return homeContext(space, { name, people, projects }, sections);
+  if (space.kind === "area") sections.push(...reachSection(await areaReach(space.ownerId as string, space.id)));
   return { name, people, projects, text: sections.join("\n") };
 }

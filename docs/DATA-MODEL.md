@@ -25,7 +25,7 @@ task queue, token budgets), see `AGENT-WORKERS.md`.
 | `USER#<id>` | `TASK_UPDATE#<taskId>#<timestamp>` | `TASK_UPDATE` | kind (progress/result/error), text, actorUserId — see `AGENT-WORKERS.md` |
 | `USER#<id>` | `PRIORITY_LEVEL#<levelId>` | `PRIORITY_LEVEL` | name, order |
 | `USER#<id>` | `AREA#<areaId>` | `AREA` | name, kind (life/work/project), defaultPriorityLevelId, archivedAt (optional — set while archived), sharedWorkspaceId (optional — reserved for household sharing, see `ROADMAP.md`; nothing reads it yet) |
-| `USER#<id>` | `PROJECT#<projectId>` | `PROJECT` | areaIds (array — many-to-many, at most one Work Area), name, isWorkRole (optional boolean), marketRateMin, marketRateMax (reference range, only meaningful when isWorkRole is true) — billing terms live on `CONTRACT`, see `CLIENTS-INVOICING.md` |
+| `USER#<id>` | `PROJECT#<projectId>` | `PROJECT` | areaIds (array of none or one: the Area it's filed under, see `AREAS.md`), name, isWorkRole (optional boolean), marketRateMin, marketRateMax (reference range, only meaningful when isWorkRole is true) — billing terms live on `CONTRACT`, see `CLIENTS-INVOICING.md` |
 | `USER#<id>` | `CLIENT#<clientId>` | `CLIENT` | name, contactName, contactEmail, billingAddress (optional), sharedWorkspaceId (optional, not yet implemented — see `CLIENTS-INVOICING.md`), notes, archived — see `CLIENTS-INVOICING.md` |
 | `USER#<id>` | `CONTRACT#<contractId>` | `CONTRACT` | name (optional), issuerAreaId (optional — absent when the user is the issuer), clientId, projectIds (array), billingMode (invoiced/tracking), payUnit (hourly/flat/per-project), rate, flatRatePeriod (monthly/one-time), tokenBilling (passthrough/included), tokenMarkup, startDate, endDate, archived — see `CLIENTS-INVOICING.md` |
 | `USER#<id>` | `TIME_ENTRY#<entryId>` | `TIME_ENTRY` | projectId, taskId (optional), createdBy, createdAt, actorType (human/agent), date, hours, billable (boolean), contractSnapshots (array), invoicedContractIds (array), notes; agent entries add provider, model, costType (paid/local), agentRunId, inputTokens, outputTokens, cacheReadTokens, cacheWriteTokens, costUsd, costBasis (api-equivalent/actual) — see `CLIENTS-INVOICING.md` |
@@ -95,8 +95,9 @@ Budget tab logic for the phased plan.
 - `TASK.areaIds`, when set, overrides the parent project's
   `areaIds` for that task (see priority/slotting resolution logic in
   `ARCHITECTURE.md`).
-- `PROJECT.areaIds` and `TASK.areaIds` are both many-to-many —
-  a project or task can belong to more than one Area at once.
+- `TASK.areaIds` is many-to-many: a task can be tagged with more than one
+  Area. A project or Workspace is filed under one Area at most
+  (`AREAS.md`, Filing).
 - `GOAL.areaIds` and `GOAL.priorityLevelId` follow the exact same
   tagging and priority-resolution rules as `TASK` (see above) — a goal can
   belong to multiple Areas, and its effective priority defaults to the

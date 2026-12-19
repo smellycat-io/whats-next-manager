@@ -13,7 +13,7 @@ const directory = new TaskDirectory({
     { id: "club", name: "Book club", areaIds: ["home"], isWorkRole: false, marketRateMin: null, marketRateMax: null, shared: true, role: "staff", settings: null, workspaceId: null, priorityLevelId: null },
     { id: "launch", name: "Launch", areaIds: [], isWorkRole: false, marketRateMin: null, marketRateMax: null, shared: true, role: "staff", settings: null, workspaceId: "acme", priorityLevelId: null },
   ],
-  workspaces: [{ id: "acme", name: "Acme", role: "staff", priorityLevelId: null }],
+  workspaces: [{ id: "acme", name: "Acme", role: "staff", priorityLevelId: null, areaIds: [] }],
 });
 
 const task = (fields: Partial<Task>) => ({ projectId: null, areaIds: [], ...fields }) as Task;

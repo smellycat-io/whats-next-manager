@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import type { DriveSpace } from "life-dashboard-api-client";
-import type { TaskStatus } from "life-dashboard-shared-types";
-import { DashboardPage, type DashboardOf } from "../budget/DashboardPage";
+import type { Task, TaskStatus } from "life-dashboard-shared-types";
+import { DashboardPage } from "../budget/DashboardPage";
 import { BudgetView } from "../budget/ComingSoon";
 import { QuestionsPage } from "../dashboard/QuestionsPage";
 import { DrivePage } from "../drive/DrivePage";
@@ -20,7 +20,7 @@ import { FilingCheck } from "./FilingCheck";
 import { filterTitle, hashFor, matchesFilter, type TaskFilter } from "./filter";
 import { ArchiveView } from "./ArchiveView";
 import { KanbanBoard } from "./KanbanBoard";
-import { localToday, sortTasks, statusChange, type TaskGrouping, type TaskSort } from "life-dashboard-task-rules";
+import { areaParts, localToday, sortTasks, statusChange, type TaskGrouping, type TaskSort } from "life-dashboard-task-rules";
 import { TaskControls } from "./TaskControls";
 import { TaskList } from "./TaskList";
 import { TaskPanel } from "./TaskPanel";
@@ -59,14 +59,14 @@ export function TodosPage({ tasksState, filter, currentUserId }: TodosPageProps)
   // List and Kanban's controls (ARCHITECTURE.md, To-Dos view switcher): Sort by and Group by stay as you move between pages; Show is the page's own.
   const [sort, setSort] = useState<TaskSort>("priority");
   const [grouping, setGrouping] = useState<TaskGrouping>("project");
-  const [showProjectId, setShowProjectId] = useState("");
+  const [showKey, setShowKey] = useState("");
   // Kanban's archive, opened from its Done column.
   const [archiveOpen, setArchiveOpen] = useState(false);
   // A settings panel belongs to the page it was opened on.
   const page = hashFor(filter);
   useEffect(() => {
     setSettingsOpen(false);
-    setShowProjectId("");
+    setShowKey("");
     setArchiveOpen(false);
   }, [page]);
   // Only a space's page has Documents and a manager; leaving one goes back to its tasks.
@@ -88,18 +88,19 @@ export function TodosPage({ tasksState, filter, currentUserId }: TodosPageProps)
       ["list", true],
       ["kanban", true],
       ["tracker", hasTracker && space !== null],
-      ["questions", Boolean(workspace || project)],
+      ["questions", Boolean(workspace || project || area)],
       ["chat", chatWorkspaceId !== null],
       ["budget", space !== null && may("budget", "view")],
       ["documents", space !== null],
       ["manager", space !== null && may("manager", "view")],
     ] as const
   ).flatMap(([each, shown]) => (shown ? [{ view: each, label: VIEW_LABELS[each] }] : []));
+  // A Workspace's, a project's and an Area's page open on its dashboard (BUDGETS.md, Dashboards; AREAS.md), once it has loaded.
+  const opensOnDashboard = Boolean(workspace || project || area);
   useEffect(() => {
-    // A Workspace's and a project's page open on its dashboard (BUDGETS.md, Dashboards).
-    if (workspace || project) setView("dashboard");
+    if (opensOnDashboard) setView("dashboard");
     else setView((current) => (views.some((each) => each.view === current) ? current : "kanban"));
-  }, [page, hasTracker]);
+  }, [page, hasTracker, opensOnDashboard]);
   // A shared Project's or Workspace's page shows all its tasks, by
   // in-project priority with no one's ladder (COLLABORATION.md); every
   // other view shows the user's own.
@@ -134,13 +135,15 @@ export function TodosPage({ tasksState, filter, currentUserId }: TodosPageProps)
     setSelectedTaskId(taskId);
     if (taskId) setSettingsOpen(false);
   };
-  // Show narrows a Workspace's List and Kanban to one of its Projects.
-  const showOptions = workspace && [{ id: "", label: `All of ${workspace.name}` }, ...directory.projectsInWorkspace(workspace.id).map(({ id, name }) => ({ id, label: name }))];
-  const sortedTasks = sortTasks(
-    showProjectId ? shownTasks.filter((task) => task.projectId === showProjectId) : shownTasks,
-    sort,
-    directory,
-  );
+  // Show narrows a Workspace's List and Kanban to one of its Projects, and an Area's to a space filed under it or its own tasks (AREAS.md).
+  const showParts = workspace
+    ? directory.projectsInWorkspace(workspace.id).map(({ id, name }) => ({ key: id, label: name, matches: (task: Task) => task.projectId === id }))
+    : area
+      ? areaParts(area.id, directory)
+      : undefined;
+  const showOptions = showParts && [{ id: "", label: `All of ${filterTitle(filter, directory)}` }, ...showParts.map(({ key, label }) => ({ id: key, label }))];
+  const shownPart = showParts?.find((part) => part.key === showKey);
+  const sortedTasks = sortTasks(shownPart ? shownTasks.filter(shownPart.matches) : shownTasks, sort, directory);
   const openTasks = sortedTasks.filter((task) => !task.completed);
   const setPriority = (taskId: string, importance: number | null) => void updateTask(taskId, { importance });
   const viewProps = { directory, today: localToday(), selectedTaskId, onSelect: selectTask, onPriority: setPriority };
@@ -177,7 +180,7 @@ export function TodosPage({ tasksState, filter, currentUserId }: TodosPageProps)
         </header>
         {onTasks && (
           <TaskControls
-            show={showOptions ? { options: showOptions, value: showProjectId, onChange: setShowProjectId } : undefined}
+            show={showOptions ? { options: showOptions, value: showKey, onChange: setShowKey } : undefined}
             grouping={showing === "list" ? { value: grouping, onChange: setGrouping } : undefined}
             sort={{ value: sort, onChange: setSort, label: showing === "list" ? "Sort by" : "Sort cards by" }}
             summary={showing === "list" ? `${openTasks.length} open task${openTasks.length === 1 ? "" : "s"}` : undefined}
@@ -206,21 +209,20 @@ export function TodosPage({ tasksState, filter, currentUserId }: TodosPageProps)
         {showing === "dashboard" && space ? (
           <DashboardPage
             key={`dashboard:${page}`}
-            of={space as DashboardOf}
+            of={space}
             tasksState={tasksState}
             currentUserId={currentUserId}
             canSeeBudget={may("budget", "view")}
-            canEditBudget={may("budget", "edit")}
             onOpenTask={selectTask}
             onOpenChats={() => setView("manager")}
             onOpenQuestions={() => setView("questions")}
             canAddProjects={may("projects", "edit")}
             canAddPrograms={Boolean(project?.shared) && may("programs", "edit")}
           />
-        ) : showing === "questions" && (workspace || project) ? (
+        ) : showing === "questions" && space && space.kind !== "home" ? (
           <QuestionsPage
             key={`questions:${page}`}
-            of={workspace ? { kind: "workspace", id: workspace.id } : { kind: "project", id: (project as NonNullable<typeof project>).id }}
+            of={{ kind: space.kind, id: space.id }}
             tasksState={tasksState}
             spaceName={filterTitle(filter, directory)}
             onOpenTracker={(where) => (where.kind === filter.kind && where.id === space?.id ? setView("tracker") : (window.location.hash = hashFor(where)))}

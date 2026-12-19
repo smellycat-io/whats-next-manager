@@ -21,7 +21,7 @@ import {
   updateTrackerRows,
 } from "./actions";
 import { nameOf, spaceContext } from "./context";
-import { CREATING_TOOLS, addArea, addPersonalProject, addWorkspace, addWorkspaceProject, askFirst, homeTools, namedSpace, plannedSpace, propose } from "./home";
+import { CREATING_TOOLS, addArea, addPersonalProject, addWorkspace, addWorkspaceProject, askFirst, namedSpace, plannedSpace, propose, reaches, reachingTools } from "./home";
 
 // What one tool result may carry, kept well inside the request limits.
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
@@ -399,21 +399,24 @@ const ACTIONS: Record<string, (tools: ToolContext, input: Record<string, unknown
   import_tracker: (tools, input) => importTracker(tools, stringField(input, "project_id"), stringField(input, "document_id", true)!),
 };
 
-/** The tools a space's manager has: Home's work across every space (HOME.md). */
+/** The tools a space's manager has: Home's work across every space (HOME.md), an Area's across what's filed under it (AREAS.md). */
 export function toolsFor(space: Space): Anthropic.Tool[] {
-  return space.kind === "home" ? homeTools(MANAGER_TOOLS) : MANAGER_TOOLS;
+  return space.kind === "home" || space.kind === "area" ? reachingTools(space.kind, MANAGER_TOOLS) : MANAGER_TOOLS;
 }
 
 const HOME_READ_ONLY = new Set(["open_space", "read_document", "search_documents", "read_tracker"]);
 
 /**
- * A Home tool: its own (Areas, projects and Workspaces), or a space tool
- * run in the space it names, as that space's manager would, its actions
- * recorded with where they were done. Changes outside Home wait for the
- * person's OK (HOME.md, Asking first) unless `approved` says they gave it,
- * with the id a new space was promised.
+ * A Home or Area tool: its own (making Areas, projects and Workspaces), or
+ * a space tool run in the space it names, as that space's manager would,
+ * its actions recorded with where they were done. Changes outside the
+ * manager's space wait for the person's OK (HOME.md, Asking first) unless
+ * `approved` says they gave it, with the id a new space was promised.
  */
-export async function runHomeTool(tools: ToolContext, name: string, input: Record<string, unknown>, approved?: { id?: string }): Promise<ToolContent> {
+export async function runHomeTool(tools: ToolContext, name: string, given: Record<string, unknown>, approved?: { id?: string }): Promise<ToolContent> {
+  // An Area's new projects are filed under it.
+  const input = tools.space.kind === "area" && name === "add_personal_project" ? { ...given, area_id: tools.space.id } : given;
+  if (tools.space.kind === "area" && !toolsFor(tools.space).some((tool) => tool.name === name)) throw new ToolInputError(`An Area's manager has no ${name} tool`);
   if (CREATING_TOOLS.has(name)) {
     if (!approved) return propose(tools, name, input, { plannedId: randomUUID(), ...(name === "add_project" ? await workspaceNamed(tools, input) : {}) });
     const id = approved.id ?? randomUUID();
@@ -452,7 +455,7 @@ async function workspaceNamed(tools: ToolContext, input: Record<string, unknown>
 
 /** Runs one tool call; a bad input comes back as an error result the model can correct. */
 export async function runTool(tools: ToolContext, call: Pick<Anthropic.ToolUseBlock, "id" | "name" | "input">): Promise<Anthropic.ToolResultBlockParam> {
-  if (tools.space.kind !== "home") return runSpaceTool(tools, call);
+  if (!reaches(tools.space)) return runSpaceTool(tools, call);
   try {
     return { type: "tool_result", tool_use_id: call.id, content: await runHomeTool(tools, call.name, (call.input ?? {}) as Record<string, unknown>) };
   } catch (error) {
