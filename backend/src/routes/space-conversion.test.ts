@@ -3,9 +3,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createApp } from "../app";
 import { TEST_USER_HEADER, TEST_USER_ID } from "../test-support/fake-auth";
 import { allItems, resetTable } from "../test-support/fake-table";
+import { fileKey, readFile } from "../test-support/fake-files";
 
 vi.mock("../auth/current-user", () => import("../test-support/fake-auth"));
 vi.mock("../db/client", () => import("../test-support/fake-table"));
+vi.mock("../storage/files", () => import("../test-support/fake-files"));
 vi.mock("../auth/account", () => ({
   callerAccount: async () => ({ email: "owner@example.com", displayName: null }),
 }));
@@ -116,5 +118,102 @@ describe("making a Workspace with no Projects a Project", () => {
     await request(app).post("/workspaces/club/make-project").set(as("sam")).expect(403);
     resetTable([...allItems(), { pk: "WORKSPACE#club", sk: "PROJECT#gala", type: "WORKSPACE_PROJECT", name: "Gala" }] as never);
     await request(app).post("/workspaces/club/make-project").expect(409);
+  });
+});
+
+describe("making a Workspace an Area", () => {
+  const at = "2026-12-18T09:41:00.000Z";
+  beforeEach(() =>
+    resetTable([
+      { pk: me, sk: "PRIORITY_LEVEL#calm", type: "PRIORITY_LEVEL", name: "Calm", order: 4 },
+      { pk: me, sk: "AREA#fun", type: "AREA", name: "Fun", kind: "life", defaultPriorityLevelId: "calm" },
+      { pk: "WORKSPACE#club", sk: "METADATA", type: "WORKSPACE", name: "Book club" },
+      { pk: "WORKSPACE#club", sk: `MEMBER#${ME}`, type: "MEMBER", role: "owner", email: "owner@example.com" },
+      { pk: "WORKSPACE#club", sk: "MEMBER#sam", type: "MEMBER", role: "staff", email: "sam@example.com", displayName: "Sam" },
+      { pk: me, sk: "WORKSPACE_MEMBERSHIP#club", type: "WORKSPACE_MEMBERSHIP", areaIds: ["fun"] },
+      { pk: "USER#sam", sk: "WORKSPACE_MEMBERSHIP#club", type: "WORKSPACE_MEMBERSHIP" },
+      { pk: "WORKSPACE#club", sk: "DRIVE#list", type: "DRIVE_ITEM", kind: "note", name: "Reading list", parentId: null, body: "Dune", createdAt: at, updatedAt: at },
+      { pk: "WORKSPACE#club", sk: "TRACKER_ROW#r1", type: "TRACKER_ROW", tab: "programs", position: 1, cells: { name: "Gala night", deadlines: "May 22, \"maybe\"" } },
+      { pk: "WORKSPACE#club", sk: `CHANNEL_MESSAGE#general#${at}_a`, type: "CHAT_MESSAGE", sentBy: "sam", text: "Next pick?", createdAt: at },
+      // Its Project, with Dana on it directly and Sam through the Workspace.
+      { pk: "WORKSPACE#club", sk: "PROJECT#gala", type: "WORKSPACE_PROJECT", name: "Gala" },
+      { pk: "PROJECT#gala", sk: "METADATA", type: "PROJECT", name: "Gala", workspaceId: "club" },
+      { pk: "PROJECT#gala", sk: "MEMBER#dana", type: "MEMBER", role: "staff", email: "dana@example.com" },
+      { pk: "USER#dana", sk: "PROJECT_MEMBERSHIP#gala", type: "PROJECT_MEMBERSHIP" },
+      { pk: "USER#sam", sk: "PROJECT_MEMBERSHIP#gala", type: "PROJECT_MEMBERSHIP", areaIds: ["sams"] },
+    ]),
+  );
+  const areaItems = () => allItems().filter((item) => item.pk === me && item.sk.startsWith("DRIVE#area:club#"));
+
+  it("makes a private Area of it, archives its chat and tracker, and keeps its Projects shared and filed there", async () => {
+    const { body } = await request(app).post("/workspaces/club/make-area").expect(201);
+    expect(body).toMatchObject({ id: "club", name: "Book club", kind: "life", defaultPriorityLevelId: "calm" });
+
+    expect(find("WORKSPACE#club", "METADATA")).toBeUndefined();
+    expect(find("USER#sam", "WORKSPACE_MEMBERSHIP#club")).toBeUndefined();
+    expect(find("USER#sam", "PROJECT_MEMBERSHIP#gala")).toBeUndefined();
+
+    expect(find("PROJECT#gala", "METADATA")?.workspaceId).toBeUndefined();
+    expect(find("PROJECT#gala", `MEMBER#${ME}`)).toMatchObject({ role: "owner" });
+    expect(find("PROJECT#gala", "MEMBER#dana")).toMatchObject({ role: "staff" });
+    expect(find(me, "PROJECT_MEMBERSHIP#gala")).toMatchObject({ areaIds: ["club"] });
+
+    const items = areaItems();
+    expect(items.find((item) => item.name === "Reading list")).toMatchObject({ body: "Dune" });
+    expect(items.find((item) => item.name === "#general")).toMatchObject({ readOnly: true });
+    const sheet = items.find((item) => item.name === "Tracker - Programs.csv")!;
+    expect(sheet).toMatchObject({ kind: "file", mimeType: "text/csv" });
+    const csv = new TextDecoder().decode(await readFile(fileKey(sheet.sk.replace("DRIVE#area:club#", ""))));
+    expect(csv.split("\r\n")[1]).toBe('Gala night,,,,,,"May 22, ""maybe""",,,,');
+    expect(allItems().some((item) => item.sk.startsWith("TRACKER_ROW#"))).toBe(false);
+  });
+
+  it("is only its owner's to do", async () => {
+    await request(app).post("/workspaces/club/make-area").set(as("sam")).expect(403);
+  });
+});
+
+describe("making a project an Area", () => {
+  beforeEach(() =>
+    resetTable([
+      { pk: me, sk: "PRIORITY_LEVEL#urgent", type: "PRIORITY_LEVEL", name: "Urgent", order: 1 },
+      { pk: me, sk: "AREA#legal", type: "AREA", name: "Legal", kind: "life", defaultPriorityLevelId: "urgent" },
+      { pk: me, sk: "PROJECT#case", type: "PROJECT", name: "Sample case", areaIds: ["legal"] },
+      { pk: me, sk: "TASK#file", type: "TASK", name: "File the form", projectId: "case", areaIds: [], priorityLevelId: "urgent" },
+      { pk: me, sk: "DRIVE#project:case#memo", type: "DRIVE_ITEM", kind: "note", name: "Memo", parentId: null, body: "notes", createdAt: "2026-12-01T00:00:00Z", updatedAt: "2026-12-01T00:00:00Z" },
+      // A shared project with Sam on it, and a tracker row.
+      { pk: "PROJECT#gala", sk: "METADATA", type: "PROJECT", name: "Gala" },
+      { pk: "PROJECT#gala", sk: `MEMBER#${ME}`, type: "MEMBER", role: "owner", email: "owner@example.com" },
+      { pk: "PROJECT#gala", sk: "MEMBER#sam", type: "MEMBER", role: "staff", email: "sam@example.com" },
+      { pk: me, sk: "PROJECT_MEMBERSHIP#gala", type: "PROJECT_MEMBERSHIP", areaIds: [] },
+      { pk: "USER#sam", sk: "PROJECT_MEMBERSHIP#gala", type: "PROJECT_MEMBERSHIP" },
+      { pk: "PROJECT#gala", sk: "TASK#seat", type: "TASK", name: "Seat the guests", projectId: "gala", assignedToUserId: "sam" },
+      { pk: "PROJECT#gala", sk: "TRACKER_ROW#r1", type: "TRACKER_ROW", tab: "assets", position: 1, cells: { name: "Venue" } },
+    ]),
+  );
+
+  it("makes the project's tasks the Area's own and moves its documents", async () => {
+    const { body } = await request(app).post("/projects/case/make-area").expect(201);
+    expect(body).toMatchObject({ id: "case", name: "Sample case", kind: "life", defaultPriorityLevelId: "urgent" });
+    expect(find(me, "PROJECT#case")).toBeUndefined();
+    expect(find(me, "TASK#file")).toMatchObject({ areaIds: ["case"], priorityLevelId: "urgent" });
+    expect(find(me, "TASK#file")?.projectId).toBeUndefined();
+    expect(find(me, "DRIVE#area:case#memo")).toMatchObject({ body: "notes" });
+  });
+
+  it("takes everyone else off a shared project, archiving its tracker", async () => {
+    await request(app).post("/projects/gala/make-area").expect(201);
+    expect(find("PROJECT#gala", "METADATA")).toBeUndefined();
+    expect(find("USER#sam", "PROJECT_MEMBERSHIP#gala")).toBeUndefined();
+    expect(find(me, "TASK#seat")).toMatchObject({ areaIds: ["gala"] });
+    expect(allItems().find((item) => item.pk === me && item.name === "Tracker - Assets.csv")).toMatchObject({ mimeType: "text/csv" });
+  });
+
+  it("refuses a Workspace's Project, a billed one, and anyone but the owner", async () => {
+    await request(app).post("/projects/gala/make-area").set(as("sam")).expect(403);
+    resetTable([...allItems(), { pk: me, sk: "TIME_ENTRY#t1", type: "TIME_ENTRY", projectId: "case" }] as never);
+    await request(app).post("/projects/case/make-area").expect(409);
+    resetTable([...allItems(), { pk: "PROJECT#gala", sk: "METADATA", type: "PROJECT", name: "Gala", workspaceId: "club" }] as never);
+    await request(app).post("/projects/gala/make-area").expect(409);
   });
 });

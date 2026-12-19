@@ -47,12 +47,25 @@ The owner of a Workspace with no Projects can make it a Project
 moved or deleted, but the API refuses to edit its name or body, and the
 note view says "Archived transcript, read-only".
 
-### Project or Workspace → Area (next)
+### Project or Workspace → Area
 
-Areas are personal, so if anyone else is on it the confirm warns that
-they'll lose access, and going ahead removes them.
-- A Workspace's Projects become filed under the new Area. Its chats are
-  archived as above (private chats to each member's Home), and its
-  tracker into the Area's Documents as a spreadsheet.
-- A project's tasks become the Area's own.
-- Documents and manager chats move to the Area.
+The owner of a Workspace, or of a project in no Workspace, can make it
+one of their Areas from its settings (`POST /workspaces/:id/make-area`,
+`POST /projects/:id/make-area`). The Area keeps the name and id; it's a
+life Area whose priority level comes from the Area the space was filed
+under, else the person's least urgent level.
+
+Areas are personal, so if anyone else is on it the confirm says
+"Remove everyone and make <name> an Area", and going ahead removes them.
+- **Workspace:** its chat is archived as above (#general into the Area's
+  Documents, private chats to each member's Home). Its Projects stay
+  shared Projects, now in no Workspace and filed under the new Area; the
+  owner stays on each with the role they had, and people on a Project
+  directly stay on it.
+- **Project:** its tasks become the Area's own. A project with contracts
+  or logged time can't become an Area, as it can't be deleted, and a
+  Workspace's Project can't (its Workspace can).
+- **Tracker:** a tracker can't live in an Area, so each tab with rows is
+  saved as a spreadsheet (`Tracker - <tab>.csv`, the tracker's columns
+  plus Led by and Client's answers) in the "Archived from <name>" folder.
+- Documents, manager chats and budget move to the Area.
