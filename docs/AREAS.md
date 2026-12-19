@@ -77,5 +77,11 @@ way Home's manager works across everything (`backend/src/manager/area.ts`):
   Skip). The Area itself and the person's own projects filed under it
   don't.
 
-List and Kanban get a Show choice: All of the Area, each filed space,
-and Not in a project.
+## List and Kanban
+
+An Area's List and Kanban show the person's own view of its tasks (their
+personal tasks and the shared ones that reach them, on their ladder).
+Show narrows them, as it narrows a Workspace's: All of the Area, each
+filed space, or Not in a project (`areaParts`, shared with the sprint).
+Sorting, grouping, priority, the Done column and the archive work as on
+every page.
