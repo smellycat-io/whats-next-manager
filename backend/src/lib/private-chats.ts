@@ -138,6 +138,19 @@ export async function leaveWorkspaceChats(workspaceId: string, userId: string): 
   for (const chat of await chatsOf(workspaceId, userId)) await leavePrivateChat(chat, userId);
 }
 
+/** A Workspace's private chats, with who's in each: for archiving them before it goes (SPACES.md). */
+export async function workspacePrivateChats(workspaceId: string): Promise<{ id: string; memberIds: string[] }[]> {
+  const refs = await queryByPk(workspacePk(workspaceId), LINK_PREFIX);
+  const chats = await Promise.all(
+    refs.map(async (ref) => {
+      const id = ref.sk.slice(LINK_PREFIX.length);
+      const metadata = await getItem(chatPk(id), METADATA_SK);
+      return metadata ? { id, memberIds: memberIdsOf(metadata) } : undefined;
+    }),
+  );
+  return chats.filter((chat) => chat !== undefined);
+}
+
 /** When a Workspace is deleted, so are its private chats and everyone's links to them. */
 export async function deleteWorkspaceChats(workspaceId: string): Promise<void> {
   const refs = await queryByPk(workspacePk(workspaceId), LINK_PREFIX);

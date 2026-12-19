@@ -342,6 +342,8 @@ export interface DriveItem {
   updatedAt: string;
   /** A note's Markdown; only when the note is read by itself, not in the Drive's listing. */
   body?: string;
+  /** An archived chat transcript (SPACES.md): it can be moved or deleted, not edited. */
+  readOnly?: boolean;
   /** A file's type, size in bytes, and whether its upload has arrived. */
   mimeType?: string;
   size?: number;

@@ -10,7 +10,7 @@ vi.mock("../auth/account", () => ({
   callerAccount: async () => ({ email: "owner@example.com", displayName: null }),
 }));
 
-/** Changing a space's kind (SPACES.md): a project becoming a Workspace. */
+/** Changing a space's kind (SPACES.md). */
 const app = createApp();
 const ME = TEST_USER_ID;
 const me = `USER#${ME}`;
@@ -60,5 +60,61 @@ describe("making a project a Workspace", () => {
     await request(app).post("/projects/gala/make-workspace").expect(409);
     expect(allItems().filter((item) => item.type === "WORKSPACE" && item.name === "Gala")).toHaveLength(1);
     expect(workspaceNamed("Gala")).toBeDefined();
+  });
+});
+
+describe("making a Workspace with no Projects a Project", () => {
+  const at = "2026-12-18T09:41:00.000Z";
+  beforeEach(() =>
+    resetTable([
+      { pk: "WORKSPACE#club", sk: "METADATA", type: "WORKSPACE", name: "Book club" },
+      { pk: "WORKSPACE#club", sk: `MEMBER#${ME}`, type: "MEMBER", role: "owner", email: "owner@example.com" },
+      { pk: "WORKSPACE#club", sk: "MEMBER#sam", type: "MEMBER", role: "staff", email: "sam@example.com", displayName: "Sam" },
+      { pk: me, sk: "WORKSPACE_MEMBERSHIP#club", type: "WORKSPACE_MEMBERSHIP", areaIds: ["fun"] },
+      { pk: "USER#sam", sk: "WORKSPACE_MEMBERSHIP#club", type: "WORKSPACE_MEMBERSHIP", areaIds: ["hobbies"] },
+      { pk: "WORKSPACE#club", sk: "DRIVE#list", type: "DRIVE_ITEM", kind: "note", name: "Reading list", parentId: null, body: "Dune", createdAt: at, updatedAt: at },
+      { pk: "WORKSPACE#club", sk: "CHANNEL#general", type: "CHANNEL", name: "general" },
+      { pk: "WORKSPACE#club", sk: `CHANNEL_MESSAGE#general#${at}_a`, type: "CHAT_MESSAGE", sentBy: "sam", text: "Next pick?", createdAt: at },
+      { pk: "WORKSPACE#club", sk: "PRIVATE_CHAT#dm", type: "PRIVATE_CHAT_REF" },
+      { pk: "PRIVATE_CHAT#dm", sk: "METADATA", type: "PRIVATE_CHAT", memberIds: [ME, "sam"] },
+      { pk: "PRIVATE_CHAT#dm", sk: `MESSAGE#${at}_b`, type: "CHAT_MESSAGE", sentBy: ME, text: "Just between us", createdAt: at },
+      { pk: me, sk: "PRIVATE_CHAT#dm", type: "PRIVATE_CHAT_LINK" },
+      { pk: "USER#sam", sk: "PRIVATE_CHAT#dm", type: "PRIVATE_CHAT_LINK" },
+    ]),
+  );
+  const notes = (pk: string) => allItems().filter((item) => item.pk === pk && item.type === "DRIVE_ITEM");
+
+  it("keeps its people, roles, filing and documents, and archives its chats", async () => {
+    const { body } = await request(app).post("/workspaces/club/make-project").expect(201);
+    expect(body).toMatchObject({ id: "club", name: "Book club", shared: true, role: "owner", workspaceId: null, areaIds: ["fun"] });
+
+    expect(find("PROJECT#club", "MEMBER#sam")).toMatchObject({ role: "staff" });
+    expect(find("USER#sam", "PROJECT_MEMBERSHIP#club")).toMatchObject({ areaIds: ["hobbies"] });
+    expect(find("WORKSPACE#club", "METADATA")).toBeUndefined();
+    expect(find(me, "WORKSPACE_MEMBERSHIP#club")).toBeUndefined();
+
+    const shared = notes("PROJECT#club");
+    expect(shared.find((item) => item.name === "Reading list")).toMatchObject({ body: "Dune" });
+    const folder = shared.find((item) => item.name === "Archived from Book club")!;
+    const general = shared.find((item) => item.name === "#general")!;
+    expect(general).toMatchObject({ readOnly: true, parentId: folder.sk.replace("DRIVE#", "") });
+    expect(general.body).toContain("**Sam** · 2026-12-18 09:41 UTC\nNext pick?");
+    // The private chat is only its members', in their own Homes.
+    expect(shared.some((item) => String(item.body ?? "").includes("Just between us"))).toBe(false);
+    expect(notes(me).find((item) => item.name === "Private chat with Sam")?.body).toContain("Just between us");
+    expect(notes("USER#sam").find((item) => String(item.name).startsWith("Private chat with"))?.body).toContain("Just between us");
+    expect(find("PRIVATE_CHAT#dm", "METADATA")).toBeUndefined();
+  });
+
+  it("can't edit an archived transcript", async () => {
+    await request(app).post("/workspaces/club/make-project").expect(201);
+    const general = notes("PROJECT#club").find((item) => item.name === "#general")!;
+    await request(app).put(`/projects/club/drive/${general.sk.replace("DRIVE#", "")}`).send({ body: "rewritten" }).expect(409);
+  });
+
+  it("only while it has no Projects, and only by its owner", async () => {
+    await request(app).post("/workspaces/club/make-project").set(as("sam")).expect(403);
+    resetTable([...allItems(), { pk: "WORKSPACE#club", sk: "PROJECT#gala", type: "WORKSPACE_PROJECT", name: "Gala" }] as never);
+    await request(app).post("/workspaces/club/make-project").expect(409);
   });
 });

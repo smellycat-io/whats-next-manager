@@ -26,19 +26,33 @@ settings › Change its kind; `POST /projects/:id/make-workspace`):
 
 `projectToWorkspace` in `backend/src/lib/space-conversion.ts`.
 
-### Workspace → Project (next)
+### Workspace → Project (built)
 
-Only while the Workspace has no Projects. It becomes a shared Project
-with the same people and roles; its Documents, manager chats, Chat and
-tracker carry over.
+The owner of a Workspace with no Projects can make it a Project
+(Workspace settings › Change its kind; `POST /workspaces/:id/make-project`):
+- It becomes a shared Project with the same name and id, in no Workspace.
+- Everyone on it stays, with the same role, and keeps their own Area
+  filing.
+- Its Documents, manager chats, tracker and budget move over.
+- A Project outside a Workspace has no Chat, so its chat is archived
+  before the Workspace goes (`archiveWorkspaceChats`,
+  `backend/src/lib/chat-archive.ts`):
+  - #general becomes a read-only transcript note in the Project's
+    Documents, in an "Archived from <name>" folder.
+  - A private chat is only ever its members', so each of them gets its
+    transcript in their own Home's Documents, never the shared ones.
+- Its invites and invite links go with the Workspace.
+
+**Read-only notes.** A transcript is a note with `readOnly`: it can be
+moved or deleted, but the API refuses to edit its name or body, and the
+note view says "Archived transcript, read-only".
 
 ### Project or Workspace → Area (next)
 
 Areas are personal, so if anyone else is on it the confirm warns that
 they'll lose access, and going ahead removes them.
-- A Workspace's Projects become filed under the new Area. Its #general,
-  private chats and tracker are archived into the Area's Documents, in
-  an "Archived from <name>" folder: each chat as a read-only transcript
-  note, the tracker as a spreadsheet.
+- A Workspace's Projects become filed under the new Area. Its chats are
+  archived as above (private chats to each member's Home), and its
+  tracker into the Area's Documents as a spreadsheet.
 - A project's tasks become the Area's own.
 - Documents and manager chats move to the Area.
