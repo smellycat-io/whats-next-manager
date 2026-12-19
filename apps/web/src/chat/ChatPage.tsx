@@ -122,6 +122,8 @@ export function ChatPage({ workspace, chatId, chats, onChatsChanged, currentUser
             title={open ? privateChatName(open, currentUserId ?? "", nameOf) : "# general"}
             about={open ? `Only ${open.memberIds.length === 2 ? "the two of you" : "the people in it"} can see it.` : `Everyone on ${workspace.name} reads it.`}
             ai={(open ?? general)?.ai ?? false}
+            notify={(open ?? general)?.notify ?? (open ? "all" : "mentions")}
+            onNotify={(level) => void attempt(() => api.setChatNotify(conversation, level), "Couldn't change notifications").then(onChatsChanged)}
             // Anyone in a private chat; for #general, those who run the Workspace.
             onSwitchAi={open || can(workspace.role, "settings", "edit") ? (on) => void switchAi(on) : undefined}
             currentUserId={currentUserId}

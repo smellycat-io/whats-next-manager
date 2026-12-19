@@ -5,9 +5,7 @@ export interface ChatTarget {
   chatId: string | null;
 }
 
-export function chatHash(workspaceId: string, chatId: string | null = null): string {
-  return `#chat/${encodeURIComponent(workspaceId)}${chatId ? `/${encodeURIComponent(chatId)}` : ""}`;
-}
+export { chatHash } from "life-dashboard-task-rules";
 
 export function chatTargetFromHash(hash: string): ChatTarget | undefined {
   const match = /^#chat\/([^/]+)(?:\/([^/]+))?$/.exec(hash);

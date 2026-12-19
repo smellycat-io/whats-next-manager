@@ -1,4 +1,4 @@
-import { CHAT_MANAGER_ID, type ChatMessage, type ChatReport, type ChatUnread, type PrivateChat } from "life-dashboard-shared-types";
+import { CHAT_MANAGER_ID, type ChatMessage, type ChatReport, type ChatUnread, type NotifyLevel, type PrivateChat } from "life-dashboard-shared-types";
 
 /**
  * How team chat reads in both apps (CHAT.md): messages grouped by sender
@@ -73,3 +73,16 @@ export function canUndoReport(report: ChatReport, now = new Date()): boolean {
 
 /** The banner both apps show while a conversation's AI switch is on (CHAT.md, The AI switch). */
 export const AI_ON_NOTICE = "AI has joined the chat. Your chats aren't private: the manager reads what's said here from now on.";
+
+/** Team chat's addresses in the web app (CHAT.md): `#chat/<workspaceId>` for #general, `#chat/<workspaceId>/<chatId>` for a private chat. */
+export function chatHash(workspaceId: string, chatId: string | null = null): string {
+  return `#chat/${encodeURIComponent(workspaceId)}${chatId ? `/${encodeURIComponent(chatId)}` : ""}`;
+}
+
+/** The notify levels as the apps offer them in a chat's header (CHAT.md, Notifications). */
+export const NOTIFY_LABELS: Record<NotifyLevel, string> = { all: "All messages", mentions: "@mentions only", muted: "Muted" };
+
+/** A browser tab's title with the unread count in front, like "(3) What's Next". */
+export function titleWithCount(title: string, count: number): string {
+  return count > 0 ? `(${badgeText(count)}) ${title}` : title;
+}

@@ -3253,3 +3253,8 @@ button.calendar-item:hover {
   border-left: 3px solid var(--signal);
   font-size: 13px;
 }
+
+/* What notifies the person in this chat (CHAT.md, Notifications). */
+.chat-notify {
+  font-size: 13px;
+}

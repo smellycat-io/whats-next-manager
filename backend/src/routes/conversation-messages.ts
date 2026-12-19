@@ -1,5 +1,6 @@
 import { Request, Router } from "express";
 import type { ChatMessage } from "life-dashboard-shared-types";
+import { setNotifyLevel } from "../lib/chat-notify-levels";
 import { bodyOf } from "../http/request-body";
 import { type Conversation, type Mentionable, deleteMessage, editMessage, listMessages, markRead, postMessage } from "../lib/conversations";
 
@@ -46,6 +47,13 @@ export function conversationMessagesRouter(resolve: (req: Request, need: Convers
   router.delete("/messages/:messageId", async (req, res) => {
     const { conversation, moderates } = await resolve(req, "post");
     await deleteMessage(conversation, req.params.messageId as string, req.userId, moderates);
+    res.status(204).end();
+  });
+
+  // How much of this chat notifies the caller: { level: "all" | "mentions" | "muted" }.
+  router.put("/notify", async (req, res) => {
+    const { conversation } = await resolve(req, "read");
+    await setNotifyLevel(req.userId, conversation, bodyOf<{ level?: unknown }>(req.body).level);
     res.status(204).end();
   });
 

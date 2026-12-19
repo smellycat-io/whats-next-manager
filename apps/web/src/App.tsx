@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { authSession } from "./api";
+import { turnOffDesktopNotifications } from "./notifications/desktop";
 import { emailLinkFromHash } from "./auth/email-link";
 import { SetPasswordForm } from "./auth/SetPasswordForm";
 import { SignInForm } from "./auth/SignInForm";
@@ -51,7 +52,9 @@ export function App() {
     void authSession.isSignedIn().then(setSignedIn);
   }, []);
 
-  function signOut() {
+  async function signOut() {
+    // This browser stops notifying the person signing out, while they're still signed in to say so. A failure doesn't stop signing out.
+    await turnOffDesktopNotifications().catch(() => undefined);
     authSession.signOut();
     setSignedIn(false);
   }

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import type { ConversationRef } from "life-dashboard-api-client";
-import type { ChatMessage } from "life-dashboard-shared-types";
-import { AI_ON_NOTICE, canUndoReport, groupMessages, managerActionLabel, senderName } from "life-dashboard-task-rules";
+import { type ChatMessage, NOTIFY_LEVELS, type NotifyLevel } from "life-dashboard-shared-types";
+import { AI_ON_NOTICE, NOTIFY_LABELS, canUndoReport, groupMessages, managerActionLabel, senderName } from "life-dashboard-task-rules";
 import { ConfirmButton } from "../projects/ConfirmButton";
 import { useConversation } from "./useConversation";
 import { Heading } from "../layout/Heading";
@@ -22,13 +22,16 @@ interface ConversationViewProps {
   /** The AI switch: whether it's on, and how to flip it when the person may (CHAT.md). */
   ai: boolean;
   onSwitchAi?: (on: boolean) => void;
+  /** What notifies the person here, and changing it. */
+  notify: NotifyLevel;
+  onNotify: (level: NotifyLevel) => void;
 }
 
 const dayLabel = (day: string) => new Date(`${day}T12:00:00`).toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" });
 const timeOf = (iso: string) => new Date(iso).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
 
 /** A conversation in team chat: its messages by sender and day, and a box to write in (CHAT.md, In the apps). */
-export function ConversationView({ conversation, title, about, currentUserId, nameOf, canPost, moderates, actions, ai, onSwitchAi }: ConversationViewProps) {
+export function ConversationView({ conversation, title, about, currentUserId, nameOf, canPost, moderates, actions, ai, onSwitchAi, notify, onNotify }: ConversationViewProps) {
   const { messages, hasOlder, error, loadOlder, send, edit, remove, undoReport } = useConversation(conversation);
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
@@ -128,6 +131,13 @@ export function ConversationView({ conversation, title, about, currentUserId, na
           <Heading level={2}>{title}</Heading>
           <p className="chat-meta">{about}</p>
         </div>
+        <select className="chat-notify" aria-label="Notify me about" value={notify} onChange={(event) => onNotify(event.target.value as NotifyLevel)}>
+          {NOTIFY_LEVELS.map((level) => (
+            <option key={level} value={level}>
+              {NOTIFY_LABELS[level]}
+            </option>
+          ))}
+        </select>
         {onSwitchAi && (
           <label className="ai-switch">
             <input type="checkbox" role="switch" checked={ai} onChange={(event) => onSwitchAi(event.target.checked)} /> AI

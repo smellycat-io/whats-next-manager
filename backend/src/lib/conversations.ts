@@ -107,8 +107,8 @@ export async function postMessage(conversation: Conversation, sentBy: string, ra
   return toChatMessage(conversation, item);
 }
 
-/** The manager's own message in #general: an @manager answer, or a pass's report with what it did. */
-export async function postManagerMessage(conversation: Conversation, text: string, report?: StoredReport): Promise<ChatMessage> {
+/** The manager's own message: an @manager answer (mentioning who asked), a pass's report with what it did, or a notice. */
+export async function postManagerMessage(conversation: Conversation, text: string, { report, mentions = [] }: { report?: StoredReport; mentions?: string[] } = {}): Promise<ChatMessage> {
   const createdAt = new Date().toISOString();
   const item: TableItem = {
     pk: conversation.pk,
@@ -116,7 +116,7 @@ export async function postManagerMessage(conversation: Conversation, text: strin
     type: "CHAT_MESSAGE",
     sentBy: CHAT_MANAGER_ID,
     text: text.slice(0, MESSAGE_MAX_CHARS),
-    mentions: [],
+    mentions,
     createdAt,
     ...(report ? { report } : {}),
   };
