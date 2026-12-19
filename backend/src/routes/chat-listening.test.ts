@@ -126,7 +126,7 @@ describe("the AI switch", () => {
     process.env.MANAGER_REPLY_FUNCTION_NAME = "reply";
     const chat = (await request(app).post("/workspaces/pin/private-chats").send({ userIds: ["sam"] })).body;
     await request(app).post(`/private-chats/${chat.id}/messages`).send({ text: "@manager are you there?" });
-    expect(invokeReplyFunction).not.toHaveBeenCalled();
+    expect(invokeReplyFunction).not.toHaveBeenCalledWith(expect.objectContaining({ kind: "chat_answer" }));
     await request(app).put(`/private-chats/${chat.id}/ai`).send({ on: true });
     const sent = (await request(app).post(`/private-chats/${chat.id}/messages`).send({ text: "@manager now?" })).body;
     expect(invokeReplyFunction).toHaveBeenCalledWith({ kind: "chat_answer", workspaceId: "pin", chatId: chat.id, messageId: sent.id });
@@ -206,7 +206,7 @@ describe("@manager", () => {
   it("isn't asked for by a plain mention of the word", async () => {
     process.env.MANAGER_REPLY_FUNCTION_NAME = "reply";
     await post("Ask the manager later", as("sam"));
-    expect(invokeReplyFunction).not.toHaveBeenCalled();
+    expect(invokeReplyFunction).not.toHaveBeenCalledWith(expect.objectContaining({ kind: "chat_answer" }));
   });
 });
 

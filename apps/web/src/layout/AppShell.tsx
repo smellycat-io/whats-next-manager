@@ -8,7 +8,7 @@ import { NewProjectForm } from "../tasks/NewProjectForm";
 import { NewWorkspaceForm } from "../tasks/NewWorkspaceForm";
 import type { TasksState } from "../tasks/useTasks";
 import { useSwipeLeft } from "./swipe";
-import { badgeText } from "life-dashboard-task-rules";
+import { badgeText, titleWithCount } from "life-dashboard-task-rules";
 import { chatHash, chatTargetFromHash } from "../chat/chat-hash";
 import { type WorkspaceChats, chatSummary } from "life-dashboard-team-chat";
 import { useTeamChats } from "../chat/TeamChatsContext";
@@ -43,8 +43,18 @@ function Logo() {
   );
 }
 
+/** The browser tab's title, as index.html sets it. */
+const APP_TITLE = "What's Next";
+
 export function AppShell({ tasksState, filter, onSignOut, children }: AppShellProps) {
   const teamChats = useTeamChats().chats;
+  const unreadBadge = chatSummary(teamChats.values()).badge;
+
+  // The unread count in the tab's title, and on the dock or taskbar icon when installed as an app (CHAT.md, Notifications).
+  useEffect(() => {
+    document.title = titleWithCount(APP_TITLE, unreadBadge);
+    if ("setAppBadge" in navigator) void (unreadBadge > 0 ? navigator.setAppBadge(unreadBadge) : navigator.clearAppBadge()).catch(() => undefined);
+  }, [unreadBadge]);
   const { directory, createArea, createProject, createWorkspace } = tasksState;
   const [menuOpen, setMenuOpen] = useState(false);
   const closeMenu = useCallback(() => setMenuOpen(false), []);

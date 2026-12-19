@@ -139,6 +139,8 @@ export class WebHostingConstruct extends Construct {
       "script-src 'self'",
       "style-src 'self'",
       "img-src 'self' data:",
+      // The web app manifest, for installing it as a desktop app (BRAND.md).
+      "manifest-src 'self'",
       `connect-src 'self' ${connectOrigins.join(" ")}`,
       "base-uri 'none'",
       "form-action 'none'",

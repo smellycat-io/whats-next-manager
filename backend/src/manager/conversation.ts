@@ -16,7 +16,7 @@ import { SpaceContext, spaceContext } from "./context";
  * task's importance, answering @manager in #general, and the scheduled
  * sweep for quiet #general channels (CHAT.md).
  */
-export type BackgroundJob = { kind: "guess_importance"; pk: string; sk: string } | { kind: "chat_answer"; workspaceId: string; chatId?: string; messageId: string } | { kind: "chat_sweep" };
+export type BackgroundJob = { kind: "guess_importance"; pk: string; sk: string } | { kind: "chat_answer" | "chat_notify"; workspaceId: string; chatId?: string; messageId: string } | { kind: "chat_sweep" };
 
 /** A manager reply to write: the unfinished reply message, in its chat and space. */
 export interface ReplyJob {

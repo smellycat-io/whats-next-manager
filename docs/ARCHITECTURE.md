@@ -598,8 +598,10 @@ worth its own UI, given how much this app is expected to keep growing.
   could read the tokens, so CloudFront serves a strict
   Content-Security-Policy to keep injected scripts from running:
   `default-src 'none'`, scripts, styles and images only from the app's own
-  origin, network calls only to itself, the API's origin and Cognito, and
-  no framing, `<base>` or form posts. It also sends HSTS, `nosniff`,
+  origin, network calls only to itself, the API's origin and Cognito, the
+  web app manifest from its own origin, and no framing, `<base>` or form
+  posts. The service worker (`public/sw.js`, desktop notifications) is the
+  app's own script too. It also sends HSTS, `nosniff`,
   `X-Frame-Options: DENY` and `Referrer-Policy: no-referrer`. The bundle
   loads no third-party scripts.
 - **Domain:** the CloudFront distribution's default domain until a custom

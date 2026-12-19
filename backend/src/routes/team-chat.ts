@@ -34,11 +34,17 @@ import { conversationMessagesRouter } from "./conversation-messages";
 const workspacePeople = (workspaceId: string) => async (): Promise<Mentionable[]> =>
   (await listMembers(workspaceScope(workspaceId))).map(({ userId, email, displayName }) => ({ userId, email: email as string | null, displayName: displayName as string | null }));
 
-/** With the AI switch on, the manager reads the conversation once it's quiet, and answers @manager at once (CHAT.md). */
+/**
+ * After a message is posted (CHAT.md): its notifications go out in the
+ * background, and with the AI switch on, the manager reads the
+ * conversation once it's quiet and answers @manager at once.
+ */
 async function heard(target: ChatTarget, message: ChatMessage): Promise<void> {
+  const background = Boolean(process.env.MANAGER_REPLY_FUNCTION_NAME);
+  if (background) await invokeReplyFunction({ kind: "chat_notify", ...target, messageId: message.id });
   if (!(await aiOn(target))) return;
   await markWaiting(target, message.createdAt);
-  if (asksManager(message.text) && process.env.MANAGER_REPLY_FUNCTION_NAME) await invokeReplyFunction({ kind: "chat_answer", ...target, messageId: message.id });
+  if (asksManager(message.text) && background) await invokeReplyFunction({ kind: "chat_answer", ...target, messageId: message.id });
 }
 
 /** `{ on }` from a request body: the AI switch's new state. */

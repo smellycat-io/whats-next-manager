@@ -1,5 +1,6 @@
 import type { ChatChannel } from "life-dashboard-shared-types";
 import { TableItem, getItem, putItem, workspacePk } from "../db/client";
+import { forgetNotifyLevel, notifyLevel } from "./chat-notify-levels";
 import { notFound } from "../http/errors";
 import { type Conversation, forgetRead, unreadFor } from "./conversations";
 
@@ -35,13 +36,15 @@ export async function listChannels(workspaceId: string, userId: string): Promise
     CHANNELS.map(async (channelId) => {
       await ensureChannel(workspaceId, channelId);
       const channel = await getItem(workspacePk(workspaceId), channelSk(channelId));
-      return { id: channelId, name: channelId, ai: channelAiOn(channel), ...(await unreadFor(userId, channelConversation(workspaceId, channelId))) };
+      const conversation = channelConversation(workspaceId, channelId);
+      return { id: channelId, name: channelId, ai: channelAiOn(channel), notify: await notifyLevel(userId, conversation), ...(await unreadFor(userId, conversation)) };
     }),
   );
 }
 
-/** When a Workspace goes, so do its people's read marks for its channels. */
-export async function forgetChannelReads(workspaceId: string, userIds: string[]): Promise<void> {
-  await Promise.all(CHANNELS.flatMap((channelId) => userIds.map((userId) => forgetRead(userId, channelConversation(workspaceId, channelId).id))));
+/** When a Workspace or someone on it goes, so do their read marks and notify levels for its channels. */
+export async function forgetChannelsFor(workspaceId: string, userIds: string[]): Promise<void> {
+  const ids = CHANNELS.map((channelId) => channelConversation(workspaceId, channelId).id);
+  await Promise.all(ids.flatMap((id) => userIds.flatMap((userId) => [forgetRead(userId, id), forgetNotifyLevel(userId, id)])));
 }
 
