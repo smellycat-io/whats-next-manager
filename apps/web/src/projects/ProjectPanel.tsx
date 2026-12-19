@@ -5,6 +5,7 @@ import { api } from "../api";
 import { messageOf } from "../errors";
 import type { TaskDirectory } from "life-dashboard-task-rules";
 import { hashFor } from "../tasks/filter";
+import { ChangeKindSection } from "./ChangeKindSection";
 import { ConfirmButton } from "./ConfirmButton";
 import { InviteByEmail } from "./InviteByEmail";
 import { InviteLinks } from "./InviteLinks";
@@ -98,6 +99,7 @@ export function ProjectPanel({ project, directory, currentUserId, onSaved, onMov
           {canManage && <InviteLinks people={people} />}
         </>
       )}
+      <ChangeKindSection project={project} busy={busy} act={(action, failure, after) => void act(action, failure, after)} onMoved={onMoved} onClose={onClose} />
       {(!project.shared || isOwner) && (
         <section className="panel-section" aria-label="Deleting">
           <ConfirmButton disabled={busy} confirmLabel="Delete it and its tasks" onConfirm={() => void remove()}>
