@@ -49,6 +49,8 @@ export function toDriveItem(drive: Drive, item: TableItem, withBody = false) {
     updatedBy: item.updatedBy as string,
     updatedAt: item.updatedAt as string,
     ...(withBody && item.kind === "note" ? { body: (item.body as string | undefined) ?? "" } : {}),
+    // An archived chat transcript (SPACES.md): it can be moved or deleted, not edited.
+    ...(item.readOnly === true ? { readOnly: true } : {}),
     ...(item.kind === "file" ? { mimeType: item.mimeType as string, size: item.size as number, uploadState: item.uploadState as "uploading" | "ready" } : {}),
   };
 }
@@ -95,6 +97,12 @@ async function assertValidParent(drive: Drive, parentId: string | null, movingId
     id = (folder.parentId as string | undefined) ?? null;
     if (!movingId) return;
   }
+}
+
+/** A read-only note, as an archived chat transcript is (SPACES.md). */
+export async function createReadOnlyNote(drive: Drive, userId: string, fields: { name: string; parentId: string | null; body: string }): Promise<TableItem> {
+  assertValidBody(fields.body);
+  return newItem(drive, userId, { ...fields, kind: "note" }, { body: fields.body, readOnly: true });
 }
 
 export async function createDriveItem(drive: Drive, userId: string, fields: DriveItemFields): Promise<TableItem> {
@@ -198,6 +206,7 @@ export async function updateDriveItem(drive: Drive, itemId: string, userId: stri
     // null removes the attribute: back at the root.
     updates.parentId = fields.parentId;
   }
+  if (item.readOnly === true && (fields.name !== undefined || fields.body !== undefined)) throw conflict("An archived transcript can't be edited");
   if (fields.body !== undefined) {
     if (item.kind !== "note") throw badRequest("Only notes have a body");
     assertValidBody(fields.body);

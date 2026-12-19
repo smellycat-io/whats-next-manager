@@ -53,6 +53,15 @@ export function WorkspacePanel({ workspace, directory, currentUserId, onSaved, o
     await act(async () => onSaved(await api.renameWorkspace(workspace.id, name)), "Couldn't rename it");
   }
 
+  async function makeProject() {
+    let made: { id: string } | undefined;
+    if (await act(async () => (made = await api.makeWorkspaceAProject(workspace.id)), "Couldn't make it a Project")) {
+      await onChanged();
+      onClose();
+      window.location.hash = hashFor({ kind: "project", id: made!.id });
+    }
+  }
+
   /** Leaving or deleting ends on the user's own to-dos, since the Workspace is gone from their view. */
   async function goAway(action: () => Promise<unknown>, failure: string) {
     if (await act(action, failure)) {
@@ -91,6 +100,19 @@ export function WorkspacePanel({ workspace, directory, currentUserId, onSaved, o
         </ul>
       </section>
       <PeopleSection people={people} currentUserId={currentUserId} callerRole={workspace.role} canManage={canManage} scopeKind="workspace" />
+      {isOwner && projects.length === 0 && (
+        <section className="panel-section" aria-label="Change its kind">
+          <Heading level={3}>Change its kind</Heading>
+          <ConfirmButton confirmLabel={`Make ${workspace.name} a Project`} onConfirm={() => void makeProject()}>
+            Make it a Project
+          </ConfirmButton>
+          <p className="hint">
+            It becomes a shared Project called {workspace.name}, with the same people and roles, and keeps its documents, tracker and manager
+            chats. A Project has no Chat, so #general is saved as a read-only transcript in its Documents. Each private chat is saved only in
+            the Home Documents of the people in it.
+          </p>
+        </section>
+      )}
       {canManage && <InviteByEmail people={people} callerRole={workspace.role} />}
       {canManage && <InviteLinks people={people} />}
       <section className="panel-section" aria-label="Leaving">

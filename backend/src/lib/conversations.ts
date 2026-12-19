@@ -1,6 +1,6 @@
 import { randomUUID } from "crypto";
 import { CHAT_MANAGER_ID, type ChatMessage, type ChatUnread } from "life-dashboard-shared-types";
-import { TableItem, deleteItem, getItem, putItem, queryPage, updateItem, userPk } from "../db/client";
+import { TableItem, deleteItem, getItem, putItem, queryByPk, queryPage, updateItem, userPk } from "../db/client";
 import { badRequest, forbidden, notFound } from "../http/errors";
 import { type StoredAction, shownAction } from "./chats";
 
@@ -87,6 +87,11 @@ export async function listMessages(conversation: Conversation, { after, before }
   });
   const items = after ? page : page.reverse();
   return items.map((item) => toChatMessage(conversation, item));
+}
+
+/** Every message in a conversation, oldest first, leaving out deleted ones: for archiving it (SPACES.md). */
+export async function allMessages(conversation: Conversation): Promise<ChatMessage[]> {
+  return (await queryByPk(conversation.pk, conversation.prefix)).map((item) => toChatMessage(conversation, item)).filter((message) => !message.deleted);
 }
 
 export async function postMessage(conversation: Conversation, sentBy: string, rawText: unknown, people: Mentionable[]): Promise<ChatMessage> {
