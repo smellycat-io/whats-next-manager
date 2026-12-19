@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ChatMessage } from "life-dashboard-shared-types";
-import { badgeCount, badgeText, canUndoReport, groupMessages, mentionsName, privateChatName, senderName } from "./chat";
+import { badgeCount, badgeText, canUndoReport, groupMessages, mentionsName, privateChatName, senderName, titleWithCount } from "./chat";
 
 const message = (id: string, sentBy: string, createdAt: string): ChatMessage => ({ id, sentBy, text: id, mentions: [], createdAt, editedAt: null, deleted: false });
 
@@ -67,5 +67,12 @@ describe("canUndoReport", () => {
     expect(canUndoReport(report, new Date("2026-12-19T11:00:00Z"))).toBe(true);
     expect(canUndoReport(report, new Date("2026-12-19T13:00:00Z"))).toBe(false);
     expect(canUndoReport({ ...report, undone: true }, new Date("2026-12-19T11:00:00Z"))).toBe(false);
+  });
+});
+
+describe("titleWithCount", () => {
+  it("puts the unread count in front of the title", () => {
+    expect(titleWithCount("What's Next", 0)).toBe("What's Next");
+    expect(titleWithCount("What's Next", 3)).toBe("(3) What's Next");
   });
 });

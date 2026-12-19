@@ -158,6 +158,8 @@ clicking or tapping it opens that chat.
 | `PRIVATE_CHAT#<id>` | `METADATA` | `PRIVATE_CHAT` | workspaceId, memberIds, createdBy, createdAt, lastMessageAt, aiOn, listenedThrough |
 | `PRIVATE_CHAT#<id>` | `MESSAGE#<messageId>` | `CHAT_MESSAGE` | sentBy, text, mentions, createdAt, editedAt, deleted |
 | `USER#<id>` | `PRIVATE_CHAT#<chatId>` | `PRIVATE_CHAT_LINK` | workspaceId: so a person can list their private chats (the apps name them from the Workspace's people) |
+| `USER#<id>` | `PUSH_TOKEN#<deviceId>` | `PUSH_TOKEN` | kind (`web`), subscription (endpoint and keys), addedAt; the id is a hash of the endpoint |
+| `USER#<id>` | `CHAT_NOTIFY#<conversationId>` | `CHAT_NOTIFY` | level (all, mentions, muted), only once the person changes it |
 | `USER#<id>` | `CHAT_READ#<conversationId>` | `CHAT_READ` | readThrough (a message id); a channel's conversation id is `workspace:<workspaceId>:<channelId>`, a private chat's is its id |
 
 - A message's id is `<createdAt>_<uuid>`, so ids sort by time and a page
@@ -187,6 +189,10 @@ clicking or tapping it opens that chat.
   everything one manager report did, newest first (anyone who can post,
   for 24 hours). What someone changed since stays, and the error names it.
 - `PUT .../read` `{ readThrough }`.
+- `PUT .../notify` `{ level }`: what notifies the caller in that chat.
+- `GET /push/key`, `POST /push/devices` `{ subscription }` (returns
+  `{ id }`), `DELETE /push/devices/:id`: the caller's own devices; not for
+  delegate tokens.
 - `GET /workspaces/:id/private-chats`, `POST /workspaces/:id/private-chats`
   `{ userIds }` (returns the existing DM for one other person), and the
   same messages, read, add-person (`POST .../people { userId }`) and
@@ -249,7 +255,28 @@ clicking or tapping it opens that chat.
      these passes, and `@manager` says so.
 4. **Notifications** (above): first on the desktop, which only needs the
    VAPID secret; then on the phone, which needs the app's own build and
-   the three accounts.
+   the three accounts. **Desktop built:**
+   - Account has "Turn on desktop notifications", which asks the browser's
+     permission, subscribes with the public key from `GET /push/key` and
+     saves the device (`POST /push/devices`). Turning it off, or signing
+     out, removes it.
+   - Posting a message invokes `ManagerReply` with `{ kind: "chat_notify" }`
+     (`backend/src/notify/chat-notifications.ts`): everyone in the chat but
+     the sender, at their notify level, on each of their devices. A device
+     its push service reports gone is removed. The manager's reports and
+     @manager answers notify the same way (an answer mentions who asked).
+   - Titles: "Sam" in a DM, "Sam, to you and Bo" in a group, "Sam in PIN
+     #general". Clicking opens the chat; `public/sw.js` skips showing one
+     for the chat already on screen.
+   - Each chat's header has the notify choice (all messages, @mentions only,
+     muted), stored as `CHAT_NOTIFY#<conversationId>` in the person's
+     partition; listings carry `notify`.
+   - The tab title shows the unread count, "(3) What's Next", and an
+     installed app badges its icon.
+   - The keys are set with `scripts/set-web-push-keys.sh <env>`. Until
+     then `GET /push/key` is not found and nothing is sent.
+   - Not yet: holding notifications for 30 seconds while the person is
+     active on another device.
 5. **WebSockets**, which also need infrastructure sign-off.
 
 ## Decided (Dec 17 wireframe notes)

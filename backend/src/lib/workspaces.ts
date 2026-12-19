@@ -8,7 +8,7 @@ import { join } from "./members";
 import { ProjectRole, directRole } from "./project-roles";
 import { deleteStoredFiles } from "./drive";
 import { workspaceScope } from "./scopes";
-import { forgetChannelReads } from "./channels";
+import { forgetChannelsFor } from "./channels";
 import { forgetWorkspaceWaiting } from "./chat-listening";
 import { deleteWorkspaceChats } from "./private-chats";
 
@@ -72,7 +72,7 @@ export async function deleteWorkspace(workspaceId: string): Promise<void> {
   await deleteWorkspaceChats(workspaceId);
   const memberIds = items.filter((item) => item.sk.startsWith(sortKeys.member.prefix)).map((item) => sortKeys.member.idOf(item));
   await Promise.all(memberIds.map((userId) => deleteItem(userPk(userId), sortKeys.workspaceMembership.for(workspaceId))));
-  await forgetChannelReads(workspaceId, memberIds);
+  await forgetChannelsFor(workspaceId, memberIds);
   await forgetWorkspaceWaiting(workspaceId);
   await deleteStoredFiles(items);
   await Promise.all(items.map((item) => deleteItem(item.pk, item.sk)));

@@ -6,7 +6,7 @@ import { toRole } from "life-dashboard-shared-types";
 import { NO_ACCESS, type ProjectRole, canBeAssigned, directRole, projectRole } from "./project-roles";
 import { type Scope, projectScope, workspaceScope } from "./scopes";
 import { workspaceProjectIds } from "./workspace-projects";
-import { forgetChannelReads } from "./channels";
+import { forgetChannelsFor } from "./channels";
 import { leaveWorkspaceChats } from "./private-chats";
 
 function toMember(scope: Scope, item: TableItem) {
@@ -165,7 +165,7 @@ export async function removeMember(scope: Scope, userId: string): Promise<void> 
   if (scope.kind === "workspace") {
     await deleteItem(userPk(userId), scope.membership.for(scope.id));
     await leaveWorkspaceChats(scope.id, userId);
-    await forgetChannelReads(scope.id, [userId]);
+    await forgetChannelsFor(scope.id, [userId]);
   }
   await Promise.all(
     (await affectedProjectIds(scope)).map(async (projectId) => {

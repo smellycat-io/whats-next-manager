@@ -5,6 +5,7 @@ import { METADATA_SK } from "../db/keys";
 import { conflict, notFound } from "../http/errors";
 import { AI_JOINED, type ChatTarget, aiOn, conversationOf, fromManager, listenedThrough, setListenedThrough, takeQuietConversations } from "../lib/chat-listening";
 import type { StoredAction } from "../lib/chats";
+import { notifyMessage } from "../notify/chat-notifications";
 import { type Conversation, type StoredReport, listMessages, messageItem, messagesSince, postManagerMessage, toChatMessage } from "../lib/conversations";
 import { listMembers } from "../lib/members";
 import { workspaceScope } from "../lib/scopes";
@@ -111,8 +112,10 @@ export async function listen(target: ChatTarget, answering?: string, now = new D
   const text = await converse(tools, question ? ANSWER_INSTRUCTIONS : LISTEN_INSTRUCTIONS, await transcript(workspaceId, earlier, since, question));
 
   const report: StoredReport | undefined = tools.actions.length ? { actions: tools.actions, undoUntil: new Date(now.getTime() + UNDO_MS).toISOString(), undone: false } : undefined;
-  if (question || report) await postManagerMessage(conversation, text === NOTHING || !text ? "Done." : text, report);
   await setListenedThrough(target, last);
+  if (!question && !report) return;
+  const posted = await postManagerMessage(conversation, text === NOTHING || !text ? "Done." : text, { report, mentions: question ? [question.sentBy] : [] });
+  await notifyMessage(target, posted.id);
 }
 
 /** What was said before the AI last joined stays private: context starts after its notice. */

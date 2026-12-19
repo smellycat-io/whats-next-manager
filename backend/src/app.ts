@@ -15,6 +15,7 @@ import { timeEntriesRouter } from "./routes/time-entries";
 import { usageRouter } from "./routes/usage";
 import { managerJobsRouter } from "./routes/manager-jobs";
 import { ownKeyRouter } from "./routes/own-key";
+import { pushRouter } from "./routes/push";
 import { privateChatsRouter } from "./routes/team-chat";
 import { allowedOriginsFromEnv, cors } from "./http/cors";
 import { errorHandler } from "./http/errors";
@@ -48,6 +49,7 @@ export function createApp(): Express {
   app.use("/workspaces", workspacesRouter);
   app.use("/tasks", tasksRouter);
   app.use("/private-chats", privateChatsRouter);
+  app.use("/push", pushRouter);
   app.use("/clients", clientsRouter);
   app.use("/contracts", contractsRouter);
   app.use("/time-entries", timeEntriesRouter);

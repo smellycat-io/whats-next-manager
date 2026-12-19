@@ -11,6 +11,7 @@ import type {
   ManagerChat,
   ManagerEngine,
   ManagerMessage,
+  NotifyLevel,
   ManagerQuestion,
   ChatChannel,
   ChatMessage,
@@ -554,6 +555,25 @@ export class ApiClient {
   /** Turns the AI on or off in a conversation (CHAT.md, The AI switch); the manager says so in the chat. */
   setChatAi(conversation: ConversationRef, on: boolean): Promise<void> {
     return this.request("PUT", `${conversationPath(conversation)}/ai`, { on });
+  }
+
+  /** How much of a chat notifies the caller (CHAT.md, Notifications). */
+  setChatNotify(conversation: ConversationRef, level: NotifyLevel): Promise<void> {
+    return this.request("PUT", `${conversationPath(conversation)}/notify`, { level });
+  }
+
+  /** The public key browsers subscribe to desktop notifications with; fails until the keys are set. */
+  pushKey(): Promise<{ publicKey: string }> {
+    return this.request("GET", "/push/key");
+  }
+
+  /** Notifies the caller on this browser: its push subscription, as PushSubscription.toJSON() gives it. */
+  addPushDevice(subscription: unknown): Promise<{ id: string }> {
+    return this.request("POST", "/push/devices", { subscription });
+  }
+
+  removePushDevice(deviceId: string): Promise<void> {
+    return this.request("DELETE", `/push/devices/${encodeURIComponent(deviceId)}`);
   }
 
   markChatRead(conversation: ConversationRef, readThrough: string): Promise<void> {

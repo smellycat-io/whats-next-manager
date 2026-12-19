@@ -9,6 +9,8 @@ const root = createRoot(document.getElementById("root")!);
 // a missing or broken config shows a message instead of a blank page.
 try {
   const { App } = await import("./App");
+  const { startServiceWorker } = await import("./notifications/desktop");
+  startServiceWorker();
   root.render(
     <StrictMode>
       <App />

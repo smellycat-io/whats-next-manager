@@ -709,11 +709,17 @@ export interface ChatUnread {
 }
 
 /** A Workspace's channel: just #general for now. */
+/** How much of a chat notifies a person (CHAT.md, Notifications): Slack's three levels. */
+export const NOTIFY_LEVELS = ["all", "mentions", "muted"] as const;
+export type NotifyLevel = (typeof NOTIFY_LEVELS)[number];
+
 export interface ChatChannel extends ChatUnread {
   id: string;
   name: string;
   /** The AI switch (CHAT.md): while on, the manager reads it, and the apps say it isn't private. On unless turned off. */
   ai: boolean;
+  /** What notifies the caller: @mentions and the manager's reports unless they choose otherwise. */
+  notify: NotifyLevel;
 }
 
 /** A private chat between two or more people on a Workspace; two is a direct message. */
@@ -724,4 +730,6 @@ export interface PrivateChat extends ChatUnread {
   lastMessageAt: string;
   /** The AI switch: off until someone in the chat turns it on. */
   ai: boolean;
+  /** What notifies the caller: every message unless they choose otherwise. */
+  notify: NotifyLevel;
 }

@@ -4,6 +4,7 @@ import { TableItem, deleteItem, getItem, putItem, queryByPk, updateItem, userPk,
 import { METADATA_SK } from "../db/keys";
 import { badRequest, notFound } from "../http/errors";
 import { type Conversation, forgetRead, unreadFor } from "./conversations";
+import { forgetNotifyLevel, notifyLevel } from "./chat-notify-levels";
 import { directRole } from "./project-roles";
 import { workspaceScope } from "./scopes";
 
@@ -40,6 +41,7 @@ async function toPrivateChat(metadata: TableItem, userId: string): Promise<Priva
     memberIds: memberIdsOf(metadata),
     lastMessageAt: metadata.lastMessageAt as string,
     ai: privateAiOn(metadata),
+    notify: await notifyLevel(userId, privateConversation(chatId)),
     ...(await unreadFor(userId, privateConversation(chatId))),
   };
 }
@@ -93,6 +95,12 @@ export async function privateChatFor(chatId: string, userId: string): Promise<Ta
   return metadata;
 }
 
+/** Who's in a chat, for notifying them; empty once it's gone. */
+export async function privateChatMembers(chatId: string): Promise<string[]> {
+  const metadata = await getItem(chatPk(chatId), METADATA_SK);
+  return metadata ? memberIdsOf(metadata) : [];
+}
+
 export async function touchPrivateChat(chatId: string, at: string): Promise<void> {
   await updateItem(chatPk(chatId), METADATA_SK, { lastMessageAt: at });
 }
@@ -120,6 +128,7 @@ export async function leavePrivateChat(chat: TableItem, userId: string): Promise
   const memberIds = memberIdsOf(chat).filter((id) => id !== userId);
   await deleteItem(userPk(userId), linkSk(chatId));
   await forgetRead(userId, chatId);
+  await forgetNotifyLevel(userId, chatId);
   if (memberIds.length === 0) await deletePrivateChat(chatId, chat.workspaceId as string);
   else await updateItem(chat.pk, METADATA_SK, { memberIds });
 }

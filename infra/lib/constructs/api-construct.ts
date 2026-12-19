@@ -106,6 +106,17 @@ export class ApiConstruct extends Construct {
     props.tokenEncryptionKey.grantDecrypt(managerReply);
     managerReply.grantInvoke(handler);
     handler.addEnvironment("MANAGER_REPLY_FUNCTION_NAME", managerReply.functionName);
+    // Desktop notifications (CHAT.md, Notifications): the Web Push signing
+    // keys. The API hands out the public key; the reply function signs and
+    // sends. Set by scripts/set-web-push-keys.sh, never committed.
+    const webPush = new secretsmanager.Secret(this, "WebPushKeys", {
+      secretName: `life-dashboard-web-push-${props.envName}`,
+      description: "Web Push (VAPID) keys for desktop notifications; set by scripts/set-web-push-keys.sh.",
+    });
+    for (const fn of [handler, managerReply]) {
+      webPush.grantRead(fn);
+      fn.addEnvironment("WEB_PUSH_SECRET_ID", webPush.secretName);
+    }
     // The manager listening in #general (CHAT.md): every two minutes it reads
     // the channels that have gone quiet since their last message. A pass on
     // a channel with nothing new costs one table query.
