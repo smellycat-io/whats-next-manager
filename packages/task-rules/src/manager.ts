@@ -22,6 +22,8 @@ export function managerActionLabel({ kind, fields }: ManagerAction): string {
       ])}`;
     case "note":
       return `Saved note: ${fields.name}`;
+    case "note_append":
+      return `Noted in ${fields.name}`;
     case "folder":
       return `Made folder: ${fields.name}${details([fields.parentName && `in ${fields.parentName}`])}`;
     case "move":

@@ -5,6 +5,7 @@ import { DashboardPage, type DashboardOf } from "../budget/DashboardPage";
 import { BudgetView } from "../budget/ComingSoon";
 import { QuestionsPage } from "../dashboard/QuestionsPage";
 import { DrivePage } from "../drive/DrivePage";
+import { chatHash } from "../chat/chat-hash";
 import { ViewSwitch } from "../layout/ViewSwitch";
 import { ManagerPage } from "../manager/ManagerPage";
 import { StartMeetingButton } from "../meetings/StartMeetingButton";
@@ -26,7 +27,7 @@ import { TaskPanel } from "./TaskPanel";
 import type { TasksState } from "./useTasks";
 import { Heading } from "../layout/Heading";
 
-type View = "dashboard" | "list" | "kanban" | "tracker" | "questions" | "budget" | "documents" | "manager";
+type View = "dashboard" | "list" | "kanban" | "tracker" | "questions" | "chat" | "budget" | "documents" | "manager";
 
 const VIEW_LABELS: Record<View, string> = {
   dashboard: "Dashboard",
@@ -34,6 +35,7 @@ const VIEW_LABELS: Record<View, string> = {
   kanban: "Kanban",
   tracker: "Tracker",
   questions: "Questions",
+  chat: "Chat",
   budget: "Budget",
   documents: "Documents",
   manager: "Manager",
@@ -77,7 +79,9 @@ export function TodosPage({ tasksState, filter, currentUserId }: TodosPageProps)
   const hasTracker = Boolean(workspace || project?.shared);
   // What the caller's role allows here, by section (PERMISSIONS.md); their own spaces allow everything.
   const may = accessFor(workspace ? workspace.role : project?.shared ? project.role : null);
-  // The page's views, in the wireframes' order (BUDGETS.md, Dashboards). Chat joins them once it's built.
+  // The Workspace whose #general this page's Chat opens: its own, or its project's (CHAT.md, Dashboards).
+  const chatWorkspaceId = workspace?.id ?? project?.workspaceId ?? null;
+  // The page's views, in the wireframes' order (BUDGETS.md, Dashboards).
   const views = (
     [
       ["dashboard", space !== null],
@@ -85,6 +89,7 @@ export function TodosPage({ tasksState, filter, currentUserId }: TodosPageProps)
       ["kanban", true],
       ["tracker", hasTracker && space !== null],
       ["questions", Boolean(workspace || project)],
+      ["chat", chatWorkspaceId !== null],
       ["budget", space !== null && may("budget", "view")],
       ["documents", space !== null],
       ["manager", space !== null && may("manager", "view")],
@@ -116,6 +121,12 @@ export function TodosPage({ tasksState, filter, currentUserId }: TodosPageProps)
   const projectPanelOpen = settingsOpen && project !== undefined;
   const workspacePanelOpen = settingsOpen && workspace !== undefined;
   const areaPanelOpen = settingsOpen && area !== undefined;
+
+  // Chat is its own page: the Workspace's #general.
+  function openView(next: View) {
+    if (next === "chat" && chatWorkspaceId) window.location.hash = chatHash(chatWorkspaceId);
+    else setView(next);
+  }
 
   const moveTask = (taskId: string, status: TaskStatus) => void updateTask(taskId, statusChange(status));
   // One side panel at a time: opening a task closes the project's settings, and the other way round.
@@ -162,7 +173,7 @@ export function TodosPage({ tasksState, filter, currentUserId }: TodosPageProps)
             {workspace && may("tasks", "edit") && <StartMeetingButton workspaceId={workspace.id} />}
             {project?.workspaceId && may("tasks", "edit") && <StartMeetingButton workspaceId={project.workspaceId} projectId={project.id} />}
           </div>
-          <ViewSwitch views={views} current={showing} onChange={setView} />
+          <ViewSwitch views={views} current={showing} onChange={openView} />
         </header>
         {onTasks && (
           <TaskControls

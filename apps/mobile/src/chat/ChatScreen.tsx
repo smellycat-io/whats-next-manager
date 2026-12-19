@@ -65,6 +65,7 @@ export function ChatScreen({ workspaces, chats, onChatsChanged, currentUserId }:
         workspace={openWorkspace}
         chatId={open.chatId}
         chat={chat}
+        ai={(open.chatId ? chat : chats.get(open.workspaceId)?.channels[0])?.ai ?? false}
         people={people.get(open.workspaceId) ?? []}
         currentUserId={currentUserId}
         onChatsChanged={onChatsChanged}

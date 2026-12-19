@@ -149,6 +149,32 @@ export async function addNote(actions: ActionContext, input: { name: string; bod
   return noteId;
 }
 
+/** The month's "Chat notes" note, where team chat's context goes (CHAT.md): "Chat notes, December 2026". */
+export function chatNotesName(today: Date): string {
+  return `Chat notes, ${today.toLocaleDateString("en-US", { month: "long", year: "numeric", timeZone: "UTC" })}`;
+}
+
+/**
+ * Adds what #general decided to the month's Chat notes, making the note the
+ * first time. The text it had before is kept, so Undo can put it back.
+ */
+export async function saveContext(actions: ActionContext, text: string, today = new Date()): Promise<string> {
+  assertAskerCan(actions.role, "documents:edit");
+  const { drive } = actions.space;
+  const name = chatNotesName(today);
+  const dated = `${today.toISOString().slice(0, 10)}: ${text.trim()}`;
+  const existing = (await driveItems(drive)).find((item) => item.kind === "note" && !item.parentId && item.name === name);
+  if (!existing) {
+    await addNote(actions, { name, body: dated });
+    return `Started ${name}.`;
+  }
+  const before = (existing.body as string | undefined) ?? "";
+  const noteId = drive.items.idOf(existing);
+  await updateDriveItem(drive, noteId, actions.askedBy, { body: before ? `${before}\n${dated}` : dated });
+  record(actions, { kind: "note_append", fields: { name, added: dated }, resultId: noteId, previous: { body: before } });
+  return `Added to ${name}.`;
+}
+
 /** Makes a folder in the space's Documents, inside another one when given. */
 export async function addFolder(actions: ActionContext, input: { name: string; parentId?: string }): Promise<string> {
   assertAskerCan(actions.role, "documents:edit");
@@ -325,6 +351,9 @@ export async function undoAction(chatSpace: Space, action: StoredAction, userId:
     case "note":
       assertMeets(spaceRole ?? role, "documents:edit");
       return deleteDriveItem(space.drive, action.resultId);
+    case "note_append":
+      assertMeets(spaceRole ?? role, "documents:edit");
+      return undoNoteAppend(space, action, userId);
     case "folder":
       assertMeets(spaceRole ?? role, "documents:edit");
       return undoFolder(space, action.resultId);
@@ -345,6 +374,15 @@ export async function undoAction(chatSpace: Space, action: StoredAction, userId:
     default:
       throw conflict("That can't be undone");
   }
+}
+
+/** Text added to a note comes out again, but only while nobody's changed the note since. */
+async function undoNoteAppend(space: Space, action: StoredAction, userId: string): Promise<void> {
+  const note = await driveItem(space.drive, action.resultId!);
+  const before = action.previous?.body ?? "";
+  const added = String(action.fields.added);
+  if (note.body !== (before ? `${before}\n${added}` : added)) throw conflict(`${action.fields.name} has changed since; edit it by hand instead`);
+  await updateDriveItem(space.drive, action.resultId!, userId, { body: before });
 }
 
 /** A folder the manager made goes again, but only once it's empty: undo the moves into it first. */

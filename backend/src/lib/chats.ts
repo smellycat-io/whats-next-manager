@@ -36,6 +36,11 @@ const MAX_ATTACHMENTS = 20;
  * what Undo needs). Kept under the message's `actions`; replies from before
  * the manager made changes itself keep their unconfirmed `proposals`.
  */
+/** A stored action as the apps see it: without what Undo needs, and with whether it can be undone or approved. */
+export function shownAction({ previous: _previous, tool, plannedId: _plannedId, ...action }: StoredAction): ManagerAction {
+  return { ...action, undoable: action.status === "done" && action.kind !== "tracker_import", approvable: action.status === "proposed" && tool !== undefined };
+}
+
 export interface StoredAction extends Omit<ManagerAction, "undoable" | "approvable"> {
   /** A tracker row's cells before the manager changed them; a moved document's folder before (parentId, "" for the top). */
   previous?: Record<string, string>;
@@ -88,11 +93,7 @@ export function toMessage(item: TableItem) {
     replyState: failed ? "failed" : ((item.replyState as ReplyState | undefined) ?? null),
     attachments: (item.attachments as ManagerAttachment[] | undefined) ?? [],
     jobsUsed: (item.jobsUsed as number | undefined) ?? null,
-    actions: actionsOf(item).map(({ previous: _previous, tool, plannedId: _plannedId, ...action }) => ({
-      ...action,
-      undoable: action.status === "done" && action.kind !== "tracker_import",
-      approvable: action.status === "proposed" && tool !== undefined,
-    })),
+    actions: actionsOf(item).map(shownAction),
     createdAt: item.createdAt as string,
   };
 }

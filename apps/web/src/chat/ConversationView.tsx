@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import type { ConversationRef } from "life-dashboard-api-client";
 import type { ChatMessage } from "life-dashboard-shared-types";
-import { groupMessages } from "life-dashboard-task-rules";
+import { AI_ON_NOTICE, canUndoReport, groupMessages, managerActionLabel, senderName } from "life-dashboard-task-rules";
 import { ConfirmButton } from "../projects/ConfirmButton";
 import { useConversation } from "./useConversation";
 import { Heading } from "../layout/Heading";
@@ -19,14 +19,17 @@ interface ConversationViewProps {
   moderates: boolean;
   /** Extra controls in the header, like adding someone or leaving. */
   actions?: ReactNode;
+  /** The AI switch: whether it's on, and how to flip it when the person may (CHAT.md). */
+  ai: boolean;
+  onSwitchAi?: (on: boolean) => void;
 }
 
 const dayLabel = (day: string) => new Date(`${day}T12:00:00`).toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" });
 const timeOf = (iso: string) => new Date(iso).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
 
 /** A conversation in team chat: its messages by sender and day, and a box to write in (CHAT.md, In the apps). */
-export function ConversationView({ conversation, title, about, currentUserId, nameOf, canPost, moderates, actions }: ConversationViewProps) {
-  const { messages, hasOlder, error, loadOlder, send, edit, remove } = useConversation(conversation);
+export function ConversationView({ conversation, title, about, currentUserId, nameOf, canPost, moderates, actions, ai, onSwitchAi }: ConversationViewProps) {
+  const { messages, hasOlder, error, loadOlder, send, edit, remove, undoReport } = useConversation(conversation);
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
   const [editing, setEditing] = useState<{ id: string; text: string } | null>(null);
@@ -81,6 +84,27 @@ export function ConversationView({ conversation, title, about, currentUserId, na
           {message.text}
           {message.editedAt && <span className="chat-meta"> (edited)</span>}
         </p>
+        {message.report && (
+          <div className="team-report">
+            <ul>
+              {message.report.actions.map((action, index) => (
+                <li key={index} className={action.status === "undone" ? "undone" : undefined}>
+                  {managerActionLabel(action)}
+                </li>
+              ))}
+            </ul>
+            {message.report.undone ? (
+              <span className="chat-meta">Undone</span>
+            ) : (
+              canPost &&
+              canUndoReport(message.report) && (
+                <button type="button" className="outline-button small" onClick={() => void undoReport(message.id)}>
+                  Undo
+                </button>
+              )
+            )}
+          </div>
+        )}
         {canPost && (mine || moderates) && (
           <span className="team-message-actions">
             {mine && (
@@ -104,8 +128,18 @@ export function ConversationView({ conversation, title, about, currentUserId, na
           <Heading level={2}>{title}</Heading>
           <p className="chat-meta">{about}</p>
         </div>
+        {onSwitchAi && (
+          <label className="ai-switch">
+            <input type="checkbox" role="switch" checked={ai} onChange={(event) => onSwitchAi(event.target.checked)} /> AI
+          </label>
+        )}
         {actions}
       </header>
+      {ai && (
+        <p className="ai-notice" role="status">
+          {AI_ON_NOTICE}
+        </p>
+      )}
       <div className="team-messages">
         {hasOlder && (
           <button type="button" className="quiet team-older" onClick={() => void loadOlder()}>
@@ -119,7 +153,7 @@ export function ConversationView({ conversation, title, about, currentUserId, na
             <div key={group.messages[0].id} className="team-group">
               {group.day && <p className="team-day">{dayLabel(group.day)}</p>}
               <p className="team-sender">
-                <strong>{group.sentBy === currentUserId ? "You" : nameOf(group.sentBy)}</strong> <span className="chat-meta">{timeOf(group.messages[0].createdAt)}</span>
+                <strong>{senderName(group.sentBy, currentUserId, nameOf)}</strong> <span className="chat-meta">{timeOf(group.messages[0].createdAt)}</span>
               </p>
               {group.messages.map((message) => (
                 <div key={message.id}>{messageBody(message)}</div>

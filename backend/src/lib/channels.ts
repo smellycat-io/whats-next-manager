@@ -1,5 +1,5 @@
 import type { ChatChannel } from "life-dashboard-shared-types";
-import { getItem, putItem, workspacePk } from "../db/client";
+import { TableItem, getItem, putItem, workspacePk } from "../db/client";
 import { notFound } from "../http/errors";
 import { type Conversation, forgetRead, unreadFor } from "./conversations";
 
@@ -11,7 +11,12 @@ import { type Conversation, forgetRead, unreadFor } from "./conversations";
 
 export const GENERAL = "general";
 const CHANNELS = [GENERAL];
-const channelSk = (channelId: string) => `CHANNEL#${channelId}`;
+export const channelSk = (channelId: string) => `CHANNEL#${channelId}`;
+
+/** A channel's AI switch (CHAT.md): on unless someone turned it off. */
+export function channelAiOn(channel: TableItem | undefined): boolean {
+  return (channel?.aiOn as boolean | undefined) ?? true;
+}
 
 export function channelConversation(workspaceId: string, channelId: string): Conversation {
   if (!CHANNELS.includes(channelId)) throw notFound("Channel");
@@ -19,7 +24,7 @@ export function channelConversation(workspaceId: string, channelId: string): Con
   return { id: `workspace:${workspaceId}:${channelId}`, pk: workspacePk(workspaceId), prefix: `CHANNEL_MESSAGE#${channelId}#` };
 }
 
-async function ensureChannel(workspaceId: string, channelId: string): Promise<void> {
+export async function ensureChannel(workspaceId: string, channelId: string): Promise<void> {
   const pk = workspacePk(workspaceId);
   if (await getItem(pk, channelSk(channelId))) return;
   await putItem({ pk, sk: channelSk(channelId), type: "CHANNEL", name: channelId, createdAt: new Date().toISOString() });
@@ -29,7 +34,8 @@ export async function listChannels(workspaceId: string, userId: string): Promise
   return Promise.all(
     CHANNELS.map(async (channelId) => {
       await ensureChannel(workspaceId, channelId);
-      return { id: channelId, name: channelId, ...(await unreadFor(userId, channelConversation(workspaceId, channelId))) };
+      const channel = await getItem(workspacePk(workspaceId), channelSk(channelId));
+      return { id: channelId, name: channelId, ai: channelAiOn(channel), ...(await unreadFor(userId, channelConversation(workspaceId, channelId))) };
     }),
   );
 }
@@ -38,3 +44,4 @@ export async function listChannels(workspaceId: string, userId: string): Promise
 export async function forgetChannelReads(workspaceId: string, userIds: string[]): Promise<void> {
   await Promise.all(CHANNELS.flatMap((channelId) => userIds.map((userId) => forgetRead(userId, channelConversation(workspaceId, channelId).id))));
 }
+

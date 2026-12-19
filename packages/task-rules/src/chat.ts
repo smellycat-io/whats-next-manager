@@ -1,4 +1,4 @@
-import type { ChatMessage, ChatUnread, PrivateChat } from "life-dashboard-shared-types";
+import { CHAT_MANAGER_ID, type ChatMessage, type ChatReport, type ChatUnread, type PrivateChat } from "life-dashboard-shared-types";
 
 /**
  * How team chat reads in both apps (CHAT.md): messages grouped by sender
@@ -53,3 +53,23 @@ export function badgeCount(unread: ChatUnread, isPrivate: boolean): number {
 export function badgeText(count: number): string {
   return count > BADGE_MAX ? `${BADGE_MAX}+` : String(count);
 }
+
+/** Whether a message names a project, as a whole word in any case: "MAF" in "the MAF tracker", not in "MAFIA". */
+export function mentionsName(text: string, name: string): boolean {
+  const escaped = name.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return escaped !== "" && new RegExp(`(^|[^\\p{L}\\p{N}])${escaped}($|[^\\p{L}\\p{N}])`, "iu").test(text);
+}
+
+/** Who sent a message, as a conversation shows it: "You", "Manager", or their name. */
+export function senderName(sentBy: string, currentUserId: string | null, nameOf: (userId: string) => string): string {
+  if (sentBy === currentUserId) return "You";
+  return sentBy === CHAT_MANAGER_ID ? "Manager" : nameOf(sentBy);
+}
+
+/** Whether a manager report's Undo still works: not undone yet, and within its day. */
+export function canUndoReport(report: ChatReport, now = new Date()): boolean {
+  return !report.undone && now.toISOString() < report.undoUntil;
+}
+
+/** The banner both apps show while a conversation's AI switch is on (CHAT.md, The AI switch). */
+export const AI_ON_NOTICE = "AI has joined the chat. Your chats aren't private: the manager reads what's said here from now on.";
