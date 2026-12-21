@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, type MouseEvent, type ReactNode } from "react";
 import type { Project, Workspace } from "life-dashboard-shared-types";
-import { ALL_TASKS, MY_TASKS, hashFor, isSameFilter, type TaskFilter } from "../tasks/filter";
+import { ALL_TASKS, MY_TASKS, deskFromHash, hashFor, isSameFilter, type TaskFilter } from "../tasks/filter";
 import { BUDGET_HASH, budgetScopeFromHash } from "../budget/BudgetPage";
 import { HOME_HASH } from "../home/HomePage";
 import { NewAreaForm } from "../tasks/NewAreaForm";
@@ -63,8 +63,8 @@ export function AppShell({ tasksState, filter, onSignOut, children }: AppShellPr
   const hash = window.location.hash;
   const onHome = hash === HOME_HASH;
   const onBudget = budgetScopeFromHash(hash) !== undefined;
-  // Only a task list's own address highlights it: Account, Previews and the like highlight nothing (or their own link).
-  const listFilter = hash === "" || hash === hashFor(filter) ? filter : undefined;
+  // Only a task list's own address highlights it, or one of its desks' pages (DESKS.md): Account, Previews and the like highlight nothing (or their own link).
+  const listFilter = hash === "" || hash === hashFor(filter) || deskFromHash(hash) !== null ? filter : undefined;
 
   useEffect(() => {
     if (!menuOpen) return;
