@@ -267,6 +267,7 @@ const KIND_OF: Record<string, StoredAction["kind"]> = {
   add_project: "project",
   add_task: "task",
   add_note: "note",
+  write_report: "report",
   add_folder: "folder",
   move_document: "move",
   unzip_file: "unzip",

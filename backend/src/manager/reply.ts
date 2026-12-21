@@ -44,7 +44,7 @@ async function converse(job: ReplyJob, reply: TableItem, ownKey: string | null, 
         { type: "text", text: [INSTRUCTIONS, reachInstructions(space)].filter(Boolean).join("\n\n") },
         { type: "text", text: context.text },
       ],
-      tools: streamed(toolsFor(space)),
+      tools: streamed(toolsFor(space, context.desk)),
       messages: [...messages],
     }, ownKey ?? undefined);
     usage.inputTokens += response.usage.input_tokens;

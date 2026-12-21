@@ -37,12 +37,12 @@ export function assertAsker(askedBy: unknown, userId: string): void {
  * with each replaced by what it did. A refusal leaves that one waiting and
  * is named in `failures`, so the others still go ahead.
  */
-export async function confirmActions(space: Space, actions: StoredAction[], choice: Choice, userId: string): Promise<{ actions: StoredAction[]; failures: string[] }> {
+export async function confirmActions(space: Space, actions: StoredAction[], choice: Choice, userId: string, jobsUsed: number | null = null): Promise<{ actions: StoredAction[]; failures: string[] }> {
   const indexes = new Set(chosen(actions, choice));
   const role = await roleInSpace(space, userId);
   if (!role) throw forbidden();
   // One context for the whole batch, so a Project made by one is there for the next.
-  const tools: ToolContext = { space, context: await spaceContext(space, new Date().toISOString().slice(0, 10), [userId]), askedBy: userId, role, actions: [], readsPdfs: false };
+  const tools: ToolContext = { space, context: await spaceContext(space, new Date().toISOString().slice(0, 10), [userId]), askedBy: userId, role, actions: [], readsPdfs: false, jobsUsed };
   const result: StoredAction[] = [];
   const failures: string[] = [];
   for (const [index, action] of actions.entries()) {
@@ -73,7 +73,7 @@ export function skipActions(actions: StoredAction[], choice: Choice): StoredActi
 export async function approveAction(space: Space, message: TableItem, choice: Choice, userId: string): Promise<TableItem> {
   assertReplyDone(message);
   assertAsker(message.askedBy, userId);
-  const { actions, failures } = await confirmActions(space, actionsOf(message), choice, userId);
+  const { actions, failures } = await confirmActions(space, actionsOf(message), choice, userId, (message.jobsUsed as number | undefined) ?? null);
   const saved = await setActions(message, actions);
   if (failures.length) throw conflict(failures.join("; "));
   return saved;

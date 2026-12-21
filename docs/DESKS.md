@@ -195,6 +195,12 @@ cost includes the searches.
    programs yet.
 3. The desk's manager: desk chats, its context, `write_report`, and the
    latest report on the desk page with sources and the AI jobs it used.
+   The backend is **built**: a desk chat's manager gets the desk's
+   section (what it covers, its open tasks with notes and their last
+   three progress entries, its reports), and `write_report` only there. A
+   report is the `report` action (Undo deletes it); on Do it it records
+   the AI jobs its reply used (none on the asker's own key or Ollama).
+   The desk page's prompt and latest report come next.
 4. Attaching a report to a task (Do it / Skip).
 5. Gaps: the check, the list, Research it and Add a task. The desk
    card's "1 open question" comes with it: the desk's gaps not yet

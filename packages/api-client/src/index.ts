@@ -463,9 +463,9 @@ export class ApiClient {
     return this.request("PUT", spacePath(space, "manager"), { engine });
   }
 
-  /** The chats the caller can see, most recent first. */
-  listChats(space: DriveSpace): Promise<ManagerChat[]> {
-    return this.request("GET", chatsPath(space));
+  /** The chats the caller can see, most recent first: the space's own, or a desk's (DESKS.md). */
+  listChats(space: DriveSpace, deskId?: string): Promise<ManagerChat[]> {
+    return this.request("GET", `${chatsPath(space)}${deskId ? `?deskId=${encodeURIComponent(deskId)}` : ""}`);
   }
 
   /**
