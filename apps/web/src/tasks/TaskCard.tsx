@@ -1,4 +1,4 @@
-import type { DragEvent } from "react";
+import type { DragEvent, ReactNode } from "react";
 import { IMPORTANCE_MAX, IMPORTANCE_MIN, type Task } from "life-dashboard-shared-types";
 import { deadlineChip, isWaiting, personInitial, taskWhere, type TaskDirectory, type Waiting } from "life-dashboard-task-rules";
 import { AgentBadge } from "./AgentBadge";
@@ -21,6 +21,10 @@ interface TaskCardProps {
   layout: "row" | "card";
   /** Shows a done circle that marks the task done in one click, when the user can change it. */
   onComplete?: (taskId: string) => void;
+  /** A warning under its name, such as the Deadlines view's "Due after this deadline". */
+  note?: { tone: "late" | "undated"; label: string } | null;
+  /** Controls after its priority, such as Unlink. */
+  actions?: ReactNode;
 }
 
 /**
@@ -28,7 +32,7 @@ interface TaskCardProps {
  * name, where it lives, a deadline chip, its person's initial and a
  * priority picker. Clicking the name opens its details.
  */
-export function TaskCard({ task, directory, today, waiting, selected, onSelect, onPriority, layout, onComplete }: TaskCardProps) {
+export function TaskCard({ task, directory, today, waiting, selected, onSelect, onPriority, layout, onComplete, note, actions }: TaskCardProps) {
   const canEdit = directory.canEdit(task);
   const chip = deadlineChip(task, today);
   const initial = personInitial(task, directory);
@@ -51,6 +55,7 @@ export function TaskCard({ task, directory, today, waiting, selected, onSelect, 
       <button type="button" className="task-main" onClick={() => onSelect(task.id)}>
         <span className="task-name">{task.name}</span>
         <span className="task-where">{taskWhere(task, directory)}</span>
+        {note && <span className={`task-note ${note.tone}`}>{note.label}</span>}
         <span className="task-meta">
           {waiting.startsOn && <span className="badge waiting-on">Starts {waiting.startsOn}</span>}
           {waiting.blockers.length > 0 && (
@@ -87,6 +92,7 @@ export function TaskCard({ task, directory, today, waiting, selected, onSelect, 
             </option>
           ))}
         </select>
+        {actions}
       </span>
     </div>
   );
