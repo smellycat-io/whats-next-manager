@@ -6,7 +6,8 @@ formation, Administration and Marketing for MAF. Each desk says what it
 covers. Its manager reads the space, writes reports, finds what's missing
 and keeps the desk's tasks moving. From the Dec 17 wireframes (pages 2,
 5, 8, 11 and 23 to 24). **Being built** (from Dec 21): desks, their API,
-tasks on desks, the Desks card and the desk page are in.
+tasks on desks, the Desks card, the desk page, and desks in List,
+Kanban and the task panel are in.
 
 Decided (Dec 17): they're called Desks. Each dashboard shows only its own
 desks. Build order: desktop, then Android, then iOS.
@@ -188,9 +189,10 @@ cost includes the searches.
 1. Desks themselves, the backend: the `DESK` item and its API, `deskId`
    on tasks. **Built.**
 2. Desks on the web: the Desks card on dashboards, and the desk page with
-   covers, tasks and reports (filed by hand at first) **Built**; then Desk
-   in List and Kanban's Show and Group by, the task row's desk, and
-   putting a task on a desk from its panel.
+   covers, tasks and reports (filed by hand at first); Desk in List and
+   Kanban's Show and Group by, the task row's desk, and putting a task on
+   a desk from its panel. **Built.** A Project's Show doesn't list its
+   programs yet.
 3. The desk's manager: desk chats, its context, `write_report`, and the
    latest report on the desk page with sources and the AI jobs it used.
 4. Attaching a report to a task (Do it / Skip).

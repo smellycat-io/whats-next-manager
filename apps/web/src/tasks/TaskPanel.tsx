@@ -7,10 +7,12 @@ import {
 import { MoneyField } from "../budget/MoneyField";
 import { usePreview } from "../previews/Previews";
 import { useProgramsOf } from "../budget/useProgramsOf";
+import { useDesksOf } from "../desks/useDesksOf";
 import { AssigneePicker } from "../projects/AssigneePicker";
 import { AgentBadge } from "./AgentBadge";
 import { BlockerPicker } from "./BlockerPicker";
 import {
+  deskSpacesOfProject,
   hasActiveAgent,
   type TaskDirectory,
   timeAgo,
@@ -49,6 +51,8 @@ export function TaskPanel({
   const where = directory.filedUnder(task) || "Not sorted yet";
   const readOnly = !directory.canEdit(task);
   const programs = useProgramsOf(task.projectId);
+  // The desks it can go on: its project's, and a shared project's Workspace's (DESKS.md).
+  const desks = useDesksOf(deskSpacesOfProject(task.projectId, directory));
 
   return (
     <aside className="task-panel" aria-label="Task details">
@@ -169,6 +173,28 @@ export function TaskPanel({
                   {programs.map((program) => (
                     <option key={program.id} value={program.id}>
                       {program.cells.name}
+                    </option>
+                  ))}
+                </select>
+              </dd>
+            </>
+          )}
+          {desks.length > 0 && (
+            <>
+              <dt>Desk</dt>
+              <dd>
+                <select
+                  aria-label="Desk"
+                  value={task.deskId ?? ""}
+                  disabled={readOnly}
+                  onChange={(event) =>
+                    onUpdate(task.id, { deskId: event.target.value || null })
+                  }
+                >
+                  <option value="">None</option>
+                  {desks.map((desk) => (
+                    <option key={desk.id} value={desk.id}>
+                      {desk.name}
                     </option>
                   ))}
                 </select>

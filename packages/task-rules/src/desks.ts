@@ -34,3 +34,40 @@ export function mayEditDesks(space: DeskSpace, directory: TaskDirectory): boolea
   if (!shared) return false;
   return can("shared" in shared && !shared.shared ? "owner" : shared.role, "settings", "edit");
 }
+
+/** Desks' names by id, for the tasks on a page (DESKS.md, List and Kanban). */
+export type DeskNames = ReadonlyMap<string, string>;
+export const NO_DESKS: DeskNames = new Map();
+
+export function deskNamesOf(desks: Pick<Desk, "id" | "name">[]): DeskNames {
+  return new Map(desks.map((desk) => [desk.id, desk.name]));
+}
+
+/** The task's desk's name, if it's on one the page knows. */
+export function deskName(task: Pick<Task, "deskId">, desks: DeskNames): string | null {
+  return (task.deskId && desks.get(task.deskId)) || null;
+}
+
+/**
+ * Whose desks a task can be on: its project's, and a shared project's
+ * Workspace's.
+ */
+export function deskSpacesOfProject(projectId: string | null | undefined, directory: TaskDirectory): DeskSpace[] {
+  if (!projectId) return [];
+  const workspaceId = directory.project(projectId)?.workspaceId;
+  return [{ kind: "project", id: projectId }, ...(workspaceId ? [{ kind: "workspace" as const, id: workspaceId }] : [])];
+}
+
+/**
+ * Whose desks a page's tasks can be on: a project's and its Workspace's,
+ * or a Workspace's and its Projects'.
+ */
+export function deskSpacesOfPage(space: DeskSpace, directory: TaskDirectory): DeskSpace[] {
+  if (space.kind === "project") return deskSpacesOfProject(space.id, directory);
+  return [space, ...directory.projectsInWorkspace(space.id).map(({ id }) => ({ kind: "project" as const, id }))];
+}
+
+/** The page's own desks, for Show: a Workspace's desks don't show on its Projects' pages, nor theirs on its. */
+export function ownDesks<T extends Pick<Desk, "space">>(desks: T[], space: DeskSpace): T[] {
+  return desks.filter((desk) => desk.space.kind === space.kind && desk.space.id === space.id);
+}

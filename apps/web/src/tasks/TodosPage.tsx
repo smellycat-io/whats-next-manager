@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { DriveSpace } from "life-dashboard-api-client";
 import type { Task, TaskStatus } from "life-dashboard-shared-types";
 import { DashboardPage } from "../budget/DashboardPage";
@@ -6,6 +6,7 @@ import { BudgetView } from "../budget/ComingSoon";
 import { QuestionsPage } from "../dashboard/QuestionsPage";
 import { DeadlinesPage } from "../deadlines/DeadlinesPage";
 import { DeskPage } from "../desks/DeskPage";
+import { DeskNamesContext, useDesksOf } from "../desks/useDesksOf";
 import { DrivePage } from "../drive/DrivePage";
 import { chatHash } from "../chat/chat-hash";
 import { ViewSwitch } from "../layout/ViewSwitch";
@@ -22,7 +23,7 @@ import { FilingCheck } from "./FilingCheck";
 import { filterTitle, hashFor, matchesFilter, type TaskFilter } from "./filter";
 import { ArchiveView } from "./ArchiveView";
 import { KanbanBoard } from "./KanbanBoard";
-import { areaParts, localToday, matchesSearch, searchWords, sortTasks, statusChange, type TaskGrouping, type TaskSort } from "life-dashboard-task-rules";
+import { TASK_GROUPINGS, areaParts, deskNamesOf, deskSpacesOfPage, localToday, ownDesks, matchesSearch, searchWords, sortTasks, statusChange, type TaskGrouping, type TaskSort } from "life-dashboard-task-rules";
 import { TaskControls } from "./TaskControls";
 import { TaskList } from "./TaskList";
 import { TaskPanel } from "./TaskPanel";
@@ -81,6 +82,10 @@ export function TodosPage({ tasksState, filter, deskId = null, currentUserId }: 
   const space: DriveSpace | null = filter.kind === "area" || filter.kind === "project" || filter.kind === "workspace" ? { kind: filter.kind, id: filter.id } : null;
   // A desk's page shows in place of its Workspace's or project's views (DESKS.md).
   const deskSpace = filter.kind === "project" || filter.kind === "workspace" ? { kind: filter.kind, id: filter.id } : null;
+  // The desks its tasks can be on, for Show, Group by and rows (DESKS.md, List and Kanban).
+  const pageDesks = useDesksOf(deskSpace ? deskSpacesOfPage(deskSpace, directory) : []);
+  const deskNames = useMemo(() => deskNamesOf(pageDesks), [pageDesks]);
+  const deskParts = deskSpace ? ownDesks(pageDesks, deskSpace).map((desk) => ({ key: `desk:${desk.id}`, label: `${desk.name} desk`, matches: (task: Task) => task.deskId === desk.id })) : [];
   // The project or Workspace being viewed, if the page is narrowed to one.
   const project = filter.kind === "project" ? directory.project(filter.id) : undefined;
   const workspace = filter.kind === "workspace" ? directory.workspace(filter.id) : undefined;
@@ -146,12 +151,17 @@ export function TodosPage({ tasksState, filter, deskId = null, currentUserId }: 
     setSelectedTaskId(taskId);
     if (taskId) setSettingsOpen(false);
   };
-  // Show narrows a Workspace's List and Kanban to one of its Projects, and an Area's to a space filed under it or its own tasks (AREAS.md).
+  // Show narrows a Workspace's List and Kanban to one of its Projects or its own desks, a project's to one of its desks (DESKS.md), and an Area's to a space filed under it or its own tasks (AREAS.md).
   const showParts = workspace
-    ? directory.projectsInWorkspace(workspace.id).map(({ id, name }) => ({ key: id, label: name, matches: (task: Task) => task.projectId === id }))
+    ? [...directory.projectsInWorkspace(workspace.id).map(({ id, name }) => ({ key: id, label: name, matches: (task: Task) => task.projectId === id })), ...deskParts]
     : area
       ? areaParts(area.id, directory)
-      : undefined;
+      : deskParts.length > 0
+        ? deskParts
+        : undefined;
+  // Group by Desk where the page has desks; elsewhere it falls back to Project.
+  const groupings = TASK_GROUPINGS.filter((option) => option.key !== "desk" || pageDesks.length > 0);
+  const shownGrouping = groupings.some((option) => option.key === grouping) ? grouping : "project";
   const showOptions = showParts && [{ id: "", label: `All of ${filterTitle(filter, directory)}` }, ...showParts.map(({ key, label }) => ({ id: key, label }))];
   const shownPart = showParts?.find((part) => part.key === showKey);
   const sortedTasks = sortTasks(
@@ -165,6 +175,7 @@ export function TodosPage({ tasksState, filter, deskId = null, currentUserId }: 
   const viewProps = { directory, today: localToday(), selectedTaskId, onSelect: selectTask, onPriority: setPriority };
 
   return (
+    <DeskNamesContext.Provider value={deskNames}>
     <div className={`todos${selectedTask || projectPanelOpen || workspacePanelOpen || areaPanelOpen ? " with-panel" : ""}`}>
       <div className="todos-main">
         {deskSpace && deskId ? (
@@ -212,7 +223,7 @@ export function TodosPage({ tasksState, filter, deskId = null, currentUserId }: 
             <TaskControls
               search={{ value: query, onChange: setQuery }}
               show={showOptions ? { options: showOptions, value: showKey, onChange: setShowKey } : undefined}
-              grouping={showing === "list" ? { value: grouping, onChange: setGrouping } : undefined}
+              grouping={showing === "list" ? { options: groupings, value: shownGrouping, onChange: setGrouping } : undefined}
               sort={{ value: sort, onChange: setSort, label: showing === "list" ? "Sort by" : "Sort cards by" }}
               summary={searching ? matchSummary(showing === "list" ? openTasks.length : sortedTasks.length, query) : showing === "list" ? `${openTasks.length} open task${openTasks.length === 1 ? "" : "s"}` : undefined}
             />
@@ -289,7 +300,7 @@ export function TodosPage({ tasksState, filter, deskId = null, currentUserId }: 
           ) : loading ? (
             <p className="empty">Loading…</p>
           ) : showing === "list" ? (
-            <TaskList {...viewProps} tasks={openTasks} grouping={grouping} emptyText={searching ? "No open tasks match. Done ones are in Kanban." : undefined} onComplete={(taskId) => moveTask(taskId, "Done")} />
+            <TaskList {...viewProps} tasks={openTasks} grouping={shownGrouping} emptyText={searching ? "No open tasks match. Done ones are in Kanban." : undefined} onComplete={(taskId) => moveTask(taskId, "Done")} />
           ) : archiveOpen ? (
             <ArchiveView {...viewProps} tasks={sortedTasks} onReopen={(taskId) => moveTask(taskId, "To Do")} onDelete={(taskId) => void removeTask(taskId)} onBack={() => setArchiveOpen(false)} />
           ) : (
@@ -334,6 +345,7 @@ export function TodosPage({ tasksState, filter, deskId = null, currentUserId }: 
         />
       )}
     </div>
+    </DeskNamesContext.Provider>
   );
 }
 
