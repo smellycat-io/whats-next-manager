@@ -355,6 +355,18 @@ export interface DriveItem {
   mimeType?: string;
   size?: number;
   uploadState?: "uploading" | "ready";
+  /** A desk's report (DESKS.md, How it works): a note its manager wrote. */
+  report?: DeskReport;
+}
+
+/** What a desk's report records besides its text: its summary points, what it read, and what it cost. */
+export interface DeskReport {
+  deskId: string;
+  /** Each point with the document or task it came from, when it names one. */
+  summary: { text: string; sourceId: string | null }[];
+  sources: { kind: "document" | "task"; id: string }[];
+  /** The AI jobs its reply used; null on the asker's own key or the local model, which cost none. */
+  jobsUsed: number | null;
 }
 
 /** A folder or note; files come through uploads. */
@@ -408,6 +420,8 @@ export interface ManagerChat {
   startedBy: string;
   /** Public chats are everyone's on a shared space; a personal space's are always private. */
   visibility: "public" | "private";
+  /** A desk's chat (DESKS.md), listed only on its desk; null for the space's own. */
+  deskId: string | null;
   createdAt: string;
   lastMessageAt: string;
 }
@@ -418,7 +432,7 @@ export interface ManagerChat {
  * changed, or a tracker it imported.
  */
 export interface ManagerAction {
-  kind: "task" | "note" | "note_append" | "folder" | "move" | "unzip" | "project" | "area" | "workspace" | "tracker_row" | "tracker_import";
+  kind: "task" | "note" | "note_append" | "report" | "folder" | "move" | "unzip" | "project" | "area" | "workspace" | "tracker_row" | "tracker_import";
   /**
    * A task: name, description?, deadline?, importance?, assigneeEmail?,
    * estimatedCost?, costUnknown? (1 when its cost is unknown),
@@ -464,6 +478,8 @@ export interface ManagerAttachment {
 export interface ManagerQuestion {
   text?: string;
   attachmentIds?: string[];
+  /** Starts the chat with a desk's manager (DESKS.md); only when starting one. */
+  deskId?: string;
 }
 
 export interface ManagerMessage {

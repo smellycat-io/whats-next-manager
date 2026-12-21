@@ -22,6 +22,7 @@ import {
 } from "./actions";
 import { nameOf, spaceContext } from "./context";
 import { CREATING_TOOLS, addArea, addPersonalProject, addWorkspace, addWorkspaceProject, namedSpace, plannedSpace, propose, reaches, reachingTools } from "./home";
+import { type DeskRef, WRITE_REPORT_TOOL, writeReport } from "./desk";
 
 // What one tool result may carry, kept well inside the request limits.
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
@@ -397,11 +398,17 @@ const ACTIONS: Record<string, (tools: ToolContext, input: Record<string, unknown
       trackerRowsInput(input).map((row) => ({ rowId: stringField(row, "row_id", true)!, cells: cellsOf(row) })),
     ),
   import_tracker: (tools, input) => importTracker(tools, stringField(input, "project_id"), stringField(input, "document_id", true)!),
+  write_report: writeReport,
 };
 
-/** The tools a space's manager has: Home's work across every space (HOME.md), an Area's across what's filed under it (AREAS.md). */
-export function toolsFor(space: Space): Anthropic.Tool[] {
-  return space.kind === "home" || space.kind === "area" ? reachingTools(space.kind, MANAGER_TOOLS) : MANAGER_TOOLS;
+/**
+ * The tools a space's manager has: Home's work across every space
+ * (HOME.md), an Area's across what's filed under it (AREAS.md), and a
+ * desk's manager can write reports too (DESKS.md).
+ */
+export function toolsFor(space: Space, desk?: DeskRef): Anthropic.Tool[] {
+  if (space.kind === "home" || space.kind === "area") return reachingTools(space.kind, MANAGER_TOOLS);
+  return desk ? [...MANAGER_TOOLS, WRITE_REPORT_TOOL] : MANAGER_TOOLS;
 }
 
 /**
@@ -419,8 +426,8 @@ const PROMISING_TOOLS = new Set(["add_project", "add_folder"]);
  * the model gets back: checked before proposing, so a change the person
  * confirms isn't missing something the model could have filled in.
  */
-function missingField(space: Space, name: string, input: Record<string, unknown>): string | undefined {
-  const required = (toolsFor(space).find((tool) => tool.name === name)?.input_schema.required ?? []) as string[];
+function missingField(space: Space, name: string, input: Record<string, unknown>, desk?: DeskRef): string | undefined {
+  const required = (toolsFor(space, desk).find((tool) => tool.name === name)?.input_schema.required ?? []) as string[];
   const missing = required.find((field) => input[field] === undefined || input[field] === "");
   return missing && `${missing} is required`;
 }
@@ -482,9 +489,12 @@ async function workspaceNamed(tools: ToolContext, input: Record<string, unknown>
  */
 export async function runTool(tools: ToolContext, call: Pick<Anthropic.ToolUseBlock, "id" | "name" | "input">): Promise<Anthropic.ToolResultBlockParam> {
   if (!reaches(tools.space)) {
-    const input = (call.input ?? {}) as Record<string, unknown>;
+    const { desk } = tools.context;
+    if (call.name === "write_report" && !desk) return { type: "tool_result", tool_use_id: call.id, content: "write_report works only in a desk's chat", is_error: true };
+    // A report remembers its desk, for when it's confirmed.
+    const input = { ...((call.input ?? {}) as Record<string, unknown>), ...(call.name === "write_report" && { desk_id: desk!.id }) };
     if (!(call.name in ACTIONS) || READ_ONLY_TOOLS.has(call.name)) return runSpaceTool(tools, call);
-    const missing = missingField(tools.space, call.name, input);
+    const missing = missingField(tools.space, call.name, input, desk);
     if (missing) return { type: "tool_result", tool_use_id: call.id, content: missing, is_error: true };
     return { type: "tool_result", tool_use_id: call.id, content: propose(tools, call.name, input, promisedId(call.name)) };
   }

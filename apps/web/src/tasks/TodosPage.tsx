@@ -184,6 +184,7 @@ export function TodosPage({ tasksState, filter, deskId = null, currentUserId }: 
             space={deskSpace}
             deskId={deskId}
             tasksState={tasksState}
+            currentUserId={currentUserId}
             onOpenTask={selectTask}
             onOpenDocuments={() => {
               window.location.hash = page;

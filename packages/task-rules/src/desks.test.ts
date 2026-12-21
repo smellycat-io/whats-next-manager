@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { DriveItem, Project, Task } from "life-dashboard-shared-types";
-import { deskReports, deskSpacesOfPage, deskSpacesOfProject, deskTasks, openTasksLine, ownDesks } from "./desks";
+import type { DeskReport, DriveItem, Project, Task } from "life-dashboard-shared-types";
+import { deskReports, deskSpacesOfPage, deskSpacesOfProject, deskTasks, openTasksLine, ownDesks, reportFooter, sourceName } from "./desks";
 import { TaskDirectory } from "./directory";
 
 const task = (id: string, name: string, deskId: string | null, completed = false) => ({ id, name, deskId, completed }) as Task;
@@ -50,5 +50,21 @@ describe("whose desks", () => {
   it("Show offers only the page's own desks", () => {
     const desks = [{ id: "trust", space: { kind: "project", id: "maf" } }, { id: "accounting", space: { kind: "workspace", id: "pmi" } }] as const;
     expect(ownDesks([...desks], { kind: "workspace", id: "pmi" }).map((desk) => desk.id)).toEqual(["accounting"]);
+  });
+});
+
+describe("a report", () => {
+  const report: DeskReport = { deskId: "trust", summary: [], sources: [{ kind: "document", id: "deed" }, { kind: "document", id: "minutes" }, { kind: "task", id: "trustees" }], jobsUsed: 3 };
+
+  it("counts its sources and says what it cost", () => {
+    expect(reportFooter(report, "MAF")).toBe("Sources: 2 MAF documents, 1 task · Cost: 3 AI jobs");
+    expect(reportFooter({ ...report, sources: [], jobsUsed: null }, "MAF")).toBe("Sources: none listed · Cost: no AI jobs");
+  });
+
+  it("names where a point came from", () => {
+    expect(sourceName("deed", [{ id: "deed", name: "Draft deed" }], [])).toBe("Draft deed");
+    expect(sourceName("trustees", [], [{ id: "trustees", name: "Ask two people" }])).toBe("Ask two people");
+    expect(sourceName(null, [], [])).toBeNull();
+    expect(sourceName("gone", [], [])).toBeNull();
   });
 });

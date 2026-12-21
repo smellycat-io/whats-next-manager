@@ -3,6 +3,7 @@ import { TableItem, deleteItem, getItem, putItem, queryByPk, updateItem, userPk 
 import { SortKey } from "../db/keys";
 import { badRequest, conflict, notFound } from "../http/errors";
 import { deleteFiles, downloadUrl, fileKey, storedSize, uploadUrl, writeFile } from "../storage/files";
+import type { DeskReport } from "life-dashboard-shared-types";
 
 /**
  * A space's Drive of context documents (AI-MANAGER.md): an Area's, a
@@ -52,6 +53,8 @@ export function toDriveItem(drive: Drive, item: TableItem, withBody = false) {
     // An archived chat transcript (SPACES.md): it can be moved or deleted, not edited.
     ...(item.readOnly === true ? { readOnly: true } : {}),
     ...(item.kind === "file" ? { mimeType: item.mimeType as string, size: item.size as number, uploadState: item.uploadState as "uploading" | "ready" } : {}),
+    // A desk's report (DESKS.md, How it works).
+    ...(typeof item.deskId === "string" ? { report: { deskId: item.deskId, summary: (item.summary as DeskReport["summary"] | undefined) ?? [], sources: (item.sources as DeskReport["sources"] | undefined) ?? [], jobsUsed: (item.jobsUsed as number | null | undefined) ?? null } } : {}),
   };
 }
 

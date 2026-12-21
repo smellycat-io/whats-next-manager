@@ -4,7 +4,7 @@ import { Heading } from "../layout/Heading";
 import { deskHash } from "../tasks/filter";
 import { DeskForm } from "./DeskForm";
 import { useDesks } from "./useDesks";
-import { shortDate } from "./DeskPage";
+import { shortDate } from "../dates";
 
 interface DesksCardProps {
   space: DeskSpace;

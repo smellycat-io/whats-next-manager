@@ -38,6 +38,8 @@ export interface ActionContext {
   /** Their role in `space`: each change checks it gives that section's edit (PERMISSIONS.md). */
   role: ProjectRole;
   actions: StoredAction[];
+  /** The AI jobs the reply used, once it's done: a desk's report records them (DESKS.md). */
+  jobsUsed?: number | null;
 }
 
 /** A request the model can fix: its message goes back to it as a tool error. */
@@ -350,6 +352,7 @@ export async function undoAction(chatSpace: Space, action: StoredAction, userId:
       assertMeets(role, "tasks:edit");
       return deleteTask(space.ownerId ? userPk(space.ownerId) : target.pk, action.resultId);
     case "note":
+    case "report":
       assertMeets(spaceRole ?? role, "documents:edit");
       return deleteDriveItem(space.drive, action.resultId);
     case "note_append":
