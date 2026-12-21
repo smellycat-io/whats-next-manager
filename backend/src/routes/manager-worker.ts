@@ -10,8 +10,8 @@ import { spaceFrom } from "../lib/spaces";
 import { INSTRUCTIONS, ReplyJob, conversationFor } from "../manager/conversation";
 import { MATCH_SCHEMA, MATCH_SYSTEM, type MatchPrompt, applyMatch, giveUpMatch, matchPrompt } from "../manager/deadline-matching";
 import { dequeueReply, messageIdOf, queuedReplies, queuedReply } from "../manager/queue";
-import { DESK_TOOLS, type DeskRef } from "../manager/desk";
-import { MANAGER_TOOLS, type ToolContext, runTool } from "../manager/tools";
+import type { DeskRef } from "../manager/desk";
+import { MANAGER_TOOLS, type ToolContext, runTool, withDeskTools } from "../manager/tools";
 
 /**
  * The Ollama queue for the user's Mac worker (AI-MANAGER.md; second-brain's
@@ -32,7 +32,7 @@ const REPLY_FUNCTION_ONLY = ["unzip_file"];
 
 /** The manager's tools in Ollama's (OpenAI-style) shape; a desk's chat can write reports too (DESKS.md). */
 const ollamaTools = (desk: DeskRef | undefined) =>
-  [...MANAGER_TOOLS, ...(desk ? DESK_TOOLS : [])]
+  withDeskTools(MANAGER_TOOLS, desk)
     .filter((tool) => !REPLY_FUNCTION_ONLY.includes(tool.name))
     .map((tool) => ({ type: "function", function: { name: tool.name, description: tool.description, parameters: tool.input_schema } }));
 

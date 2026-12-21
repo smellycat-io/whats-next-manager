@@ -149,3 +149,37 @@ describe("a desk's manager", () => {
     expect((await request(app).post(`${MAF}/chats`).set(as("reader")).send({ text: "Hi", deskId: "trust" })).status).toBeGreaterThanOrEqual(403);
   });
 });
+
+describe("a desk's gap check", () => {
+  const desk = async () => (await request(app).get(`${MAF}/desks`).expect(200)).body.find((each: { id: string }) => each.id === "trust");
+
+  it("runs as a desk chat that only reads, and keeps what it finds on the desk at once", async () => {
+    const started = (await request(app).post(`${MAF}/desks/trust/gaps/check`).expect(201)).body;
+    expect(started.chat).toMatchObject({ title: "Check for gaps", deskId: "trust" });
+    const { messageId, system, tools } = (await claim().expect(200)).body;
+    expect(system).toContain("This chat is a gap check");
+    expect(tools.map((each: { function: { name: string } }) => each.function.name).sort()).toEqual(["read_document", "read_tracker", "record_gaps", "search_documents"]);
+
+    const recorded = await tool(messageId, "record_gaps", { gaps: [{ text: "Nothing on registering the trust", kind: "research" }, { text: "No task to open the bank account", kind: "task" }, { text: "Odd one", kind: "other" }] });
+    expect(recorded.body).toMatchObject({ isError: false, content: "Recorded 2 gaps on the desk." });
+    expect(await desk()).toMatchObject({ openQuestions: 2, gapsCheckedAt: expect.any(String), gaps: [expect.objectContaining({ kind: "research", handledAt: null }), expect.objectContaining({ kind: "task" })] });
+    // Findings aren't a change to the space: nothing waits for an OK.
+    expect(allItems().find((item) => item.messageId === messageId)?.actions ?? []).toEqual([]);
+  });
+
+  it("marks a gap handled, and the next check replaces the list", async () => {
+    await request(app).post(`${MAF}/desks/trust/gaps/check`).expect(201);
+    const { messageId } = (await claim()).body;
+    await tool(messageId, "record_gaps", { gaps: [{ text: "Nothing on registering the trust", kind: "research" }] });
+    const [gap] = (await desk()).gaps;
+    const handled = (await request(app).put(`${MAF}/desks/trust/gaps/${gap.id}`).send({ handled: true }).expect(200)).body;
+    expect(handled).toMatchObject({ openQuestions: 0, gaps: [{ id: gap.id, handledAt: expect.any(String) }] });
+    await request(app).put(`${MAF}/desks/trust/gaps/nope`).send({ handled: true }).expect(404);
+  });
+
+  it("has no record_gaps in an ordinary desk chat", async () => {
+    const { messages } = await ask({ text: "Any gaps?", deskId: "trust" });
+    await claim();
+    expect((await tool(messages[1].id, "record_gaps", { gaps: [] })).body).toMatchObject({ isError: true, content: "record_gaps works only in a desk's gap check" });
+  });
+});

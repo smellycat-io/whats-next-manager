@@ -1,9 +1,9 @@
 import type Anthropic from "@anthropic-ai/sdk";
-import type { DeskReport } from "life-dashboard-shared-types";
+import type { DeskGap, DeskReport } from "life-dashboard-shared-types";
 import { type TableItem, deleteItem, queryByPk, updateItem } from "../db/client";
 import type { StoredAction } from "../lib/chats";
 import { sortKeys } from "../db/keys";
-import { deskItem } from "../lib/desks";
+import { deskItem, recordGaps } from "../lib/desks";
 import { driveItems } from "../lib/drive";
 import type { Space } from "../lib/spaces";
 import { spaceTasks } from "../lib/space-tasks";
@@ -17,10 +17,49 @@ import type { SpaceContext } from "./context";
  * desk's folder under Documents › Desks.
  */
 
-/** The desk a chat belongs to, as its manager knows it. */
+/** The desk a chat belongs to, as its manager knows it; a gap check's chat only looks and records what's missing. */
 export interface DeskRef {
   id: string;
   name: string;
+  gapCheck?: boolean;
+}
+
+/** What a gap check asks (DESKS.md, How it works); the chat shows it as its first message. */
+export const GAP_CHECK_QUESTION = "Check for gaps";
+
+const GAP_CHECK_INSTRUCTIONS = `This chat is a gap check. Compare what the desk covers with the space's Documents (read what you need) and the desk's tasks, and find what's missing:
+- a research gap: something the desk covers that nothing written answers yet;
+- a task gap: something it covers that no task plans for.
+Keep each one to a short sentence, and list at most eight, the most important first. Don't list what's already covered. Call record_gaps once with all of them (an empty list if there are none), then answer in two lines: how many you found and the biggest one.`;
+
+export const RECORD_GAPS_TOOL: Anthropic.Tool = {
+  name: "record_gaps",
+  description: "Records this gap check's findings on the desk, in place of the last check's.",
+  input_schema: {
+    type: "object",
+    properties: {
+      gaps: {
+        type: "array",
+        items: { type: "object", properties: { text: { type: "string" }, kind: { type: "string", enum: ["research", "task"] } }, required: ["text", "kind"] },
+      },
+    },
+    required: ["gaps"],
+  },
+};
+
+/** The tools a gap check has: it reads, and records its findings. */
+export const GAP_CHECK_TOOLS = (readTools: Anthropic.Tool[]) => [...readTools, RECORD_GAPS_TOOL];
+
+/** Saves a gap check's findings on its desk, at once: they're findings, not a change to the space. */
+export async function recordGapsTool(actions: ActionContext, input: Record<string, unknown>): Promise<string> {
+  const desk = actions.context.desk;
+  if (!desk?.gapCheck) throw new ToolInputError("record_gaps works only in a desk's gap check");
+  const findings = listOf(input, "gaps").flatMap((gap) => {
+    const text = textOf(gap, "text");
+    return text && (gap.kind === "research" || gap.kind === "task") ? [{ text, kind: gap.kind as DeskGap["kind"] }] : [];
+  });
+  const kept = await recordGaps(actions.space, desk.id, findings);
+  return `Recorded ${kept} gap${kept === 1 ? "" : "s"} on the desk.`;
 }
 
 /** Enough of each task's progress log to know where it stands. */
@@ -65,7 +104,7 @@ async function deskTaskLines(task: TableItem): Promise<string[]> {
 }
 
 /** Adds the chat's desk to the manager's context: what it covers, its tasks, and its reports so far. */
-export async function withDesk(space: Space, context: SpaceContext, deskId: string): Promise<SpaceContext> {
+export async function withDesk(space: Space, context: SpaceContext, deskId: string, gapCheck = false): Promise<SpaceContext> {
   const desk = await deskItem(space, deskId);
   const tasks = (await spaceTasks(space, context.projects)).filter(({ task }) => task.deskId === deskId && !task.completed);
   const reports = (await driveItems(space.drive))
@@ -81,8 +120,9 @@ export async function withDesk(space: Space, context: SpaceContext, deskId: stri
     ...(tasks.length ? (await Promise.all(tasks.map(({ task }) => deskTaskLines(task)))).flat() : ["None."]),
     `### Its reports (${reports.length})`,
     ...(reports.length ? reports.map((report) => `- ${report.name} [${(report.createdAt as string).slice(0, 10)}] id: ${space.drive.items.idOf(report)}`) : ["None yet."]),
+    ...(gapCheck ? ["", GAP_CHECK_INSTRUCTIONS] : []),
   ];
-  return { ...context, desk: { id: deskId, name }, text: `${context.text}\n${text.join("\n")}` };
+  return { ...context, desk: { id: deskId, name, gapCheck }, text: `${context.text}\n${text.join("\n")}` };
 }
 
 function listOf(input: Record<string, unknown>, field: string): Record<string, unknown>[] {

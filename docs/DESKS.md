@@ -210,9 +210,14 @@ cost includes the searches.
    so one reply can write a report and attach it. Do it adds a `report`
    progress entry and sets the task's `reportId` ("Report attached" on
    the desk page); Undo takes both back.
-5. Gaps: the check, the list, Research it and Add a task. The desk
-   card's "1 open question" comes with it: the desk's gaps not yet
-   handled (decided Dec 21; the card shows only open tasks until then).
+5. Gaps: the check, the list, Research it and Add a task, and the desk
+   card's "1 open question" (its gaps not yet handled). **Built.** A check
+   is a desk chat titled "Check for gaps" (`purpose: "gaps"`), queued like
+   any reply (Claude or Ollama, counted as AI jobs) and kept in the desk's
+   Past chats. Its manager only reads, plus `record_gaps`, which saves the
+   findings on the desk at once (findings aren't a change to the space).
+   Research it starts a desk chat asking for a report on the gap; Add a
+   task opens Add a task with its text. Either marks it handled.
 6. Web search for reports.
 7. Limiting people to some desks.
 8. The phone: Android, then iPhone.
