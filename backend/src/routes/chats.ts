@@ -19,7 +19,7 @@ import {
 } from "../lib/chats";
 import { SpaceOf, refOf } from "../lib/spaces";
 import { undoAction } from "../manager/actions";
-import { approveAction, declineAction } from "../manager/approvals";
+import { approveAction, choiceOf, declineAction } from "../manager/approvals";
 import { queueReply } from "../manager/queue";
 import { managerSettings, setManagerEngine } from "../manager/settings";
 
@@ -84,21 +84,21 @@ export function chatsRouter(spaceOf: SpaceOf): Router {
     res.json(toMessage(await markActionUndone(message, index as number)));
   });
 
-  // Home's proposals (HOME.md, Asking first): { index, always? } → the reply.
+  // Confirming the manager's proposed changes (AI-MANAGER.md, Confirming changes): { index } or { all: true } → the reply. Only the person who asked.
   router.post("/:chatId/messages/:messageId/approve", async (req, res) => {
     const { space } = await spaceOf(req, "manager:edit");
     const message = await chatMessage(space, chatId(req), req.params.messageId as string, req.userId);
-    const { index, always } = bodyOf<{ index?: unknown; always?: unknown }>(req.body);
-    if (typeof index !== "number") throw badRequest("index must name one of the message's actions");
-    res.json(toMessage(await approveAction(space, message, index, req.userId, always === true)));
+    const choice = choiceOf(bodyOf(req.body));
+    if (!choice) throw badRequest("Give index (one of the message's actions) or all: true");
+    res.json(toMessage(await approveAction(space, message, choice, req.userId)));
   });
 
   router.post("/:chatId/messages/:messageId/decline", async (req, res) => {
     const { space } = await spaceOf(req, "manager:edit");
     const message = await chatMessage(space, chatId(req), req.params.messageId as string, req.userId);
-    const { index } = bodyOf<{ index?: unknown }>(req.body);
-    if (typeof index !== "number") throw badRequest("index must name one of the message's actions");
-    res.json(toMessage(await declineAction(space, message, index)));
+    const choice = choiceOf(bodyOf(req.body));
+    if (!choice) throw badRequest("Give index (one of the message's actions) or all: true");
+    res.json(toMessage(await declineAction(message, choice, req.userId)));
   });
 
   return router;

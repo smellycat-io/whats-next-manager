@@ -38,6 +38,8 @@ const messageSk = (conversation: Conversation, messageId: string) => `${conversa
 /** What the manager did on one pass through #general, stored on its message. */
 export interface StoredReport {
   actions: StoredAction[];
+  /** Who confirms its proposals: whom the manager acted for. Older reports, made before confirming, have none. */
+  askedBy?: string;
   undoUntil: string;
   undone: boolean;
 }

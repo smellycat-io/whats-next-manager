@@ -87,6 +87,7 @@ export function toMessage(item: TableItem) {
     id: item.messageId as string,
     role: item.role as "user" | "manager",
     sentBy: (item.sentBy as string | undefined) ?? null,
+    askedBy: (item.askedBy as string | undefined) ?? null,
     text: failed ? "The manager ran out of time on this one. Try asking again." : (item.text as string),
     engine: (item.engine as ManagerEngine | undefined) ?? null,
     model: (item.model as string | undefined) ?? null,

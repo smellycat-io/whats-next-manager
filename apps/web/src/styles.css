@@ -1938,7 +1938,7 @@ button.danger {
   margin-top: 1.5rem;
 }
 
-/* Home's proposals (HOME.md, Asking first). */
+/* The manager's proposed changes, waiting for the person who asked (AI-MANAGER.md, Confirming changes). */
 .chat-where {
   color: var(--muted);
 }
@@ -1947,18 +1947,10 @@ button.danger {
   flex-wrap: wrap;
   gap: 0.4rem;
 }
-.allowed-areas {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.4rem;
-  font-size: 0.9rem;
+.chat-approve-all {
+  justify-content: flex-end;
+  margin: 0.4rem 0 0;
 }
-.allowed-areas .badge button {
-  padding: 0 0.25rem;
-  margin-left: 0.2rem;
-}
-
 /* The manager thinking: three dots that pulse in turn. */
 .chat-thinking {
   display: flex;
@@ -3221,15 +3213,14 @@ button.calendar-item:hover {
   background: var(--surface-sunk);
 }
 
-.team-report ul {
-  margin: 0;
-  padding-left: 1.1rem;
+.team-report .chat-proposals {
+  flex: 1 1 100%;
+  margin-top: 0;
   font-size: 13px;
 }
 
-.team-report li.undone {
-  text-decoration: line-through;
-  color: var(--muted);
+.team-report .chat-approve-all {
+  flex: 1 1 auto;
 }
 
 /* The AI switch in a conversation's header, and the notice while it's on (CHAT.md). */

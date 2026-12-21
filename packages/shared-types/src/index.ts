@@ -443,8 +443,6 @@ export interface ManagerAction {
   status: "proposed" | "done" | "undone" | "declined";
   /** A proposal the person can approve now. */
   approvable?: boolean;
-  /** The Area whose changes they can allow from now on without being asked. */
-  alwaysAllowArea?: { id: string; name: string };
   /** The task, note, Project or tracker row it made or changed. */
   resultId?: string;
   /** Whose request it was done for (or who confirmed it). */
@@ -470,6 +468,8 @@ export interface ManagerMessage {
   role: "user" | "manager";
   /** Who asked; null on the manager's replies. */
   sentBy: string | null;
+  /** On a reply, who asked for it: the one person who confirms its changes (AI-MANAGER.md, Confirming changes). */
+  askedBy: string | null;
   text: string;
   /** Documents attached to a question. */
   attachments: ManagerAttachment[];
@@ -738,8 +738,13 @@ export interface ChatMessage {
 /** The manager's sender id on its own messages in #general. */
 export const CHAT_MANAGER_ID = "manager";
 
+/** Which of the manager's proposed changes a Do it or Skip is about: one, by its place, or every one still waiting. */
+export type ManagerChoice = { index: number } | { all: true };
+
 export interface ChatReport {
   actions: ManagerAction[];
+  /** Who confirms its proposals (AI-MANAGER.md, Confirming changes); none on reports from before confirming. */
+  askedBy?: string;
   /** Until when Undo works, as an ISO time. */
   undoUntil: string;
   undone: boolean;

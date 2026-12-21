@@ -1,5 +1,5 @@
 import type Anthropic from "@anthropic-ai/sdk";
-import { TableItem, deleteItem, getItem, putItem, queryByPk, updateItem, userPk } from "../db/client";
+import { TableItem, deleteItem, getItem, putItem, queryByPk, userPk } from "../db/client";
 import { SETTINGS_SK, sortKeys } from "../db/keys";
 import { AREA_KINDS, type AreaKind, activeAreas, assertAtMostOneWorkArea } from "../lib/areas";
 import { deletePersonalProject } from "../lib/personal-projects";
@@ -27,8 +27,8 @@ From Home you work across everything they have:
 - Every space tool takes a space: "home" for Home itself, or "area:<id>", "project:<id>", "workspace:<id>". Call open_space to see what a space holds before changing it.
 - If something the notes need doesn't exist yet, make it, then file into it: add_area for a life Area, add_personal_project for a personal project (under an Area when one fits), add_workspace for a company or group, add_project for a Project in one of their Workspaces. Check the lists first and match similar names ("PIN" is "PIN project"), so you never make a second one of something that's there.
 - When notes mention work for a Workspace's Project, file it there (tasks, tracker rows, a note with what's relevant to it). Keep the full notes, and anything private, in Home.
-- The person approves changes outside Home before they happen: making an Area, project or Workspace always waits for their OK, and so does any change in a Workspace or its Projects, or in an Area they haven't allowed. A tool tells you when something is waiting; carry on as if it will happen.
-- Say at the end what you did and what's waiting for their OK.`;
+- Every change waits for the person's OK, in Home itself as everywhere else: a tool tells you it's waiting; carry on as if it will happen.
+- Say at the end what's waiting for their OK.`;
 
 /** Whether a space's manager works across other spaces too: Home's across everything, an Area's across what's filed under it. */
 export const reaches = (space: Space): boolean => space.kind === "home" || space.kind === "area";
@@ -273,37 +273,8 @@ const KIND_OF: Record<string, StoredAction["kind"]> = {
   add_tracker_rows: "tracker_row",
   update_tracker_rows: "tracker_row",
   import_tracker: "tracker_import",
+  save_context: "note_append",
 };
-
-/** The Areas whose changes the person allowed without being asked. */
-export async function allowedAreaIds(userId: string): Promise<string[]> {
-  return ((await getItem(userPk(userId), SETTINGS_SK))?.homeAllowedAreaIds as string[] | undefined) ?? [];
-}
-
-export async function setAllowedAreaIds(userId: string, areaIds: string[]): Promise<void> {
-  await updateItem(userPk(userId), SETTINGS_SK, { homeAllowedAreaIds: [...new Set(areaIds)] });
-}
-
-/**
- * Whether a change in this space waits for the person's OK, and the Area
- * they could allow from then on. The manager's own space never waits. For
- * Home, an Area or a personal project filed under one waits until they
- * allow that Area; for an Area, its own projects don't wait. Workspaces
- * and shared Projects always wait.
- */
-export async function askFirst(home: Space, space: Space): Promise<{ ask: boolean; area?: { id: string; name: string } }> {
-  if (space === home) return { ask: false };
-  if (!space.ownerId) return { ask: true };
-  // An Area's manager works in the person's own projects filed under it without asking.
-  if (home.kind === "area") return { ask: false };
-  const userId = home.ownerId as string;
-  const areaIds =
-    space.kind === "area" ? [space.id] : (((await getItem(userPk(userId), sortKeys.project.for(space.id)))?.areaIds as string[] | undefined) ?? []);
-  const allowed = await allowedAreaIds(userId);
-  if (areaIds.some((id) => allowed.includes(id))) return { ask: false };
-  const area = areaIds[0] ? await getItem(userPk(userId), sortKeys.area.for(areaIds[0])) : undefined;
-  return { ask: true, area: area ? { id: areaIds[0], name: area.name as string } : undefined };
-}
 
 /** A space this reply proposed making, named by a later tool call: changes in it wait too. */
 export function plannedSpace(actions: ActionContext, input: Record<string, unknown>): { where: string; whereName?: string } | undefined {
@@ -313,16 +284,19 @@ export function plannedSpace(actions: ActionContext, input: Record<string, unkno
   return planned ? { where: named, whereName: planned.fields.name as string | undefined } : undefined;
 }
 
-/** Records a change for the person to approve, and tells the model so. */
+/** Records a change for the person who asked to confirm (AI-MANAGER.md, Confirming changes), and tells the model so. */
 export function propose(
   actions: ActionContext,
   name: string,
   input: Record<string, unknown>,
-  { where, whereName, plannedId, area }: { where?: string; whereName?: string; plannedId?: string; area?: { id: string; name: string } },
+  { where, whereName, plannedId }: { where?: string; whereName?: string; plannedId?: string },
 ): string {
   const rows = Array.isArray(input.rows) ? input.rows.length : 0;
+  // What the person reads on the proposal: the call's own words, since nothing has been looked up yet.
   const fields: StoredAction["fields"] = {
-    name: (input.name as string | undefined) ?? (rows ? `${rows} row${rows === 1 ? "" : "s"}` : (input.document_id as string | undefined)),
+    name: (input.name as string | undefined) ?? (rows ? `${rows} row${rows === 1 ? "" : "s"}` : name === "save_context" ? "Chat notes" : name === "move_document" ? "a document" : undefined),
+    added: name === "save_context" ? (input.text as string | undefined) : undefined,
+    folderName: name === "move_document" && input.folder_id ? "a folder" : undefined,
     deadline: input.deadline as string | undefined,
     estimatedCost: typeof input.estimated_cost === "number" ? input.estimated_cost : undefined,
     costUnknown: input.cost_unknown === true && typeof input.estimated_cost !== "number" ? 1 : undefined,
@@ -330,7 +304,7 @@ export function propose(
     change: name === "add_tracker_rows" ? "added" : name === "update_tracker_rows" ? "updated" : undefined,
   };
   const kind = KIND_OF[name] ?? "task";
-  actions.actions.push({ kind, fields, where, whereName, status: "proposed", tool: { name, input }, plannedId, alwaysAllowArea: area });
-  if (plannedId) return `Waiting for the person's OK. Once they give it, it will be ${kind}:${plannedId}: you can file things into it now, and they'll wait for the OK too.`;
+  actions.actions.push({ kind, fields, where, whereName, status: "proposed", tool: { name, input }, plannedId });
+  if (plannedId) return `Waiting for the person's OK. Once they give it, it will be ${kind}:${plannedId} (id ${plannedId}): you can file things into it now, and they'll wait for the OK too.`;
   return "Waiting for the person's OK: it isn't done yet.";
 }

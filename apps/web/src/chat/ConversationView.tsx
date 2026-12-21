@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import type { ConversationRef } from "life-dashboard-api-client";
 import { type ChatMessage, NOTIFY_LEVELS, type NotifyLevel } from "life-dashboard-shared-types";
-import { AI_ON_NOTICE, NOTIFY_LABELS, canUndoReport, groupMessages, managerActionLabel, senderName } from "life-dashboard-task-rules";
+import { AI_ON_NOTICE, NOTIFY_LABELS, canUndoReport, groupMessages, senderName } from "life-dashboard-task-rules";
 import { ConfirmButton } from "../projects/ConfirmButton";
+import { ManagerActions } from "../manager/ManagerActions";
 import { useConversation } from "./useConversation";
 import { Heading } from "../layout/Heading";
 
@@ -32,7 +33,7 @@ const timeOf = (iso: string) => new Date(iso).toLocaleTimeString(undefined, { ho
 
 /** A conversation in team chat: its messages by sender and day, and a box to write in (CHAT.md, In the apps). */
 export function ConversationView({ conversation, title, about, currentUserId, nameOf, canPost, moderates, actions, ai, onSwitchAi, notify, onNotify }: ConversationViewProps) {
-  const { messages, hasOlder, error, loadOlder, send, edit, remove, undoReport } = useConversation(conversation);
+  const { messages, hasOlder, error, loadOlder, send, edit, remove, undoReport, decideReport } = useConversation(conversation);
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
   const [editing, setEditing] = useState<{ id: string; text: string } | null>(null);
@@ -89,13 +90,12 @@ export function ConversationView({ conversation, title, about, currentUserId, na
         </p>
         {message.report && (
           <div className="team-report">
-            <ul>
-              {message.report.actions.map((action, index) => (
-                <li key={index} className={action.status === "undone" ? "undone" : undefined}>
-                  {managerActionLabel(action)}
-                </li>
-              ))}
-            </ul>
+            <ManagerActions
+              actions={message.report.actions}
+              decides={canPost && message.report.askedBy === currentUserId}
+              askerName={nameOf(message.report.askedBy ?? "")}
+              onDecide={(choice, doIt) => void decideReport(message.id, choice, doIt)}
+            />
             {message.report.undone ? (
               <span className="chat-meta">Undone</span>
             ) : (

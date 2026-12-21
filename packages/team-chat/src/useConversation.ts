@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ApiClient, ConversationRef } from "life-dashboard-api-client";
-import type { ChatMessage } from "life-dashboard-shared-types";
+import type { ChatMessage, ManagerChoice } from "life-dashboard-shared-types";
 import { mergeMessages } from "./summary";
 
 /** How often an open conversation asks for new messages (CHAT.md, Delivery). */
@@ -108,6 +108,16 @@ export function useConversation(api: ApiClient, conversation: ConversationRef, h
       const edited = await attempt(() => api.editChatMessage(conversation, messageId, text), "Couldn't change it");
       if (edited) setMessages((current) => mergeMessages(current ?? [], [edited]));
       return edited !== null;
+    },
+    /** Do it or Skip on a report's proposed changes, by the person it acted for (AI-MANAGER.md, Confirming changes). */
+    async decideReport(messageId: string, choice: ManagerChoice, doIt: boolean) {
+      const decided = await attempt(() => api.decideChatReport(conversation, messageId, choice, doIt), doIt ? "Couldn't do it" : "Couldn't skip it");
+      if (decided) setMessages((current) => mergeMessages(current ?? [], [decided]));
+      // Some may have been made before one was refused: show what's there now.
+      else if (doIt) {
+        const fresh = await attempt(() => api.chatMessages(conversation), "Couldn't load the chat");
+        if (fresh) setMessages((current) => mergeMessages(current ?? [], fresh));
+      }
     },
     /** Undoes one of the manager's reports. */
     async undoReport(messageId: string) {

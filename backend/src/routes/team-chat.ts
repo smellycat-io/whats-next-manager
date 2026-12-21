@@ -7,7 +7,8 @@ import type { ChatMessage } from "life-dashboard-shared-types";
 import { channelConversation, listChannels } from "../lib/channels";
 import { type ChatTarget, aiOn, conversationOf, markWaiting, setAi } from "../lib/chat-listening";
 import { type Space, type SpaceAccess, spaceFrom } from "../lib/spaces";
-import { asksManager, undoReport } from "../manager/listener";
+import { asksManager, decideReport, undoReport } from "../manager/listener";
+import { choiceOf } from "../manager/approvals";
 import { invokeReplyFunction } from "../manager/reply-function";
 import type { Mentionable } from "../lib/conversations";
 import { listMembers } from "../lib/members";
@@ -82,6 +83,14 @@ export function workspaceChatRouter(access: (req: Request, need: Need) => Promis
     res.json(await undoReport(space, conversationOf({ workspaceId: space.id }), req.params.messageId as string, req.userId));
   });
 
+  // Do it / Skip on a report's proposals (AI-MANAGER.md, Confirming changes): { index } or { all: true }; only the person it acted for.
+  for (const [path, doIt] of [["approve", true], ["decline", false]] as const) {
+    router.post(`/channels/general/messages/:messageId/${path}`, async (req, res) => {
+      const { space } = await access(req, "chat:edit");
+      res.json(await decideReport(space, conversationOf({ workspaceId: space.id }), req.params.messageId as string, req.userId, requiredChoice(req.body), doIt));
+    });
+  }
+
   // #general's AI switch: { on }. It changes the chat for everyone, so it's for those who run the Workspace.
   router.put("/channels/general/ai", async (req, res) => {
     const { space } = await access(req, "settings:edit");
@@ -146,6 +155,13 @@ privateChatsRouter.post("/:chatId/messages/:messageId/undo", async (req, res) =>
   res.json(await undoReport(space, conversationOf(target), req.params.messageId as string, req.userId));
 });
 
+for (const [path, doIt] of [["approve", true], ["decline", false]] as const) {
+  privateChatsRouter.post(`/:chatId/messages/:messageId/${path}`, async (req, res) => {
+    const { target, space } = await chatTarget(req);
+    res.json(await decideReport(space, conversationOf(target), req.params.messageId as string, req.userId, requiredChoice(req.body), doIt));
+  });
+}
+
 privateChatsRouter.post("/:chatId/people", async (req, res) => {
   res.json(await addToPrivateChat(await chatOf(req), bodyOf<{ userId?: unknown }>(req.body).userId, req.userId));
 });
@@ -154,3 +170,9 @@ privateChatsRouter.delete("/:chatId/people/me", async (req, res) => {
   await leavePrivateChat(await chatOf(req), req.userId);
   res.status(204).end();
 });
+
+function requiredChoice(body: unknown) {
+  const choice = choiceOf(bodyOf<{ index?: unknown; all?: unknown }>(body));
+  if (!choice) throw badRequest("Give index (one of the report's actions) or all: true");
+  return choice;
+}

@@ -52,18 +52,26 @@ beforeEach(() => {
 const post = (text: string, headers = {}) => request(app).post(`${general}/messages`).set(headers).send({ text });
 const messages = async () => (await request(app).get(`${general}/messages`)).body;
 const tasks = () => allItems().filter((item) => item.type === "TASK");
+/** Do it on everything a report proposed, as the person it acted for (AI-MANAGER.md, Confirming changes). */
+const confirmReport = (id: string, userId = "sam") => request(app).post(`${general}/messages/${id}/approve`).set(as(userId)).send({ all: true });
 
 describe("listening after a lull", () => {
-  it("waits for a quiet spell, then acts on what's new and reports it once, with Undo", async () => {
+  it("waits for a quiet spell, then proposes what's new once, for the person it's for to confirm", async () => {
     await post("I'll call Ena about the trustees by Friday", as("sam"));
     await sweepQuietChannels(new Date());
     expect(claude).not.toHaveBeenCalled();
 
-    claude.mockResolvedValueOnce(calls("add_task", { name: "Call Ena about the trustees", project_id: "maf" })).mockResolvedValueOnce(says("Added **Call Ena about the trustees** to MAF."));
+    claude.mockResolvedValueOnce(calls("add_task", { name: "Call Ena about the trustees", project_id: "maf" })).mockResolvedValueOnce(says("I'd add **Call Ena about the trustees** to MAF."));
     await sweepQuietChannels(later());
-    expect(tasks()).toEqual([expect.objectContaining({ name: "Call Ena about the trustees" })]);
+    expect(tasks()).toEqual([]);
     const report = (await messages()).at(-1);
-    expect(report).toMatchObject({ sentBy: "manager", text: "Added **Call Ena about the trustees** to MAF.", report: { undone: false, actions: [expect.objectContaining({ kind: "task", undoable: true })] } });
+    // Sam spoke last, so it's Sam's to confirm, and Sam is told.
+    expect(report).toMatchObject({ sentBy: "manager", text: "I'd add **Call Ena about the trustees** to MAF.", mentions: ["sam"], report: { askedBy: "sam", undone: false, actions: [expect.objectContaining({ kind: "task", status: "proposed", approvable: true })] } });
+    for (const decision of ["approve", "decline"]) expect((await request(app).post(`${general}/messages/${report.id}/${decision}`).send({ all: true })).status).toBe(403);
+    expect((await request(app).post(`${general}/messages/${report.id}/undo`)).status).toBe(409);
+    const confirmed = (await confirmReport(report.id).expect(200)).body;
+    expect(confirmed.report.actions).toEqual([expect.objectContaining({ kind: "task", status: "done", undoable: true })]);
+    expect(tasks()).toEqual([expect.objectContaining({ name: "Call Ena about the trustees", createdBy: "sam" })]);
     // The chat it read is marked, so the next sweep has nothing new.
     await sweepQuietChannels(later());
     expect(claude).toHaveBeenCalledTimes(2);
@@ -157,7 +165,9 @@ describe("Undo", () => {
       .mockResolvedValueOnce(calls("save_context", { text: "Sam is booking the garden." }))
       .mockResolvedValueOnce(says("Made **KAWS show** and noted that Sam is booking the garden."));
     await sweepQuietChannels(later());
-    return (await messages()).at(-1);
+    const report = (await messages()).at(-1);
+    await confirmReport(report.id).expect(200);
+    return report;
   }
 
   it("removes everything the pass made, for anyone who can post", async () => {
@@ -185,10 +195,30 @@ describe("Undo", () => {
     claude.mockResolvedValueOnce(calls("save_context", { text: "Launch is March 3." })).mockResolvedValueOnce(says("Noted the March 3 launch."));
     await sweepQuietChannels(later());
     const note = () => allItems().find((item) => item.kind === "note" && String(item.name).startsWith("Chat notes"))!;
-    expect(note().body).toMatch(/Sam is booking the garden\.\n.*Launch is March 3\./);
+    expect(note().body).toMatch(/Sam is booking the garden\.$/);
     const second = (await messages()).at(-1);
+    await confirmReport(second.id).expect(200);
+    expect(note().body).toMatch(/Sam is booking the garden\.\n.*Launch is March 3\./);
     await request(app).post(`${general}/messages/${second.id}/undo`).expect(200);
     expect(note().body).toMatch(/Sam is booking the garden\.$/);
+  });
+});
+
+describe("skipping", () => {
+  it("leaves out what the person skips, and Do all makes the rest", async () => {
+    await post("New client Oneday; I'll send the brief", as("sam"));
+    claude
+      .mockResolvedValueOnce(answer([
+        { type: "tool_use", id: "a", name: "add_task", input: { name: "Send Oneday the brief", project_id: "maf" } },
+        { type: "tool_use", id: "b", name: "save_context", input: { text: "Oneday is a new client." } },
+      ] as Anthropic.ContentBlock[], "tool_use"))
+      .mockResolvedValueOnce(says("I'd add the task and note the client."));
+    await sweepQuietChannels(later());
+    const report = (await messages()).at(-1);
+    await request(app).post(`${general}/messages/${report.id}/decline`).set(as("sam")).send({ index: 1 }).expect(200);
+    const done = (await confirmReport(report.id).expect(200)).body;
+    expect(done.report.actions.map((action: { status: string }) => action.status)).toEqual(["done", "declined"]);
+    expect(allItems().some((item) => item.kind === "note")).toBe(false);
   });
 });
 

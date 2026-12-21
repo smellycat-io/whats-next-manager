@@ -11,15 +11,15 @@ import { listWorkspaces } from "../lib/workspaces";
  * An Area's manager (AREAS.md, Dashboard): it works in the Area and in
  * what's filed under it, as Home's manager works across everything. It
  * reaches a filed shared space only where the person's role includes the
- * manager (not Partner or Viewer), and changes there ask first.
+ * manager (not Partner or Viewer). Every change waits for the person's OK.
  */
 
 export const AREA_INSTRUCTIONS = `This is one of the person's life Areas: private to them. Besides the Area's own documents and tasks, you can work in the projects and Workspaces filed under it, listed in the context with the ids the tools take.
 - The tools work in the Area itself unless you name a space: "project:<id>" or "workspace:<id>" from the filed list. Call open_space to see what a space holds before changing it.
 - If notes need a new project here (a new court case, say), add_personal_project makes one filed under this Area.
 - Keep anything personal in the Area's own documents; put only what belongs to a shared space into it.
-- The person approves changes in shared Workspaces and Projects, and new projects, before they happen. A tool tells you when something is waiting; carry on as if it will happen.
-- Say at the end what you did and what's waiting for their OK.`;
+- Every change waits for the person's OK, in the Area itself as everywhere else: a tool tells you it's waiting; carry on as if it will happen.
+- Say at the end what's waiting for their OK.`;
 
 /** A space filed under an Area that its manager reaches. */
 export interface Reached {

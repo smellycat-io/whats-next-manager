@@ -80,8 +80,8 @@ One manager per space, used in a chat panel on the space's page.
   mean a big bill. A `search_documents` tool matches words in names and
   extracts.
 - **Does:** answers questions ("what did we agree with MAF last week?"),
-  summarizes, and makes changes itself, right away, as the person who
-  asked (decided 2026-12-16: no confirm step). Its changing tools:
+  summarizes, and suggests changes, which wait for the person who asked
+  to confirm each one (below, Confirming changes). Its changing tools:
   `add_task` (name, description, deadline, importance; an assignee on a
   shared space; the Project, on a Workspace; the tracker row it carries
   out), `add_note` (name, Markdown body, folder), `add_project` (on a
@@ -90,15 +90,35 @@ One manager per space, used in a chat panel on the space's page.
   `update_tracker_rows` and `import_tracker` (an empty tracker only, from
   an .xlsx in Documents). Each runs with the asker's role: on a Workspace,
   a Project's tasks and tracker need them to be a member of that Project.
-  Bad input, or a change the app refuses, goes back to the model as a tool
-  error to fix.
-- **Records what it did** on the reply, as it goes (`actions`), so the
-  chat lists every change with an **Undo**. Undo deletes a task, note or
+  A call missing a required field goes back to the model as a tool error
+  to fix. A change the app refuses when it's confirmed is named to the
+  person and stays waiting.
+- **Records what it suggests and does** on the reply, as it goes
+  (`actions`), so the chat lists every change: **Do it** and **Skip**
+  while it waits, **Undo** once it's made. Undo deletes a task, note or
   added tracker row; puts an updated row's cells back; and deletes a
   Project it made, but only while nothing's been put in it. An import
   can't be undone. Members and owners undo, and on a Workspace's Project,
   only its members. Replies from before this keep their unconfirmed
   `proposals`, shown as not added.
+- **Confirming changes** (decided 2026-12-21; this replaces "no confirm
+  step" from 2026-12-16). Every change the manager suggests, in every
+  space (Home, Areas, personal and shared spaces, Manager chats, dumps,
+  Ollama replies, `#general` and private chats), waits on the reply until
+  the person who asked decides. They see **Do it** and **Skip** on each,
+  and **Do all N** and **Skip all** when several wait. Everyone else
+  sees "Waiting for <name>'s OK". Only that person can decide, and the
+  change runs then, as them, with their role, so a change their role
+  doesn't allow is refused. Nothing can be decided while the reply is
+  still being written. A proposal stores its tool call (`tool`). A new
+  Project or folder is promised its id (`plannedId`), so the same reply
+  can file into it; Do all runs the proposals in order, so those work.
+  A refused one stays waiting and is named in the error; the rest still
+  go ahead. Deadline matching only ever suggests (DEADLINES.md). Your own
+  Claude, through the connector, is the exception: it asks you before
+  each tool call itself, so its changes run when you allow them there.
+  API: `POST <chats>/:chatId/messages/:id/approve` and `/decline`, with
+  `{ index }` or `{ all: true }`.
 - **Writes through the same functions as the app,** as the person who
   asked, so roles and the audit trail apply unchanged.
 - **Relation to the Journal agent:** the same engine. The Journal agent is
