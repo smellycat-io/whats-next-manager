@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import type { DriveSpace } from "life-dashboard-api-client";
 import type { Budget, CalendarDeadline } from "life-dashboard-shared-types";
-import { contextOf, localToday, projectCards, spaceItems, sprintLists, statusChange } from "life-dashboard-task-rules";
+import { contextOf, localToday, mayEditDesks, projectCards, spaceItems, sprintLists, statusChange } from "life-dashboard-task-rules";
 import { api } from "../api";
 import { BudgetPreview } from "../dashboard/BudgetPreview";
 import { CalendarCard } from "../dashboard/CalendarCard";
@@ -14,6 +14,7 @@ import { FileHereTile } from "../dashboard/FileHereTile";
 import { ProjectCards } from "../dashboard/ProjectCards";
 import { AddProjectToWorkspace } from "../tasks/AddProjectToWorkspace";
 import { SpacesMenu } from "../dashboard/SpacesMenu";
+import { DesksCard } from "../desks/DesksCard";
 import { ChatCard } from "../dashboard/ChatCard";
 import { SprintCard } from "../dashboard/SprintCard";
 import type { TasksState } from "../tasks/useTasks";
@@ -38,7 +39,8 @@ interface DashboardPageProps {
 
 /**
  * A space's dashboard (BUDGETS.md, Dashboards). Home, a Workspace and a
- * Project have the same cards: the manager prompt, the spaces menu, the
+ * Project have the same cards: the manager prompt, the spaces menu (a
+ * Workspace's and Project's Desks in its place, DESKS.md), the
  * two-week sprint, open questions, project (or program) cards, the
  * calendar, the budget preview and the chat. An Area (AREAS.md,
  * Dashboard) puts what's filed under it at the top, has Goals and habits
@@ -81,6 +83,9 @@ export function DashboardPage({ of, tasksState, currentUserId, canSeeBudget, onO
       <div className="dashboard-wide">
         <ManagerPrompt space={space} kind={of.kind} shared={of.kind === "workspace" || of.kind === "project"} currentUserId={currentUserId} onOpenChats={onOpenChats} onChanged={() => void refresh()} />
         {of.kind === "home" && <SpacesMenu items={spaceItems(allTasks, directory)} directory={directory} />}
+        {(of.kind === "workspace" || of.kind === "project") && (
+          <DesksCard space={{ kind: of.kind, id: of.id }} spaceName={(of.kind === "workspace" ? workspace?.name : directory.project(of.id)?.name) ?? ""} canEdit={mayEditDesks({ kind: of.kind, id: of.id }, directory)} />
+        )}
         {error && <p className="status error">{error}</p>}
         {area && cards}
       </div>

@@ -5,6 +5,7 @@ import { DashboardPage } from "../budget/DashboardPage";
 import { BudgetView } from "../budget/ComingSoon";
 import { QuestionsPage } from "../dashboard/QuestionsPage";
 import { DeadlinesPage } from "../deadlines/DeadlinesPage";
+import { DeskPage } from "../desks/DeskPage";
 import { DrivePage } from "../drive/DrivePage";
 import { chatHash } from "../chat/chat-hash";
 import { ViewSwitch } from "../layout/ViewSwitch";
@@ -47,11 +48,13 @@ interface TodosPageProps {
   tasksState: TasksState;
   /** Narrows the views to one Area or project; the form and task panel still see every task. */
   filter: TaskFilter;
+  /** On a desk's page (DESKS.md): the desk, shown in place of the space's views. */
+  deskId?: string | null;
   currentUserId: string | null;
 }
 
 /** The To-Dos tab: add tasks, switch between List and Kanban, open one for its progress. */
-export function TodosPage({ tasksState, filter, currentUserId }: TodosPageProps) {
+export function TodosPage({ tasksState, filter, deskId = null, currentUserId }: TodosPageProps) {
   const { tasks, allTasks, directory, loading, error, addTask, updateTask, removeTask, createProject, showProject, showWorkspace, showArea, refresh } = tasksState;
   const budgetOn = usePreview("budget");
   const [view, setView] = useState<View>("kanban");
@@ -76,6 +79,8 @@ export function TodosPage({ tasksState, filter, currentUserId }: TodosPageProps)
   }, [page]);
   // Only a space's page has Documents and a manager; leaving one goes back to its tasks.
   const space: DriveSpace | null = filter.kind === "area" || filter.kind === "project" || filter.kind === "workspace" ? { kind: filter.kind, id: filter.id } : null;
+  // A desk's page shows in place of its Workspace's or project's views (DESKS.md).
+  const deskSpace = filter.kind === "project" || filter.kind === "workspace" ? { kind: filter.kind, id: filter.id } : null;
   // The project or Workspace being viewed, if the page is narrowed to one.
   const project = filter.kind === "project" ? directory.project(filter.id) : undefined;
   const workspace = filter.kind === "workspace" ? directory.workspace(filter.id) : undefined;
@@ -162,119 +167,135 @@ export function TodosPage({ tasksState, filter, currentUserId }: TodosPageProps)
   return (
     <div className={`todos${selectedTask || projectPanelOpen || workspacePanelOpen || areaPanelOpen ? " with-panel" : ""}`}>
       <div className="todos-main">
-        <header className="space-header">
-          {workspaceOfProject && (
-            <p className="breadcrumb">
-              <a href={hashFor({ kind: "workspace", id: workspaceOfProject.id })}>{workspaceOfProject.name}</a> / Project
-            </p>
-          )}
-          <div className="space-title">
-            <Heading level={1}>{filterTitle(filter, directory)}</Heading>
-            {space && <span className="kind-badge">{workspace ? "Workspace" : project?.shared ? "Shared" : project ? "Project" : "Area"}</span>}
-            {(project || workspace || area) && (
-              <button
-                type="button"
-                className="link-button"
-                aria-expanded={settingsOpen}
-                onClick={() => {
-                  setSettingsOpen((open) => !open);
-                  setSelectedTaskId(null);
-                }}
-              >
-                {workspace ? "Workspace settings" : area ? "Area settings" : "Project settings"}
-              </button>
-            )}
-            {workspace && may("tasks", "edit") && <StartMeetingButton workspaceId={workspace.id} />}
-            {project?.workspaceId && may("tasks", "edit") && <StartMeetingButton workspaceId={project.workspaceId} projectId={project.id} />}
-          </div>
-          <ViewSwitch views={views} current={showing} onChange={openView} />
-        </header>
-        {onTasks && (
-          <TaskControls
-            search={{ value: query, onChange: setQuery }}
-            show={showOptions ? { options: showOptions, value: showKey, onChange: setShowKey } : undefined}
-            grouping={showing === "list" ? { value: grouping, onChange: setGrouping } : undefined}
-            sort={{ value: sort, onChange: setSort, label: showing === "list" ? "Sort by" : "Sort cards by" }}
-            summary={searching ? matchSummary(showing === "list" ? openTasks.length : sortedTasks.length, query) : showing === "list" ? `${openTasks.length} open task${openTasks.length === 1 ? "" : "s"}` : undefined}
-          />
-        )}
-        {!onTasks || !canAdd ? null : adding ? (
-          <AddTaskForm
-            directory={directory}
-            tasks={allTasks}
-            sharedProject={project?.shared ? project : undefined}
-            projectChoices={workspaceProjects}
-            onAdd={async (task, placement) => {
-              const added = await addTask(task, placement);
-              if (added) setAdding(false);
-              return added;
-            }}
-            onCancel={() => setAdding(false)}
-          />
-        ) : (
-          <button type="button" className="primary add-task-button" onClick={() => setAdding(true)}>
-            Add a task
-          </button>
-        )}
-        {error && <p className="status error">{error}</p>}
-        {onTasks && <FilingCheck tasks={shownTasks} directory={directory} onUpdate={(taskId, fields) => void updateTask(taskId, fields)} />}
-        {showing === "dashboard" && space ? (
-          <DashboardPage
-            key={`dashboard:${page}`}
-            of={space}
+        {deskSpace && deskId ? (
+          <DeskPage
+            key={`desk:${deskId}`}
+            space={deskSpace}
+            deskId={deskId}
             tasksState={tasksState}
-            currentUserId={currentUserId}
-            canSeeBudget={may("budget", "view")}
             onOpenTask={selectTask}
-            onOpenChats={() => setView("manager")}
-            onOpenQuestions={() => setView("questions")}
-            canAddProjects={may("projects", "edit")}
-            canAddPrograms={Boolean(project?.shared) && may("programs", "edit")}
+            onOpenDocuments={() => {
+              window.location.hash = page;
+              setView("documents");
+            }}
           />
-        ) : showing === "deadlines" && space && space.kind !== "home" ? (
-          <DeadlinesPage key={`deadlines:${page}`} page={{ kind: space.kind, id: space.id }} tasksState={tasksState} onOpenTask={selectTask} />
-        ) : showing === "questions" && space && space.kind !== "home" ? (
-          <QuestionsPage
-            key={`questions:${page}`}
-            of={{ kind: space.kind, id: space.id }}
-            tasksState={tasksState}
-            spaceName={filterTitle(filter, directory)}
-            onOpenTracker={(where) => (where.kind === filter.kind && where.id === space?.id ? setView("tracker") : (window.location.hash = hashFor(where)))}
-          />
-        ) : showing === "budget" && space ? (
-          <BudgetView key={`budget:${page}`} scope={{ kind: space.kind as "workspace" | "project" | "area", id: space.id }} tasksState={tasksState} />
-        ) : showing === "tracker" && space ? (
-          <TrackerPage
-            key={`tracker:${page}`}
-            space={space}
-            name={filterTitle(filter, directory)}
-            canEdit={may("programs", "edit")}
-            canSeeBudget={budgetOn && may("budget", "view")}
-            canEditBudget={may("budget", "edit")}
-            taskProjectId={project?.shared ? project.id : undefined}
-            moveProjects={workspace ? directory.projectsInWorkspace(workspace.id) : undefined}
-            onTasksMade={() => void refresh()}
-          />
-        ) : showing === "documents" && space ? (
-          <DrivePage key={`documents:${page}`} space={space} canEdit={may("documents", "edit")} />
-        ) : showing === "manager" && space ? (
-          <ManagerPage
-            key={`manager:${page}`}
-            space={space}
-            shared={Boolean(project?.shared || workspace)}
-            canAsk={may("manager", "edit")}
-            canChooseModel={may("settings", "edit")}
-            currentUserId={currentUserId}
-            onChanged={() => void refresh()}
-          />
-        ) : loading ? (
-          <p className="empty">Loading…</p>
-        ) : showing === "list" ? (
-          <TaskList {...viewProps} tasks={openTasks} grouping={grouping} emptyText={searching ? "No open tasks match. Done ones are in Kanban." : undefined} onComplete={(taskId) => moveTask(taskId, "Done")} />
-        ) : archiveOpen ? (
-          <ArchiveView {...viewProps} tasks={sortedTasks} onReopen={(taskId) => moveTask(taskId, "To Do")} onDelete={(taskId) => void removeTask(taskId)} onBack={() => setArchiveOpen(false)} />
         ) : (
-          <KanbanBoard {...viewProps} tasks={sortedTasks} onMove={moveTask} onOpenArchive={() => setArchiveOpen(true)} />
+          <>
+          <header className="space-header">
+            {workspaceOfProject && (
+              <p className="breadcrumb">
+                <a href={hashFor({ kind: "workspace", id: workspaceOfProject.id })}>{workspaceOfProject.name}</a> / Project
+              </p>
+            )}
+            <div className="space-title">
+              <Heading level={1}>{filterTitle(filter, directory)}</Heading>
+              {space && <span className="kind-badge">{workspace ? "Workspace" : project?.shared ? "Shared" : project ? "Project" : "Area"}</span>}
+              {(project || workspace || area) && (
+                <button
+                  type="button"
+                  className="link-button"
+                  aria-expanded={settingsOpen}
+                  onClick={() => {
+                    setSettingsOpen((open) => !open);
+                    setSelectedTaskId(null);
+                  }}
+                >
+                  {workspace ? "Workspace settings" : area ? "Area settings" : "Project settings"}
+                </button>
+              )}
+              {workspace && may("tasks", "edit") && <StartMeetingButton workspaceId={workspace.id} />}
+              {project?.workspaceId && may("tasks", "edit") && <StartMeetingButton workspaceId={project.workspaceId} projectId={project.id} />}
+            </div>
+            <ViewSwitch views={views} current={showing} onChange={openView} />
+          </header>
+          {onTasks && (
+            <TaskControls
+              search={{ value: query, onChange: setQuery }}
+              show={showOptions ? { options: showOptions, value: showKey, onChange: setShowKey } : undefined}
+              grouping={showing === "list" ? { value: grouping, onChange: setGrouping } : undefined}
+              sort={{ value: sort, onChange: setSort, label: showing === "list" ? "Sort by" : "Sort cards by" }}
+              summary={searching ? matchSummary(showing === "list" ? openTasks.length : sortedTasks.length, query) : showing === "list" ? `${openTasks.length} open task${openTasks.length === 1 ? "" : "s"}` : undefined}
+            />
+          )}
+          {!onTasks || !canAdd ? null : adding ? (
+            <AddTaskForm
+              directory={directory}
+              tasks={allTasks}
+              sharedProject={project?.shared ? project : undefined}
+              projectChoices={workspaceProjects}
+              onAdd={async (task, placement) => {
+                const added = await addTask(task, placement);
+                if (added) setAdding(false);
+                return added;
+              }}
+              onCancel={() => setAdding(false)}
+            />
+          ) : (
+            <button type="button" className="primary add-task-button" onClick={() => setAdding(true)}>
+              Add a task
+            </button>
+          )}
+          {error && <p className="status error">{error}</p>}
+          {onTasks && <FilingCheck tasks={shownTasks} directory={directory} onUpdate={(taskId, fields) => void updateTask(taskId, fields)} />}
+          {showing === "dashboard" && space ? (
+            <DashboardPage
+              key={`dashboard:${page}`}
+              of={space}
+              tasksState={tasksState}
+              currentUserId={currentUserId}
+              canSeeBudget={may("budget", "view")}
+              onOpenTask={selectTask}
+              onOpenChats={() => setView("manager")}
+              onOpenQuestions={() => setView("questions")}
+              canAddProjects={may("projects", "edit")}
+              canAddPrograms={Boolean(project?.shared) && may("programs", "edit")}
+            />
+          ) : showing === "deadlines" && space && space.kind !== "home" ? (
+            <DeadlinesPage key={`deadlines:${page}`} page={{ kind: space.kind, id: space.id }} tasksState={tasksState} onOpenTask={selectTask} />
+          ) : showing === "questions" && space && space.kind !== "home" ? (
+            <QuestionsPage
+              key={`questions:${page}`}
+              of={{ kind: space.kind, id: space.id }}
+              tasksState={tasksState}
+              spaceName={filterTitle(filter, directory)}
+              onOpenTracker={(where) => (where.kind === filter.kind && where.id === space?.id ? setView("tracker") : (window.location.hash = hashFor(where)))}
+            />
+          ) : showing === "budget" && space ? (
+            <BudgetView key={`budget:${page}`} scope={{ kind: space.kind as "workspace" | "project" | "area", id: space.id }} tasksState={tasksState} />
+          ) : showing === "tracker" && space ? (
+            <TrackerPage
+              key={`tracker:${page}`}
+              space={space}
+              name={filterTitle(filter, directory)}
+              canEdit={may("programs", "edit")}
+              canSeeBudget={budgetOn && may("budget", "view")}
+              canEditBudget={may("budget", "edit")}
+              taskProjectId={project?.shared ? project.id : undefined}
+              moveProjects={workspace ? directory.projectsInWorkspace(workspace.id) : undefined}
+              onTasksMade={() => void refresh()}
+            />
+          ) : showing === "documents" && space ? (
+            <DrivePage key={`documents:${page}`} space={space} canEdit={may("documents", "edit")} />
+          ) : showing === "manager" && space ? (
+            <ManagerPage
+              key={`manager:${page}`}
+              space={space}
+              shared={Boolean(project?.shared || workspace)}
+              canAsk={may("manager", "edit")}
+              canChooseModel={may("settings", "edit")}
+              currentUserId={currentUserId}
+              onChanged={() => void refresh()}
+            />
+          ) : loading ? (
+            <p className="empty">Loading…</p>
+          ) : showing === "list" ? (
+            <TaskList {...viewProps} tasks={openTasks} grouping={grouping} emptyText={searching ? "No open tasks match. Done ones are in Kanban." : undefined} onComplete={(taskId) => moveTask(taskId, "Done")} />
+          ) : archiveOpen ? (
+            <ArchiveView {...viewProps} tasks={sortedTasks} onReopen={(taskId) => moveTask(taskId, "To Do")} onDelete={(taskId) => void removeTask(taskId)} onBack={() => setArchiveOpen(false)} />
+          ) : (
+            <KanbanBoard {...viewProps} tasks={sortedTasks} onMove={moveTask} onOpenArchive={() => setArchiveOpen(true)} />
+          )}
+          </>
         )}
       </div>
       {projectPanelOpen && (

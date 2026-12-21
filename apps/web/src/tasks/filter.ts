@@ -5,7 +5,8 @@ import { ALL_TASKS, MY_TASKS, type TaskFilter } from "life-dashboard-task-rules"
 // plain links and Back works.
 export { ALL_TASKS, MY_TASKS, filterTitle, isSameFilter, matchesFilter, type TaskFilter } from "life-dashboard-task-rules";
 
-const HASH_PATTERN = /^#(area|project|workspace)\/(.+)$/;
+// A space's page, or one of its desks' pages (DESKS.md): #project/<id>/desk/<deskId>.
+const HASH_PATTERN = /^#(area|project|workspace)\/([^/]+)(?:\/desk\/([^/]+))?$/;
 const MY_TASKS_HASH = "#mine";
 const UNSORTED_HASH = "#unsorted";
 
@@ -15,6 +16,17 @@ export function filterFromHash(hash: string): TaskFilter {
   const match = HASH_PATTERN.exec(hash);
   if (!match) return ALL_TASKS;
   return { kind: match[1] as "area" | "project" | "workspace", id: decodeURIComponent(match[2]) };
+}
+
+/** The desk a desk page's address names, or null on any other page. */
+export function deskFromHash(hash: string): string | null {
+  const desk = HASH_PATTERN.exec(hash)?.[3];
+  return desk ? decodeURIComponent(desk) : null;
+}
+
+/** A desk's page, under its Workspace's or project's. */
+export function deskHash(space: { kind: "workspace" | "project"; id: string }, deskId: string): string {
+  return `${hashFor(space)}/desk/${encodeURIComponent(deskId)}`;
 }
 
 export function hashFor(filter: TaskFilter): string {

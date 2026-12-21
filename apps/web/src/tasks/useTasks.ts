@@ -12,7 +12,7 @@ const REFRESH_SECONDS = 30;
 /** What the add-task form sends, besides where the task goes. */
 export type NewTask = Pick<
   TaskInput,
-  "description" | "deadline" | "startDate" | "blockedByTaskIds" | "importance" | "subtasks" | "assignedToUserId"
+  "description" | "deadline" | "startDate" | "blockedByTaskIds" | "importance" | "subtasks" | "assignedToUserId" | "deskId"
 > & { name: string };
 
 /** Where a new task goes: a personal placement, or a shared Project. */

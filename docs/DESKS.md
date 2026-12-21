@@ -5,8 +5,8 @@ with its own manager: Accounting and Organization for PMI; Trust
 formation, Administration and Marketing for MAF. Each desk says what it
 covers. Its manager reads the space, writes reports, finds what's missing
 and keeps the desk's tasks moving. From the Dec 17 wireframes (pages 2,
-5, 8, 11 and 23 to 24). **Being built** (from Dec 21): desks, their API
-and tasks on desks are in (step 1 of the build order, backend).
+5, 8, 11 and 23 to 24). **Being built** (from Dec 21): desks, their API,
+tasks on desks, the Desks card and the desk page are in.
 
 Decided (Dec 17): they're called Desks. Each dashboard shows only its own
 desks. Build order: desktop, then Android, then iOS.
@@ -188,12 +188,15 @@ cost includes the searches.
 1. Desks themselves, the backend: the `DESK` item and its API, `deskId`
    on tasks. **Built.**
 2. Desks on the web: the Desks card on dashboards, and the desk page with
-   covers, tasks and reports (filed by hand at first). Desk in List and
-   Kanban's Show and Group by.
+   covers, tasks and reports (filed by hand at first) **Built**; then Desk
+   in List and Kanban's Show and Group by, the task row's desk, and
+   putting a task on a desk from its panel.
 3. The desk's manager: desk chats, its context, `write_report`, and the
    latest report on the desk page with sources and the AI jobs it used.
 4. Attaching a report to a task (Do it / Skip).
-5. Gaps: the check, the list, Research it and Add a task.
+5. Gaps: the check, the list, Research it and Add a task. The desk
+   card's "1 open question" comes with it: the desk's gaps not yet
+   handled (decided Dec 21; the card shows only open tasks until then).
 6. Web search for reports.
 7. Limiting people to some desks.
 8. The phone: Android, then iPhone.
