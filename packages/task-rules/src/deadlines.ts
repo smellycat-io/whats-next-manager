@@ -100,3 +100,18 @@ export function mayEditDeadlines(space: { kind: DeadlineSpace["kind"]; id: strin
   if (!shared) return false;
   return can("shared" in shared && !shared.shared ? "owner" : shared.role, "tasks", "edit");
 }
+
+/** The tasks under "Might also fit": the manager's close matches the person sees, not linked yet. */
+export function suggestedTasks(deadline: Deadline, tasks: Task[]): Task[] {
+  const byId = new Map(tasks.map((task) => [task.id, task]));
+  return deadline.suggestions.flatMap((taskId) => byId.get(taskId) ?? []);
+}
+
+/** What the card says about its links: "3 tasks linked from the description", or that the manager is checking. */
+export function linksLine(deadline: Deadline, linked: Task[]): string {
+  if (deadline.matching === "working") return "Checking for matching tasks…";
+  if (deadline.matching === "queued") return "Waiting for the Mac to check for matching tasks…";
+  const count = `${linked.length} task${linked.length === 1 ? "" : "s"} linked`;
+  const auto = new Set(deadline.links.filter((link) => link.source === "auto").map((link) => link.taskId));
+  return linked.length > 0 && linked.every((task) => auto.has(task.id)) ? `${count} from the description` : count;
+}

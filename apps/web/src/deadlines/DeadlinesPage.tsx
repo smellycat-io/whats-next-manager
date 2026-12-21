@@ -8,12 +8,15 @@ import {
   doneCount,
   linkableTasks,
   linkedTasks,
+  linksLine,
   linkWarning,
   localToday,
   mayEditDeadlines,
   statusChange,
+  suggestedTasks,
   waitingLookup,
   weekdayDate,
+  whenDue,
   type DeadlineSpace,
   type TaskDirectory,
 } from "life-dashboard-task-rules";
@@ -47,7 +50,7 @@ export function DeadlinesPage({ page, tasksState, onOpenTask }: DeadlinesPagePro
 
   return (
     <div className="deadlines-page">
-      <p className="deadlines-intro">A deadline is a date with a description of what has to be true by then. Link the tasks that lead up to it, and any due after it are flagged.</p>
+      <p className="deadlines-intro">A deadline is a date with a description of what has to be true by then. The manager reads the description and suggests the tasks that match; nothing is linked until you confirm it.</p>
       <div className="deadlines-layout">
         <div className="deadlines-list">
           {state.error && <p className="status error">{state.error}</p>}
@@ -69,7 +72,7 @@ export function DeadlinesPage({ page, tasksState, onOpenTask }: DeadlinesPagePro
             <Heading level={2} id="new-deadline-title">
               New deadline
             </Heading>
-            <DeadlineForm submitLabel="Add deadline" hint="Then link the tasks that lead up to it. Tasks due after the date are flagged." onSave={(fields) => state.add(own, fields)} />
+            <DeadlineForm submitLabel="Add deadline" hint="When you save, the manager suggests matching tasks in this space for you to link. Tasks due after the date are flagged." onSave={(fields) => state.add(own, fields)} />
           </aside>
         )}
       </div>
@@ -109,6 +112,7 @@ function DeadlineCard({ deadline, page, tasks, directory, today, state, onOpenTa
   const [unlinked, setUnlinked] = useState<Task[]>([]);
   const canEdit = mayEditDeadlines(deadline.space, directory);
   const linked = linkedTasks(deadline, tasks);
+  const suggested = suggestedTasks(deadline, tasks);
   const waitingOn = waitingLookup(tasks, today);
   const { month, day } = dateBlock(deadline.date);
   const elsewhere = deadline.space.kind !== page.kind || deadline.space.id !== page.id;
@@ -116,6 +120,10 @@ function DeadlineCard({ deadline, page, tasks, directory, today, state, onOpenTa
 
   async function unlink(task: Task) {
     if (await state.unlink(deadline, task.id)) setUnlinked((shown) => [...shown, task]);
+  }
+
+  async function linkAll(each: Task[]) {
+    for (const task of each) if (!(await state.link(deadline, task.id))) return;
   }
 
   async function undo(task: Task) {
@@ -167,9 +175,7 @@ function DeadlineCard({ deadline, page, tasks, directory, today, state, onOpenTa
       <div className="meter">
         <div className="meter-label">
           <span>{doneCount(linked)}</span>
-          <span>
-            {linked.length} task{linked.length === 1 ? "" : "s"} linked
-          </span>
+          <span>{linksLine(deadline, linked)}</span>
         </div>
         <progress value={linked.filter((task) => task.completed).length} max={Math.max(linked.length, 1)} aria-label={doneCount(linked)} />
       </div>
@@ -207,6 +213,29 @@ function DeadlineCard({ deadline, page, tasks, directory, today, state, onOpenTa
           </button>
         </p>
       ))}
+      {canEdit && suggested.length > 0 && (
+        <section className="might-fit" aria-label="Suggested by the manager">
+          <div className="might-fit-row">
+            <Heading level={3}>Suggested by the manager</Heading>
+            {suggested.length > 1 && (
+              <button type="button" className="link-button" onClick={() => void linkAll(suggested)}>
+                Link all {suggested.length}
+              </button>
+            )}
+          </div>
+          {suggested.map((task) => (
+            <div key={task.id} className="might-fit-row">
+              <span>
+                {task.name}
+                {task.deadline && <span className="muted-text"> · Due {whenDue(task.deadline, today)}</span>}
+              </span>
+              <button type="button" className="outline-button small" onClick={() => void state.link(deadline, task.id)}>
+                Link
+              </button>
+            </div>
+          ))}
+        </section>
+      )}
       {canEdit &&
         (picking ? (
           <LinkPicker
@@ -217,9 +246,14 @@ function DeadlineCard({ deadline, page, tasks, directory, today, state, onOpenTa
             onCancel={() => setPicking(false)}
           />
         ) : (
-          <button type="button" className="link-button deadline-link-more" onClick={() => setPicking(true)}>
-            {linked.length === 0 ? "Link a task" : "Link another task"}
-          </button>
+          <div className="deadline-more">
+            <button type="button" className="link-button" onClick={() => setPicking(true)}>
+              {linked.length === 0 ? "Link a task" : "Link another task"}
+            </button>
+            <button type="button" className="link-button" disabled={deadline.matching !== null} onClick={() => void state.recheck(deadline)}>
+              Re-check matches
+            </button>
+          </div>
         ))}
     </article>
   );
