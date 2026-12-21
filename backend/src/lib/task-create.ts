@@ -4,6 +4,7 @@ import { sortKeys } from "../db/keys";
 import { badRequest } from "../http/errors";
 import { assertIsoDate, assertNonNegativeNumber, assertOneOf } from "../http/request-body";
 import { assertAtMostOneWorkArea } from "./areas";
+import { assertValidDesk } from "./desks";
 import { spaceFrom } from "./spaces";
 import { resolveHighestUrgencyPriorityLevelId } from "./priority-resolution";
 import { canBeAssigned, projectRole } from "./project-roles";
@@ -109,6 +110,7 @@ export async function createTask(target: TaskTarget, body: Partial<TaskFields>):
   await assertFitsTarget(target, body);
   const projectId = target.sharedProjectId ?? body.projectId;
   await assertValidProgram(target, body.programId, projectId);
+  await assertValidDesk(target, body.deskId, projectId);
   const priorityLevelId = target.sharedProjectId
     ? undefined
     : (body.priorityLevelId ?? (await resolveDefaultPriorityLevelId(target.userId, body)));
@@ -139,6 +141,7 @@ export async function createTask(target: TaskTarget, body: Partial<TaskFields>):
     actualCost: body.actualCost ?? undefined,
     costUnknown: body.costUnknown && typeof body.estimatedCost !== "number" ? true : undefined,
     programId: body.programId ?? undefined,
+    deskId: body.deskId ?? undefined,
     createdAt: now,
     updatedAt: now,
     createdBy: target.actorUserId,
