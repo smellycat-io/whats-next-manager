@@ -1,5 +1,6 @@
 import type { ArchivePeriod, Task } from "life-dashboard-shared-types";
 import { localToday } from "./availability";
+import { type DeskNames, NO_DESKS, deskName } from "./desks";
 import type { TaskDirectory } from "./directory";
 import { dueLabel } from "./due";
 
@@ -17,6 +18,7 @@ export type TaskSort = (typeof TASK_SORTS)[number]["key"];
 export const TASK_GROUPINGS = [
   { key: "project", label: "Project" },
   { key: "person", label: "Person" },
+  { key: "desk", label: "Desk" },
   { key: "none", label: "No grouping" },
 ] as const;
 export type TaskGrouping = (typeof TASK_GROUPINGS)[number]["key"];
@@ -62,6 +64,7 @@ export interface TaskGroup {
 
 export const NOT_FILED = "Not filed yet";
 export const NOBODY = "Nobody yet";
+export const NO_DESK = "No desk";
 
 /** Who the task is with: the assignee's name, "Nobody yet" on a shared task no one has, or null on a personal one. */
 function personOf(task: Task, directory: TaskDirectory): string | null {
@@ -70,13 +73,15 @@ function personOf(task: Task, directory: TaskDirectory): string | null {
 }
 
 /**
- * Groups already-sorted tasks by project or person, by name, with "Not
- * filed yet" or "Nobody yet" last. Personal tasks are yours: "You".
+ * Groups already-sorted tasks by project, person or desk, by name, with
+ * "Not filed yet", "Nobody yet" or "No desk" last. Personal tasks are
+ * yours: "You". Desks' names come from the page's desks (DESKS.md).
  */
-export function groupTasks(sorted: Task[], grouping: TaskGrouping, directory: TaskDirectory): TaskGroup[] {
+export function groupTasks(sorted: Task[], grouping: TaskGrouping, directory: TaskDirectory, desks: DeskNames = NO_DESKS): TaskGroup[] {
   if (grouping === "none") return sorted.length ? [{ key: "all", name: "All tasks", tasks: sorted }] : [];
-  const last = grouping === "project" ? NOT_FILED : NOBODY;
-  const nameOf = (task: Task) => (grouping === "project" ? (directory.projectName(task) ?? NOT_FILED) : (personOf(task, directory) ?? "You"));
+  const last = { project: NOT_FILED, person: NOBODY, desk: NO_DESK }[grouping];
+  const nameOf = (task: Task) =>
+    grouping === "project" ? (directory.projectName(task) ?? NOT_FILED) : grouping === "desk" ? (deskName(task, desks) ?? NO_DESK) : (personOf(task, directory) ?? "You");
   const groups = new Map<string, Task[]>();
   for (const task of sorted) groups.set(nameOf(task), [...(groups.get(nameOf(task)) ?? []), task]);
   return [...groups.entries()]
@@ -84,10 +89,10 @@ export function groupTasks(sorted: Task[], grouping: TaskGrouping, directory: Ta
     .sort((a, b) => Number(a.name === last) - Number(b.name === last) || a.name.localeCompare(b.name));
 }
 
-/** Where a task lives, for its row: "MAF · Trust formation · Sam", or "Not filed yet". */
-export function taskWhere(task: Task, directory: TaskDirectory): string {
+/** Where a task lives, for its row: "MAF · Trust formation · Sam" (project, desk, person), or "Not filed yet". */
+export function taskWhere(task: Task, directory: TaskDirectory, desks: DeskNames = NO_DESKS): string {
   const person = personOf(task, directory);
-  return [directory.filedUnder(task) || NOT_FILED, person !== NOBODY ? person : null].filter(Boolean).join(" · ");
+  return [directory.filedUnder(task) || NOT_FILED, deskName(task, desks), person !== NOBODY ? person : null].filter(Boolean).join(" · ");
 }
 
 /** A row's initial: its person's first letter, "–" for nobody yet, null on a personal task. */

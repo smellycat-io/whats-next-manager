@@ -2,6 +2,7 @@ import type { Task } from "life-dashboard-shared-types";
 import { groupTasks, type TaskDirectory, type TaskGrouping, waitingLookup } from "life-dashboard-task-rules";
 import { TaskCard } from "./TaskCard";
 import { Heading } from "../layout/Heading";
+import { useDeskNames } from "../desks/useDesksOf";
 
 interface TaskListProps {
   /** Open tasks, already narrowed and sorted. */
@@ -19,7 +20,7 @@ interface TaskListProps {
 
 /** Open tasks in their groups, each a box with its count (ARCHITECTURE.md, To-Dos view switcher). Done tasks show in Kanban. */
 export function TaskList({ tasks, grouping, directory, today, selectedTaskId, onSelect, onComplete, onPriority, emptyText = "Nothing open. Add a task above." }: TaskListProps) {
-  const groups = groupTasks(tasks, grouping, directory);
+  const groups = groupTasks(tasks, grouping, directory, useDeskNames());
   const waitingOn = waitingLookup(tasks);
   if (groups.length === 0) return <p className="empty">{emptyText}</p>;
 

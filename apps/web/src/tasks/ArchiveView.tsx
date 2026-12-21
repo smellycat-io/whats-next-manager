@@ -5,6 +5,7 @@ import { api } from "../api";
 import { ACCOUNT_HASH } from "../account/AccountPage";
 import { ConfirmButton } from "../projects/ConfirmButton";
 import { Heading } from "../layout/Heading";
+import { useDeskNames } from "../desks/useDesksOf";
 
 interface ArchiveViewProps {
   /** The page's tasks, already narrowed; only done ones are used. */
@@ -25,6 +26,7 @@ interface ArchiveViewProps {
  * deleted on its own: Delete removes one for good, by hand, after asking.
  */
 export function ArchiveView({ tasks, directory, today, onSelect, onReopen, onDelete, onBack }: ArchiveViewProps) {
+  const deskNames = useDeskNames();
   const [keeps, setKeeps] = useState<ArchivePeriod>(DEFAULT_ARCHIVE_PERIOD);
   const [showPast, setShowPast] = useState(false);
   useEffect(() => {
@@ -42,7 +44,7 @@ export function ArchiveView({ tasks, directory, today, onSelect, onReopen, onDel
         <li key={task.id}>
           <button type="button" className="task-main" onClick={() => onSelect(task.id)}>
             <span className="task-name">{task.name}</span>
-            <span className="task-where">{taskWhere(task, directory)}</span>
+            <span className="task-where">{taskWhere(task, directory, deskNames)}</span>
           </button>
           <span className="badge due plain">{deadlineChip(task, today).label}</span>
           {directory.canEdit(task) && (

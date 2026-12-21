@@ -2,6 +2,7 @@ import type { DragEvent, ReactNode } from "react";
 import { IMPORTANCE_MAX, IMPORTANCE_MIN, type Task } from "life-dashboard-shared-types";
 import { deadlineChip, isWaiting, personInitial, taskWhere, type TaskDirectory, type Waiting } from "life-dashboard-task-rules";
 import { AgentBadge } from "./AgentBadge";
+import { useDeskNames } from "../desks/useDesksOf";
 
 export const TASK_ID_DRAG_TYPE = "application/x-task-id";
 
@@ -33,6 +34,7 @@ interface TaskCardProps {
  * priority picker. Clicking the name opens its details.
  */
 export function TaskCard({ task, directory, today, waiting, selected, onSelect, onPriority, layout, onComplete, note, actions }: TaskCardProps) {
+  const deskNames = useDeskNames();
   const canEdit = directory.canEdit(task);
   const chip = deadlineChip(task, today);
   const initial = personInitial(task, directory);
@@ -54,7 +56,7 @@ export function TaskCard({ task, directory, today, waiting, selected, onSelect, 
       )}
       <button type="button" className="task-main" onClick={() => onSelect(task.id)}>
         <span className="task-name">{task.name}</span>
-        <span className="task-where">{taskWhere(task, directory)}</span>
+        <span className="task-where">{taskWhere(task, directory, deskNames)}</span>
         {note && <span className={`task-note ${note.tone}`}>{note.label}</span>}
         <span className="task-meta">
           {waiting.startsOn && <span className="badge waiting-on">Starts {waiting.startsOn}</span>}
