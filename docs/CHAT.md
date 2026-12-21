@@ -36,8 +36,9 @@ notes on the Dec 17 wireframes settled the open questions (Decided, below).
   in `#general`, after at least one new message. It reads the messages
   since its last pass, plus the 30 before them for context. Messages from
   private chats are never included.
-- **What it can do.** It uses three tools, and each change is made
-  straight away, without a confirm step:
+- **What it can do.** It uses three tools. Each change waits for the
+  person it's acting for (who asked, or else who spoke last) to confirm
+  it (AI-MANAGER.md, Confirming changes):
   - `create_project` makes a Workspace Project for new work none of the
     existing Projects covers. The person who brought it up is the owner.
   - `create_task` adds a task to a Project, with an assignee when the
@@ -45,14 +46,16 @@ notes on the Dec 17 wireframes settled the open questions (Decided, below).
   - `save_context` adds to a note in the Workspace's Documents: decisions,
     dates, who's doing what, client details. It writes into "Chat notes",
     one note a month, so the manager's other chats have this context.
-- **Saying what it did.** After a pass that changed anything, the manager
-  posts one message in `#general`, for example: "Made **Website redo** with
-  3 tasks (Pick a theme, …) and noted the March 3 launch date." The message
-  has an **Undo** button. For 24 hours, any member can use it to remove
-  what that pass made (tasks, Project and note text) unless someone has
-  changed it since. Without the button, automatic changes nobody asked for
-  would be hard to trust. AGENT.md's confirm-before-acting rule therefore
-  has this exception: the change is made first and can be undone.
+- **Saying what it would do.** After a pass that suggests anything, the
+  manager posts one message in `#general`, mentioning the person it's
+  for, for example: "I'd make **Website redo** with 3 tasks (Pick a
+  theme, …) and note the March 3 launch date." That person sees **Do it**
+  and **Skip** on each change, and **Do all** when several wait; everyone
+  else sees whose OK it's waiting for. Once something is done, the
+  message has an **Undo** button. For 24 hours from the last confirm, any
+  member can use it to remove what that pass made (tasks, Project and
+  note text) unless someone has changed it since. (Until 2026-12-21 the
+  changes were made first, with Undo only.)
 - **Asking it.** Mention `@manager` in `#general` and it answers there
   right away, with the Workspace's context, like a public manager chat.
   The Manager view's chats stay as they are and are the place to talk to
@@ -185,6 +188,9 @@ clicking or tapping it opens that chat.
   owner).
 - `PUT /workspaces/:id/channels/general/ai` `{ on }` (settings:edit) and
   `PUT /private-chats/:chatId/ai` `{ on }` (anyone in it): the AI switch.
+- `POST .../messages/:messageId/approve` and `/decline` on #general or a
+  private chat, with `{ index }` or `{ all: true }`: Do it or Skip on a
+  report's changes (only the person it acted for).
 - `POST .../messages/:messageId/undo` on #general or a private chat: undoes
   everything one manager report did, newest first (anyone who can post,
   for 24 hours). What someone changed since stays, and the error names it.
@@ -281,8 +287,9 @@ clicking or tapping it opens that chat.
 
 ## Decided (Dec 17 wireframe notes)
 
-1. **Automatic, with Undo.** The manager makes Projects and tasks in
-   `#general` on its own and reports them with an Undo, as designed above.
+1. **Suggested, then confirmed.** The manager suggests Projects and tasks
+   in `#general` and the person it's for confirms each, with Undo after
+   (decided Dec 21; it used to make them first, with Undo only).
 2. **Private chats are people only, unless they ask.** The manager reads
    one only after someone in it turns on its AI switch (decided Dec 18).
    Private chats with the manager stay in the Manager view.

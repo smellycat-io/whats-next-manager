@@ -1,6 +1,7 @@
+import type { ManagerAction } from "life-dashboard-shared-types";
 import { describe, expect, it } from "vitest";
 import type { ChatMessage } from "life-dashboard-shared-types";
-import { badgeCount, badgeText, canUndoReport, groupMessages, mentionsName, privateChatName, senderName, titleWithCount } from "./chat";
+import { badgeCount, badgeText, canUndoReport, groupMessages, mentionsName, privateChatName, senderName, titleWithCount, waitingCount } from "./chat";
 
 const message = (id: string, sentBy: string, createdAt: string): ChatMessage => ({ id, sentBy, text: id, mentions: [], createdAt, editedAt: null, deleted: false });
 
@@ -61,12 +62,24 @@ describe("senderName", () => {
   });
 });
 
+const action = (status: ManagerAction["status"], approvable = false): ManagerAction => ({ kind: "task", fields: { name: "Call Ena" }, status, approvable, undoable: status === "done" });
+
 describe("canUndoReport", () => {
-  const report = { actions: [], undoUntil: "2026-12-19T12:00:00.000Z", undone: false };
+  const report = { actions: [action("done")], undoUntil: "2026-12-19T12:00:00.000Z", undone: false };
   it("works for a day, once", () => {
     expect(canUndoReport(report, new Date("2026-12-19T11:00:00Z"))).toBe(true);
     expect(canUndoReport(report, new Date("2026-12-19T13:00:00Z"))).toBe(false);
     expect(canUndoReport({ ...report, undone: true }, new Date("2026-12-19T11:00:00Z"))).toBe(false);
+  });
+
+  it("waits until something has been confirmed", () => {
+    expect(canUndoReport({ ...report, actions: [action("proposed", true)] }, new Date("2026-12-19T11:00:00Z"))).toBe(false);
+  });
+});
+
+describe("waitingCount", () => {
+  it("counts the changes still waiting for an OK", () => {
+    expect(waitingCount([action("proposed", true), action("done"), action("declined"), action("proposed", true)])).toBe(2);
   });
 });
 

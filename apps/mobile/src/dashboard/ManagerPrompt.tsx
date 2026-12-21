@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
 import type { DriveSpace } from "life-dashboard-api-client";
-import type { ManagerChat, ManagerMessage } from "life-dashboard-shared-types";
-import { isAnswering, managerActionLabel } from "life-dashboard-task-rules";
+import type { ManagerChat, ManagerChoice, ManagerMessage } from "life-dashboard-shared-types";
+import { isAnswering } from "life-dashboard-task-rules";
 import { messageOf } from "../errors";
+import { ManagerActions } from "../ManagerActions";
 import { Pill } from "../Pill";
 import { useServices } from "../services";
 import { StatusMessage } from "../StatusMessage";
@@ -25,7 +26,7 @@ interface ManagerPromptProps {
   /** The space whose manager it asks: Home's manager on Home. */
   space: DriveSpace;
   kind: keyof typeof SUGGESTIONS;
-  /** After the manager changes things. */
+  /** After changes are confirmed. */
   onChanged: () => void;
 }
 
@@ -49,13 +50,12 @@ export function ManagerPrompt({ space, kind, onChanged }: ManagerPromptProps) {
       try {
         const loaded = await api.listChatMessages(space, chat.id);
         setMessages(loaded);
-        if (!isAnswering(loaded) && (loaded.at(-1)?.actions.length ?? 0) > 0) onChanged();
       } catch (loadError) {
         setError(`Couldn't load the reply: ${messageOf(loadError)}`);
       }
     }, POLL_MS);
     return () => clearTimeout(timer);
-  }, [api, space, chat, answering, messages, onChanged]);
+  }, [api, space, chat, answering, messages]);
 
   async function attempt<T>(change: () => Promise<T>, failure: string): Promise<T | null> {
     setError(null);
@@ -84,15 +84,14 @@ export function ManagerPrompt({ space, kind, onChanged }: ManagerPromptProps) {
     setSending(false);
   }
 
-  async function decide(message: ManagerMessage, index: number, approve: boolean) {
+  /** Do it or Skip on the changes a reply proposed (AI-MANAGER.md, Confirming changes). */
+  async function decide(message: ManagerMessage, choice: ManagerChoice, doIt: boolean) {
     if (!chat) return;
-    const updated = await attempt(
-      () => (approve ? api.approveManagerAction(space, chat.id, message.id, index) : api.declineManagerAction(space, chat.id, message.id, index)),
-      approve ? "Couldn't do it" : "Couldn't skip it",
-    );
-    if (!updated) return;
-    setMessages((all) => all.map((each) => (each.id === updated.id ? updated : each)));
-    if (approve) onChanged();
+    const updated = await attempt(() => api.decideManagerActions(space, chat.id, message.id, choice, doIt), doIt ? "Couldn't do it" : "Couldn't skip it");
+    // Some may have been made before one was refused: show what's there now.
+    const shown = updated ? [updated] : doIt ? await attempt(() => api.listChatMessages(space, chat.id), "Couldn't load the reply") : null;
+    if (shown) setMessages((all) => all.map((each) => shown.find((fresh) => fresh.id === each.id) ?? each));
+    if (doIt) onChanged();
   }
 
   function startOver() {
@@ -112,21 +111,10 @@ export function ManagerPrompt({ space, kind, onChanged }: ManagerPromptProps) {
           ) : (
             <Text style={message.role === "user" ? styles.questionText : styles.replyText}>{message.replyState === "failed" ? "The manager couldn't answer. Try again." : message.text}</Text>
           )}
-          {message.actions.map((action, index) => (
-            <View key={index} style={styles.action}>
-              <Text style={styles.muted}>
-                {managerActionLabel(action)}
-                {action.whereName ? ` · ${action.whereName}` : ""}
-                {action.status === "declined" ? " · Skipped" : action.status === "undone" ? " · Undone" : ""}
-              </Text>
-              {action.status === "proposed" && action.approvable && (
-                <View style={styles.choices}>
-                  <Pill label="Do it" on onPress={() => void decide(message, index, true)} />
-                  <Pill label="Skip" onPress={() => void decide(message, index, false)} />
-                </View>
-              )}
-            </View>
-          ))}
+          {message.actions.length > 0 && !isAnswering([message]) && (
+            // The person asked it themselves, so they confirm.
+            <ManagerActions actions={message.actions} decides askerName="you" onDecide={(choice, doIt) => void decide(message, choice, doIt)} />
+          )}
         </View>
       ))}
       <View style={styles.composer}>
@@ -160,5 +148,4 @@ const styles = StyleSheet.create({
   replyText: { ...type.body, color: colors.text },
   thinking: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
   muted: { ...type.small, color: colors.muted },
-  action: { gap: spacing.xs },
 });

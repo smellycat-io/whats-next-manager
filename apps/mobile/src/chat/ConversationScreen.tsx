@@ -2,9 +2,10 @@ import { useEffect, useRef, useState } from "react";
 import { Alert, BackHandler, KeyboardAvoidingView, Platform, Pressable, ScrollView, type ScrollViewInstance, StyleSheet, Switch, Text, View } from "react-native";
 import { type PrivateChat, type ProjectMember, type Workspace, can } from "life-dashboard-shared-types";
 import { useConversation } from "life-dashboard-team-chat";
-import { AI_ON_NOTICE, canUndoReport, groupMessages, managerActionLabel, memberName, privateChatName, senderName } from "life-dashboard-task-rules";
+import { AI_ON_NOTICE, canUndoReport, groupMessages, memberName, privateChatName, senderName } from "life-dashboard-task-rules";
 import { Button } from "../Button";
 import { Heading } from "../Heading";
+import { ManagerActions } from "../ManagerActions";
 import { StatusMessage } from "../StatusMessage";
 import { TextField } from "../TextField";
 import { useServices } from "../services";
@@ -37,7 +38,7 @@ const timeOf = (iso: string) => new Date(iso).toLocaleTimeString(undefined, { ho
 export function ConversationScreen({ workspace, chatId, chat, ai, people, currentUserId, onChatsChanged, onBack }: ConversationScreenProps) {
   const { api } = useServices();
   const conversation = chatId ? ({ kind: "private", chatId } as const) : ({ kind: "channel", workspaceId: workspace.id, channelId: "general" } as const);
-  const { messages, hasOlder, error, loadOlder, send, edit, remove, undoReport } = useConversation(api, conversation, conversationHost);
+  const { messages, hasOlder, error, loadOlder, send, edit, remove, undoReport, decideReport } = useConversation(api, conversation, conversationHost);
   const [text, setText] = useState("");
   const [editingId, setEditingId] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
@@ -185,11 +186,12 @@ export function ConversationScreen({ workspace, chatId, chat, ai, people, curren
                     </Text>
                     {message.report && !message.deleted && (
                       <View style={styles.report}>
-                        {message.report.actions.map((action, index) => (
-                          <Text key={index} style={[styles.reportLine, action.status === "undone" && styles.reportUndone]}>
-                            • {managerActionLabel(action)}
-                          </Text>
-                        ))}
+                        <ManagerActions
+                          actions={message.report.actions}
+                          decides={canPost && message.report.askedBy === currentUserId}
+                          askerName={nameOf(message.report.askedBy ?? "")}
+                          onDecide={(choice, doIt) => void decideReport(message.id, choice, doIt)}
+                        />
                         {message.report.undone ? (
                           <Text style={styles.meta}>Undone</Text>
                         ) : (
@@ -233,11 +235,9 @@ const styles = StyleSheet.create({
   mentionsMe: { backgroundColor: colors.surfaceSunk, borderRadius: radius, paddingHorizontal: spacing.xs },
   meta: { ...type.small, color: colors.muted },
   report: { marginTop: spacing.xs, padding: spacing.sm, borderRadius: radius, backgroundColor: colors.surfaceSunk, gap: 2 },
-  reportLine: { ...type.small, color: colors.text },
   aiSwitch: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
   aiLabel: { ...type.small, fontWeight: "600", color: colors.text },
   aiNotice: { ...type.small, color: colors.text, padding: spacing.sm, borderRadius: radius, backgroundColor: colors.surfaceSunk, borderLeftWidth: 3, borderLeftColor: colors.signal },
-  reportUndone: { color: colors.muted, textDecorationLine: "line-through" },
   composer: { padding: spacing.md, gap: spacing.xs, borderTopWidth: 1, borderTopColor: colors.border, backgroundColor: colors.surface },
   composerRow: { flexDirection: "row", alignItems: "flex-end", gap: spacing.sm },
   box: { flex: 1, maxHeight: 120 },
