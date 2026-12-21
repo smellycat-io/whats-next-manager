@@ -20,7 +20,7 @@ import { FilingCheck } from "./FilingCheck";
 import { filterTitle, hashFor, matchesFilter, type TaskFilter } from "./filter";
 import { ArchiveView } from "./ArchiveView";
 import { KanbanBoard } from "./KanbanBoard";
-import { areaParts, localToday, sortTasks, statusChange, type TaskGrouping, type TaskSort } from "life-dashboard-task-rules";
+import { areaParts, localToday, matchesSearch, searchWords, sortTasks, statusChange, type TaskGrouping, type TaskSort } from "life-dashboard-task-rules";
 import { TaskControls } from "./TaskControls";
 import { TaskList } from "./TaskList";
 import { TaskPanel } from "./TaskPanel";
@@ -60,6 +60,8 @@ export function TodosPage({ tasksState, filter, currentUserId }: TodosPageProps)
   const [sort, setSort] = useState<TaskSort>("priority");
   const [grouping, setGrouping] = useState<TaskGrouping>("project");
   const [showKey, setShowKey] = useState("");
+  // The search box narrows List and Kanban; like Show, it's the page's own.
+  const [query, setQuery] = useState("");
   // Kanban's archive, opened from its Done column.
   const [archiveOpen, setArchiveOpen] = useState(false);
   // A settings panel belongs to the page it was opened on.
@@ -67,6 +69,7 @@ export function TodosPage({ tasksState, filter, currentUserId }: TodosPageProps)
   useEffect(() => {
     setSettingsOpen(false);
     setShowKey("");
+    setQuery("");
     setArchiveOpen(false);
   }, [page]);
   // Only a space's page has Documents and a manager; leaving one goes back to its tasks.
@@ -143,7 +146,12 @@ export function TodosPage({ tasksState, filter, currentUserId }: TodosPageProps)
       : undefined;
   const showOptions = showParts && [{ id: "", label: `All of ${filterTitle(filter, directory)}` }, ...showParts.map(({ key, label }) => ({ id: key, label }))];
   const shownPart = showParts?.find((part) => part.key === showKey);
-  const sortedTasks = sortTasks(shownPart ? shownTasks.filter(shownPart.matches) : shownTasks, sort, directory);
+  const sortedTasks = sortTasks(
+    (shownPart ? shownTasks.filter(shownPart.matches) : shownTasks).filter((task) => matchesSearch(task, query, directory)),
+    sort,
+    directory,
+  );
+  const searching = searchWords(query).length > 0;
   const openTasks = sortedTasks.filter((task) => !task.completed);
   const setPriority = (taskId: string, importance: number | null) => void updateTask(taskId, { importance });
   const viewProps = { directory, today: localToday(), selectedTaskId, onSelect: selectTask, onPriority: setPriority };
@@ -180,10 +188,11 @@ export function TodosPage({ tasksState, filter, currentUserId }: TodosPageProps)
         </header>
         {onTasks && (
           <TaskControls
+            search={{ value: query, onChange: setQuery }}
             show={showOptions ? { options: showOptions, value: showKey, onChange: setShowKey } : undefined}
             grouping={showing === "list" ? { value: grouping, onChange: setGrouping } : undefined}
             sort={{ value: sort, onChange: setSort, label: showing === "list" ? "Sort by" : "Sort cards by" }}
-            summary={showing === "list" ? `${openTasks.length} open task${openTasks.length === 1 ? "" : "s"}` : undefined}
+            summary={searching ? matchSummary(showing === "list" ? openTasks.length : sortedTasks.length, query) : showing === "list" ? `${openTasks.length} open task${openTasks.length === 1 ? "" : "s"}` : undefined}
           />
         )}
         {!onTasks || !canAdd ? null : adding ? (
@@ -256,7 +265,7 @@ export function TodosPage({ tasksState, filter, currentUserId }: TodosPageProps)
         ) : loading ? (
           <p className="empty">Loading…</p>
         ) : showing === "list" ? (
-          <TaskList {...viewProps} tasks={openTasks} grouping={grouping} onComplete={(taskId) => moveTask(taskId, "Done")} />
+          <TaskList {...viewProps} tasks={openTasks} grouping={grouping} emptyText={searching ? "No open tasks match. Done ones are in Kanban." : undefined} onComplete={(taskId) => moveTask(taskId, "Done")} />
         ) : archiveOpen ? (
           <ArchiveView {...viewProps} tasks={sortedTasks} onReopen={(taskId) => moveTask(taskId, "To Do")} onDelete={(taskId) => void removeTask(taskId)} onBack={() => setArchiveOpen(false)} />
         ) : (
@@ -300,4 +309,10 @@ export function TodosPage({ tasksState, filter, currentUserId }: TodosPageProps)
       )}
     </div>
   );
+}
+
+/** What a search found: "3 tasks match", or "No tasks match “deck”". */
+function matchSummary(count: number, query: string): string {
+  if (count === 0) return `No tasks match “${query.trim()}”`;
+  return `${count} task${count === 1 ? "" : "s"} match${count === 1 ? "es" : ""}`;
 }
