@@ -110,3 +110,39 @@ describe("linking tasks", () => {
     expect(allItems().filter((item) => item.type === "DEADLINE_LINK")).toEqual([]);
   });
 });
+
+describe("Home's calendar", () => {
+  beforeEach(() =>
+    resetTable([
+      ...allItems(),
+      { pk: `USER#${ME}`, sk: "WORKSPACE_MEMBERSHIP#pmi", type: "WORKSPACE_MEMBERSHIP" },
+      { pk: "USER#reader", sk: "WORKSPACE_MEMBERSHIP#pmi", type: "WORKSPACE_MEMBERSHIP" },
+      { pk: "WORKSPACE#pmi", sk: "MEMBER#reader", type: "MEMBER", role: "viewer", projectIds: ["maf"] },
+      { pk: "WORKSPACE#pmi", sk: "PROJECT#pen", type: "WORKSPACE_PROJECT", name: "Hidden project" },
+      { pk: "PROJECT#pen", sk: "METADATA", type: "PROJECT", name: "Hidden project", workspaceId: "pmi" },
+      { pk: `USER#${ME}`, sk: "PROJECT#garden", type: "PROJECT", name: "Garden", areaIds: [] },
+    ]),
+  );
+
+  it("shows every deadline the person can see, soonest first, each with its space's name", async () => {
+    await add("/workspaces/pmi", { name: "Sample trust", date: "2027-03-01" });
+    await add("/projects/maf", { name: "Sample board meeting", date: "2027-01-10" });
+    await add("/projects/pen", { name: "Sample pitch", date: "2027-01-12" });
+    await add("/areas/health", { name: "Sample renewal", date: "2027-02-01" });
+    await add("/projects/garden", { name: "Sample planting", date: "2027-04-01" });
+
+    const { body: mine } = await request(app).get("/homes/me/deadlines").expect(200);
+    expect(mine.map(({ name, spaceName }: { name: string; spaceName: string }) => `${name} · ${spaceName}`)).toEqual([
+      "Sample board meeting · Sample project",
+      "Sample pitch · Hidden project",
+      "Sample renewal · Health",
+      "Sample trust · Sample org",
+      "Sample planting · Garden",
+    ]);
+    expect(mine[0]).toEqual({ id: expect.any(String), name: "Sample board meeting", date: "2027-01-10", space: { kind: "project", id: "maf" }, spaceName: "Sample project" });
+
+    // Someone limited to one Project doesn't see the others' deadlines.
+    const { body: theirs } = await request(app).get("/homes/me/deadlines").set(asReader).expect(200);
+    expect(theirs.map(({ name }: { name: string }) => name)).toEqual(["Sample board meeting", "Sample trust"]);
+  });
+});

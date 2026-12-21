@@ -2402,7 +2402,7 @@ button.calendar-day[aria-pressed="true"] {
 }
 .calendar-list li {
   display: grid;
-  grid-template-columns: 2.75rem minmax(0, 1fr);
+  grid-template-columns: 3.75rem minmax(0, 1fr);
   align-items: center;
   font-size: 13px;
 }
@@ -3396,4 +3396,37 @@ button.calendar-item:hover {
 .deadline-form {
   display: grid;
   gap: var(--space-md);
+}
+
+/* A deadline on the calendar (DEADLINES.md): red outline, date and bar, white when the day is picked; listed first, bold with a red edge. */
+button.calendar-day.deadline {
+  box-shadow: inset 0 0 0 1.5px var(--error);
+}
+button.calendar-day.deadline .calendar-date {
+  color: var(--error);
+}
+button.calendar-day.deadline[aria-pressed="true"] {
+  box-shadow: none;
+}
+button.calendar-day.deadline[aria-pressed="true"] .calendar-date {
+  color: inherit;
+}
+.mark-deadline {
+  display: inline-block;
+  width: 0.8rem;
+  height: 0.2rem;
+  margin-top: 0.12rem;
+  border-radius: var(--radius-pill);
+  background: var(--error);
+}
+button.calendar-day[aria-pressed="true"] .mark-deadline {
+  background: currentColor;
+}
+.deadline-key {
+  color: var(--error);
+}
+.calendar-deadline .calendar-item {
+  font-weight: 700;
+  border-left: 3px solid var(--error);
+  padding-left: var(--space-sm);
 }

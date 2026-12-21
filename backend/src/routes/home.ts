@@ -5,6 +5,7 @@ import { notFound } from "../http/errors";
 import { getItem, userPk } from "../db/client";
 import { sortKeys } from "../db/keys";
 import { homeBudget } from "../lib/budget";
+import { homeDeadlines } from "../lib/deadlines";
 import { allowedAreaIds, rememberAccount, setAllowedAreaIds } from "../manager/home";
 import { spaceAccess } from "../lib/space-access";
 import type { SpaceAccess } from "../lib/spaces";
@@ -37,6 +38,12 @@ homesRouter.use("/:homeId/manager", managerSettingsRouter(homeSpace));
 homesRouter.get("/:homeId/budget", async (req, res) => {
   await homeSpace(req);
   res.json(await homeBudget(req.userId));
+});
+
+// Home's calendar: every deadline the person can see (DEADLINES.md).
+homesRouter.get("/:homeId/deadlines", async (req, res) => {
+  await homeSpace(req);
+  res.json(await homeDeadlines(req.userId));
 });
 
 // The Areas whose changes Home's manager makes without asking: [{ id, name }].

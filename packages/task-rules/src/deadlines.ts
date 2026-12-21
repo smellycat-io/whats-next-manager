@@ -1,4 +1,4 @@
-import { can, type Deadline, type Task } from "life-dashboard-shared-types";
+import { can, type CalendarDeadline, type Deadline, type Task } from "life-dashboard-shared-types";
 import { shortDate } from "./dashboard";
 import type { TaskDirectory } from "./directory";
 import { matchesFilter } from "./filters";
@@ -36,6 +36,16 @@ export function deadlineSpaces(page: { kind: DeadlineSpace["kind"]; id: string }
 export function byDate<D extends Deadline>(deadlines: D[], today: string): { upcoming: D[]; past: D[] } {
   const sorted = [...deadlines].sort((a, b) => a.date.localeCompare(b.date) || a.name.localeCompare(b.name));
   return { upcoming: sorted.filter((deadline) => deadline.date >= today), past: sorted.filter((deadline) => deadline.date < today).reverse() };
+}
+
+/** A calendar day's deadlines, listed above its tasks due. */
+export function deadlinesOn<D extends CalendarDeadline>(deadlines: D[], date: string): D[] {
+  return deadlines.filter((deadline) => deadline.date === date);
+}
+
+/** What a calendar lists for a deadline: its name, and on Home its space's. */
+export function calendarLabel({ name, spaceName }: CalendarDeadline): string {
+  return spaceName ? `${name} · ${spaceName}` : name;
 }
 
 /** The date block on a deadline's card: "DEC" over "22". */

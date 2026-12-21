@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import type { DriveSpace } from "life-dashboard-api-client";
-import type { Budget } from "life-dashboard-shared-types";
+import type { Budget, CalendarDeadline } from "life-dashboard-shared-types";
 import { contextOf, localToday, projectCards, spaceItems, sprintLists, statusChange } from "life-dashboard-task-rules";
 import { api } from "../api";
 import { BudgetPreview } from "../dashboard/BudgetPreview";
@@ -65,6 +65,7 @@ export function DashboardPage({ of, tasksState, currentUserId, canSeeBudget, onO
         : undefined;
   const budgetOn = usePreview("budget");
   const budget = useSpaceBudget(space, budgetOn && canSeeBudget);
+  const deadlines = useCalendarDeadlines(space);
   const cards = (
     <ProjectCards
       title={area ? `In ${area.name}` : of.kind === "project" ? "Programs" : "Projects"}
@@ -101,7 +102,7 @@ export function DashboardPage({ of, tasksState, currentUserId, canSeeBudget, onO
         )}
       </div>
       <div className="dashboard-side">
-        <CalendarCard tasks={tasks} today={today} onOpenTask={onOpenTask} />
+        <CalendarCard tasks={tasks} deadlines={deadlines} today={today} onOpenTask={onOpenTask} />
         {!budgetOn ? <BudgetComingSoonCard /> : budget && <BudgetPreview budget={budget} href={budgetHash(of.kind === "home" ? null : of)} />}
         {!area && <ChatCard of={of} directory={directory} currentUserId={currentUserId} />}
       </div>
@@ -121,4 +122,18 @@ function useSpaceBudget(space: DriveSpace, canSee: boolean): Budget | null {
     };
   }, [space.kind, space.id, canSee]);
   return budget;
+}
+
+/** The calendar's deadlines: Home's every one, or the space's own. None while loading or if they can't be. */
+function useCalendarDeadlines(space: DriveSpace): CalendarDeadline[] {
+  const [deadlines, setDeadlines] = useState<CalendarDeadline[]>([]);
+  useEffect(() => {
+    let current = true;
+    setDeadlines([]);
+    api.calendarDeadlines(space).then((loaded) => current && setDeadlines(loaded), () => undefined);
+    return () => {
+      current = false;
+    };
+  }, [space.kind, space.id]);
+  return deadlines;
 }
