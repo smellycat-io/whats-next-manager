@@ -4,6 +4,7 @@ import type { Task, TaskStatus } from "life-dashboard-shared-types";
 import { DashboardPage } from "../budget/DashboardPage";
 import { BudgetView } from "../budget/ComingSoon";
 import { QuestionsPage } from "../dashboard/QuestionsPage";
+import { DeadlinesPage } from "../deadlines/DeadlinesPage";
 import { DrivePage } from "../drive/DrivePage";
 import { chatHash } from "../chat/chat-hash";
 import { ViewSwitch } from "../layout/ViewSwitch";
@@ -27,12 +28,13 @@ import { TaskPanel } from "./TaskPanel";
 import type { TasksState } from "./useTasks";
 import { Heading } from "../layout/Heading";
 
-type View = "dashboard" | "list" | "kanban" | "tracker" | "questions" | "chat" | "budget" | "documents" | "manager";
+type View = "dashboard" | "list" | "kanban" | "deadlines" | "tracker" | "questions" | "chat" | "budget" | "documents" | "manager";
 
 const VIEW_LABELS: Record<View, string> = {
   dashboard: "Dashboard",
   list: "List",
   kanban: "Kanban",
+  deadlines: "Deadlines",
   tracker: "Tracker",
   questions: "Questions",
   chat: "Chat",
@@ -90,6 +92,7 @@ export function TodosPage({ tasksState, filter, currentUserId }: TodosPageProps)
       ["dashboard", space !== null],
       ["list", true],
       ["kanban", true],
+      ["deadlines", space !== null],
       ["tracker", hasTracker && space !== null],
       ["questions", Boolean(workspace || project || area)],
       ["chat", chatWorkspaceId !== null],
@@ -228,6 +231,8 @@ export function TodosPage({ tasksState, filter, currentUserId }: TodosPageProps)
             canAddProjects={may("projects", "edit")}
             canAddPrograms={Boolean(project?.shared) && may("programs", "edit")}
           />
+        ) : showing === "deadlines" && space && space.kind !== "home" ? (
+          <DeadlinesPage key={`deadlines:${page}`} page={{ kind: space.kind, id: space.id }} tasksState={tasksState} onOpenTask={selectTask} />
         ) : showing === "questions" && space && space.kind !== "home" ? (
           <QuestionsPage
             key={`questions:${page}`}

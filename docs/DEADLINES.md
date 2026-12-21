@@ -42,21 +42,37 @@ Under each space: `/areas/:id/deadlines`, `/projects/:id/deadlines`,
 A Workspace's deadlines link to its Projects' tasks; an Area's to the
 tasks filed under it.
 
+## Deadlines view
+
+A Deadlines tab after Kanban on every Workspace, Project and Area (web,
+wireframes p17; `apps/web/src/deadlines/`). A Workspace's tab also shows
+its Projects' deadlines; an Area's those of the spaces filed under it, a
+filed Workspace's Projects included (`deadlineSpaces` in task-rules). Each
+is loaded from its own space, so its permissions apply, and a card says
+which space it's in when that isn't the page's own.
+
+Cards to come are soonest first, with a red edge, a date block and how
+many days are left; past ones fold away under "Past deadlines". Each card
+shows its description (Edit, with Delete), "1 of 3 done" with a bar, and
+its linked tasks as task rows with Unlink. An unlinked task stays on the
+card with Undo until the page is left. Under a linked open task, red "Due
+after this deadline" when its date is later, or amber "Give it a date
+before …" when it has none. "Link another task" offers the space's tasks
+not linked yet. New deadline is beside the cards for whoever can edit the
+page's tasks. Red is the error token, amber the queued one.
+
 ## Still to build
 
 In order, each its own PR:
-1. **Deadlines view** after Kanban on every Workspace, Project and Area
-   (wireframes p17, p26): cards soonest first, progress, linked tasks with
-   Unlink and Undo, "Due after this deadline" and "Give it a date before…"
-   warnings. A Workspace's view also shows its Projects' deadlines; an
-   Area's those of the spaces filed under it.
-2. **Calendars**: deadline days marked with the error colour, listed
+1. **Calendars**: deadline days marked with the error colour, listed
    first, a "Deadline" key. Home shows every deadline; a space's calendar
    its own.
-3. **Matching**: the manager suggests and links tasks when a deadline is
-   made or its date or description changes, and on "Re-check matches".
-   One small Haiku call per run, never on page load, free for everyone
-   (`PRICING.md`); spaces on Ollama run it locally.
-4. **From the tracker**: on Projects with a tracker, Programs rows whose
+2. **Matching**: the manager suggests and links tasks when a deadline is
+   made or its date or description changes, and on "Re-check matches",
+   with close ones under "Might also fit". One small Haiku call per run,
+   never on page load, free for everyone (`PRICING.md`); spaces on Ollama
+   run it locally.
+3. **From the tracker**: on Projects with a tracker, Programs rows whose
    Deadlines cell has a clear date are offered for review; nothing is
    made without a yes.
+4. **Phone**: the Deadlines tab on the phone (wireframes p26).
