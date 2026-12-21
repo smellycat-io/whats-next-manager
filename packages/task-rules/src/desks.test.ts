@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { DeskReport, DriveItem, Project, Task } from "life-dashboard-shared-types";
-import { deskReports, deskSpacesOfPage, deskSpacesOfProject, deskTasks, openTasksLine, ownDesks, reportFooter, sourceName } from "./desks";
+import { deskReports, deskSpacesOfPage, deskSpacesOfProject, deskTasks, openTasksLine, ownDesks, reportFooter, sourceName, webPage } from "./desks";
 import { TaskDirectory } from "./directory";
 
 const task = (id: string, name: string, deskId: string | null, completed = false) => ({ id, name, deskId, completed }) as Task;
@@ -60,6 +60,10 @@ describe("a report", () => {
   it("counts its sources and says what it cost", () => {
     expect(reportFooter(report, "MAF")).toBe("Sources: 2 MAF documents, 1 task · Cost: 3 AI jobs");
     expect(reportFooter({ ...report, sources: [], jobsUsed: null }, "MAF")).toBe("Sources: none listed · Cost: no AI jobs");
+    const web = { kind: "web" as const, id: "https://example.org/trusts", title: "Registering a trust" };
+    expect(reportFooter({ ...report, sources: [...report.sources, web] }, "MAF")).toBe("Sources: 2 MAF documents, 1 task, 1 web page · Cost: 3 AI jobs");
+    expect(webPage(web.id, { ...report, sources: [web] })).toEqual({ url: web.id, title: "Registering a trust" });
+    expect(webPage("deed", report)).toBeNull();
   });
 
   it("names where a point came from", () => {

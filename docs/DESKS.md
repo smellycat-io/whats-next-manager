@@ -179,7 +179,10 @@ manager's daily cap, and each report shows its cost.
 
 **Outside research.** Desk reports may search the web (Claude's web
 search tool), so a report can cite outside sources such as state trust
-law. Ordinary chat questions can't. It's billed at $10 per 1,000 searches
+law. **Built:** a desk's own chats on Claude get `web_search` (at most 8
+searches a reply); the space's chats and gap checks don't. A desk reply
+that writes a report or searches counts one AI job; desk chats run on
+Sonnet. It's billed at $10 per 1,000 searches
 (1¢ each), plus the pages it reads as input tokens. It works with Claude
 only: on Ollama a report uses the space alone and says so. It needs no
 new infrastructure. Each report lists the web pages it used, and its
@@ -218,6 +221,6 @@ cost includes the searches.
    findings on the desk at once (findings aren't a change to the space).
    Research it starts a desk chat asking for a report on the gap; Add a
    task opens Add a task with its text. Either marks it handled.
-6. Web search for reports.
+6. Web search for reports. **Built.**
 7. Limiting people to some desks.
 8. The phone: Android, then iPhone.
