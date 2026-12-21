@@ -13,13 +13,15 @@ interface TaskListProps {
   onSelect: (taskId: string) => void;
   onComplete: (taskId: string) => void;
   onPriority: (taskId: string, importance: number | null) => void;
+  /** Said when there's nothing to list; by default, nothing's open. */
+  emptyText?: string;
 }
 
 /** Open tasks in their groups, each a box with its count (ARCHITECTURE.md, To-Dos view switcher). Done tasks show in Kanban. */
-export function TaskList({ tasks, grouping, directory, today, selectedTaskId, onSelect, onComplete, onPriority }: TaskListProps) {
+export function TaskList({ tasks, grouping, directory, today, selectedTaskId, onSelect, onComplete, onPriority, emptyText = "Nothing open. Add a task above." }: TaskListProps) {
   const groups = groupTasks(tasks, grouping, directory);
   const waitingOn = waitingLookup(tasks);
-  if (groups.length === 0) return <p className="empty">Nothing open. Add a task above.</p>;
+  if (groups.length === 0) return <p className="empty">{emptyText}</p>;
 
   return (
     <div className="task-list">

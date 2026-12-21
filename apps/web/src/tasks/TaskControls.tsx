@@ -7,6 +7,8 @@ export interface ShowOption {
 }
 
 interface TaskControlsProps {
+  /** Narrows the tasks to those matching every word (matchesSearch). */
+  search: { value: string; onChange: (query: string) => void };
   /** What Show can narrow to; left out when there's only the whole space. */
   show?: { options: ShowOption[]; value: string; onChange: (id: string) => void };
   /** Left out on Kanban, whose columns are its grouping. */
@@ -16,10 +18,21 @@ interface TaskControlsProps {
   summary?: string;
 }
 
-/** List and Kanban's Show, Group by and Sort by (ARCHITECTURE.md, To-Dos view switcher). */
-export function TaskControls({ show, grouping, sort, summary }: TaskControlsProps) {
+/** List and Kanban's search, Show, Group by and Sort by (ARCHITECTURE.md, To-Dos view switcher). */
+export function TaskControls({ search, show, grouping, sort, summary }: TaskControlsProps) {
   return (
     <div className="task-controls">
+      <input
+        type="search"
+        className="task-search"
+        aria-label="Search tasks"
+        placeholder="Search tasks"
+        value={search.value}
+        onChange={(event) => search.onChange(event.target.value)}
+        onKeyDown={(event) => {
+          if (event.key === "Escape") search.onChange("");
+        }}
+      />
       {show && (
         <label>
           Show
