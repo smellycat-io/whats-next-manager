@@ -97,6 +97,7 @@ function task(id: string, fields: Partial<Task> = {}): Task {
     actualCost: null,
     costUnknown: false,
     programId: null,
+    deskId: null,
     ...fields,
   };
 }

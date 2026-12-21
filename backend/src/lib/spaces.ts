@@ -34,6 +34,8 @@ export interface Space extends SpaceRef {
   /** Its deadlines, and their links to tasks (DEADLINES.md). */
   deadlines: SortKey;
   deadlineLinks: SortKey;
+  /** Its desks (DESKS.md): a Workspace's or project's only. */
+  desks: SortKey;
 }
 
 export function spaceFrom(ref: SpaceRef): Space {
@@ -51,6 +53,7 @@ export function spaceFrom(ref: SpaceRef): Space {
       budget: new SortKey(`BUDGET_LINE#${ref.kind}:${ref.id}#`),
       deadlines: new SortKey(`DEADLINE#${ref.kind}:${ref.id}#`),
       deadlineLinks: new SortKey(`DEADLINE_LINK#${ref.kind}:${ref.id}#`),
+      desks: new SortKey(`DESK#${ref.kind}:${ref.id}#`),
     };
   }
   if (ref.kind === "home") throw new Error("A Home is always personal");
@@ -65,6 +68,7 @@ export function spaceFrom(ref: SpaceRef): Space {
     budget: new SortKey("BUDGET_LINE#"),
     deadlines: new SortKey("DEADLINE#"),
     deadlineLinks: new SortKey("DEADLINE_LINK#"),
+    desks: new SortKey("DESK#"),
   };
 }
 
@@ -83,7 +87,7 @@ export interface SpaceAccess {
 export type SpaceOf = (req: Request, need: Need) => Promise<SpaceAccess>;
 
 /** The items a space keeps under one sort-key prefix, moved and deleted with it as they are. */
-const KEYED_CONTENT = ["tracker", "budget", "deadlines", "deadlineLinks"] as const;
+const KEYED_CONTENT = ["tracker", "budget", "deadlines", "deadlineLinks", "desks"] as const;
 
 async function deleteKeyed(space: Space, key: SortKey): Promise<void> {
   const items = await queryByPk(space.pk, key.prefix);

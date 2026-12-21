@@ -67,6 +67,8 @@ export interface Task {
   costUnknown: boolean;
   /** The program (a Programs row on its Project's tracker) it's part of. */
   programId: string | null;
+  /** The desk it's on (DESKS.md): one of its project's, or of that Project's Workspace. */
+  deskId: string | null;
 }
 
 /** The fields a client may send when creating or updating a task. */
@@ -96,6 +98,7 @@ export type TaskInput = Partial<
     /** Giving an estimatedCost clears it. */
     | "costUnknown"
     | "programId"
+    | "deskId"
   >
 >;
 
@@ -609,6 +612,27 @@ export interface ConnectRequest {
 /** Money in or out (BUDGETS.md). */
 export const BUDGET_LINE_KINDS = ["income", "expense"] as const;
 export type BudgetLineKind = (typeof BUDGET_LINE_KINDS)[number];
+
+/**
+ * A standing area of research inside one Workspace or project (DESKS.md),
+ * with its own manager: Trust formation for MAF, Accounting for PMI.
+ */
+export interface Desk {
+  id: string;
+  name: string;
+  /** What it covers, which steers its manager and decides what counts as a gap. */
+  covers: string;
+  space: { kind: "workspace" | "project"; id: string };
+  /** Its folder in Documents › Desks, where its reports go; null once someone deletes it. */
+  folderId: string | null;
+  /** Its open tasks the person sees. */
+  openTasks: number;
+  createdBy: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type DeskInput = Partial<Pick<Desk, "name" | "covers">>;
 
 /**
  * A date something has to be done by, in a Workspace, Project or Area
