@@ -14,6 +14,7 @@ import type {
   DriveItemUpdate,
   ManagerChat,
   ManagerEngine,
+  ManagerChoice,
   ManagerMessage,
   NotifyLevel,
   ManagerQuestion,
@@ -303,6 +304,11 @@ export class ApiClient {
     return this.request("DELETE", spacePath(space, "deadlines", encodeURIComponent(deadlineId)));
   }
 
+  /** Re-check matches: the manager looks for the deadline's tasks again. */
+  recheckDeadline(space: DriveSpace, deadlineId: string): Promise<Deadline> {
+    return this.request("POST", spacePath(space, "deadlines", `${encodeURIComponent(deadlineId)}/match`));
+  }
+
   /** Links a task to a deadline by hand; also the Undo after an unlink. */
   linkToDeadline(space: DriveSpace, deadlineId: string, taskId: string): Promise<DeadlineLink> {
     return this.request("PUT", spacePath(space, "deadlines", `${encodeURIComponent(deadlineId)}/links/${encodeURIComponent(taskId)}`));
@@ -472,22 +478,9 @@ export class ApiClient {
     return this.request("POST", chatsPath(space, `${encodeURIComponent(chatId)}/messages/${encodeURIComponent(messageId)}/undo`), { index });
   }
 
-  /** Does what Home's manager proposed; `always` stops it asking for that Area (HOME.md). */
-  approveManagerAction(space: DriveSpace, chatId: string, messageId: string, index: number, always = false): Promise<ManagerMessage> {
-    return this.request("POST", chatsPath(space, `${encodeURIComponent(chatId)}/messages/${encodeURIComponent(messageId)}/approve`), { index, always });
-  }
-
-  declineManagerAction(space: DriveSpace, chatId: string, messageId: string, index: number): Promise<ManagerMessage> {
-    return this.request("POST", chatsPath(space, `${encodeURIComponent(chatId)}/messages/${encodeURIComponent(messageId)}/decline`), { index });
-  }
-
-  /** The Areas Home's manager changes without asking. */
-  homeAllowedAreas(): Promise<{ id: string; name: string }[]> {
-    return this.request("GET", "/homes/me/allowed-areas");
-  }
-
-  stopAllowingArea(areaId: string): Promise<void> {
-    return this.request("DELETE", `/homes/me/allowed-areas/${encodeURIComponent(areaId)}`);
+  /** Do it or Skip on changes a reply proposed, by the person who asked (AI-MANAGER.md, Confirming changes). */
+  decideManagerActions(space: DriveSpace, chatId: string, messageId: string, choice: ManagerChoice, doIt: boolean): Promise<ManagerMessage> {
+    return this.request("POST", chatsPath(space, `${encodeURIComponent(chatId)}/messages/${encodeURIComponent(messageId)}/${doIt ? "approve" : "decline"}`), choice);
   }
 
   previewInvite(token: string): Promise<InvitePreview> {
@@ -612,6 +605,11 @@ export class ApiClient {
 
   deleteChatMessage(conversation: ConversationRef, messageId: string): Promise<void> {
     return this.request("DELETE", `${conversationPath(conversation)}/messages/${encodeURIComponent(messageId)}`);
+  }
+
+  /** Do it or Skip on changes a manager's report proposed, by the person it acted for. */
+  decideChatReport(conversation: ConversationRef, messageId: string, choice: ManagerChoice, doIt: boolean): Promise<ChatMessage> {
+    return this.request("POST", `${conversationPath(conversation)}/messages/${encodeURIComponent(messageId)}/${doIt ? "approve" : "decline"}`, choice);
   }
 
   /** Undoes everything one of the manager's reports did (CHAT.md); returns the report, marked undone. */

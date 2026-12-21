@@ -1,4 +1,4 @@
-import { CHAT_MANAGER_ID, type ChatMessage, type ChatReport, type ChatUnread, type NotifyLevel, type PrivateChat } from "life-dashboard-shared-types";
+import { CHAT_MANAGER_ID, type ChatMessage, type ChatReport, type ChatUnread, type ManagerAction, type NotifyLevel, type PrivateChat } from "life-dashboard-shared-types";
 
 /**
  * How team chat reads in both apps (CHAT.md): messages grouped by sender
@@ -66,9 +66,14 @@ export function senderName(sentBy: string, currentUserId: string | null, nameOf:
   return sentBy === CHAT_MANAGER_ID ? "Manager" : nameOf(sentBy);
 }
 
-/** Whether a manager report's Undo still works: not undone yet, and within its day. */
+/** Whether a manager report's Undo still works: something done, not undone yet, and within its day. */
 export function canUndoReport(report: ChatReport, now = new Date()): boolean {
-  return !report.undone && now.toISOString() < report.undoUntil;
+  return !report.undone && report.actions.some((action) => action.status === "done") && now.toISOString() < report.undoUntil;
+}
+
+/** How many of the manager's proposed changes still wait for an OK (AI-MANAGER.md, Confirming changes). */
+export function waitingCount(actions: ManagerAction[]): number {
+  return actions.filter((action) => action.approvable).length;
 }
 
 /** The banner both apps show while a conversation's AI switch is on (CHAT.md, The AI switch). */

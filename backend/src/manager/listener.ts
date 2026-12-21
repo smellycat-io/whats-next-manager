@@ -13,6 +13,7 @@ import { workspaceScope } from "../lib/scopes";
 import { roleInSpace } from "../lib/space-access";
 import { type Space, spaceFrom } from "../lib/spaces";
 import { undoAction } from "./actions";
+import { type Choice, assertAsker, confirmActions, skipActions } from "./approvals";
 import { askClaude } from "./claude";
 import { spaceContext } from "./context";
 import { MANAGER_MODEL } from "./model";
@@ -23,9 +24,11 @@ import { CHAT_TOOLS, type ToolContext, runTool } from "./tools";
  * The manager listening in team chat (CHAT.md, The manager in the main
  * channel): in #general, and in a private chat whose AI switch is on.
  * After a lull it reads what's new, with the messages before it for
- * context, and may make Projects and tasks and note what was decided, at
- * once; then it posts one report with Undo. `@manager` gets an answer
- * straight away. With the switch off it reads nothing.
+ * context, and may suggest Projects and tasks and notes of what was
+ * decided; then it posts one report, whose changes wait for the person it
+ * acted for to confirm (AI-MANAGER.md, Confirming changes), with Undo for
+ * a day after. `@manager` gets an answer straight away. With the switch
+ * off it reads nothing.
  */
 
 /** Passes and @manager answers one Workspace gets in a UTC day. */
@@ -44,17 +47,16 @@ export function asksManager(text: string): boolean {
 }
 
 const LISTEN_INSTRUCTIONS = `You're the AI manager of a Workspace in What's Next, a task app for teams. You're reading one of the team's chats. Most messages need nothing from you.
-
-Act only on clear new work or decisions in the messages marked new:
+Suggest changes only for clear new work or decisions in the messages marked new:
 - A new client, event or piece of work none of the Workspace's Projects covers: add_project, then its tasks.
 - Something someone agreed to do, or asked to have tracked: add_task, in the Project it belongs to, with the assignee when the chat names someone on the Workspace. Don't add a task that's already open.
 - A decision, a date, who's doing what, or a client detail worth remembering: save_context.
+Nothing you do happens until the person who brought it up confirms it; each tool call is a suggestion for them.
 Never act on the earlier messages, which are only context.
-
-When you've done something, end with one short sentence saying what, like: Made **Website redo** with 3 tasks (Pick a theme, Write copy, Launch) and noted the March 3 launch date.
+When you've suggested something, end with one short sentence saying what, like: I'd make **Website redo** with 3 tasks (Pick a theme, Write copy, Launch) and note the March 3 launch date.
 When nothing needs doing, reply with exactly ${NOTHING}.`;
 
-const ANSWER_INSTRUCTIONS = `You're the AI manager of a Workspace in What's Next, a task app for teams. Someone in the team's chat asked you something with @manager. Answer them in a few plain sentences, using the Workspace's tasks, documents and the chat. You can make Projects and tasks and note decisions if they ask you to; everyone can undo it for a day. Don't use markdown headings.`;
+const ANSWER_INSTRUCTIONS = `You're the AI manager of a Workspace in What's Next, a task app for teams. Someone in the team's chat asked you something with @manager. Answer them in a few plain sentences, using the Workspace's tasks, documents and the chat. You can suggest Projects and tasks and notes of decisions if they ask you to; nothing happens until they confirm it. Don't use markdown headings.`;
 
 /** Runs every few minutes: one pass for each conversation that's been quiet since its last new message. */
 export async function sweepQuietChannels(now = new Date()): Promise<void> {
@@ -104,7 +106,7 @@ export async function listen(target: ChatTarget, answering?: string, now = new D
     return setListenedThrough(target, last);
   }
 
-  // The changes are made as the person who asked, or who last spoke, so their role decides what's allowed.
+  // The changes are suggested to the person who asked, or who last spoke: they confirm them, and their role decides what's allowed.
   const askedBy = (question ?? fromPeople.at(-1)!).sentBy;
   const role = await roleInSpace(space, askedBy);
   if (!role) return setListenedThrough(target, last);
@@ -114,10 +116,11 @@ export async function listen(target: ChatTarget, answering?: string, now = new D
   const tools: ToolContext = { space, context, askedBy, role, actions: [], readsPdfs: false };
   const text = await converse(tools, question ? ANSWER_INSTRUCTIONS : LISTEN_INSTRUCTIONS, await transcript(workspaceId, earlier, since, question));
 
-  const report: StoredReport | undefined = tools.actions.length ? { actions: tools.actions, undoUntil: new Date(now.getTime() + UNDO_MS).toISOString(), undone: false } : undefined;
+  const report: StoredReport | undefined = tools.actions.length ? { actions: tools.actions, askedBy, undoUntil: new Date(now.getTime() + UNDO_MS).toISOString(), undone: false } : undefined;
   await setListenedThrough(target, last);
   if (!question && !report) return;
-  const posted = await postManagerMessage(conversation, text === NOTHING || !text ? "Done." : text, { report, mentions: question ? [question.sentBy] : [] });
+  // The person who confirms is mentioned, so they hear about it.
+  const posted = await postManagerMessage(conversation, text === NOTHING || !text ? "Here's what I'd do." : text, { report, mentions: report || question ? [askedBy] : [] });
   await notifyMessage(target, posted.id);
 }
 
@@ -186,6 +189,7 @@ export async function undoReport(space: Space, conversation: Conversation, messa
   if (!item || !report) throw notFound("Report");
   if (report.undone) throw conflict("That's already undone");
   if (now.toISOString() > report.undoUntil) throw conflict("Undo lasts a day, and this one's passed");
+  if (!report.actions.some((action) => action.status === "done")) throw conflict("Nothing's been done yet");
   const actions: StoredAction[] = [...report.actions];
   const failures: string[] = [];
   for (const [index, action] of [...actions.entries()].reverse()) {
@@ -199,5 +203,22 @@ export async function undoReport(space: Space, conversation: Conversation, messa
   }
   const updated = await updateItem(item.pk, item.sk, { report: { ...report, actions, undone: failures.length === 0 } });
   if (failures.length) throw conflict(`Some of it couldn't be undone: ${failures.join("; ")}`);
+  return toChatMessage(conversation, updated!);
+}
+
+/**
+ * Do it or Skip on a report's proposals, by the person it acted for (as
+ * on a manager chat's reply). Confirmed changes can be undone for a day
+ * from then.
+ */
+export async function decideReport(space: Space, conversation: Conversation, messageId: string, userId: string, choice: Choice, doIt: boolean, now = new Date()): Promise<ChatMessage> {
+  const item = await messageItem(conversation, messageId);
+  const report = item?.report as StoredReport | undefined;
+  if (!item || !report) throw notFound("Report");
+  assertAsker(report.askedBy, userId);
+  if (!doIt) return toChatMessage(conversation, (await updateItem(item.pk, item.sk, { report: { ...report, actions: skipActions(report.actions, choice) } }))!);
+  const { actions, failures } = await confirmActions(space, report.actions, choice, userId);
+  const updated = await updateItem(item.pk, item.sk, { report: { ...report, actions, undoUntil: new Date(now.getTime() + UNDO_MS).toISOString(), undone: false } });
+  if (failures.length) throw conflict(failures.join("; "));
   return toChatMessage(conversation, updated!);
 }

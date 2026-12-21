@@ -20,11 +20,12 @@ import type { SpaceContext } from "./context";
 import { undoArea, undoPersonalProject, undoWorkspace } from "./home";
 
 /**
- * The changes the manager makes itself (AI-MANAGER.md, What the manager
- * changes): tasks, notes, Workspace Projects and tracker rows. Each is made
- * as the person who asked, through the same functions as the app, so their
- * role on the space (and on a Workspace's Project) decides what it may do.
- * Each is recorded on the reply so it can be undone.
+ * The changes the manager makes (AI-MANAGER.md, What the manager
+ * changes): tasks, notes, Workspace Projects and tracker rows, once the
+ * person who asked confirms each. Each is made as that person, through the
+ * same functions as the app, so their role on the space (and on a
+ * Workspace's Project) decides what it may do. Each is recorded on the
+ * reply so it can be undone.
  */
 
 
@@ -176,11 +177,11 @@ export async function saveContext(actions: ActionContext, text: string, today = 
 }
 
 /** Makes a folder in the space's Documents, inside another one when given. */
-export async function addFolder(actions: ActionContext, input: { name: string; parentId?: string }): Promise<string> {
+export async function addFolder(actions: ActionContext, input: { name: string; parentId?: string }, id?: string): Promise<string> {
   assertAskerCan(actions.role, "documents:edit");
   const { drive } = actions.space;
   const parentName = input.parentId ? await asToolInput(async () => (await driveItem(drive, input.parentId as string)).name as string) : undefined;
-  const folder = await asToolInput(() => createDriveItem(drive, actions.askedBy, { kind: "folder", name: input.name, parentId: input.parentId ?? null }));
+  const folder = await asToolInput(() => createDriveItem(drive, actions.askedBy, { kind: "folder", name: input.name, parentId: input.parentId ?? null }, id));
   const folderId = drive.items.idOf(folder);
   record(actions, { kind: "folder", fields: { name: input.name, parentName }, resultId: folderId });
   return folderId;

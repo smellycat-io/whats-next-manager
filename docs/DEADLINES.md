@@ -16,12 +16,12 @@ changes kind (`SPACES.md`):
 | SK | type | attributes |
 |---|---|---|
 | `DEADLINE#<id>` | `DEADLINE` | name, date (`YYYY-MM-DD`), description (or null), createdBy, createdAt, updatedAt |
-| `DEADLINE_LINK#<deadlineId>#<taskId>` | `DEADLINE_LINK` | deadlineId, taskId, source (`auto` from the manager's matching, `manual` by a person), linkedBy, linkedAt; unlinked, unlinkedBy, unlinkedAt once someone unlinks it |
+| `DEADLINE_LINK#<deadlineId>#<taskId>` | `DEADLINE_LINK` | deadlineId, taskId, source (`auto` when a person confirmed the manager's suggestion, `manual` when they picked it themselves), linkedBy, linkedAt; unlinked, unlinkedBy, unlinkedAt once someone unlinks it |
 
 In a person's own partition (an Area or personal project) the keys carry
 the space, `DEADLINE#area:<areaId>#<id>`, as the tracker's do.
 
-An unlinked link is kept, so the manager's matching never links that
+An unlinked link is kept, so the manager's matching never suggests that
 task again; linking it by hand (or Undo) clears it. A link whose task has
 left the space, or been deleted, isn't listed.
 
@@ -36,6 +36,7 @@ Under each space: `/areas/:id/deadlines`, `/projects/:id/deadlines`,
 | POST | `/` | Adds one: `{ name, date, description? }` | tasks:edit |
 | PUT | `/:deadlineId` | Changes name, date or description | tasks:edit |
 | DELETE | `/:deadlineId` | Deletes it and its links; the tasks stay | tasks:edit |
+| POST | `/:deadlineId/match` | Re-check matches: the manager looks again | tasks:edit |
 | PUT | `/:deadlineId/links/:taskId` | Links a task in the space by hand, or again after an unlink | tasks:edit |
 | DELETE | `/:deadlineId/links/:taskId` | Unlinks it, remembering who did | tasks:edit |
 
@@ -73,14 +74,40 @@ projects, and the Workspaces and shared Projects whose tasks their role
 sees, so a Project they're kept out of never shows). A space's calendar
 shows only its own.
 
+## Matching
+
+The manager reads a deadline's description beside the space's tasks and
+suggests the ones that lead up to it, clear matches first, under
+**Suggested by the manager** on the card (the wireframes' "Might also
+fit"). Nothing is linked until a person confirms it with **Link** (or
+**Link all**), as every manager change waits for a confirm (decided
+2026-12-21); a confirmed suggestion is recorded as `source: auto`.
+It runs when a deadline is made, when its date or description changes,
+and on **Re-check matches**, never on page load. It reads the tasks the
+person who saved it sees (so PERMISSIONS.md holds), open ones and those
+done in the last 30 days, at most 200, newest first. A task already
+linked, or one someone unlinked by hand, is never suggested again. Linking
+never changes a task's due date.
+
+It's one Haiku call with a forced `record_matches` tool, run in the
+manager's reply function (`manager/deadline-matching.ts`), free for
+everyone and uncounted (`PRICING.md`). While it runs the card says
+"Checking for matching tasks…" and the page looks again every few seconds;
+a run that hasn't finished in 2 minutes is taken to have failed.
+
+A space whose manager runs on Ollama has its Mac match instead: the run
+waits in a `MATCH_QUEUE#<kind>:<spaceId>:<deadlineId>` entry in the
+answering owner's partition (one per deadline, so quick changes make one
+run) until the worker claims it (`AI-MANAGER.md`, API endpoints); the card
+says "Waiting for the Mac to check for matching tasks…".
+
+On the deadline item: `suggestions` (task ids), `matchState`
+(`working`/`queued`), `matchRequestedBy`, `matchRequestedAt`, `matchedAt`.
+
 ## Still to build
 
 In order, each its own PR:
-1. **Matching**: the manager suggests and links tasks when a deadline is
-   made or its date or description changes, and on "Re-check matches",
-   with close ones under "Might also fit". One small Haiku call per run,
-   never on page load, free for everyone (`PRICING.md`); spaces on Ollama
-   run it locally.
+1. **The Mac's side** of matching, in `second-brain`'s worker.
 2. **From the tracker**: on Projects with a tracker, Programs rows whose
    Deadlines cell has a clear date are offered for review; nothing is
    made without a yes.

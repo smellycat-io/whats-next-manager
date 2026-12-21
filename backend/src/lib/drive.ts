@@ -105,15 +105,16 @@ export async function createReadOnlyNote(drive: Drive, userId: string, fields: {
   return newItem(drive, userId, { ...fields, kind: "note" }, { body: fields.body, readOnly: true });
 }
 
-export async function createDriveItem(drive: Drive, userId: string, fields: DriveItemFields): Promise<TableItem> {
+/** Makes a note or folder; `id` is one promised earlier (a folder the manager proposed). */
+export async function createDriveItem(drive: Drive, userId: string, fields: DriveItemFields, id: string = randomUUID()): Promise<TableItem> {
   if (!CREATABLE_KINDS.includes(fields.kind as DriveItemKind)) throw badRequest(`kind must be one of: ${CREATABLE_KINDS.join(", ")}`);
   if (fields.kind === "folder" && fields.body !== undefined) throw badRequest("Only notes have a body");
   assertValidBody(fields.body);
-  return newItem(drive, userId, fields, { body: fields.kind === "note" ? (fields.body ?? "") : undefined });
+  return newItem(drive, userId, fields, { body: fields.kind === "note" ? (fields.body ?? "") : undefined }, id);
 }
 
 /** Writes a new item of `fields.kind` under a checked parent, with `extra` attributes. */
-async function newItem(drive: Drive, userId: string, fields: DriveItemFields, extra: Record<string, unknown>): Promise<TableItem> {
+async function newItem(drive: Drive, userId: string, fields: DriveItemFields, extra: Record<string, unknown>, id: string = randomUUID()): Promise<TableItem> {
   const name = nameFrom(fields.name);
   const parentId = fields.parentId ?? null;
   await assertValidParent(drive, parentId);
@@ -121,7 +122,7 @@ async function newItem(drive: Drive, userId: string, fields: DriveItemFields, ex
   const now = new Date().toISOString();
   const item: TableItem = {
     pk: drive.pk,
-    sk: drive.items.for(randomUUID()),
+    sk: drive.items.for(id),
     type: "DRIVE_ITEM",
     kind: fields.kind,
     name,

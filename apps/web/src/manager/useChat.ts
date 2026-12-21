@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import type { DriveSpace } from "life-dashboard-api-client";
-import type { ManagerMessage, ManagerQuestion } from "life-dashboard-shared-types";
+import type { ManagerChoice, ManagerMessage, ManagerQuestion } from "life-dashboard-shared-types";
 import { isAnswering } from "life-dashboard-task-rules";
 import { api } from "../api";
 import { messageOf } from "../errors";
@@ -10,8 +10,8 @@ const POLL_MS = 2000;
 
 /**
  * One chat's messages, checked again every couple of seconds while the
- * manager is answering. `onChanged` runs once a reply that changed things
- * is done, and after an undo, to reload the tasks, Projects and tracker.
+ * manager is answering. `onChanged` runs once changes are confirmed or
+ * undone, to reload the tasks, Projects and tracker.
  */
 export function useChat(space: DriveSpace, chatId: string, firstMessages: ManagerMessage[] = [], onChanged?: () => void) {
   const { kind, id } = space;
@@ -40,13 +40,6 @@ export function useChat(space: DriveSpace, chatId: string, firstMessages: Manage
     return () => clearTimeout(timer);
   }, [answering, messages, load]);
 
-  // A reply that just finished having changed things.
-  const wasAnswering = useRef(answering);
-  useEffect(() => {
-    if (wasAnswering.current && !answering && (messages.at(-1)?.actions.length ?? 0) > 0) onChanged?.();
-    wasAnswering.current = answering;
-  }, [answering, messages, onChanged]);
-
   async function attempt<T>(change: () => Promise<T>, failure: string): Promise<T | null> {
     setError(null);
     try {
@@ -70,18 +63,16 @@ export function useChat(space: DriveSpace, chatId: string, firstMessages: Manage
     onChanged?.();
   }
 
-  /** Approves or declines one of Home's proposals. */
-  async function decide(messageId: string, index: number, decision: "approve" | "always" | "decline") {
-    const updated = await attempt(
-      () =>
-        decision === "decline"
-          ? api.declineManagerAction(space, chatId, messageId, index)
-          : api.approveManagerAction(space, chatId, messageId, index, decision === "always"),
-      decision === "decline" ? "Couldn't skip it" : "Couldn't do it",
-    );
-    if (!updated) return;
+  /** Do it or Skip on the changes a reply proposed (AI-MANAGER.md, Confirming changes). */
+  async function decide(messageId: string, choice: ManagerChoice, doIt: boolean) {
+    const updated = await attempt(() => api.decideManagerActions(space, chatId, messageId, choice, doIt), doIt ? "Couldn't do it" : "Couldn't skip it");
+    if (!updated) {
+      // Some may have been made before one was refused: show what's there now.
+      if (doIt) void load().then(() => onChanged?.());
+      return;
+    }
     setMessages((all) => all.map((message) => (message.id === updated.id ? updated : message)));
-    if (decision !== "decline") onChanged?.();
+    if (doIt) onChanged?.();
   }
 
   return { messages, error, answering, ask, undo, decide };

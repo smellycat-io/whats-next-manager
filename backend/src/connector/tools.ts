@@ -2,7 +2,7 @@ import type Anthropic from "@anthropic-ai/sdk";
 import type { Express } from "express";
 import { ToolInputError } from "../manager/actions";
 import { spaceContext } from "../manager/context";
-import { MANAGER_TOOLS, runTool } from "../manager/tools";
+import { MANAGER_TOOLS, runConfirmed } from "../manager/tools";
 import type { ProjectRole } from "../lib/project-roles";
 import { spaceAccess } from "../lib/space-access";
 import type { SpaceKind } from "../lib/spaces";
@@ -227,9 +227,8 @@ async function runInSpace({ userId }: Caller, name: string, input: Record<string
   const context = await spaceContext(space, new Date().toISOString().slice(0, 10), [userId]);
   if (name === "open_space") return context.text;
   const { space: _space, ...rest } = input;
-  const result = await runTool({ space, context, askedBy: userId, role, actions: [], readsPdfs: false }, { id: name, name, input: rest });
-  if (result.is_error) throw new ToolInputError(typeof result.content === "string" ? result.content : "That didn't work");
-  return asMcpContent(result.content);
+  // The person's own Claude asks them before each tool call, so its changes are already confirmed (AI-MANAGER.md, Confirming changes).
+  return asMcpContent(await runConfirmed({ space, context, askedBy: userId, role, actions: [], readsPdfs: false }, name, rest));
 }
 
 /** The manager's tool output as MCP content: text and images. */

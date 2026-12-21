@@ -1,8 +1,8 @@
 import type { DriveSpace } from "life-dashboard-api-client";
 import type { ManagerChat, ManagerMessage } from "life-dashboard-shared-types";
-import { managerActionLabel } from "life-dashboard-task-rules";
 import { ConfirmButton } from "../projects/ConfirmButton";
 import { Composer } from "./Composer";
+import { ManagerActions } from "./ManagerActions";
 import { useChat } from "./useChat";
 import { Heading } from "../layout/Heading";
 
@@ -78,48 +78,14 @@ export function ChatView({ space, chat, firstMessages, canAsk, shared, currentUs
               </ul>
             )}
             {message.actions.length > 0 && (
-              <ul className="chat-proposals">
-                {message.actions.map((action, index) => (
-                  <li key={index} className={action.status === "undone" || action.status === "declined" ? "undone" : undefined}>
-                    <span>
-                      {managerActionLabel(action)}
-                      {action.whereName && <span className="chat-where"> in {action.whereName}</span>}
-                    </span>
-                    {action.status === "undone" ? (
-                      <span className="chat-done">Undone</span>
-                    ) : action.status === "declined" ? (
-                      <span className="chat-done">Skipped</span>
-                    ) : action.approvable && (message.replyState === "queued" || message.replyState === "working") ? (
-                      <span className="chat-done">Waiting for the manager to finish</span>
-                    ) : action.approvable ? (
-                      canAsk && (
-                        <span className="chat-approve">
-                          <button type="button" onClick={() => void decide(message.id, index, "approve")}>
-                            Do it
-                          </button>
-                          {action.alwaysAllowArea && (
-                            <button type="button" className="quiet" onClick={() => void decide(message.id, index, "always")}>
-                              Always allow in {action.alwaysAllowArea.name}
-                            </button>
-                          )}
-                          <button type="button" className="quiet" onClick={() => void decide(message.id, index, "decline")}>
-                            Skip
-                          </button>
-                        </span>
-                      )
-                    ) : action.status === "proposed" ? (
-                      <span className="chat-done">Not added (suggested before the manager made changes itself)</span>
-                    ) : (
-                      canAsk &&
-                      action.undoable && (
-                        <button type="button" className="quiet" onClick={() => void undo(message.id, index)}>
-                          Undo
-                        </button>
-                      )
-                    )}
-                  </li>
-                ))}
-              </ul>
+              <ManagerActions
+                actions={message.actions}
+                decides={canAsk && message.askedBy === currentUserId}
+                askerName={nameOf(message.askedBy ?? "")}
+                busy={message.replyState === "queued" || message.replyState === "working"}
+                onDecide={(choice, doIt) => void decide(message.id, choice, doIt)}
+                onUndo={canAsk ? (index) => void undo(message.id, index) : undefined}
+              />
             )}
           </li>
         ))}

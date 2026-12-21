@@ -1,7 +1,7 @@
 import { Router } from "express";
 import type { DeadlineInput } from "life-dashboard-shared-types";
 import { bodyOf } from "../http/request-body";
-import { addDeadline, deleteDeadline, linkTask, listDeadlines, unlinkTask, updateDeadline } from "../lib/deadlines";
+import { addDeadline, deleteDeadline, linkTask, listDeadlines, recheckDeadline, unlinkTask, updateDeadline } from "../lib/deadlines";
 import type { SpaceOf } from "../lib/spaces";
 
 /**
@@ -24,7 +24,13 @@ export function deadlinesRouter(spaceOf: SpaceOf): Router {
 
   router.put("/:deadlineId", async (req, res) => {
     const { space } = await spaceOf(req, "tasks:edit");
-    res.json(await updateDeadline(space, req.params.deadlineId as string, bodyOf<DeadlineInput>(req.body)));
+    res.json(await updateDeadline(space, req.userId, req.params.deadlineId as string, bodyOf<DeadlineInput>(req.body)));
+  });
+
+  // Re-check matches: the manager looks for the deadline's tasks again.
+  router.post("/:deadlineId/match", async (req, res) => {
+    const { space } = await spaceOf(req, "tasks:edit");
+    res.json(await recheckDeadline(space, req.userId, req.params.deadlineId as string));
   });
 
   router.delete("/:deadlineId", async (req, res) => {

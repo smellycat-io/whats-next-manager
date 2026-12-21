@@ -12,6 +12,13 @@ Everything is free except the AI manager. People pay for the AI that
 organizes their plan, not for the plan itself, and inviting someone never
 costs them anything.
 
+One small AI task is free for everyone and never counted: matching a
+deadline to its tasks (`DEADLINES.md`, Matching). It's one Haiku call
+(about $0.005 to $0.02) when a deadline is made, its date or description
+changes, or someone presses Re-check matches, never on page load, and
+SmellyCat iO pays for it. Spaces whose manager runs on Ollama match on
+their Mac instead.
+
 ## Plans
 
 | | Free | Pro with your own key | Pro |

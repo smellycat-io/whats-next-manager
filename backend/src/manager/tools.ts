@@ -21,7 +21,7 @@ import {
   updateTrackerRows,
 } from "./actions";
 import { nameOf, spaceContext } from "./context";
-import { CREATING_TOOLS, addArea, addPersonalProject, addWorkspace, addWorkspaceProject, askFirst, namedSpace, plannedSpace, propose, reaches, reachingTools } from "./home";
+import { CREATING_TOOLS, addArea, addPersonalProject, addWorkspace, addWorkspaceProject, namedSpace, plannedSpace, propose, reaches, reachingTools } from "./home";
 
 // What one tool result may carry, kept well inside the request limits.
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
@@ -53,7 +53,7 @@ export const MANAGER_TOOLS: Anthropic.Tool[] = [
   },
   {
     name: "add_task",
-    description: "Adds a task right away, for the person asking. Use for action items, follow-ups and anything someone asks to have tracked.",
+    description: "Adds a task for the person asking, once they confirm it. Use for action items, follow-ups and anything someone asks to have tracked.",
     input_schema: {
       type: "object",
       properties: {
@@ -344,8 +344,8 @@ function costOf(input: Record<string, unknown>): { estimatedCost?: number; costU
   return unknown ? { costUnknown: true } : {};
 }
 
-/** The changing tools, which act at once as the person asking. */
-const ACTIONS: Record<string, (tools: ToolContext, input: Record<string, unknown>) => Promise<string>> = {
+/** Each changing tool, run once the person who asked confirms it; `id` is the one promised when it was proposed. */
+const ACTIONS: Record<string, (tools: ToolContext, input: Record<string, unknown>, id?: string) => Promise<string>> = {
   save_context: (tools, input) => saveContext(tools, stringField(input, "text", true)!),
   async add_task(tools, input) {
     const deadline = stringField(input, "deadline");
@@ -363,18 +363,18 @@ const ACTIONS: Record<string, (tools: ToolContext, input: Record<string, unknown
     });
     return `Added the task "${name}" (id ${taskId}).`;
   },
-  async add_project(tools, input) {
+  async add_project(tools, input, id) {
     const name = stringField(input, "name", true)!;
-    return `Made the Project "${name}". Its project_id is ${await addProject(tools, name)}.`;
+    return `Made the Project "${name}". Its project_id is ${await addProject(tools, name, id)}.`;
   },
   async add_note(tools, input) {
     const name = stringField(input, "name", true)!;
     await addNote(tools, { name, body: stringField(input, "body", true)!, folderId: stringField(input, "folder_id") });
     return `Saved the note "${name}".`;
   },
-  async add_folder(tools, input) {
+  async add_folder(tools, input, id) {
     const name = stringField(input, "name", true)!;
-    return `Made the folder "${name}". Its folder_id is ${await addFolder(tools, { name, parentId: stringField(input, "parent_folder_id") })}.`;
+    return `Made the folder "${name}". Its folder_id is ${await addFolder(tools, { name, parentId: stringField(input, "parent_folder_id") }, id)}.`;
   },
   async move_document(tools, input) {
     return `Moved it into ${await moveDocument(tools, { id: stringField(input, "id", true)!, folderId: stringField(input, "folder_id") })}.`;
@@ -404,19 +404,44 @@ export function toolsFor(space: Space): Anthropic.Tool[] {
   return space.kind === "home" || space.kind === "area" ? reachingTools(space.kind, MANAGER_TOOLS) : MANAGER_TOOLS;
 }
 
-const HOME_READ_ONLY = new Set(["open_space", "read_document", "search_documents", "read_tracker"]);
+/**
+ * The tools that only read. Every other tool call is a change, which waits
+ * on the reply for the person who asked to confirm it (AI-MANAGER.md,
+ * Confirming changes), in every space.
+ */
+const READ_ONLY_TOOLS = new Set(["open_space", "read_document", "search_documents", "read_tracker"]);
+
+/** Changes that make something later changes can be put into: each is promised its id when proposed. */
+const PROMISING_TOOLS = new Set(["add_project", "add_folder"]);
+
+/**
+ * A field the tool's schema requires that the call left out, as the error
+ * the model gets back: checked before proposing, so a change the person
+ * confirms isn't missing something the model could have filled in.
+ */
+function missingField(space: Space, name: string, input: Record<string, unknown>): string | undefined {
+  const required = (toolsFor(space).find((tool) => tool.name === name)?.input_schema.required ?? []) as string[];
+  const missing = required.find((field) => input[field] === undefined || input[field] === "");
+  return missing && `${missing} is required`;
+}
+
+const promisedId = (name: string): { plannedId?: string } => (PROMISING_TOOLS.has(name) ? { plannedId: randomUUID() } : {});
 
 /**
  * A Home or Area tool: its own (making Areas, projects and Workspaces), or
  * a space tool run in the space it names, as that space's manager would,
- * its actions recorded with where they were done. Changes outside the
- * manager's space wait for the person's OK (HOME.md, Asking first) unless
- * `approved` says they gave it, with the id a new space was promised.
+ * its actions recorded with where they were done. Every change waits for
+ * the person's OK unless `approved` says they gave it, with the id a new
+ * space or folder was promised.
  */
 export async function runHomeTool(tools: ToolContext, name: string, given: Record<string, unknown>, approved?: { id?: string }): Promise<ToolContent> {
   // An Area's new projects are filed under it.
   const input = tools.space.kind === "area" && name === "add_personal_project" ? { ...given, area_id: tools.space.id } : given;
   if (tools.space.kind === "area" && !toolsFor(tools.space).some((tool) => tool.name === name)) throw new ToolInputError(`An Area's manager has no ${name} tool`);
+  if (!approved) {
+    const missing = missingField(tools.space, name, input);
+    if (missing) throw new ToolInputError(missing);
+  }
   if (CREATING_TOOLS.has(name)) {
     if (!approved) return propose(tools, name, input, { plannedId: randomUUID(), ...(name === "add_project" ? await workspaceNamed(tools, input) : {}) });
     const id = approved.id ?? randomUUID();
@@ -425,21 +450,18 @@ export async function runHomeTool(tools: ToolContext, name: string, given: Recor
     if (name === "add_workspace") return addWorkspace(tools, input, id);
     return addWorkspaceProject(tools, input, id);
   }
-  const readOnly = HOME_READ_ONLY.has(name);
+  const readOnly = READ_ONLY_TOOLS.has(name);
   const planned = plannedSpace(tools, input);
-  if (planned) return readOnly ? "That's waiting for the person's OK, so it's empty for now." : propose(tools, name, input, planned);
+  if (planned) return readOnly ? "That's waiting for the person's OK, so it's empty for now." : propose(tools, name, input, { ...planned, ...promisedId(name) });
   const { space, role } = await namedSpace(tools.space, input);
   const elsewhere = space !== tools.space;
   const where = elsewhere ? `${space.kind}:${space.id}` : undefined;
   const whereName = elsewhere ? await nameOf(space) : undefined;
-  if (!readOnly && !approved) {
-    const { ask, area } = await askFirst(tools.space, space);
-    if (ask) return propose(tools, name, input, { where, whereName, area });
-  }
+  if (!readOnly && !approved) return propose(tools, name, input, { where, whereName, ...promisedId(name) });
   const inSpace: ToolContext = { ...tools, space, role, context: elsewhere ? await spaceContext(space, new Date().toISOString().slice(0, 10), [tools.askedBy]) : tools.context, actions: [] };
   if (name === "open_space") return inSpace.context.text;
   const { space: _named, ...rest } = input;
-  const result = await runSpaceTool(inSpace, { id: name, name, input: rest });
+  const result = await runSpaceTool(inSpace, { id: name, name, input: rest }, approved?.id);
   tools.actions.push(...inSpace.actions.map((action) => (where ? { ...action, where, whereName } : action)));
   if (result.is_error) throw new ToolInputError(typeof result.content === "string" ? result.content : "That didn't work");
   return result.content ?? "";
@@ -453,9 +475,19 @@ async function workspaceNamed(tools: ToolContext, input: Record<string, unknown>
   return { where: `workspace:${workspace.id}`, whereName: await nameOf(workspace) };
 }
 
-/** Runs one tool call; a bad input comes back as an error result the model can correct. */
+/**
+ * Runs one tool call as the model asked for it: a read at once, a change
+ * as a proposal for the person who asked to confirm. A bad input comes
+ * back as an error result the model can correct.
+ */
 export async function runTool(tools: ToolContext, call: Pick<Anthropic.ToolUseBlock, "id" | "name" | "input">): Promise<Anthropic.ToolResultBlockParam> {
-  if (!reaches(tools.space)) return runSpaceTool(tools, call);
+  if (!reaches(tools.space)) {
+    const input = (call.input ?? {}) as Record<string, unknown>;
+    if (!(call.name in ACTIONS) || READ_ONLY_TOOLS.has(call.name)) return runSpaceTool(tools, call);
+    const missing = missingField(tools.space, call.name, input);
+    if (missing) return { type: "tool_result", tool_use_id: call.id, content: missing, is_error: true };
+    return { type: "tool_result", tool_use_id: call.id, content: propose(tools, call.name, input, promisedId(call.name)) };
+  }
   try {
     return { type: "tool_result", tool_use_id: call.id, content: await runHomeTool(tools, call.name, (call.input ?? {}) as Record<string, unknown>) };
   } catch (error) {
@@ -464,8 +496,22 @@ export async function runTool(tools: ToolContext, call: Pick<Anthropic.ToolUseBl
   }
 }
 
-/** A space manager's own tool call, in its space. */
-async function runSpaceTool(tools: ToolContext, call: Pick<Anthropic.ToolUseBlock, "id" | "name" | "input">): Promise<Anthropic.ToolResultBlockParam> {
+/**
+ * Runs a change the person confirmed, with the id it was promised: Home's
+ * and an Area's through their own tools, any other space's in place. The
+ * Claude connector runs its calls this way too: the person's own Claude
+ * asks them before each one. A refusal comes back as a ToolInputError, in
+ * words the person can read.
+ */
+export async function runConfirmed(tools: ToolContext, name: string, input: Record<string, unknown>, id?: string): Promise<ToolContent> {
+  if (reaches(tools.space)) return runHomeTool(tools, name, input, { id });
+  const result = await runSpaceTool(tools, { id: name, name, input }, id);
+  if (result.is_error) throw new ToolInputError(typeof result.content === "string" ? result.content : "That didn't work");
+  return result.content ?? "";
+}
+
+/** A space manager's own tool call, in its space, now. */
+async function runSpaceTool(tools: ToolContext, call: Pick<Anthropic.ToolUseBlock, "id" | "name" | "input">, id?: string): Promise<Anthropic.ToolResultBlockParam> {
   const input = (call.input ?? {}) as Record<string, unknown>;
   try {
     const content: ToolContent =
@@ -474,7 +520,7 @@ async function runSpaceTool(tools: ToolContext, call: Pick<Anthropic.ToolUseBloc
         : call.name === "search_documents"
           ? await searchDocuments(tools, stringField(input, "query", true)!)
           : call.name in ACTIONS
-            ? await ACTIONS[call.name](tools, input)
+            ? await ACTIONS[call.name](tools, input, id)
             : `There's no tool called ${call.name}.`;
     return { type: "tool_result", tool_use_id: call.id, content };
   } catch (error) {

@@ -1,51 +1,89 @@
 import type { TableItem } from "../db/client";
-import { conflict } from "../http/errors";
+import { conflict, forbidden } from "../http/errors";
 import { type StoredAction, actionsOf, setActions } from "../lib/chats";
+import { roleInSpace } from "../lib/space-access";
 import type { Space } from "../lib/spaces";
 import { ToolInputError } from "./actions";
 import { spaceContext } from "./context";
-import { allowedAreaIds, reaches, setAllowedAreaIds } from "./home";
-import { type ToolContext, runHomeTool } from "./tools";
+import { type ToolContext, runConfirmed } from "./tools";
 
 /**
- * Approving and declining what Home's or an Area's manager proposed (HOME.md, Asking
- * first). Approving runs the proposed tool call now, as the person, with
- * the id a new space was promised; `always` also allows the proposal's
- * Area from then on, and approves its other proposals in the same reply.
+ * Confirming what the manager proposed (AI-MANAGER.md, Confirming
+ * changes): every change it suggests, in every space, waits until the
+ * person who asked says Do it, one at a time or all at once, or Skip. Each
+ * runs then, as that person with their role, so a change their role
+ * doesn't allow is refused, and a new Project or folder gets the id it
+ * was promised, so later proposals that file into it work.
  */
-export async function approveAction(space: Space, message: TableItem, index: number, userId: string, always: boolean): Promise<TableItem> {
-  assertReplyDone(message);
-  const actions = actionsOf(message);
-  const chosen = proposalAt(space, actions, index);
-  const area = always ? chosen.alwaysAllowArea : undefined;
-  if (area) await setAllowedAreaIds(userId, [...(await allowedAreaIds(userId)), area.id]);
-  const tools: ToolContext = { space, context: await spaceContext(space, new Date().toISOString().slice(0, 10), [userId]), askedBy: userId, role: "owner", actions: [], readsPdfs: false };
+
+/** Which proposals a decision is about: one, by its place in the list, or every one still waiting. */
+export type Choice = { index: number } | { all: true };
+
+/** The proposals a choice names, refusing one that isn't waiting. */
+function chosen(actions: StoredAction[], choice: Choice): number[] {
+  const waiting = actions.flatMap((action, index) => (action.status === "proposed" && action.tool ? [index] : []));
+  if ("all" in choice) return waiting;
+  if (!waiting.includes(choice.index)) throw conflict("That isn't waiting for an OK");
+  return [choice.index];
+}
+
+/** Only the person who asked confirms the manager's changes. */
+export function assertAsker(askedBy: unknown, userId: string): void {
+  if (askedBy !== userId) throw forbidden("Only the person who asked can confirm the manager's changes");
+}
+
+/**
+ * Runs the chosen proposals in order, as `userId`, and returns the list
+ * with each replaced by what it did. A refusal leaves that one waiting and
+ * is named in `failures`, so the others still go ahead.
+ */
+export async function confirmActions(space: Space, actions: StoredAction[], choice: Choice, userId: string): Promise<{ actions: StoredAction[]; failures: string[] }> {
+  const indexes = new Set(chosen(actions, choice));
+  const role = await roleInSpace(space, userId);
+  if (!role) throw forbidden();
+  // One context for the whole batch, so a Project made by one is there for the next.
+  const tools: ToolContext = { space, context: await spaceContext(space, new Date().toISOString().slice(0, 10), [userId]), askedBy: userId, role, actions: [], readsPdfs: false };
   const result: StoredAction[] = [];
-  for (const [at, action] of actions.entries()) {
-    const sameArea = area && action.status === "proposed" && action.tool && action.alwaysAllowArea?.id === area.id;
-    if (at !== index && !sameArea) {
+  const failures: string[] = [];
+  for (const [index, action] of actions.entries()) {
+    if (!indexes.has(index)) {
       result.push(action);
       continue;
     }
     try {
       tools.actions = [];
-      await runHomeTool(tools, action.tool!.name, action.tool!.input, { id: action.plannedId });
+      await runConfirmed(tools, action.tool!.name, action.tool!.input, action.plannedId);
       result.push(...tools.actions);
     } catch (error) {
       if (!(error instanceof ToolInputError)) throw error;
-      // The chosen one says why; the others it swept up wait as they were.
-      if (at === index) throw conflict(error.message);
+      failures.push(`${action.fields.name ?? action.kind}: ${error.message}`);
       result.push(action);
     }
   }
-  return setActions(message, result);
+  return { actions: result, failures };
 }
 
-export async function declineAction(space: Space, message: TableItem, index: number): Promise<TableItem> {
+/** Marks the chosen proposals skipped. */
+export function skipActions(actions: StoredAction[], choice: Choice): StoredAction[] {
+  const indexes = new Set(chosen(actions, choice));
+  return actions.map((action, index) => (indexes.has(index) ? { ...action, status: "declined" as const } : action));
+}
+
+/** Do it on a manager chat's reply. Its changes are saved before a refusal is reported. */
+export async function approveAction(space: Space, message: TableItem, choice: Choice, userId: string): Promise<TableItem> {
   assertReplyDone(message);
-  const actions = actionsOf(message);
-  proposalAt(space, actions, index);
-  return setActions(message, actions.map((action, at) => (at === index ? { ...action, status: "declined" as const } : action)));
+  assertAsker(message.askedBy, userId);
+  const { actions, failures } = await confirmActions(space, actionsOf(message), choice, userId);
+  const saved = await setActions(message, actions);
+  if (failures.length) throw conflict(failures.join("; "));
+  return saved;
+}
+
+/** Skip on a manager chat's reply. */
+export async function declineAction(message: TableItem, choice: Choice, userId: string): Promise<TableItem> {
+  assertReplyDone(message);
+  assertAsker(message.askedBy, userId);
+  return setActions(message, skipActions(actionsOf(message), choice));
 }
 
 /**
@@ -56,8 +94,8 @@ function assertReplyDone(message: TableItem): void {
   if (message.replyState === "queued" || message.replyState === "working") throw conflict("The manager is still working on this reply; decide once it's done");
 }
 
-function proposalAt(space: Space, actions: StoredAction[], index: number): StoredAction {
-  const action = actions[index];
-  if (!reaches(space) || action?.status !== "proposed" || !action.tool) throw conflict("That isn't waiting for an OK");
-  return action;
+/** Reads a request's choice: `{ index }` or `{ all: true }`. */
+export function choiceOf(body: { index?: unknown; all?: unknown }): Choice | undefined {
+  if (body.all === true) return { all: true };
+  return typeof body.index === "number" ? { index: body.index } : undefined;
 }

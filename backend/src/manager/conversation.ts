@@ -1,3 +1,4 @@
+import type { MatchJob } from "../lib/deadline-match-queue";
 import { roleInSpace } from "../lib/space-access";
 import { type ProjectRole, can } from "../lib/project-roles";
 import { type ManagerAttachment, TRACKER_TABS, TRACKER_TEMPLATE } from "life-dashboard-shared-types";
@@ -18,7 +19,11 @@ import { SpaceContext, spaceContext } from "./context";
  * task's importance, answering @manager in #general, and the scheduled
  * sweep for quiet #general channels (CHAT.md).
  */
-export type BackgroundJob = { kind: "guess_importance"; pk: string; sk: string } | { kind: "chat_answer" | "chat_notify"; workspaceId: string; chatId?: string; messageId: string } | { kind: "chat_sweep" };
+export type BackgroundJob =
+  | { kind: "guess_importance"; pk: string; sk: string }
+  | { kind: "chat_answer" | "chat_notify"; workspaceId: string; chatId?: string; messageId: string }
+  | { kind: "chat_sweep" }
+  | ({ kind: "match_deadline" } & MatchJob);
 
 /** A manager reply to write: the unfinished reply message, in its chat and space. */
 export interface ReplyJob {
@@ -74,7 +79,7 @@ export const INSTRUCTIONS = `You're the AI manager for one space in What's Next,
 
 How to work:
 - The context lists the space's documents and open tasks. Open a document with read_document before relying on what it says; search_documents finds documents by word.
-- You make changes yourself, right away, as the person asking: add_task, add_note, add_folder, move_document, unzip_file, add_project, and the tracker tools. Each change can be undone in the app. Only change what the conversation calls for, and say plainly at the end what you added and changed.
+- You suggest changes for the person asking: add_task, add_note, add_folder, move_document, unzip_file, add_project, and the tracker tools. Nothing happens until they confirm each one (Do it or Skip on your reply); a tool tells you when something is waiting, and you carry on as if it will happen. Only suggest what the conversation calls for, and say plainly at the end what's waiting for their OK.
 - In a Workspace, when the conversation brings up a client or piece of work that none of its Projects covers, make a Project for it with add_project and put its tasks and tracker rows there. Don't make a Project for a one-off task.
 - Answer from the documents, tasks and trackers. When they don't say, say so instead of guessing.
 - In a shared space, each message starts with who sent it.
