@@ -3549,3 +3549,21 @@ button.calendar-day[aria-pressed="true"] .mark-deadline {
 .report-points {
   padding-left: var(--space-lg);
 }
+.desk-gaps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-sm);
+}
+.desk-gaps li {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--space-md);
+}
+.desk-gap-actions {
+  display: flex;
+  gap: var(--space-md);
+  white-space: nowrap;
+}

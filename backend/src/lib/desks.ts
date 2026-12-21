@@ -1,5 +1,5 @@
 import { randomUUID } from "crypto";
-import type { Desk, DeskInput } from "life-dashboard-shared-types";
+import type { Desk, DeskGap, DeskInput } from "life-dashboard-shared-types";
 import { type TableItem, deleteItem, getItem, projectPk, putItem, queryByPk, updateItem } from "../db/client";
 import { METADATA_SK } from "../db/keys";
 import { badRequest, conflict, notFound } from "../http/errors";
@@ -46,6 +46,8 @@ async function tasksOfSpace(space: Space, seenBy: readonly string[]): Promise<Ta
   return (await spaceTasks(space, projects)).map(({ task }) => task);
 }
 
+const gapsOf = (item: TableItem): DeskGap[] => (item.gaps as DeskGap[] | undefined) ?? [];
+
 function toDesk(space: Space, item: TableItem, tasks: TableItem[]): Desk {
   const id = space.desks.idOf(item);
   return {
@@ -55,6 +57,9 @@ function toDesk(space: Space, item: TableItem, tasks: TableItem[]): Desk {
     space: { kind: space.kind as Desk["space"]["kind"], id: space.id },
     folderId: (item.folderId as string | undefined) ?? null,
     openTasks: tasks.filter((task) => task.deskId === id && !task.completed).length,
+    gaps: gapsOf(item),
+    gapsCheckedAt: (item.gapsCheckedAt as string | undefined) ?? null,
+    openQuestions: gapsOf(item).filter((gap) => !gap.handledAt).length,
     createdBy: item.createdBy as string,
     createdAt: item.createdAt as string,
     updatedAt: item.updatedAt as string,
@@ -109,6 +114,28 @@ export async function updateDesk(space: Space, userId: string, deskId: string, i
   }
   const item = (await updateItem(space.pk, space.desks.for(deskId), { ...fields, updatedAt: new Date().toISOString() }))!;
   return toDesk(space, item, await tasksOfSpace(space, [userId]));
+}
+
+/** How many gaps one check keeps, and how long each may be. */
+const GAPS_MAX = 12;
+const GAP_MAX_CHARS = 300;
+
+/** Keeps a gap check's findings on the desk, in place of the last check's. */
+export async function recordGaps(space: Space, deskId: string, findings: { text: string; kind: DeskGap["kind"] }[]): Promise<number> {
+  await deskItem(space, deskId);
+  const gaps: DeskGap[] = findings.slice(0, GAPS_MAX).map(({ text, kind }) => ({ id: randomUUID(), text: text.slice(0, GAP_MAX_CHARS), kind, handledAt: null }));
+  await updateItem(space.pk, space.desks.for(deskId), { gaps, gapsCheckedAt: new Date().toISOString() });
+  return gaps.length;
+}
+
+/** Marks a gap handled: someone chose Research it or Add a task. */
+export async function handleGap(space: Space, userId: string, deskId: string, gapId: string): Promise<Desk> {
+  const item = await deskItem(space, deskId);
+  const gaps = gapsOf(item);
+  if (!gaps.some((gap) => gap.id === gapId)) throw notFound("Gap");
+  const now = new Date().toISOString();
+  const updated = (await updateItem(space.pk, item.sk, { gaps: gaps.map((gap) => (gap.id === gapId ? { ...gap, handledAt: gap.handledAt ?? now } : gap)) }))!;
+  return toDesk(space, updated, await tasksOfSpace(space, [userId]));
 }
 
 /** Deletes it once no task is on it, anyone's; its reports stay in Documents. */

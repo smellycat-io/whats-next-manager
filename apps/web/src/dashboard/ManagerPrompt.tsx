@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { DriveSpace } from "life-dashboard-api-client";
 import type { ManagerChat, ManagerMessage, ManagerQuestion } from "life-dashboard-shared-types";
 import { api } from "../api";
@@ -36,6 +36,8 @@ interface ManagerPromptProps {
   onOpenChats?: () => void;
   /** Asks a desk's manager instead of the space's (DESKS.md). */
   desk?: PromptDesk;
+  /** A chat started elsewhere on the page (a desk's gap check, Research it), to show here. */
+  started?: { chat: ManagerChat; firstMessages: ManagerMessage[] } | null;
   /** After the manager changes things. */
   onChanged: () => void;
 }
@@ -45,8 +47,13 @@ interface ManagerPromptProps {
  * button and suggested questions. The reply, with any Do it and Skip
  * buttons, shows under it.
  */
-export function ManagerPrompt({ space, kind, shared, currentUserId, onOpenChats, desk, onChanged }: ManagerPromptProps) {
+export function ManagerPrompt({ space, kind, shared, currentUserId, onOpenChats, desk, started, onChanged }: ManagerPromptProps) {
   const [open, setOpen] = useState<{ chat: ManagerChat; firstMessages?: ManagerMessage[] } | null>(null);
+  useEffect(() => {
+    if (!started) return;
+    setOpen(started);
+    setPastChats(null);
+  }, [started]);
   const [error, setError] = useState<string | null>(null);
   // A desk's past chats, listed in the card once asked for.
   const [pastChats, setPastChats] = useState<ManagerChat[] | null>(null);

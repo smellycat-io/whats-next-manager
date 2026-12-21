@@ -19,9 +19,10 @@ export function deskReports(desk: Pick<Desk, "folderId">, items: DriveItem[]): D
   return items.filter((item) => item.kind === "note" && item.parentId === desk.folderId).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 }
 
-/** "3 open tasks", for a desk's card. */
-export function openTasksLine(desk: Pick<Desk, "openTasks">): string {
-  return `${desk.openTasks} open task${desk.openTasks === 1 ? "" : "s"}`;
+/** "3 open tasks · 1 open question", for a desk's card: its open questions are its gaps not yet handled. */
+export function openTasksLine(desk: Pick<Desk, "openTasks" | "openQuestions">): string {
+  const questions = desk.openQuestions ? ` · ${desk.openQuestions} open question${desk.openQuestions === 1 ? "" : "s"}` : "";
+  return `${desk.openTasks} open task${desk.openTasks === 1 ? "" : "s"}${questions}`;
 }
 
 /**

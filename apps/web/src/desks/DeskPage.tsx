@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import type { Desk, Project } from "life-dashboard-shared-types";
+import type { Desk, DeskGap, ManagerChat, ManagerMessage, Project } from "life-dashboard-shared-types";
 import { type DeskSpace, deskReports, deskTasks, localToday, mayEditDesks, mayInDeskSpace, statusChange, waitingLookup } from "life-dashboard-task-rules";
 import { ManagerPrompt } from "../dashboard/ManagerPrompt";
 import { shortDate } from "../dates";
@@ -10,6 +10,7 @@ import { TaskCard } from "../tasks/TaskCard";
 import { hashFor } from "../tasks/filter";
 import type { TasksState } from "../tasks/useTasks";
 import { DeskForm } from "./DeskForm";
+import { GapsCard } from "./GapsCard";
 import { LatestReport } from "./LatestReport";
 import { ReportView } from "./ReportView";
 import { useDesks } from "./useDesks";
@@ -32,8 +33,13 @@ interface DeskPageProps {
  */
 export function DeskPage({ space, deskId, tasksState, currentUserId, onOpenTask, onOpenDocuments }: DeskPageProps) {
   const { allTasks, directory, updateTask, refresh } = tasksState;
-  const { desks, documents, error, reload, update, remove } = useDesks(space);
+  const { desks, documents, error, reload, update, remove, checkGaps, handleGap, research } = useDesks(space);
   const [openReportId, setOpenReportId] = useState<string | null>(null);
+  // A chat started from the page (a gap check, Research it), shown in the desk's manager prompt.
+  const [started, setStarted] = useState<{ chat: ManagerChat; firstMessages: ManagerMessage[] } | null>(null);
+  const [checking, setChecking] = useState(false);
+  // A gap being turned into a task: Add a task opens with its text.
+  const [taskFrom, setTaskFrom] = useState<DeskGap | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [editingCovers, setEditingCovers] = useState(false);
   const desk = desks?.find((each) => each.id === deskId);
@@ -67,6 +73,7 @@ export function DeskPage({ space, deskId, tasksState, currentUserId, onOpenTask,
   }
 
   const tasks = deskTasks(desk, allTasks);
+  const canAsk = mayInDeskSpace(space, directory, "manager", "edit");
   const reports = deskReports(desk, documents);
   const today = localToday();
   const waitingOn = waitingLookup(allTasks, today);
@@ -115,21 +122,45 @@ export function DeskPage({ space, deskId, tasksState, currentUserId, onOpenTask,
       )}
       <div className="desk-columns">
         <div className="desk-main">
-          {mayInDeskSpace(space, directory, "manager", "edit") && (
+          {canAsk && (
             <ManagerPrompt
               key={desk.id}
               space={space}
               kind={space.kind}
               shared={!project || project.shared}
               currentUserId={currentUserId}
+              started={started}
               desk={{ id: desk.id, name: desk.name, about: `Reads ${spaceName}'s Documents, its tracker, and its tasks with their notes. Reports go in Documents › Desks › ${desk.name}.` }}
               onChanged={() => {
+                setChecking(false);
                 void reload();
                 void refresh();
               }}
             />
           )}
           {reports[0] && <LatestReport report={reports[0]} documents={documents} tasks={allTasks} spaceName={spaceName} onOpen={() => setOpenReportId(reports[0].id)} />}
+          <GapsCard
+            desk={desk}
+            spaceName={spaceName}
+            canAsk={canAsk}
+            canAddTasks={mayInDeskSpace(space, directory, "tasks", "edit")}
+            checking={checking}
+            onCheck={() =>
+              void checkGaps(desk.id).then((chat) => {
+                if (!chat) return;
+                setChecking(true);
+                setStarted({ chat: chat.chat, firstMessages: chat.messages });
+              })
+            }
+            onResearch={(gap) =>
+              void research(desk.id, gap.text).then((chat) => {
+                if (!chat) return;
+                setStarted({ chat: chat.chat, firstMessages: chat.messages });
+                void handleGap(desk.id, gap.id);
+              })
+            }
+            onAddTask={setTaskFrom}
+          />
           <section className="dash-card" aria-labelledby="desk-tasks">
             <header className="dash-card-header">
               <Heading level={2} id="desk-tasks">
@@ -152,7 +183,17 @@ export function DeskPage({ space, deskId, tasksState, currentUserId, onOpenTask,
                 onPriority={(taskId, importance) => void updateTask(taskId, { importance })}
               />
             ))}
-            <AddDeskTask desk={desk} space={space} tasksState={tasksState} />
+            <AddDeskTask
+              key={taskFrom?.id ?? "new"}
+              desk={desk}
+              space={space}
+              tasksState={tasksState}
+              initialName={taskFrom?.text}
+              onAdded={() => {
+                if (taskFrom) void handleGap(desk.id, taskFrom.id);
+                setTaskFrom(null);
+              }}
+            />
           </section>
         </div>
         <div className="desk-side">
@@ -217,14 +258,15 @@ export function DeskPage({ space, deskId, tasksState, currentUserId, onOpenTask,
  * Add a task, straight onto the desk: into its project, or on a
  * Workspace's desk into one of its Projects the person can add tasks to.
  */
-function AddDeskTask({ desk, space, tasksState }: { desk: Desk; space: DeskSpace; tasksState: TasksState }) {
+/** Add a task, straight onto the desk; from a gap, it opens with the gap's text. */
+function AddDeskTask({ desk, space, tasksState, initialName, onAdded }: { desk: Desk; space: DeskSpace; tasksState: TasksState; initialName?: string; onAdded?: () => void }) {
   const { directory, addTask } = tasksState;
   const choices: Project[] =
     space.kind === "workspace"
       ? directory.projectsInWorkspace(space.id).filter((project) => accessFor(project.role)("tasks", "edit"))
       : [directory.project(space.id)].filter((project): project is Project => project !== undefined && (!project.shared || accessFor(project.role)("tasks", "edit")));
-  const [open, setOpen] = useState(false);
-  const [name, setName] = useState("");
+  const [open, setOpen] = useState(initialName !== undefined);
+  const [name, setName] = useState(initialName ?? "");
   const [projectId, setProjectId] = useState("");
   if (choices.length === 0) return null;
   if (!open) {
@@ -244,6 +286,7 @@ function AddDeskTask({ desk, space, tasksState }: { desk: Desk; space: DeskSpace
     if (added) {
       setName("");
       setOpen(false);
+      onAdded?.();
     }
   }
 

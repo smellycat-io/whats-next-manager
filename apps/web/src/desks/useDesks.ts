@@ -48,5 +48,10 @@ export function useDesks(space: DeskSpace) {
     add: (fields: DeskInput) => change("add the desk", () => api.addDesk(space, fields)),
     update: (deskId: string, fields: DeskInput) => change("save the desk", () => api.updateDesk(space, deskId, fields)),
     remove: (deskId: string) => change("delete the desk", () => api.deleteDesk(space, deskId).then(() => true)),
+    /** Starts a gap check: a desk chat, returned so the page can show it. */
+    checkGaps: (deskId: string) => change("check for gaps", () => api.checkDeskGaps(space, deskId)),
+    handleGap: (deskId: string, gapId: string) => change("mark the gap handled", () => api.handleDeskGap(space, deskId, gapId)),
+    /** Asks the desk's manager for a report on a gap. */
+    research: (deskId: string, text: string) => change("ask for research", () => api.startChat(space, { text: `Write a report on this gap: ${text}`, deskId })),
   };
 }

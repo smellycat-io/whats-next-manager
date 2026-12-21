@@ -22,7 +22,7 @@ import {
 } from "./actions";
 import { nameOf, spaceContext } from "./context";
 import { CREATING_TOOLS, addArea, addPersonalProject, addWorkspace, addWorkspaceProject, namedSpace, plannedSpace, propose, reaches, reachingTools } from "./home";
-import { DESK_TOOLS, type DeskRef, attachReport, deskTaskName, writeReport } from "./desk";
+import { DESK_TOOLS, type DeskRef, GAP_CHECK_TOOLS, attachReport, deskTaskName, recordGapsTool, writeReport } from "./desk";
 
 // What one tool result may carry, kept well inside the request limits.
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
@@ -400,6 +400,7 @@ const ACTIONS: Record<string, (tools: ToolContext, input: Record<string, unknown
   import_tracker: (tools, input) => importTracker(tools, stringField(input, "project_id"), stringField(input, "document_id", true)!),
   write_report: writeReport,
   attach_report: attachReport,
+  record_gaps: recordGapsTool,
 };
 
 /**
@@ -409,7 +410,13 @@ const ACTIONS: Record<string, (tools: ToolContext, input: Record<string, unknown
  */
 export function toolsFor(space: Space, desk?: DeskRef): Anthropic.Tool[] {
   if (space.kind === "home" || space.kind === "area") return reachingTools(space.kind, MANAGER_TOOLS);
-  return desk ? [...MANAGER_TOOLS, ...DESK_TOOLS] : MANAGER_TOOLS;
+  return withDeskTools(MANAGER_TOOLS, desk);
+}
+
+/** A desk's manager's tools on top of `tools`; a gap check only reads and records its findings. */
+export function withDeskTools(tools: Anthropic.Tool[], desk?: DeskRef): Anthropic.Tool[] {
+  if (!desk) return tools;
+  return desk.gapCheck ? GAP_CHECK_TOOLS(tools.filter((tool) => READ_ONLY_TOOLS.has(tool.name))) : [...tools, ...DESK_TOOLS];
 }
 
 /**
@@ -418,6 +425,8 @@ export function toolsFor(space: Space, desk?: DeskRef): Anthropic.Tool[] {
  * Confirming changes), in every space.
  */
 const READ_ONLY_TOOLS = new Set(["open_space", "read_document", "search_documents", "read_tracker"]);
+/** Tools that run at once though they write: a gap check's findings aren't a change to the space (DESKS.md). */
+const RUNS_AT_ONCE = new Set([...READ_ONLY_TOOLS, "record_gaps"]);
 
 /** Changes that make something later changes can be put into: each is promised its id when proposed. */
 const PROMISING_TOOLS = new Set(["add_project", "add_folder", "write_report"]);
@@ -496,7 +505,7 @@ export async function runTool(tools: ToolContext, call: Pick<Anthropic.ToolUseBl
     // A desk tool remembers its desk, for when it's confirmed; attaching names its task for the person.
     const input: Record<string, unknown> = { ...((call.input ?? {}) as Record<string, unknown>), ...(deskTool && { desk_id: desk!.id }) };
     if (call.name === "attach_report") input.name = await deskTaskName(tools, input);
-    if (!(call.name in ACTIONS) || READ_ONLY_TOOLS.has(call.name)) return runSpaceTool(tools, call);
+    if (!(call.name in ACTIONS) || RUNS_AT_ONCE.has(call.name)) return runSpaceTool(tools, call);
     const missing = missingField(tools.space, call.name, input, desk);
     if (missing) return { type: "tool_result", tool_use_id: call.id, content: missing, is_error: true };
     return { type: "tool_result", tool_use_id: call.id, content: propose(tools, call.name, input, promisedId(call.name)) };
