@@ -75,6 +75,12 @@ describe("grouping tasks", () => {
     expect(groupTasks(filed, "person", directory).map((group) => `${group.name}: ${ids(group.tasks)}`)).toEqual(["Sam: b", "You: a,c,e", "Nobody yet: d"]);
   });
 
+  it("by desk, No desk last, naming only the desks the page knows", () => {
+    const desks = new Map([["trust", "Trust formation"]]);
+    const onDesks = [task("t", { projectId: "maf", deskId: "trust" }), task("u", { projectId: "maf", deskId: "gone" }), task("v", { projectId: "maf" })];
+    expect(groupTasks(onDesks, "desk", directory, desks).map((group) => `${group.name}: ${ids(group.tasks)}`)).toEqual(["Trust formation: t", "No desk: u,v"]);
+  });
+
   it("in one group, or none when empty", () => {
     expect(groupTasks(filed, "none", directory).map((group) => group.tasks.length)).toEqual([5]);
     expect(groupTasks([], "none", directory)).toEqual([]);
@@ -86,6 +92,7 @@ describe("a task's row", () => {
     expect(taskWhere(task("x", { projectId: "maf", assignedToUserId: "dana" }), directory)).toBe("MAF · dana");
     expect(taskWhere(task("x", { projectId: "maf" }), directory)).toBe("MAF");
     expect(taskWhere(task("x"), directory)).toBe("Not filed yet");
+    expect(taskWhere(task("x", { projectId: "maf", deskId: "trust", assignedToUserId: "sam" }), directory, new Map([["trust", "Trust formation"]]))).toBe("MAF · Trust formation · Sam");
     expect(personInitial(task("x", { projectId: "maf", assignedToUserId: "dana" }), directory)).toBe("D");
     expect(personInitial(task("x", { projectId: "maf" }), directory)).toBe("–");
     expect(personInitial(task("x"), directory)).toBeNull();

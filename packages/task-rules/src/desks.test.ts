@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
-import type { DriveItem, Task } from "life-dashboard-shared-types";
-import { deskReports, deskTasks, openTasksLine } from "./desks";
+import type { DriveItem, Project, Task } from "life-dashboard-shared-types";
+import { deskReports, deskSpacesOfPage, deskSpacesOfProject, deskTasks, openTasksLine, ownDesks } from "./desks";
+import { TaskDirectory } from "./directory";
 
 const task = (id: string, name: string, deskId: string | null, completed = false) => ({ id, name, deskId, completed }) as Task;
 const item = (id: string, kind: DriveItem["kind"], parentId: string | null, createdAt: string) => ({ id, kind, name: id, parentId, createdAt }) as DriveItem;
@@ -24,5 +25,30 @@ describe("openTasksLine", () => {
   it("counts them", () => {
     expect(openTasksLine({ openTasks: 1 })).toBe("1 open task");
     expect(openTasksLine({ openTasks: 3 })).toBe("3 open tasks");
+  });
+});
+
+describe("whose desks", () => {
+  const directory = new TaskDirectory({
+    projects: [
+      { id: "maf", name: "MAF", workspaceId: "pmi", shared: true },
+      { id: "pen", name: "PEN", workspaceId: "pmi", shared: true },
+      { id: "home", name: "Home jobs", workspaceId: null, shared: false },
+    ] as Project[],
+  });
+
+  it("a task can be on its project's desks and its Workspace's", () => {
+    expect(deskSpacesOfProject("maf", directory)).toEqual([{ kind: "project", id: "maf" }, { kind: "workspace", id: "pmi" }]);
+    expect(deskSpacesOfProject("home", directory)).toEqual([{ kind: "project", id: "home" }]);
+    expect(deskSpacesOfProject(null, directory)).toEqual([]);
+  });
+
+  it("a Workspace's page knows its own desks and its Projects'", () => {
+    expect(deskSpacesOfPage({ kind: "workspace", id: "pmi" }, directory)).toEqual([{ kind: "workspace", id: "pmi" }, { kind: "project", id: "maf" }, { kind: "project", id: "pen" }]);
+  });
+
+  it("Show offers only the page's own desks", () => {
+    const desks = [{ id: "trust", space: { kind: "project", id: "maf" } }, { id: "accounting", space: { kind: "workspace", id: "pmi" } }] as const;
+    expect(ownDesks([...desks], { kind: "workspace", id: "pmi" }).map((desk) => desk.id)).toEqual(["accounting"]);
   });
 });
