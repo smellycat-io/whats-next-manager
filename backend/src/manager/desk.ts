@@ -1,13 +1,14 @@
 import type Anthropic from "@anthropic-ai/sdk";
 import type { DeskReport } from "life-dashboard-shared-types";
-import { type TableItem, queryByPk, updateItem } from "../db/client";
+import { type TableItem, deleteItem, queryByPk, updateItem } from "../db/client";
+import type { StoredAction } from "../lib/chats";
 import { sortKeys } from "../db/keys";
 import { deskItem } from "../lib/desks";
 import { driveItems } from "../lib/drive";
 import type { Space } from "../lib/spaces";
 import { spaceTasks } from "../lib/space-tasks";
-import { taskUpdatesPrefix } from "../lib/tasks";
-import { type ActionContext, ToolInputError, addNote, asToolInput, record } from "./actions";
+import { addTaskUpdate, taskUpdatesPrefix } from "../lib/tasks";
+import { type ActionContext, ToolInputError, addNote, asToolInput, assertAskerCan, record } from "./actions";
 import type { SpaceContext } from "./context";
 
 /**
@@ -98,7 +99,7 @@ const textOf = (entry: Record<string, unknown>, field: string): string | null =>
  * comes from the chat (desk_id, added when it was proposed), so a renamed
  * desk's report still lands in its folder.
  */
-export async function writeReport(actions: ActionContext, input: Record<string, unknown>): Promise<string> {
+export async function writeReport(actions: ActionContext, input: Record<string, unknown>, id?: string): Promise<string> {
   const deskId = textOf(input, "desk_id");
   if (!deskId) throw new ToolInputError("write_report works only in a desk's chat");
   const desk = await asToolInput(() => deskItem(actions.space, deskId));
@@ -113,10 +114,69 @@ export async function writeReport(actions: ActionContext, input: Record<string, 
     const id = textOf(source, "id");
     return id && (source.kind === "document" || source.kind === "task") ? [{ kind: source.kind, id }] : [];
   });
-  const noteId = await addNote(actions, { name, body, folderId: (desk.folderId as string | undefined) ?? undefined });
+  const noteId = await addNote(actions, { name, body, folderId: (desk.folderId as string | undefined) ?? undefined }, id);
   await updateItem(actions.space.drive.pk, actions.space.drive.items.for(noteId), { deskId, summary, sources, jobsUsed: actions.jobsUsed ?? null });
   // The note it made is this report: recorded as one, so the reply says so and Undo deletes it.
   const made = actions.actions.pop()!;
   record(actions, { ...made, kind: "report" });
-  return `Filed the report "${name}" in Documents › Desks › ${desk.name as string}.`;
+  return `Filed the report "${name}" in Documents › Desks › ${desk.name as string} (report_id ${noteId}).`;
+}
+
+export const ATTACH_REPORT_TOOL: Anthropic.Tool = {
+  name: "attach_report",
+  description:
+    "Attaches one of this desk's reports to a task on the desk that it answers, with a line on what it answers. Everyone on the task sees it. A report you're writing in this reply can be attached by the id write_report promised.",
+  input_schema: {
+    type: "object",
+    properties: {
+      task_id: { type: "string" },
+      report_id: { type: "string" },
+      note: { type: "string", description: "One line on what the report answers for this task." },
+    },
+    required: ["task_id", "report_id", "note"],
+  },
+};
+
+/** The tools only a desk's manager has. */
+export const DESK_TOOLS = [WRITE_REPORT_TOOL, ATTACH_REPORT_TOOL];
+
+/** One of the desk's tasks the person sees, by id. */
+async function deskTask(actions: ActionContext, deskId: string, taskId: string | null): Promise<TableItem | undefined> {
+  if (!taskId) return undefined;
+  return (await spaceTasks(actions.space, actions.context.projects)).find(({ task }) => task.deskId === deskId && sortKeys.task.idOf(task) === taskId)?.task;
+}
+
+/** The task's name, for the proposal the person reads ("Attach the report to: …"). */
+export async function deskTaskName(actions: ActionContext, input: Record<string, unknown>): Promise<string | undefined> {
+  const deskId = textOf(input, "desk_id");
+  return deskId ? ((await deskTask(actions, deskId, textOf(input, "task_id")))?.name as string | undefined) : undefined;
+}
+
+/**
+ * Attaches a report to one of the desk's tasks (DESKS.md, How it works): a
+ * "report" entry in its progress log, and the task remembers the report so
+ * its row says "Report attached". Undo takes both back.
+ */
+export async function attachReport(actions: ActionContext, input: Record<string, unknown>): Promise<string> {
+  const deskId = textOf(input, "desk_id");
+  if (!deskId) throw new ToolInputError("attach_report works only in a desk's chat");
+  assertAskerCan(actions.role, "tasks:edit");
+  const task = await deskTask(actions, deskId, textOf(input, "task_id"));
+  if (!task) throw new ToolInputError("That task isn't on this desk");
+  const reportId = textOf(input, "report_id");
+  const report = reportId ? (await driveItems(actions.space.drive)).find((item) => actions.space.drive.items.idOf(item) === reportId && item.kind === "note") : undefined;
+  if (!report) throw new ToolInputError("There's no report with that report_id");
+  const taskId = sortKeys.task.idOf(task);
+  const update = await addTaskUpdate(task.pk, taskId, { kind: "report", text: textOf(input, "note") ?? `Report: ${report.name as string}`, actorUserId: actions.askedBy }, { driveItemId: reportId });
+  await updateItem(task.pk, task.sk, { reportId });
+  record(actions, { kind: "report_attach", fields: { name: task.name as string }, resultId: update.sk, previous: { taskPk: task.pk, taskSk: task.sk, reportId: (task.reportId as string | undefined) ?? "" } });
+  return `Attached "${report.name as string}" to "${task.name as string}".`;
+}
+
+/** Takes an attached report back off its task: the progress entry, and the report it remembers. */
+export async function undoReportAttach(action: StoredAction): Promise<void> {
+  const { taskPk, taskSk, reportId } = action.previous ?? {};
+  if (!taskPk || !taskSk || !action.resultId) return;
+  await deleteItem(taskPk, action.resultId);
+  await updateItem(taskPk, taskSk, { reportId: reportId || null });
 }

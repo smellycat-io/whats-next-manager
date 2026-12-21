@@ -1,6 +1,6 @@
 import { type ProjectRole, can } from "./project-roles";
 import { randomUUID } from "crypto";
-import { TableItem, deleteItem, getItem, queryByPk } from "../db/client";
+import { TableItem, deleteItem, getItem, putItem, queryByPk, updateItem } from "../db/client";
 import { sortKeys } from "../db/keys";
 import { badRequest, notFound } from "../http/errors";
 import { assertIntegerInRange, assertIsoDate, assertOneOf } from "../http/request-body";
@@ -93,6 +93,30 @@ export interface TaskFields {
 /** Sort-key prefix shared by one task's TASK_UPDATE items, which sort by time. */
 export function taskUpdatesPrefix(taskId: string): string {
   return sortKeys.taskUpdate.for(`${taskId}#`);
+}
+
+/**
+ * Adds an entry to a task's progress log (AGENT-WORKERS.md), bumping the
+ * task so clients polling with updatedSince see it. `extra` is a report
+ * update's note (DESKS.md).
+ */
+export async function addTaskUpdate(pk: string, taskId: string, entry: { kind: string; text: string; actorUserId: string }, extra: Record<string, unknown> = {}): Promise<TableItem> {
+  const taskSk = sortKeys.task.for(taskId);
+  if (!(await getItem(pk, taskSk))) throw notFound("Task");
+  const now = new Date().toISOString();
+  const item: TableItem = {
+    pk,
+    // The random suffix keeps two updates in the same millisecond apart.
+    sk: `${taskUpdatesPrefix(taskId)}${now}#${randomUUID().slice(0, 8)}`,
+    type: "TASK_UPDATE",
+    taskId,
+    ...entry,
+    ...extra,
+    createdAt: now,
+  };
+  await putItem(item);
+  await updateItem(pk, taskSk, { updatedAt: now });
+  return item;
 }
 
 /** A new task with no Area or project hasn't been sorted yet. */
@@ -242,6 +266,7 @@ export function toTask(item: TableItem) {
     costUnknown: item.costUnknown === true,
     programId: (item.programId as string | undefined) ?? null,
     deskId: (item.deskId as string | undefined) ?? null,
+    ...(typeof item.reportId === "string" && { reportId: item.reportId }),
     agentClaimedBy: item.agentClaimedBy ?? null,
     agentClaimedAt: item.agentClaimedAt ?? null,
     agentHeartbeatAt: item.agentHeartbeatAt ?? null,

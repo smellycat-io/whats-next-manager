@@ -145,6 +145,7 @@ export function DeskPage({ space, deskId, tasksState, currentUserId, onOpenTask,
                 directory={directory}
                 today={today}
                 waiting={waitingOn(task)}
+                note={task.reportId ? { tone: "attached", label: "Report attached" } : null}
                 selected={false}
                 onSelect={onOpenTask}
                 onComplete={(taskId) => void updateTask(taskId, statusChange("Done"))}

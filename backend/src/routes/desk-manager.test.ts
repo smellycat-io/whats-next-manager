@@ -110,6 +110,39 @@ describe("a desk's manager", () => {
     expect(allItems().some((item) => item.name === "How many trustees")).toBe(false);
   });
 
+  it("writes a report and attaches it to the task it answers in one reply, once the asker says Do it to both", async () => {
+    const { chat, messages } = await ask({ text: "Write a report on trustees", deskId: "trust" });
+    const id = messages[1].id;
+    await claim();
+    const written = (await tool(id, "write_report", REPORT)).body.content as string;
+    const reportId = /id ([\w-]+)\)/.exec(written)![1];
+    expect((await tool(id, "attach_report", { task_id: "trustees", report_id: reportId, note: "Says how many trustees we need." })).body.isError).toBe(false);
+    await request(app).post(`/manager/messages/${id}/reply`).set(worker).send({ ...WORKER, text: "Done.", model: "qwen" }).expect(204);
+    const proposed = (await request(app).get(`${MAF}/chats/${chat.id}/messages`)).body[1].actions;
+    expect(proposed[1]).toMatchObject({ kind: "report_attach", status: "proposed", fields: { name: "Ask two people to be trustees" } });
+
+    await request(app).post(`${MAF}/chats/${chat.id}/messages/${id}/approve`).send({ all: true }).expect(200);
+    const task = (await request(app).get(`${MAF}/tasks`).expect(200)).body.find((each: { id: string }) => each.id === "trustees");
+    expect(task.reportId).toBe(reportId);
+    const updates = (await request(app).get(`${MAF}/tasks/trustees/updates`).expect(200)).body;
+    expect(updates.at(-1)).toMatchObject({ kind: "report", text: "Says how many trustees we need.", driveItemId: reportId });
+
+    await request(app).post(`${MAF}/chats/${chat.id}/messages/${id}/undo`).send({ index: 1 }).expect(200);
+    expect(allItems().find((item) => item.sk === "TASK#trustees")?.reportId ?? null).toBeNull();
+    expect(allItems().some((item) => item.kind === "report")).toBe(false);
+  });
+
+  it("attaches only to tasks on the desk", async () => {
+    const { chat, messages } = await ask({ text: "Attach it", deskId: "trust" });
+    const id = messages[1].id;
+    await claim();
+    await tool(id, "attach_report", { task_id: "books", report_id: "deed", note: "No." });
+    await request(app).post(`/manager/messages/${id}/reply`).set(worker).send({ ...WORKER, text: "Done.", model: "qwen" }).expect(204);
+    const refused = await request(app).post(`${MAF}/chats/${chat.id}/messages/${id}/approve`).send({ index: 0 });
+    expect(refused.status).toBe(409);
+    expect(refused.body.error ?? refused.text).toContain("That task isn't on this desk");
+  });
+
   it("is closed to people without the manager, like the space's own chats", async () => {
     await ask({ text: "Where are we?", deskId: "trust" });
     expect((await request(app).get(`${MAF}/chats?deskId=trust`).set(as("reader"))).status).toBeGreaterThanOrEqual(403);
