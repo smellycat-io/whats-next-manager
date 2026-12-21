@@ -1,10 +1,9 @@
 import { Router } from "express";
-import { randomUUID } from "crypto";
-import { TableItem, getItem, putItem, queryByPk, updateItem } from "../db/client";
+import { TableItem, queryByPk } from "../db/client";
 import { sortKeys } from "../db/keys";
-import { badRequest, notFound } from "../http/errors";
+import { badRequest } from "../http/errors";
 import { assertOneOf, bodyOf } from "../http/request-body";
-import { taskUpdatesPrefix } from "../lib/tasks";
+import { addTaskUpdate, taskUpdatesPrefix } from "../lib/tasks";
 
 /**
  * A task's progress log (TASK_UPDATE items) — see AGENT-WORKERS.md.
@@ -28,6 +27,7 @@ function toTaskUpdate(item: TableItem) {
     text: item.text,
     actorUserId: item.actorUserId,
     createdAt: item.createdAt,
+    ...(typeof item.driveItemId === "string" && { driveItemId: item.driveItemId }),
   };
 }
 
@@ -41,24 +41,6 @@ taskUpdatesRouter.post("/:id/updates", async (req, res) => {
   if (!kind || !text) throw badRequest("kind and text are required");
   assertOneOf(kind, TASK_UPDATE_KINDS, "kind");
 
-  const pk = req.taskPk;
-  const taskSk = sortKeys.task.for(req.params.id);
-  if (!(await getItem(pk, taskSk))) throw notFound("Task");
-
-  const now = new Date().toISOString();
-  const item: TableItem = {
-    pk,
-    // The random suffix keeps two updates in the same millisecond apart.
-    sk: `${taskUpdatesPrefix(req.params.id)}${now}#${randomUUID().slice(0, 8)}`,
-    type: "TASK_UPDATE",
-    taskId: req.params.id,
-    kind,
-    text,
-    actorUserId: req.actorUserId,
-    createdAt: now,
-  };
-  await putItem(item);
-  // Bumps the task so clients polling with updatedSince see new progress.
-  await updateItem(pk, taskSk, { updatedAt: now });
+  const item = await addTaskUpdate(req.taskPk, req.params.id as string, { kind, text, actorUserId: req.actorUserId });
   res.status(201).json(toTaskUpdate(item));
 });

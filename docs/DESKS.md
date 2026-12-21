@@ -153,7 +153,8 @@ search (below).
 - Tasks: `deskId` on create and update, checked against the task's
   project and that Project's Workspace; `null` takes it off. Moving a
   personal task to another project takes it off its desk. **Built.**
-- `POST /…/tasks/:id/attach-report` (driveItemId, note): the **Do it**.
+- Attaching a report has no endpoint of its own: it's the manager's
+  `attach_report`, and **Do it** is the reply's usual approve.
 
 ## Permissions
 
@@ -203,7 +204,12 @@ cost includes the searches.
    On the web, the desk page has "Ask the *desk* manager" with its own
    past chats, and the latest report with its points, sources and AI
    jobs: **built**. Opening a report opens its note.
-4. Attaching a report to a task (Do it / Skip).
+4. Attaching a report to a task (Do it / Skip). **Built** as the desk
+   manager's `attach_report` tool (task, report, a line on what it
+   answers), confirmed like any change; `write_report` promises its id,
+   so one reply can write a report and attach it. Do it adds a `report`
+   progress entry and sets the task's `reportId` ("Report attached" on
+   the desk page); Undo takes both back.
 5. Gaps: the check, the list, Research it and Add a task. The desk
    card's "1 open question" comes with it: the desk's gaps not yet
    handled (decided Dec 21; the card shows only open tasks until then).
