@@ -86,10 +86,18 @@ const counted = (count: number, one: string) => `${count} ${one}${count === 1 ? 
 
 /** A report's footer (DESKS.md, The desk page): "Sources: 4 MAF documents, 2 tasks · Cost: 3 AI jobs". */
 export function reportFooter(report: DeskReport, spaceName: string): string {
-  const documents = report.sources.filter((source) => source.kind === "document").length;
-  const tasks = report.sources.length - documents;
-  const sources = [documents && counted(documents, `${spaceName} document`), tasks && counted(tasks, "task")].filter(Boolean).join(", ") || "none listed";
+  const of = (kind: DeskReport["sources"][number]["kind"]) => report.sources.filter((source) => source.kind === kind).length;
+  const sources =
+    [of("document") && counted(of("document"), `${spaceName} document`), of("task") && counted(of("task"), "task"), of("web") && counted(of("web"), "web page")]
+      .filter(Boolean)
+      .join(", ") || "none listed";
   return `Sources: ${sources} · Cost: ${report.jobsUsed ? counted(report.jobsUsed, "AI job") : "no AI jobs"}`;
+}
+
+/** The web page a summary point came from, when it came from one. */
+export function webPage(sourceId: string | null, report: DeskReport): { url: string; title: string } | null {
+  const page = report.sources.find((source) => source.kind === "web" && source.id === sourceId);
+  return page ? { url: page.id, title: page.title ?? page.id } : null;
 }
 
 /** What a summary point came from, by name: a document in the space, or a task. */

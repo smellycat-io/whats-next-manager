@@ -1,5 +1,5 @@
 import type { DriveItem, Task } from "life-dashboard-shared-types";
-import { reportFooter, sourceName } from "life-dashboard-task-rules";
+import { reportFooter, sourceName, webPage } from "life-dashboard-task-rules";
 import { shortDate } from "../dates";
 import { Heading } from "../layout/Heading";
 
@@ -19,6 +19,7 @@ interface LatestReportProps {
  * and what it cost. A note filed by hand has no summary: just its title.
  */
 export function LatestReport({ report, documents, tasks, spaceName, onOpen }: LatestReportProps) {
+  const details = report.report;
   return (
     <section className="dash-card latest-report" aria-labelledby="latest-report">
       <header className="dash-card-header">
@@ -34,20 +35,30 @@ export function LatestReport({ report, documents, tasks, spaceName, onOpen }: La
           Open report
         </button>
       </header>
-      {report.report && (
+      {details && (
         <>
           <ul className="report-points">
-            {report.report.summary.map((point) => {
+            {details.summary.map((point) => {
+              const page = webPage(point.sourceId, details);
               const source = sourceName(point.sourceId, documents, tasks);
               return (
                 <li key={point.text}>
                   {point.text}
-                  {source && <span className="hint"> · {source}</span>}
+                  {page ? (
+                    <span className="hint">
+                      {" · "}
+                      <a href={page.url} target="_blank" rel="noreferrer">
+                        {page.title}
+                      </a>
+                    </span>
+                  ) : (
+                    source && <span className="hint"> · {source}</span>
+                  )}
                 </li>
               );
             })}
           </ul>
-          <p className="hint">{reportFooter(report.report, spaceName)}</p>
+          <p className="hint">{reportFooter(details, spaceName)}</p>
         </>
       )}
     </section>

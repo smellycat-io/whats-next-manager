@@ -1,5 +1,5 @@
 import type Anthropic from "@anthropic-ai/sdk";
-import type { DeskGap, DeskReport } from "life-dashboard-shared-types";
+import type { DeskGap, DeskReport, ManagerEngine } from "life-dashboard-shared-types";
 import { type TableItem, deleteItem, queryByPk, updateItem } from "../db/client";
 import type { StoredAction } from "../lib/chats";
 import { sortKeys } from "../db/keys";
@@ -22,7 +22,21 @@ export interface DeskRef {
   id: string;
   name: string;
   gapCheck?: boolean;
+  /** Which model answers: only Claude searches the web. */
+  engine?: ManagerEngine;
 }
+
+/** Claude's web search (DESKS.md, Outside research): a few searches a reply, with dynamic filtering. */
+export const WEB_SEARCH_TOOL: Anthropic.WebSearchTool20260318 = { type: "web_search_20260318", name: "web_search", max_uses: 8 };
+
+/** Whether a reply may search the web: a desk's own chats on Claude, never a gap check or the space's chats. */
+export const searchesWeb = (desk: DeskRef | undefined) => Boolean(desk && !desk.gapCheck && desk.engine === "claude");
+
+const WEB_INSTRUCTIONS: Record<ManagerEngine, string> = {
+  claude:
+    "For a report that needs outside facts (law, rules, how others do it), search the web with web_search, and list each page you used in write_report's sources as kind web, with its url as the id and its title. Don't search for what the space's documents already answer.",
+  ollama: "You can't search the web here, so a report draws on the space's documents and tasks alone: say so in it.",
+};
 
 /** What a gap check asks (DESKS.md, How it works); the chat shows it as its first message. */
 export const GAP_CHECK_QUESTION = "Check for gaps";
@@ -82,7 +96,15 @@ export const WRITE_REPORT_TOOL: Anthropic.Tool = {
       },
       sources: {
         type: "array",
-        items: { type: "object", properties: { kind: { type: "string", enum: ["document", "task"] }, id: { type: "string" } }, required: ["kind", "id"] },
+        items: {
+          type: "object",
+          properties: {
+            kind: { type: "string", enum: ["document", "task", "web"] },
+            id: { type: "string", description: "A document's or task's id, or a web page's URL." },
+            title: { type: "string", description: "A web page's title." },
+          },
+          required: ["kind", "id"],
+        },
       },
     },
     required: ["name", "body", "summary", "sources"],
@@ -104,7 +126,7 @@ async function deskTaskLines(task: TableItem): Promise<string[]> {
 }
 
 /** Adds the chat's desk to the manager's context: what it covers, its tasks, and its reports so far. */
-export async function withDesk(space: Space, context: SpaceContext, deskId: string, gapCheck = false): Promise<SpaceContext> {
+export async function withDesk(space: Space, context: SpaceContext, deskId: string, { gapCheck = false, engine }: { gapCheck?: boolean; engine?: ManagerEngine } = {}): Promise<SpaceContext> {
   const desk = await deskItem(space, deskId);
   const tasks = (await spaceTasks(space, context.projects)).filter(({ task }) => task.deskId === deskId && !task.completed);
   const reports = (await driveItems(space.drive))
@@ -116,13 +138,14 @@ export async function withDesk(space: Space, context: SpaceContext, deskId: stri
     `You're the manager of the "${name}" desk, one part of this space's work. Stay on what it covers; say when a question belongs elsewhere.`,
     `What it covers: ${(desk.covers as string | undefined) || "(not written yet)"}`,
     "When asked for a report, read the documents and tasks it needs, then file it with write_report. Like any change, it waits for the person's OK.",
+    ...(engine && !gapCheck ? [WEB_INSTRUCTIONS[engine]] : []),
     `### Its open tasks (${tasks.length})`,
     ...(tasks.length ? (await Promise.all(tasks.map(({ task }) => deskTaskLines(task)))).flat() : ["None."]),
     `### Its reports (${reports.length})`,
     ...(reports.length ? reports.map((report) => `- ${report.name} [${(report.createdAt as string).slice(0, 10)}] id: ${space.drive.items.idOf(report)}`) : ["None yet."]),
     ...(gapCheck ? ["", GAP_CHECK_INSTRUCTIONS] : []),
   ];
-  return { ...context, desk: { id: deskId, name, gapCheck }, text: `${context.text}\n${text.join("\n")}` };
+  return { ...context, desk: { id: deskId, name, gapCheck, engine }, text: `${context.text}\n${text.join("\n")}` };
 }
 
 function listOf(input: Record<string, unknown>, field: string): Record<string, unknown>[] {
@@ -150,9 +173,12 @@ export async function writeReport(actions: ActionContext, input: Record<string, 
     const text = textOf(point, "text");
     return text ? [{ text, sourceId: textOf(point, "source_id") }] : [];
   });
-  const sources: DeskReport["sources"] = listOf(input, "sources").flatMap((source) => {
+  const sources: DeskReport["sources"] = listOf(input, "sources").flatMap((source): DeskReport["sources"] => {
     const id = textOf(source, "id");
-    return id && (source.kind === "document" || source.kind === "task") ? [{ kind: source.kind, id }] : [];
+    if (!id) return [];
+    if (source.kind === "document" || source.kind === "task") return [{ kind: source.kind, id }];
+    // A web page is kept only with a real link.
+    return source.kind === "web" && /^https?:\/\//.test(id) ? [{ kind: "web", id, title: textOf(source, "title") ?? id }] : [];
   });
   const noteId = await addNote(actions, { name, body, folderId: (desk.folderId as string | undefined) ?? undefined }, id);
   await updateItem(actions.space.drive.pk, actions.space.drive.items.for(noteId), { deskId, summary, sources, jobsUsed: actions.jobsUsed ?? null });

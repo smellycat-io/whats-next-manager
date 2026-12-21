@@ -369,7 +369,8 @@ export interface DeskReport {
   deskId: string;
   /** Each point with the document or task it came from, when it names one. */
   summary: { text: string; sourceId: string | null }[];
-  sources: { kind: "document" | "task"; id: string }[];
+  /** A web page's id is its URL, with its title (DESKS.md, Outside research). */
+  sources: { kind: "document" | "task" | "web"; id: string; title?: string }[];
   /** The AI jobs its reply used; null on the asker's own key or the local model, which cost none. */
   jobsUsed: number | null;
 }

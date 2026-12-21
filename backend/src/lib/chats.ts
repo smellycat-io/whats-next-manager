@@ -179,7 +179,7 @@ async function questionFrom(space: Space, question: Question): Promise<{ text: s
   return { text: textFrom(question.text, attachments.length === 0), attachments };
 }
 
-async function ask(space: Space, chatId: string, userId: string, { text, attachments }: { text: string; attachments: ManagerAttachment[] }, engine: ManagerEngine) {
+async function ask(space: Space, chatId: string, userId: string, { text, attachments }: { text: string; attachments: ManagerAttachment[] }, engine: ManagerEngine, purpose?: ChatPurpose) {
   const earlier = await chatMessages(space, chatId);
   const last = earlier.at(-1);
   const state = last ? toMessage(last).replyState : null;
@@ -187,12 +187,12 @@ async function ask(space: Space, chatId: string, userId: string, { text, attachm
   // The asker's own key pays for their Claude replies, uncounted (PRICING.md); never the space owner's.
   const onOwnKey = engine === "claude" && (await hasOwnKey(userId));
   if (engine === "claude" && !onOwnKey) {
-    await checkJobsLeft(userId, jobsAsked({ text, attachments }));
+    await checkJobsLeft(userId, jobsAsked({ text, attachments, purpose }));
     await countReply(userId);
   }
   // Each message a millisecond on from the last at least, so they sort in the order they were sent.
   const at = Math.max(Date.now(), last ? Date.parse(last.createdAt as string) + 1 : 0);
-  const question = await putMessage(space, chatId, at, { role: "user", sentBy: userId, text, attachments });
+  const question = await putMessage(space, chatId, at, { role: "user", sentBy: userId, text, attachments, ...(purpose && { purpose }) });
   const reply = await putMessage(space, chatId, at + 1, { role: "manager", text: "", engine, replyState: "queued", askedBy: userId, ...(onOwnKey && { paidBy: "own-key" }) });
   await updateItem(space.pk, space.chats.for(chatId), { lastMessageAt: reply.createdAt });
   return { question, reply };
@@ -218,7 +218,7 @@ export async function startChat(space: Space, userId: string, raw: Question, eng
     lastMessageAt: now,
   };
   await putItem(chat);
-  const asked = await ask(space, space.chats.idOf(chat), userId, question, engine);
+  const asked = await ask(space, space.chats.idOf(chat), userId, question, engine, purpose);
   return { chat, ...asked };
 }
 
