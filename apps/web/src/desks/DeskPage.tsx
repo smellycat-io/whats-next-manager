@@ -1,6 +1,8 @@
 import { useState, type FormEvent } from "react";
 import type { Desk, Project } from "life-dashboard-shared-types";
-import { type DeskSpace, deskReports, deskTasks, localToday, mayEditDesks, statusChange, waitingLookup } from "life-dashboard-task-rules";
+import { type DeskSpace, deskReports, deskTasks, localToday, mayEditDesks, mayInDeskSpace, statusChange, waitingLookup } from "life-dashboard-task-rules";
+import { ManagerPrompt } from "../dashboard/ManagerPrompt";
+import { shortDate } from "../dates";
 import { accessFor } from "../projects/access";
 import { Heading } from "../layout/Heading";
 import { ConfirmButton } from "../projects/ConfirmButton";
@@ -8,18 +10,16 @@ import { TaskCard } from "../tasks/TaskCard";
 import { hashFor } from "../tasks/filter";
 import type { TasksState } from "../tasks/useTasks";
 import { DeskForm } from "./DeskForm";
+import { LatestReport } from "./LatestReport";
+import { ReportView } from "./ReportView";
 import { useDesks } from "./useDesks";
-
-/** "Dec 16", as the wireframes date reports. */
-export function shortDate(iso: string): string {
-  return new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric" });
-}
 
 interface DeskPageProps {
   space: DeskSpace;
   deskId: string;
   tasksState: TasksState;
   onOpenTask: (taskId: string) => void;
+  currentUserId: string | null;
   /** Opens the space's Documents, where the desk's reports are. */
   onOpenDocuments: () => void;
 }
@@ -27,11 +27,13 @@ interface DeskPageProps {
 /**
  * A desk's page (DESKS.md, The desk page): its breadcrumb, name and
  * settings, its tasks with Add a task, its reports, and what it covers.
- * The desk's own manager and gaps come in later steps of the build order.
+ * Its manager asks the desk's own manager, with the latest report under
+ * it. Gaps come in a later step of the build order.
  */
-export function DeskPage({ space, deskId, tasksState, onOpenTask, onOpenDocuments }: DeskPageProps) {
-  const { allTasks, directory, updateTask } = tasksState;
-  const { desks, documents, error, update, remove } = useDesks(space);
+export function DeskPage({ space, deskId, tasksState, currentUserId, onOpenTask, onOpenDocuments }: DeskPageProps) {
+  const { allTasks, directory, updateTask, refresh } = tasksState;
+  const { desks, documents, error, reload, update, remove } = useDesks(space);
+  const [openReportId, setOpenReportId] = useState<string | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [editingCovers, setEditingCovers] = useState(false);
   const desk = desks?.find((each) => each.id === deskId);
@@ -47,6 +49,20 @@ export function DeskPage({ space, deskId, tasksState, onOpenTask, onOpenDocument
       <p className="empty">
         This desk isn't here any more. <a href={back}>Back to {spaceName}</a>
       </p>
+    );
+  }
+
+  if (openReportId) {
+    return (
+      <ReportView
+        space={space}
+        reportId={openReportId}
+        canEdit={mayInDeskSpace(space, directory, "documents", "edit")}
+        onBack={() => {
+          setOpenReportId(null);
+          void reload();
+        }}
+      />
     );
   }
 
@@ -99,6 +115,21 @@ export function DeskPage({ space, deskId, tasksState, onOpenTask, onOpenDocument
       )}
       <div className="desk-columns">
         <div className="desk-main">
+          {mayInDeskSpace(space, directory, "manager", "edit") && (
+            <ManagerPrompt
+              key={desk.id}
+              space={space}
+              kind={space.kind}
+              shared={!project || project.shared}
+              currentUserId={currentUserId}
+              desk={{ id: desk.id, name: desk.name, about: `Reads ${spaceName}'s Documents, its tracker, and its tasks with their notes. Reports go in Documents › Desks › ${desk.name}.` }}
+              onChanged={() => {
+                void reload();
+                void refresh();
+              }}
+            />
+          )}
+          {reports[0] && <LatestReport report={reports[0]} documents={documents} tasks={allTasks} spaceName={spaceName} onOpen={() => setOpenReportId(reports[0].id)} />}
           <section className="dash-card" aria-labelledby="desk-tasks">
             <header className="dash-card-header">
               <Heading level={2} id="desk-tasks">
@@ -139,7 +170,9 @@ export function DeskPage({ space, deskId, tasksState, onOpenTask, onOpenDocument
               <ul className="desk-reports">
                 {reports.map((report) => (
                   <li key={report.id}>
-                    <span>{report.name}</span>
+                    <button type="button" className="link-button" onClick={() => setOpenReportId(report.id)}>
+                      {report.name}
+                    </button>
                     <span className="hint">{shortDate(report.createdAt)}</span>
                   </li>
                 ))}

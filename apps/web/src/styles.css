@@ -3516,6 +3516,10 @@ button.calendar-day[aria-pressed="true"] .mark-deadline {
 .desk-reports .hint {
   white-space: nowrap;
 }
+.desk-reports .link-button,
+.past-chats .link-button {
+  text-align: left;
+}
 .desk-add-task {
   display: flex;
   flex-wrap: wrap;
@@ -3528,4 +3532,17 @@ button.calendar-day[aria-pressed="true"] .mark-deadline {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-sm);
+}
+.past-chats,
+.report-points {
+  margin: 0;
+  display: grid;
+  gap: var(--space-sm);
+}
+.past-chats {
+  list-style: none;
+  padding: 0;
+}
+.report-points {
+  padding-left: var(--space-lg);
 }
