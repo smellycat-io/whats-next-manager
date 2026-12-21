@@ -1,4 +1,4 @@
-import { type Desk, type DriveItem, type Task, can } from "life-dashboard-shared-types";
+import { type Desk, type DeskReport, type DriveItem, type Section, type Task, can } from "life-dashboard-shared-types";
 import type { TaskDirectory } from "./directory";
 
 /**
@@ -25,14 +25,23 @@ export function openTasksLine(desk: Pick<Desk, "openTasks">): string {
 }
 
 /**
- * Whether the person may make desks here and rename, edit or delete them:
- * on a personal project its owner, on a shared one owners and managers
- * (`settings:edit`), since what a desk covers steers its manager.
+ * What the person may do in a desk's space, by section (PERMISSIONS.md):
+ * on a personal project, anything (its owner's); on a shared one, what
+ * their role allows.
  */
-export function mayEditDesks(space: DeskSpace, directory: TaskDirectory): boolean {
+export function mayInDeskSpace(space: DeskSpace, directory: TaskDirectory, section: Section, level: "view" | "edit"): boolean {
   const shared = space.kind === "workspace" ? directory.workspace(space.id) : directory.project(space.id);
   if (!shared) return false;
-  return can("shared" in shared && !shared.shared ? "owner" : shared.role, "settings", "edit");
+  return can("shared" in shared && !shared.shared ? "owner" : shared.role, section, level);
+}
+
+/**
+ * Whether the person may make desks here and rename, edit or delete them:
+ * owners and managers (`settings:edit`), since what a desk covers steers
+ * its manager.
+ */
+export function mayEditDesks(space: DeskSpace, directory: TaskDirectory): boolean {
+  return mayInDeskSpace(space, directory, "settings", "edit");
 }
 
 /** Desks' names by id, for the tasks on a page (DESKS.md, List and Kanban). */
@@ -70,4 +79,20 @@ export function deskSpacesOfPage(space: DeskSpace, directory: TaskDirectory): De
 /** The page's own desks, for Show: a Workspace's desks don't show on its Projects' pages, nor theirs on its. */
 export function ownDesks<T extends Pick<Desk, "space">>(desks: T[], space: DeskSpace): T[] {
   return desks.filter((desk) => desk.space.kind === space.kind && desk.space.id === space.id);
+}
+
+const counted = (count: number, one: string) => `${count} ${one}${count === 1 ? "" : "s"}`;
+
+/** A report's footer (DESKS.md, The desk page): "Sources: 4 MAF documents, 2 tasks · Cost: 3 AI jobs". */
+export function reportFooter(report: DeskReport, spaceName: string): string {
+  const documents = report.sources.filter((source) => source.kind === "document").length;
+  const tasks = report.sources.length - documents;
+  const sources = [documents && counted(documents, `${spaceName} document`), tasks && counted(tasks, "task")].filter(Boolean).join(", ") || "none listed";
+  return `Sources: ${sources} · Cost: ${report.jobsUsed ? counted(report.jobsUsed, "AI job") : "no AI jobs"}`;
+}
+
+/** What a summary point came from, by name: a document in the space, or a task. */
+export function sourceName(sourceId: string | null, documents: Pick<DriveItem, "id" | "name">[], tasks: Pick<Task, "id" | "name">[]): string | null {
+  if (!sourceId) return null;
+  return documents.find((item) => item.id === sourceId)?.name ?? tasks.find((task) => task.id === sourceId)?.name ?? null;
 }

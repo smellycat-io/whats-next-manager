@@ -6,6 +6,7 @@ import { messageOf } from "../errors";
 import { ChatView } from "../manager/ChatView";
 import { Composer } from "../manager/Composer";
 import { Heading } from "../layout/Heading";
+import { shortDate } from "../dates";
 
 /** Two or three questions to start with, by kind of dashboard. */
 const SUGGESTIONS: Record<"home" | "area" | "workspace" | "project", string[]> = {
@@ -15,14 +16,26 @@ const SUGGESTIONS: Record<"home" | "area" | "workspace" | "project", string[]> =
   project: ["What is left before launch?", "What is blocked?", "Draft an update for the client"],
 };
 
+/** A desk's manager's (DESKS.md, The desk page). */
+const DESK_SUGGESTIONS = ["What haven't we covered?", "Write a report on where this stands", "Which tasks need research?"];
+
+/** The desk whose manager it asks, and a line on what that manager reads. */
+export interface PromptDesk {
+  id: string;
+  name: string;
+  about: string;
+}
+
 interface ManagerPromptProps {
   /** The space whose manager it asks: Home's manager on Home. */
   space: DriveSpace;
   kind: keyof typeof SUGGESTIONS;
   shared: boolean;
   currentUserId: string | null;
-  /** Opens the space's Manager view, with every chat. */
-  onOpenChats: () => void;
+  /** Opens the space's Manager view, with every chat. A desk lists its own chats here instead. */
+  onOpenChats?: () => void;
+  /** Asks a desk's manager instead of the space's (DESKS.md). */
+  desk?: PromptDesk;
   /** After the manager changes things. */
   onChanged: () => void;
 }
@@ -32,14 +45,27 @@ interface ManagerPromptProps {
  * button and suggested questions. The reply, with any Do it and Skip
  * buttons, shows under it.
  */
-export function ManagerPrompt({ space, kind, shared, currentUserId, onOpenChats, onChanged }: ManagerPromptProps) {
-  const [open, setOpen] = useState<{ chat: ManagerChat; firstMessages: ManagerMessage[] } | null>(null);
+export function ManagerPrompt({ space, kind, shared, currentUserId, onOpenChats, desk, onChanged }: ManagerPromptProps) {
+  const [open, setOpen] = useState<{ chat: ManagerChat; firstMessages?: ManagerMessage[] } | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // A desk's past chats, listed in the card once asked for.
+  const [pastChats, setPastChats] = useState<ManagerChat[] | null>(null);
+
+  async function showPastChats() {
+    if (!desk) return onOpenChats?.();
+    if (pastChats) return setPastChats(null);
+    try {
+      setPastChats(await api.listChats(space, desk.id));
+    } catch (loadError) {
+      setError(`Couldn't load the chats: ${messageOf(loadError)}`);
+    }
+  }
 
   async function ask(question: ManagerQuestion): Promise<boolean> {
     setError(null);
     try {
-      const started = await api.startChat(space, question);
+      const started = await api.startChat(space, desk ? { ...question, deskId: desk.id } : question);
+      setPastChats(null);
       setOpen({ chat: started.chat, firstMessages: started.messages });
       return true;
     } catch (askError) {
@@ -61,6 +87,7 @@ export function ManagerPrompt({ space, kind, shared, currentUserId, onOpenChats,
     try {
       await api.deleteChat(space, chatId);
       setOpen(null);
+      setPastChats(null);
     } catch (deleteError) {
       setError(`Couldn't delete the chat: ${messageOf(deleteError)}`);
     }
@@ -69,8 +96,8 @@ export function ManagerPrompt({ space, kind, shared, currentUserId, onOpenChats,
   return (
     <section className="dash-card manager-prompt" aria-labelledby="manager-prompt-title">
       <header className="dash-card-header">
-        <Heading level={2} id="manager-prompt-title">Ask your manager</Heading>
-        <button type="button" className="link-button" onClick={onOpenChats}>
+        <Heading level={2} id="manager-prompt-title">{desk ? `Ask the ${desk.name} manager` : "Ask your manager"}</Heading>
+        <button type="button" className="link-button" aria-expanded={desk ? pastChats !== null : undefined} onClick={() => void showPastChats()}>
           Past chats
         </button>
       </header>
@@ -89,16 +116,29 @@ export function ManagerPrompt({ space, kind, shared, currentUserId, onOpenChats,
           onChanged={onChanged}
           onBack={() => setOpen(null)}
         />
+      ) : pastChats ? (
+        <ul className="past-chats">
+          {pastChats.length === 0 && <li className="hint">No chats with this desk yet.</li>}
+          {pastChats.map((chat) => (
+            <li key={chat.id}>
+              <button type="button" className="link-button" onClick={() => setOpen({ chat })}>
+                {chat.title}
+              </button>{" "}
+              <span className="hint">{shortDate(chat.lastMessageAt)}</span>
+            </li>
+          ))}
+        </ul>
       ) : (
         <>
-          <Composer space={space} label="Ask your manager" placeholder="Ask about anything, or drop in notes" submitLabel="Ask" onSend={ask} />
+          <Composer space={space} label={desk ? `Ask the ${desk.name} manager` : "Ask your manager"} placeholder="Ask about anything, or drop in notes" submitLabel="Ask" onSend={ask} />
           <div className="suggestions">
-            {SUGGESTIONS[kind].map((suggestion) => (
+            {(desk ? DESK_SUGGESTIONS : SUGGESTIONS[kind]).map((suggestion) => (
               <button key={suggestion} type="button" className="chip" onClick={() => void ask({ text: suggestion })}>
                 {suggestion}
               </button>
             ))}
           </div>
+          {desk && <p className="hint">{desk.about}</p>}
         </>
       )}
       {error && <p className="status error">{error}</p>}
