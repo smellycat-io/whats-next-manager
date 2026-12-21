@@ -44,15 +44,19 @@ export function shortDate(date: string): string {
   return `${MONTHS[month - 1]} ${day}`;
 }
 
-/** "Today", "Tomorrow", "Mon, Dec 28", or "Overdue · Dec 10". Written out: Hermes lacks full Intl. */
+/** "Mon, Dec 28". Written out: Hermes lacks full Intl. */
+export function weekdayDate(date: string): string {
+  const [year, month, day] = date.slice(0, 10).split("-").map(Number);
+  return `${WEEKDAYS[new Date(year, month - 1, day).getDay()]}, ${shortDate(date)}`;
+}
+
+/** "Today", "Tomorrow", "Mon, Dec 28", or "Overdue · Dec 10". */
 export function dayLabel(date: string, today: string = localToday()): string {
   const day = date.slice(0, 10);
-  const [year, month, dayOfMonth] = day.split("-").map(Number);
-  const short = shortDate(day);
-  if (day < today) return `Overdue · ${short}`;
+  if (day < today) return `Overdue · ${shortDate(day)}`;
   if (day === today) return "Today";
   if (day === addDays(today, 1)) return "Tomorrow";
-  return `${WEEKDAYS[new Date(year, month - 1, dayOfMonth).getDay()]}, ${short}`;
+  return weekdayDate(day);
 }
 
 /** "Thu" and 17, for a calendar day. */

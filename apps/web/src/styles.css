@@ -3286,3 +3286,114 @@ button.calendar-item:hover {
   gap: 0.25rem;
   padding-left: 1.5rem;
 }
+
+/* Deadlines tab (DEADLINES.md; wireframes p17): cards with a red edge and date block beside New deadline. Red is the error token. */
+.deadlines-intro {
+  margin: 0 0 var(--space-lg);
+  max-width: 46rem;
+  color: var(--muted);
+}
+.deadlines-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(16rem, 20rem);
+  gap: var(--space-lg);
+  align-items: start;
+}
+@media (max-width: 900px) {
+  .deadlines-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.deadlines-list,
+.deadlines-past {
+  display: grid;
+  gap: var(--space-md);
+  justify-items: stretch;
+}
+.deadlines-past > .link-button {
+  justify-self: start;
+}
+.deadline-card {
+  border-left: 4px solid var(--error);
+}
+.deadline-card.past {
+  border-left-color: var(--border);
+}
+.deadline-head {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: var(--space-md);
+  align-items: start;
+}
+.date-block {
+  display: grid;
+  justify-items: center;
+  min-width: 3.25rem;
+  padding: var(--space-xs) var(--space-sm);
+  border-radius: var(--radius);
+  background: var(--error-bg);
+  color: var(--error);
+  line-height: 1.1;
+}
+.date-block span {
+  font-size: 0.7rem;
+  font-weight: 700;
+}
+.date-block strong {
+  font-size: 1.6rem;
+}
+.deadline-card.past .date-block {
+  background: var(--surface-sunk);
+  color: var(--muted);
+}
+.deadline-description {
+  margin: var(--space-xs) 0 0;
+}
+.deadline-countdown {
+  color: var(--error);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.deadline-card.past .deadline-countdown {
+  color: var(--muted);
+}
+.deadline-tasks {
+  display: grid;
+}
+.deadline-tasks .task-item.row {
+  border-top: 1px solid var(--border);
+  border-radius: 0;
+}
+.task-note {
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+.task-note.late {
+  color: var(--error);
+}
+.task-note.undated {
+  color: var(--queued);
+}
+.deadline-unlinked {
+  margin: 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+.deadline-link-more {
+  justify-self: start;
+}
+.deadline-picker,
+.deadline-form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+  align-items: center;
+}
+.deadline-picker select {
+  flex: 1 1 14rem;
+}
+.deadline-form {
+  display: grid;
+  gap: var(--space-md);
+}
