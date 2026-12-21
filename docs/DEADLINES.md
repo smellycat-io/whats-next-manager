@@ -61,18 +61,27 @@ before …" when it has none. "Link another task" offers the space's tasks
 not linked yet. New deadline is beside the cards for whoever can edit the
 page's tasks. Red is the error token, amber the queued one.
 
+## Calendars
+
+Every dashboard calendar, web and phone, marks a deadline's day with a
+red outline, a red date and a red bar under it (the bar in the picked
+day's own colour when it's picked), and the key adds "Deadline". The
+picked day lists its deadlines first, bold with a red edge, above the
+tasks due. Home's calendar shows every deadline the person can see,
+each named with its space (`GET /homes/me/deadlines`: their Areas and own
+projects, and the Workspaces and shared Projects whose tasks their role
+sees, so a Project they're kept out of never shows). A space's calendar
+shows only its own.
+
 ## Still to build
 
 In order, each its own PR:
-1. **Calendars**: deadline days marked with the error colour, listed
-   first, a "Deadline" key. Home shows every deadline; a space's calendar
-   its own.
-2. **Matching**: the manager suggests and links tasks when a deadline is
+1. **Matching**: the manager suggests and links tasks when a deadline is
    made or its date or description changes, and on "Re-check matches",
    with close ones under "Might also fit". One small Haiku call per run,
    never on page load, free for everyone (`PRICING.md`); spaces on Ollama
    run it locally.
-3. **From the tracker**: on Projects with a tracker, Programs rows whose
+2. **From the tracker**: on Projects with a tracker, Programs rows whose
    Deadlines cell has a clear date are offered for review; nothing is
    made without a yes.
-4. **Phone**: the Deadlines tab on the phone (wireframes p26).
+3. **Phone**: the Deadlines tab on the phone (wireframes p26).

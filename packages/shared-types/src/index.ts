@@ -638,6 +638,9 @@ export interface DeadlineLink {
 
 export type DeadlineInput = Partial<Pick<Deadline, "name" | "date" | "description">>;
 
+/** A deadline as a calendar shows it: no links; on Home, with its space's name. */
+export type CalendarDeadline = Pick<Deadline, "id" | "name" | "date" | "space"> & { spaceName?: string };
+
 /** One line of a space's or program's budget. */
 export interface BudgetLine {
   id: string;

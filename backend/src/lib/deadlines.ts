@@ -1,11 +1,15 @@
 import { randomUUID } from "crypto";
-import type { Deadline, DeadlineInput, DeadlineLink } from "life-dashboard-shared-types";
-import { type TableItem, deleteItem, getItem, putItem, queryByPk, updateItem } from "../db/client";
+import type { CalendarDeadline, Deadline, DeadlineInput, DeadlineLink } from "life-dashboard-shared-types";
+import { type TableItem, deleteItem, getItem, putItem, queryByPk, updateItem, userPk } from "../db/client";
 import { sortKeys } from "../db/keys";
 import { badRequest, notFound } from "../http/errors";
 import { assertIsoDate, pickDefinedFields } from "../http/request-body";
 import { spaceTasks, workspaceProjects } from "./space-tasks";
-import type { Space } from "./spaces";
+import { activeAreas } from "./areas";
+import { can } from "./project-roles";
+import { sharedProjectsOf } from "./shared-projects";
+import { type Space, type SpaceRef, spaceFrom } from "./spaces";
+import { listWorkspaces } from "./workspaces";
 
 /**
  * A space's deadlines and their links to tasks (DEADLINES.md). A link is
@@ -38,13 +42,14 @@ function checked(input: DeadlineInput, creating: boolean): DeadlineInput {
   return fields;
 }
 
+function onCalendar(space: Space, item: TableItem): CalendarDeadline {
+  return { id: space.deadlines.idOf(item), name: item.name as string, date: item.date as string, space: { kind: space.kind as Deadline["space"]["kind"], id: space.id } };
+}
+
 function toDeadline(space: Space, item: TableItem, links: TableItem[]): Deadline {
   return {
-    id: space.deadlines.idOf(item),
-    name: item.name as string,
-    date: item.date as string,
+    ...onCalendar(space, item),
     description: (item.description as string | null | undefined) ?? null,
-    space: { kind: space.kind as Deadline["space"]["kind"], id: space.id },
     links: links.map(
       (link): DeadlineLink => ({ taskId: link.taskId as string, source: link.source as DeadlineLink["source"], linkedBy: link.linkedBy as string, linkedAt: link.linkedAt as string }),
     ),
@@ -112,4 +117,26 @@ export async function unlinkTask(space: Space, userId: string, deadlineId: strin
   const link = await getItem(space.pk, sk);
   if (!link || link.unlinked) throw notFound("Link");
   await updateItem(space.pk, sk, { unlinked: true, unlinkedBy: userId, unlinkedAt: new Date().toISOString() });
+}
+
+/**
+ * Every deadline the person can see, for Home's calendar (DEADLINES.md):
+ * their Areas' and own projects', and those of the Workspaces and shared
+ * Projects whose tasks their role sees, each named with its space.
+ */
+export async function homeDeadlines(userId: string): Promise<CalendarDeadline[]> {
+  const [areas, personal, workspaces, shared] = await Promise.all([activeAreas(userId), queryByPk(userPk(userId), sortKeys.project.prefix), listWorkspaces(userId), sharedProjectsOf(userId)]);
+  const spaces: { ref: SpaceRef; name: string }[] = [
+    ...areas.map((area) => ({ ref: { kind: "area" as const, id: sortKeys.area.idOf(area), ownerId: userId }, name: area.name as string })),
+    ...personal.map((project) => ({ ref: { kind: "project" as const, id: sortKeys.project.idOf(project), ownerId: userId }, name: project.name as string })),
+    ...workspaces.filter(({ role }) => can(role, "tasks", "view")).map(({ id, name }) => ({ ref: { kind: "workspace" as const, id, ownerId: null }, name: name as string })),
+    ...shared.filter(({ role }) => can(role, "tasks", "view")).map(({ projectId, metadata }) => ({ ref: { kind: "project" as const, id: projectId, ownerId: null }, name: metadata.name as string })),
+  ];
+  const each = await Promise.all(
+    spaces.map(async ({ ref, name }) => {
+      const space = spaceFrom(ref);
+      return (await queryByPk(space.pk, space.deadlines.prefix)).map((item) => ({ ...onCalendar(space, item), spaceName: name }));
+    }),
+  );
+  return each.flat().sort((a, b) => a.date.localeCompare(b.date) || a.name.localeCompare(b.name));
 }

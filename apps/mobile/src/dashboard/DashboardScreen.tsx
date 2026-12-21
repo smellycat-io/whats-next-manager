@@ -38,6 +38,7 @@ import { QuestionsCard, QuestionsPreview } from "./QuestionsCard";
 import { SpacesMenu } from "./SpacesMenu";
 import { SprintCard } from "./SprintCard";
 import { useBudget } from "./useBudget";
+import { useCalendarDeadlines } from "./useCalendarDeadlines";
 import { useTrackers } from "./useTrackers";
 import { Heading } from "../Heading";
 
@@ -85,6 +86,7 @@ export function DashboardScreen({ of, tasksState, currentUserId, budgetOn, visit
   const scope: DashboardScope = of.kind === "project" ? { kind: "project", id: of.id, programs } : of;
   const tasks = tasksInScope(allTasks, scope, directory);
   const { budget } = useBudget(space, budgetOn && canSeeBudget(of, directory));
+  const deadlines = useCalendarDeadlines(space);
 
   async function answerTracker(where: DashboardTracker["space"], question: OpenQuestion, answer: string): Promise<boolean> {
     const row = trackers.find((tracker) => tracker.space.kind === where.kind && tracker.space.id === where.id)?.rows.find((each) => each.id === question.rowId);
@@ -140,7 +142,7 @@ export function DashboardScreen({ of, tasksState, currentUserId, budgetOn, visit
       {header}
       <ManagerPrompt space={space} kind={of.kind} onChanged={() => void refresh()} />
       {of.kind === "home" && <SpacesMenu items={spaceItems(allTasks, directory)} directory={directory} visits={visits} onOpen={onOpenSpace} onEditLadder={onEditLadder} />}
-      <CalendarCard tasks={tasks} today={today} onOpenTask={onOpenTask} />
+      <CalendarCard tasks={tasks} deadlines={deadlines} today={today} onOpenTask={onOpenTask} />
       <SprintCard
         lists={sprintLists(tasks, scope, directory, currentUserId, today)}
         today={today}
