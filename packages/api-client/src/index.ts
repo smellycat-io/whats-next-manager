@@ -7,6 +7,8 @@ import type {
   BudgetLineInput,
   CalendarDeadline,
   Deadline,
+  Desk,
+  DeskInput,
   DeadlineInput,
   DeadlineLink,
   DriveItem,
@@ -283,6 +285,24 @@ export class ApiClient {
   // A shared Project's or Workspace's project tracker (TRACKER.md).
 
   /** A space's deadlines, soonest first (DEADLINES.md). */
+  /** A Workspace's or project's desks (DESKS.md). */
+  desks(space: DriveSpace): Promise<Desk[]> {
+    return this.request("GET", spacePath(space, "desks"));
+  }
+
+  addDesk(space: DriveSpace, fields: DeskInput): Promise<Desk> {
+    return this.request("POST", spacePath(space, "desks"), fields);
+  }
+
+  updateDesk(space: DriveSpace, deskId: string, fields: DeskInput): Promise<Desk> {
+    return this.request("PUT", spacePath(space, `desks/${encodeURIComponent(deskId)}`), fields);
+  }
+
+  /** Only once no task is on it; its reports stay in Documents. */
+  deleteDesk(space: DriveSpace, deskId: string): Promise<void> {
+    return this.request("DELETE", spacePath(space, `desks/${encodeURIComponent(deskId)}`));
+  }
+
   deadlines(space: DriveSpace): Promise<Deadline[]> {
     return this.request("GET", spacePath(space, "deadlines"));
   }

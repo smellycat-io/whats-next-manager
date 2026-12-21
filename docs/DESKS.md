@@ -5,7 +5,8 @@ with its own manager: Accounting and Organization for PMI; Trust
 formation, Administration and Marketing for MAF. Each desk says what it
 covers. Its manager reads the space, writes reports, finds what's missing
 and keeps the desk's tasks moving. From the Dec 17 wireframes (pages 2,
-5, 8, 11 and 23 to 24). **Designed, not built.**
+5, 8, 11 and 23 to 24). **Being built** (from Dec 21): desks, their API
+and tasks on desks are in (step 1 of the build order, backend).
 
 Decided (Dec 17): they're called Desks. Each dashboard shows only its own
 desks. Build order: desktop, then Android, then iOS.
@@ -19,6 +20,19 @@ Decided (Dec 18):
 - **People can be limited to some desks** (Dec 18), like being limited
   to some of a Workspace's Projects (PERMISSIONS.md): the invite and
   People pick which desks apply to a person. Built with desks.
+
+Decided (Dec 21):
+- **Reports show AI jobs, not dollars** ("Used 1 of your 30 AI jobs this
+  month"), as everywhere else (PRICING.md). The "Cost: $0.38" below is
+  replaced by the jobs it used.
+- **A desk someone isn't on is hidden from them, its tasks aren't:** they
+  don't see its page, reports or chats, but its tasks still show in the
+  Project's lists wherever they're on that Project.
+- **Every change a desk's manager suggests waits for the asker's OK**
+  (AI-MANAGER.md, Confirming changes), filing a report included: the
+  report is drafted in the reply and filed on **Do it**.
+- **Build order:** limiting people to some desks comes after reports,
+  attaching and gaps, before the phone.
 
 ## Where desks show
 
@@ -88,8 +102,8 @@ search (below).
   one. Each report records:
   - its sources: the documents and tasks it read;
   - its cost: the reply's usage at the model's price.
-  Like any change the manager makes, it's listed on the reply with
-  **Undo**.
+  Like any change the manager makes, it waits on the reply for **Do it**,
+  then has **Undo**.
 - **Attaching a report to a task asks first** (**Do it** / **Skip**). This
   is the one change the manager doesn't make on its own: in a shared space
   it tells everyone on the task. **Do it** adds a progress entry to the
@@ -125,14 +139,19 @@ search (below).
 ## API
 
 - `GET /projects/:id/desks`, `POST` (name, covers) and the same under
-  `/workspaces/:id`. `PUT /…/desks/:deskId` (name, covers) and `DELETE`
-  (only when no task is on it; its reports stay in Documents).
+  `/workspaces/:id` (personal projects too; Areas have none). Each desk
+  comes with `openTasks`, its open tasks the caller sees. `PUT
+  /…/desks/:deskId` (name, covers; a new name renames its folder) and
+  `DELETE` (only when no task is on it; its reports stay in Documents).
+  Names are unique in a space, ignoring case. **Built.**
 - `POST /…/desks/:deskId/gaps/check` queues a gap check, answered by the
   manager worker like a chat reply. `PUT /…/desks/:deskId/gaps/:gapId`
   marks one handled.
 - Chats: `POST /manager/chats` takes `deskId`. `GET /manager/chats?deskId=`
   lists a desk's chats.
-- Tasks: `deskId` on create and update, checked against the task's space.
+- Tasks: `deskId` on create and update, checked against the task's
+  project and that Project's Workspace; `null` takes it off. Moving a
+  personal task to another project takes it off its desk. **Built.**
 - `POST /…/tasks/:id/attach-report` (driveItemId, note): the **Do it**.
 
 ## Permissions
@@ -166,13 +185,15 @@ cost includes the searches.
 
 ## Build order
 
-1. Desks themselves: the `DESK` item and its API, `deskId` on tasks, the
-   Desks card on dashboards, and the desk page with covers, tasks and
-   reports (filed by hand at first). Desk in List and Kanban's Show and
-   Group by.
-2. The desk's manager: desk chats, its context, `write_report`, and the
-   latest report on the desk page with sources and cost.
-3. Attaching a report to a task (Do it / Skip).
-4. Gaps: the check, the list, Research it and Add a task.
-5. Web search for reports.
-6. The phone: Android, then iPhone.
+1. Desks themselves, the backend: the `DESK` item and its API, `deskId`
+   on tasks. **Built.**
+2. Desks on the web: the Desks card on dashboards, and the desk page with
+   covers, tasks and reports (filed by hand at first). Desk in List and
+   Kanban's Show and Group by.
+3. The desk's manager: desk chats, its context, `write_report`, and the
+   latest report on the desk page with sources and the AI jobs it used.
+4. Attaching a report to a task (Do it / Skip).
+5. Gaps: the check, the list, Research it and Add a task.
+6. Web search for reports.
+7. Limiting people to some desks.
+8. The phone: Android, then iPhone.

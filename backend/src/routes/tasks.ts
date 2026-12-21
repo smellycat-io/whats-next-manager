@@ -11,6 +11,7 @@ import { assertAtMostOneWorkArea, hiddenByArchive } from "../lib/areas";
 import { assertValidFilingReason, listFilingLessons, recordFilingLesson, verdictOf } from "../lib/filing-lessons";
 import { TaskFields, deleteTask, normalizeSubtasks, toTask, validBlockers, withoutHiddenCosts } from "../lib/tasks";
 import { TaskTarget, assertFitsTarget, assertValidProgram, assertValidTaskFields, createTask } from "../lib/task-create";
+import { assertValidDesk } from "../lib/desks";
 import { taskQueueRouter } from "./task-queue";
 import { taskUpdatesRouter } from "./task-updates";
 import { askForImportanceGuess } from "../manager/reply-function";
@@ -42,6 +43,7 @@ const UPDATABLE_FIELDS = [
   "estimatedCost",
   "actualCost",
   "programId",
+  "deskId",
 ] as const satisfies readonly (keyof TaskFields)[];
 
 interface TaskListFilters {
@@ -130,12 +132,15 @@ taskRoutes.put("/:id", async (req, res) => {
   }
   if (updates.areaIds) await assertAtMostOneWorkArea(req.userId, updates.areaIds as string[]);
   const sk = sortKeys.task.for(req.params.id);
-  if (body.programId || body.projectId !== undefined) {
+  if (body.programId || body.deskId || body.projectId !== undefined) {
     const current = await getItem(req.taskPk, sk);
     const projectId = req.sharedProjectId ?? (body.projectId !== undefined ? body.projectId : current?.projectId);
     await assertValidProgram(taskTargetOf(req), body.programId, projectId);
-    // A program is on one project's tracker, so moving the task to another leaves it.
-    if (body.programId === undefined && current?.programId && projectId !== current.projectId) updates.programId = null;
+    await assertValidDesk(taskTargetOf(req), body.deskId, projectId);
+    // A program and a desk belong to one project, so moving the task to another leaves them.
+    const moved = projectId !== current?.projectId;
+    if (moved && body.programId === undefined && current?.programId) updates.programId = null;
+    if (moved && body.deskId === undefined && current?.deskId) updates.deskId = null;
   }
 
   // Requeueing (e.g. after a stale heartbeat) releases the old claim.

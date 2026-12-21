@@ -86,6 +86,8 @@ export interface TaskFields {
   costUnknown: boolean | null;
   /** A Programs row on its project's tracker; null clears. */
   programId: string | null;
+  /** A desk of its project or that Project's Workspace (DESKS.md); null clears. */
+  deskId: string | null;
 }
 
 /** Sort-key prefix shared by one task's TASK_UPDATE items, which sort by time. */
@@ -239,6 +241,7 @@ export function toTask(item: TableItem) {
     actualCost: (item.actualCost as number | undefined) ?? null,
     costUnknown: item.costUnknown === true,
     programId: (item.programId as string | undefined) ?? null,
+    deskId: (item.deskId as string | undefined) ?? null,
     agentClaimedBy: item.agentClaimedBy ?? null,
     agentClaimedAt: item.agentClaimedAt ?? null,
     agentHeartbeatAt: item.agentHeartbeatAt ?? null,
