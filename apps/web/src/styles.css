@@ -3380,8 +3380,32 @@ button.calendar-item:hover {
   font-size: 13px;
   color: var(--muted);
 }
-.deadline-link-more {
-  justify-self: start;
+.deadline-more {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-lg);
+}
+/* The manager's suggested matches, each confirmed with Link (wireframes p17's "Might also fit"). */
+.might-fit {
+  display: grid;
+  gap: var(--space-sm);
+  padding: var(--space-md);
+  border-radius: var(--radius);
+  background: var(--surface-sunk);
+}
+.might-fit h3 {
+  margin: 0;
+  font-size: 13px;
+}
+.might-fit-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-md);
+  font-size: 14px;
+}
+.muted-text {
+  color: var(--muted);
 }
 .deadline-picker,
 .deadline-form-actions {

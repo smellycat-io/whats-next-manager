@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Deadline, Project, Task } from "life-dashboard-shared-types";
 import { weekdayDate } from "./dashboard";
-import { byDate, calendarLabel, countdown, deadlinesOn, dateBlock, deadlineSpaces, doneCount, linkableTasks, linkedTasks, linkWarning, mayEditDeadlines } from "./deadlines";
+import { byDate, calendarLabel, countdown, deadlinesOn, linksLine, suggestedTasks, dateBlock, deadlineSpaces, doneCount, linkableTasks, linkedTasks, linkWarning, mayEditDeadlines } from "./deadlines";
 import { TaskDirectory } from "./directory";
 
 /** Made-up sample spaces: a Harbor Workspace with Pier and Dock Projects, filed under a Work Area, and a Garden project. */
@@ -36,6 +36,9 @@ const deadline = (fields: Partial<Deadline> = {}): Deadline => ({
   description: null,
   space: { kind: "project", id: "pier" },
   links: [],
+  suggestions: [],
+  matching: null,
+  matchedAt: null,
   ...fields,
 });
 
@@ -104,5 +107,18 @@ describe("a deadline's tasks", () => {
 
   it("offers the space's tasks that aren't linked yet, open ones first", () => {
     expect(linkableTasks(deadline({ links: [link("deck")] }), tasks, directory).map(({ id }) => id)).toEqual(["bank", "signer", "logo"]);
+  });
+
+  it("lists the manager's close matches the person sees", () => {
+    expect(suggestedTasks(deadline({ suggestions: ["signer", "gone"] }), tasks).map(({ id }) => id)).toEqual(["signer"]);
+  });
+
+  it("says how its tasks were linked, or that the manager is checking", () => {
+    const auto = { ...link("deck"), source: "auto" as const };
+    expect(linksLine(deadline({ links: [auto] }), [tasks[0]])).toBe("1 task linked from the description");
+    expect(linksLine(deadline({ links: [auto, link("bank")] }), [tasks[0], tasks[2]])).toBe("2 tasks linked");
+    expect(linksLine(deadline(), [])).toBe("0 tasks linked");
+    expect(linksLine(deadline({ matching: "working" }), [])).toBe("Checking for matching tasks…");
+    expect(linksLine(deadline({ matching: "queued" }), [])).toBe("Waiting for the Mac to check for matching tasks…");
   });
 });

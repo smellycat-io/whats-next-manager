@@ -303,6 +303,11 @@ export class ApiClient {
     return this.request("DELETE", spacePath(space, "deadlines", encodeURIComponent(deadlineId)));
   }
 
+  /** Re-check matches: the manager looks for the deadline's tasks again. */
+  recheckDeadline(space: DriveSpace, deadlineId: string): Promise<Deadline> {
+    return this.request("POST", spacePath(space, "deadlines", `${encodeURIComponent(deadlineId)}/match`));
+  }
+
   /** Links a task to a deadline by hand; also the Undo after an unlink. */
   linkToDeadline(space: DriveSpace, deadlineId: string, taskId: string): Promise<DeadlineLink> {
     return this.request("PUT", spacePath(space, "deadlines", `${encodeURIComponent(deadlineId)}/links/${encodeURIComponent(taskId)}`));

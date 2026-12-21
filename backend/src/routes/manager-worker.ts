@@ -1,20 +1,23 @@
 import type Anthropic from "@anthropic-ai/sdk";
 import { Request, Router } from "express";
 import { requireUserId } from "../auth/current-user";
-import { TableItem, getItem, updateItem } from "../db/client";
+import { TableItem, getItem, putItem, updateItem } from "../db/client";
 import { badRequest, conflict, notFound } from "../http/errors";
 import { bodyOf } from "../http/request-body";
 import { actionsOf } from "../lib/chats";
+import { type MatchJob, dequeueMatch, queuedMatch, queuedMatches } from "../lib/deadline-match-queue";
 import { spaceFrom } from "../lib/spaces";
 import { INSTRUCTIONS, ReplyJob, conversationFor } from "../manager/conversation";
+import { MATCH_SCHEMA, MATCH_SYSTEM, type MatchPrompt, applyMatch, giveUpMatch, matchPrompt } from "../manager/deadline-matching";
 import { dequeueReply, messageIdOf, queuedReplies, queuedReply } from "../manager/queue";
 import { MANAGER_TOOLS, type ToolContext, runTool } from "../manager/tools";
 
 /**
  * The Ollama queue for the user's Mac worker (AI-MANAGER.md; second-brain's
  * `second-brain-work`). The worker claims a reply, runs the local model,
- * calls the manager's tools through here, and posts the answer. Every call
- * after the claim names the worker holding it.
+ * calls the manager's tools through here, and posts the answer; and claims
+ * deadline matching the same way (at the end). Every call after the claim
+ * names the worker holding it.
  */
 export const managerWorkerRouter = Router();
 managerWorkerRouter.use(requireUserId);
@@ -117,5 +120,44 @@ managerWorkerRouter.post("/messages/:messageId/reply", async (req, res) => {
     usage: usage ?? null,
   });
   await dequeueReply(req.userId, messageId);
+  res.status(204).send();
+});
+
+// Deadline matching on Ollama (DEADLINES.md, Matching): the same prompt Claude gets, answered with JSON in MATCH_SCHEMA's shape.
+
+/** A claim not answered in this long is offered again: its worker stopped. */
+const MATCH_CLAIM_MS = 10 * 60_000;
+
+// Claims the oldest queued matching: 200 with { matchId, system, prompt, schema }, or 204 when there's none.
+managerWorkerRouter.post("/matches/claim", async (req, res) => {
+  const workerId = requireWorkerId(req.body);
+  const staleBefore = new Date(Date.now() - MATCH_CLAIM_MS).toISOString();
+  for (const { key, job, entry } of await queuedMatches(req.userId)) {
+    if (entry.claimedBy && (entry.claimedAt as string) > staleBefore) continue;
+    const prompt = await matchPrompt(job);
+    if (!prompt) {
+      await dequeueMatch(req.userId, key);
+      continue;
+    }
+    await putItem({ ...entry, claimedBy: workerId, claimedAt: new Date().toISOString(), prompt });
+    res.json({ matchId: key, system: MATCH_SYSTEM, prompt: prompt.prompt, schema: MATCH_SCHEMA });
+    return;
+  }
+  res.status(204).send();
+});
+
+// Finishes a matching: { workerId, links, maybe } with the refs it found, or { workerId, failed: true }.
+managerWorkerRouter.post("/matches/:matchId", async (req, res) => {
+  const workerId = requireWorkerId(req.body);
+  const key = req.params.matchId as string;
+  const entry = await queuedMatch(req.userId, key);
+  if (!entry) throw notFound("Queued matching");
+  if (entry.claimedBy !== workerId) throw conflict("This matching isn't claimed by this worker");
+  const { failed, links, maybe } = bodyOf<{ failed?: boolean; links?: unknown; maybe?: unknown }>(req.body);
+  const job = entry.job as MatchJob;
+  const prompt = entry.prompt as MatchPrompt;
+  if (failed) await giveUpMatch(job, prompt.requestedAt);
+  else await applyMatch(job, prompt, { links, maybe });
+  await dequeueMatch(req.userId, key);
   res.status(204).send();
 });

@@ -626,6 +626,12 @@ export interface Deadline {
   space: { kind: "area" | "project" | "workspace"; id: string };
   /** Its linked tasks, in the order they were linked. */
   links: DeadlineLink[];
+  /** Tasks the manager's matching thought might also fit, not linked (DEADLINES.md, Matching). */
+  suggestions: string[];
+  /** The manager checking for matching tasks: in AWS now, or queued for the space's Mac; null when it isn't. */
+  matching: "working" | "queued" | null;
+  /** When the manager last checked, or null if it never has. */
+  matchedAt: string | null;
 }
 
 export interface DeadlineLink {

@@ -349,6 +349,10 @@ Under each space: `/areas/:id`, `/projects/:id`, `/workspaces/:id`.
   `POST /manager/messages/:id/tools` — `{ name, input }` → `{ content,
   images, isError }`; `POST /manager/messages/:id/heartbeat`; `POST
   /manager/messages/:id/reply` — `{ text, model, usage?, failed? }`. Built.
+  Deadline matching (`DEADLINES.md`, Matching) the same way: `POST
+  /manager/matches/claim` — `{ matchId, system, prompt, schema }` or 204;
+  `POST /manager/matches/:matchId` — `{ links, maybe }` (the refs it
+  found, JSON in `schema`'s shape) or `{ failed: true }`. Built.
 
 ## Infrastructure (needs sign-off when built)
 
