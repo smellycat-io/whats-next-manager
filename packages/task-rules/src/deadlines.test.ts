@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Deadline, Project, Task } from "life-dashboard-shared-types";
 import { weekdayDate } from "./dashboard";
-import { byDate, countdown, dateBlock, deadlineSpaces, doneCount, linkableTasks, linkedTasks, linkWarning, mayEditDeadlines } from "./deadlines";
+import { byDate, calendarLabel, countdown, deadlinesOn, dateBlock, deadlineSpaces, doneCount, linkableTasks, linkedTasks, linkWarning, mayEditDeadlines } from "./deadlines";
 import { TaskDirectory } from "./directory";
 
 /** Made-up sample spaces: a Harbor Workspace with Pier and Dock Projects, filed under a Work Area, and a Garden project. */
@@ -74,6 +74,12 @@ describe("a deadline's dates", () => {
 
   it("counts the days", () => {
     expect(["2026-12-17", "2026-12-18", "2026-12-22", "2026-12-16", "2026-12-14"].map((date) => countdown(date, "2026-12-17"))).toEqual(["Today", "Tomorrow", "In 5 days", "Yesterday", "3 days ago"]);
+  });
+
+  it("finds a calendar day's deadlines and names them, with the space on Home", () => {
+    const home = [deadline({ id: "a", spaceName: "Pier" } as Partial<Deadline>), deadline({ id: "b", date: "2026-12-23" })];
+    expect(deadlinesOn(home, "2026-12-22").map(calendarLabel)).toEqual(["Launch · Pier"]);
+    expect(deadlinesOn(home, "2026-12-23").map(calendarLabel)).toEqual(["Launch"]);
   });
 
   it("writes the date block and the day", () => {

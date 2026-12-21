@@ -5,6 +5,7 @@ import type {
   Budget,
   BudgetLine,
   BudgetLineInput,
+  CalendarDeadline,
   Deadline,
   DeadlineInput,
   DeadlineLink,
@@ -283,6 +284,11 @@ export class ApiClient {
   /** A space's deadlines, soonest first (DEADLINES.md). */
   deadlines(space: DriveSpace): Promise<Deadline[]> {
     return this.request("GET", spacePath(space, "deadlines"));
+  }
+
+  /** A dashboard calendar's deadlines: on Home every one the person sees, with its space's name; on a space its own. */
+  calendarDeadlines(space: DriveSpace): Promise<CalendarDeadline[]> {
+    return space.kind === "home" ? this.request("GET", "/homes/me/deadlines") : this.deadlines(space);
   }
 
   addDeadline(space: DriveSpace, fields: DeadlineInput): Promise<Deadline> {
