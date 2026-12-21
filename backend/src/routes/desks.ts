@@ -1,7 +1,9 @@
 import { Router } from "express";
 import type { DeskInput } from "life-dashboard-shared-types";
 import { bodyOf } from "../http/request-body";
-import { addDesk, deleteDesk, listDesks, updateDesk } from "../lib/desks";
+import { addDesk, deleteDesk, deskItem, handleGap, listDesks, updateDesk } from "../lib/desks";
+import { GAP_CHECK_QUESTION } from "../manager/desk";
+import { startManagerChat } from "./chats";
 import type { SpaceOf } from "../lib/spaces";
 
 /**
@@ -25,6 +27,20 @@ export function desksRouter(spaceOf: SpaceOf): Router {
   router.put("/:deskId", async (req, res) => {
     const { space } = await spaceOf(req, "settings:edit");
     res.json(await updateDesk(space, req.userId, req.params.deskId as string, bodyOf<DeskInput>(req.body)));
+  });
+
+  // A gap check (DESKS.md, How it works): a desk chat whose reply records what's missing → { chat, messages }.
+  router.post("/:deskId/gaps/check", async (req, res) => {
+    const { space } = await spaceOf(req, "manager:edit");
+    const deskId = req.params.deskId as string;
+    await deskItem(space, deskId);
+    res.status(201).json(await startManagerChat(space, req.userId, { text: GAP_CHECK_QUESTION, deskId }, "gaps"));
+  });
+
+  // Research it or Add a task marks a gap handled: { handled: true } → the desk.
+  router.put("/:deskId/gaps/:gapId", async (req, res) => {
+    const { space } = await spaceOf(req, "manager:edit");
+    res.json(await handleGap(space, req.userId, req.params.deskId as string, req.params.gapId as string));
   });
 
   router.delete("/:deskId", async (req, res) => {

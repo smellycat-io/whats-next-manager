@@ -18,6 +18,8 @@ import type { Space } from "./spaces";
  */
 
 export type ChatVisibility = "public" | "private";
+/** A chat started for one job rather than a question: a desk's gap check (DESKS.md). */
+export type ChatPurpose = "gaps";
 /** A manager reply's progress: queued for the model, being written, done, or failed. */
 export type ReplyState = "queued" | "working" | "done" | "failed";
 
@@ -197,7 +199,7 @@ async function ask(space: Space, chatId: string, userId: string, { text, attachm
 }
 
 /** Starts a chat with its first question, with a desk's manager when given one; public on a shared space, private on a personal one. */
-export async function startChat(space: Space, userId: string, raw: Question, engine: ManagerEngine) {
+export async function startChat(space: Space, userId: string, raw: Question, engine: ManagerEngine, purpose?: ChatPurpose) {
   const question = await questionFrom(space, raw);
   if (raw.deskId !== undefined && typeof raw.deskId !== "string") throw badRequest("deskId must be a desk's id");
   if (raw.deskId) await deskItem(space, raw.deskId);
@@ -211,6 +213,7 @@ export async function startChat(space: Space, userId: string, raw: Question, eng
     startedBy: userId,
     visibility: space.ownerId ? "private" : "public",
     ...(raw.deskId ? { deskId: raw.deskId } : {}),
+    ...(purpose && { purpose }),
     createdAt: now,
     lastMessageAt: now,
   };

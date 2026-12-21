@@ -124,8 +124,9 @@ export async function conversationFor(
   if (question?.role !== "user") throw new Error("A reply must follow a question");
   const spaceWide = await spaceContext(space, new Date().toISOString().slice(0, 10), await readersOf(space, job.chatId, question.sentBy as string));
   // A desk's chat knows its desk too (DESKS.md).
-  const deskId = (await getItem(space.pk, space.chats.for(job.chatId)))?.deskId as string | undefined;
-  const context = deskId ? await withDesk(space, spaceWide, deskId) : spaceWide;
+  const chat = await getItem(space.pk, space.chats.for(job.chatId));
+  const deskId = chat?.deskId as string | undefined;
+  const context = deskId ? await withDesk(space, spaceWide, deskId, chat?.purpose === "gaps") : spaceWide;
   const emails = new Map(context.people.map((person) => [person.userId, person.email ?? "someone"]));
   // The asker's role now: the manager does only what they could (PERMISSIONS.md).
   const role = await roleInSpace(space, question.sentBy as string);

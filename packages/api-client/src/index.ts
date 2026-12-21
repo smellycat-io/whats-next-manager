@@ -285,6 +285,16 @@ export class ApiClient {
   // A shared Project's or Workspace's project tracker (TRACKER.md).
 
   /** A space's deadlines, soonest first (DEADLINES.md). */
+  /** Starts a desk's gap check (DESKS.md): a desk chat whose reply records what's missing. */
+  checkDeskGaps(space: DriveSpace, deskId: string): Promise<{ chat: ManagerChat; messages: ManagerMessage[] }> {
+    return this.request("POST", spacePath(space, `desks/${encodeURIComponent(deskId)}/gaps/check`));
+  }
+
+  /** Marks a gap handled, after Research it or Add a task. */
+  handleDeskGap(space: DriveSpace, deskId: string, gapId: string): Promise<Desk> {
+    return this.request("PUT", spacePath(space, `desks/${encodeURIComponent(deskId)}/gaps/${encodeURIComponent(gapId)}`), { handled: true });
+  }
+
   /** A Workspace's or project's desks (DESKS.md). */
   desks(space: DriveSpace): Promise<Desk[]> {
     return this.request("GET", spacePath(space, "desks"));

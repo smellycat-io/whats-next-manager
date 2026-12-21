@@ -23,8 +23,9 @@ describe("deskReports", () => {
 
 describe("openTasksLine", () => {
   it("counts them", () => {
-    expect(openTasksLine({ openTasks: 1 })).toBe("1 open task");
-    expect(openTasksLine({ openTasks: 3 })).toBe("3 open tasks");
+    expect(openTasksLine({ openTasks: 1, openQuestions: 0 })).toBe("1 open task");
+    expect(openTasksLine({ openTasks: 3, openQuestions: 1 })).toBe("3 open tasks · 1 open question");
+    expect(openTasksLine({ openTasks: 0, openQuestions: 2 })).toBe("0 open tasks · 2 open questions");
   });
 });
 

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { DriveSpace } from "life-dashboard-api-client";
 import type { ManagerChoice, ManagerMessage, ManagerQuestion } from "life-dashboard-shared-types";
 import { isAnswering } from "life-dashboard-task-rules";
@@ -39,6 +39,13 @@ export function useChat(space: DriveSpace, chatId: string, firstMessages: Manage
     const timer = setTimeout(() => void load(), POLL_MS);
     return () => clearTimeout(timer);
   }, [answering, messages, load]);
+
+  // A reply that just finished may have recorded something at once, like a desk's gaps (DESKS.md).
+  const wasAnswering = useRef(answering);
+  useEffect(() => {
+    if (wasAnswering.current && !answering) onChanged?.();
+    wasAnswering.current = answering;
+  }, [answering]);
 
   async function attempt<T>(change: () => Promise<T>, failure: string): Promise<T | null> {
     setError(null);

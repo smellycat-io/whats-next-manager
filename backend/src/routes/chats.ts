@@ -3,6 +3,7 @@ import { isDelegated } from "../auth/delegation";
 import { badRequest, forbidden } from "../http/errors";
 import { bodyOf } from "../http/request-body";
 import {
+  type ChatPurpose,
   type Question,
   actionsOf,
   addQuestion,
@@ -17,7 +18,7 @@ import {
   toMessage,
   updateChat,
 } from "../lib/chats";
-import { SpaceOf, refOf } from "../lib/spaces";
+import { type Space, SpaceOf, refOf } from "../lib/spaces";
 import { undoAction } from "../manager/actions";
 import { approveAction, choiceOf, declineAction } from "../manager/approvals";
 import { queueReply } from "../manager/queue";
@@ -39,13 +40,10 @@ export function chatsRouter(spaceOf: SpaceOf): Router {
     res.json((await listChats(space, req.userId, deskId)).map((chat) => toChat(space, chat)));
   });
 
-  // Starts a chat with its first question: { text?, attachmentIds? } → { chat, messages }.
+  // Starts a chat with its first question: { text?, attachmentIds?, deskId? } → { chat, messages }.
   router.post("/", async (req, res) => {
     const { space } = await spaceOf(req, "manager:edit");
-    const settings = await managerSettings(space);
-    const { chat, question, reply } = await startChat(space, req.userId, bodyOf<Question>(req.body), settings.engine);
-    await queueReply({ space: refOf(space), chatId: space.chats.idOf(chat), replySk: reply.sk }, reply.messageId as string, settings);
-    res.status(201).json({ chat: toChat(space, chat), messages: [toMessage(question), toMessage(reply)] });
+    res.status(201).json(await startManagerChat(space, req.userId, bodyOf<Question>(req.body)));
   });
 
   router.put("/:chatId", async (req, res) => {
@@ -103,6 +101,14 @@ export function chatsRouter(spaceOf: SpaceOf): Router {
   });
 
   return router;
+}
+
+/** Starts a chat and queues its reply for the space's model: the chat and its first two messages, as the apps see them. */
+export async function startManagerChat(space: Space, userId: string, question: Question, purpose?: ChatPurpose) {
+  const settings = await managerSettings(space);
+  const { chat, question: asked, reply } = await startChat(space, userId, question, settings.engine, purpose);
+  await queueReply({ space: refOf(space), chatId: space.chats.idOf(chat), replySk: reply.sk }, reply.messageId as string, settings);
+  return { chat: toChat(space, chat), messages: [toMessage(asked), toMessage(reply)] };
 }
 
 /** A space's manager settings: everyone on it sees them; owners change them. */

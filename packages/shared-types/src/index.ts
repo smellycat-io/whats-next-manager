@@ -648,9 +648,23 @@ export interface Desk {
   folderId: string | null;
   /** Its open tasks the person sees. */
   openTasks: number;
+  /** What its last gap check found (DESKS.md, How it works), and when; null before the first. */
+  gaps: DeskGap[];
+  gapsCheckedAt: string | null;
+  /** Its gaps not yet handled: the card's "open questions". */
+  openQuestions: number;
   createdBy: string;
   createdAt: string;
   updatedAt: string;
+}
+
+/** Something a desk covers with nothing written on it (research) or nothing planned for it (task). */
+export interface DeskGap {
+  id: string;
+  text: string;
+  kind: "research" | "task";
+  /** When someone chose Research it or Add a task for it. */
+  handledAt: string | null;
 }
 
 export type DeskInput = Partial<Pick<Desk, "name" | "covers">>;
