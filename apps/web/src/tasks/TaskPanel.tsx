@@ -3,6 +3,7 @@ import {
   type Task,
   type TaskInput,
   type TaskStatus,
+  type TaskUpdateKind,
 } from "life-dashboard-shared-types";
 import { MoneyField } from "../budget/MoneyField";
 import { usePreview } from "../previews/Previews";
@@ -31,6 +32,9 @@ interface TaskPanelProps {
   onUpdate: (taskId: string, fields: TaskInput) => void;
   onClose: () => void;
 }
+
+/** What a progress entry is, when it isn't plain progress; "Report" is a desk report attached to it (DESKS.md). */
+const UPDATE_LABELS: Record<TaskUpdateKind, string> = { progress: "Progress", result: "Result", error: "Error", report: "Report" };
 
 /** A task's details, editable, and its progress log from the dispatcher and agents. */
 export function TaskPanel({
@@ -270,7 +274,7 @@ export function TaskPanel({
             <span className="update-when">
               {update.kind !== "progress" && (
                 <strong>
-                  {update.kind === "result" ? "Result" : "Error"} ·{" "}
+                  {UPDATE_LABELS[update.kind]} ·{" "}
                 </strong>
               )}
               {timeAgo(update.createdAt)}

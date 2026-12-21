@@ -69,6 +69,8 @@ export interface Task {
   programId: string | null;
   /** The desk it's on (DESKS.md): one of its project's, or of that Project's Workspace. */
   deskId: string | null;
+  /** The desk report last attached to it (DESKS.md), if any. */
+  reportId?: string;
 }
 
 /** The fields a client may send when creating or updating a task. */
@@ -102,7 +104,8 @@ export type TaskInput = Partial<
   >
 >;
 
-export type TaskUpdateKind = "progress" | "result" | "error";
+/** "report": a desk's report attached to the task (DESKS.md), with the report's note. */
+export type TaskUpdateKind = "progress" | "result" | "error" | "report";
 
 /** One entry in a task's progress log. */
 export interface TaskUpdate {
@@ -112,6 +115,8 @@ export interface TaskUpdate {
   text: string;
   actorUserId: string;
   createdAt: string;
+  /** On a "report" update, the report's note. */
+  driveItemId?: string;
 }
 
 export type AreaKind = "life" | "work" | "project";
@@ -432,7 +437,7 @@ export interface ManagerChat {
  * changed, or a tracker it imported.
  */
 export interface ManagerAction {
-  kind: "task" | "note" | "note_append" | "report" | "folder" | "move" | "unzip" | "project" | "area" | "workspace" | "tracker_row" | "tracker_import";
+  kind: "task" | "note" | "note_append" | "report" | "report_attach" | "folder" | "move" | "unzip" | "project" | "area" | "workspace" | "tracker_row" | "tracker_import";
   /**
    * A task: name, description?, deadline?, importance?, assigneeEmail?,
    * estimatedCost?, costUnknown? (1 when its cost is unknown),

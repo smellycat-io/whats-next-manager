@@ -18,6 +18,7 @@ import { addTrackerRow, deleteTrackerRow, replaceTracker, trackerRows, updateTra
 import { fileKey, readFile } from "../storage/files";
 import type { SpaceContext } from "./context";
 import { undoArea, undoPersonalProject, undoWorkspace } from "./home";
+import { undoReportAttach } from "./desk";
 
 /**
  * The changes the manager makes (AI-MANAGER.md, What the manager
@@ -143,10 +144,10 @@ export async function addProject(actions: ActionContext, name: string, id?: stri
   return project.id;
 }
 
-export async function addNote(actions: ActionContext, input: { name: string; body: string; folderId?: string }): Promise<string> {
+export async function addNote(actions: ActionContext, input: { name: string; body: string; folderId?: string }, id?: string): Promise<string> {
   assertAskerCan(actions.role, "documents:edit");
   const { drive } = actions.space;
-  const note = await asToolInput(() => createDriveItem(drive, actions.askedBy, { kind: "note", name: input.name, body: input.body, parentId: input.folderId ?? null }));
+  const note = await asToolInput(() => createDriveItem(drive, actions.askedBy, { kind: "note", name: input.name, body: input.body, parentId: input.folderId ?? null }, id));
   const noteId = drive.items.idOf(note);
   record(actions, { kind: "note", fields: { name: input.name, folderId: input.folderId }, resultId: noteId });
   return noteId;
@@ -358,6 +359,9 @@ export async function undoAction(chatSpace: Space, action: StoredAction, userId:
     case "note_append":
       assertMeets(spaceRole ?? role, "documents:edit");
       return undoNoteAppend(space, action, userId);
+    case "report_attach":
+      assertMeets(role, "tasks:edit");
+      return undoReportAttach(action);
     case "folder":
       assertMeets(spaceRole ?? role, "documents:edit");
       return undoFolder(space, action.resultId);

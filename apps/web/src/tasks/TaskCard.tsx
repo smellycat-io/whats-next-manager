@@ -23,7 +23,7 @@ interface TaskCardProps {
   /** Shows a done circle that marks the task done in one click, when the user can change it. */
   onComplete?: (taskId: string) => void;
   /** A warning under its name, such as the Deadlines view's "Due after this deadline". */
-  note?: { tone: "late" | "undated"; label: string } | null;
+  note?: { tone: "late" | "undated" | "attached"; label: string } | null;
   /** Controls after its priority, such as Unlink. */
   actions?: ReactNode;
 }
