@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Task } from "life-dashboard-shared-types";
 import { TaskDirectory } from "life-dashboard-task-rules";
-import { ALL_TASKS, MY_TASKS, filterFromHash, filterTitle, hashFor, isSameFilter, matchesFilter } from "./filter";
+import { ALL_TASKS, MY_TASKS, deskFromHash, deskHash, filterFromHash, filterTitle, hashFor, isSameFilter, matchesFilter } from "./filter";
 
 const directory = new TaskDirectory({
   areas: [
@@ -17,6 +17,16 @@ const directory = new TaskDirectory({
 });
 
 const task = (fields: Partial<Task>) => ({ projectId: null, areaIds: [], ...fields }) as Task;
+
+describe("desk pages' addresses (DESKS.md)", () => {
+  it("sit under their space's page, which the sidebar still shows as current", () => {
+    const hash = deskHash({ kind: "project", id: "maf" }, "trust");
+    expect(hash).toBe("#project/maf/desk/trust");
+    expect(deskFromHash(hash)).toBe("trust");
+    expect(filterFromHash(hash)).toEqual({ kind: "project", id: "maf" });
+    expect(deskFromHash("#project/maf")).toBeNull();
+  });
+});
 
 describe("filterFromHash and hashFor", () => {
   it("round-trips Area and project filters, and reads anything else as every task", () => {

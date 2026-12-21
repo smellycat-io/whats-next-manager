@@ -19,3 +19,4 @@ export * from "./previews";
 export * from "./search";
 export * from "./chat";
 export * from "./deadlines";
+export * from "./desks";

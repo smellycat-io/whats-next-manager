@@ -21,7 +21,7 @@ import { ConnectPage } from "./connect/ConnectPage";
 import { joinTokenFromHash } from "./projects/join-link";
 import { JoinPage } from "./projects/JoinPage";
 import { filterKey, type TaskFilter } from "life-dashboard-task-rules";
-import { hashFor } from "./tasks/filter";
+import { deskFromHash, hashFor } from "./tasks/filter";
 import { TodosPage } from "./tasks/TodosPage";
 import { useTasks } from "./tasks/useTasks";
 import { ChatPage } from "./chat/ChatPage";
@@ -204,7 +204,7 @@ function SignedInApp({ onSignOut, joinToken, onJoinDone }: SignedInAppProps) {
             <AccountPage onDeleted={onSignOut} onAreasChanged={tasksState.refresh} />
           </PlainPage>
         ) : (
-          <TodosPage tasksState={tasksState} filter={filter} currentUserId={currentUserId} />
+          <TodosPage tasksState={tasksState} filter={filter} deskId={deskFromHash(hash)} currentUserId={currentUserId} />
         )}
       </AppShell>
     </TeamChatsProvider>
