@@ -6,6 +6,7 @@ import type { ManagerEngine } from "../manager/settings";
 import { checkJobsLeft } from "./ai-jobs";
 import { hasOwnKey } from "./own-key";
 import type { ManagerAction, ManagerAttachment } from "life-dashboard-shared-types";
+import { deskItem } from "./desks";
 import { driveItems } from "./drive";
 import type { Space } from "./spaces";
 
@@ -60,6 +61,7 @@ export function toChat(space: Space, item: TableItem) {
     title: item.title as string,
     startedBy: item.startedBy as string,
     visibility: item.visibility as ChatVisibility,
+    deskId: (item.deskId as string | undefined) ?? null,
     createdAt: item.createdAt as string,
     lastMessageAt: item.lastMessageAt as string,
   };
@@ -99,10 +101,14 @@ export function toMessage(item: TableItem) {
   };
 }
 
-/** The chats the user can see: every public one, and their own private ones. */
-export async function listChats(space: Space, userId: string): Promise<TableItem[]> {
+/**
+ * The chats the user can see: every public one, and their own private ones.
+ * A desk's chats list only on that desk (DESKS.md); the space's own, with no
+ * desk, everywhere else.
+ */
+export async function listChats(space: Space, userId: string, deskId: string | null = null): Promise<TableItem[]> {
   const chats = await queryByPk(space.pk, space.chats.prefix);
-  return chats.filter((chat) => chat.visibility === "public" || chat.startedBy === userId).sort((a, b) => (b.lastMessageAt as string).localeCompare(a.lastMessageAt as string));
+  return chats.filter((chat) => (chat.visibility === "public" || chat.startedBy === userId) && ((chat.deskId as string | undefined) ?? null) === deskId).sort((a, b) => (b.lastMessageAt as string).localeCompare(a.lastMessageAt as string));
 }
 
 /** A chat the user can see; someone else's private chat is not found. */
@@ -120,6 +126,8 @@ export async function chatMessages(space: Space, chatId: string): Promise<TableI
 export interface Question {
   text?: unknown;
   attachmentIds?: unknown;
+  /** Starts a desk's chat (DESKS.md). */
+  deskId?: unknown;
 }
 
 function textFrom(value: unknown, required = true): string {
@@ -188,9 +196,11 @@ async function ask(space: Space, chatId: string, userId: string, { text, attachm
   return { question, reply };
 }
 
-/** Starts a chat with its first question; public on a shared space, private on a personal one. */
+/** Starts a chat with its first question, with a desk's manager when given one; public on a shared space, private on a personal one. */
 export async function startChat(space: Space, userId: string, raw: Question, engine: ManagerEngine) {
   const question = await questionFrom(space, raw);
+  if (raw.deskId !== undefined && typeof raw.deskId !== "string") throw badRequest("deskId must be a desk's id");
+  if (raw.deskId) await deskItem(space, raw.deskId);
   const text = question.text || `Attached ${question.attachments.map((attachment) => attachment.name).join(", ")}`;
   const now = new Date().toISOString();
   const chat: TableItem = {
@@ -200,6 +210,7 @@ export async function startChat(space: Space, userId: string, raw: Question, eng
     title: text.length > TITLE_MAX ? `${text.slice(0, TITLE_MAX - 1).trimEnd()}…` : text,
     startedBy: userId,
     visibility: space.ownerId ? "private" : "public",
+    ...(raw.deskId ? { deskId: raw.deskId } : {}),
     createdAt: now,
     lastMessageAt: now,
   };

@@ -6,6 +6,7 @@ import { workspaceScope } from "../lib/scopes";
 import type { Space } from "../lib/spaces";
 import { spaceTasks, workspaceProjects } from "../lib/space-tasks";
 import { areaReach, reachSection } from "./area";
+import type { DeskRef } from "./desk";
 import { homeContext } from "./home";
 
 /** Enough to keep the context small however big a space gets; the manager reads documents on demand. */
@@ -26,6 +27,8 @@ export interface SpaceContext {
   projects: { id: string; name: string }[];
   /** The Markdown block given to the model. */
   text: string;
+  /** In a desk's chat, its desk (DESKS.md). */
+  desk?: DeskRef;
 }
 
 export async function nameOf(space: Space): Promise<string> {

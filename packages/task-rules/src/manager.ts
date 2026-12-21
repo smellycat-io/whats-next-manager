@@ -28,6 +28,8 @@ export function managerActionLabel({ kind, fields, status }: ManagerAction): str
       ])}`;
     case "note":
       return `${verb("Saved", "Save")} note: ${fields.name}`;
+    case "report":
+      return `${verb("Wrote", "Write")} report: ${fields.name}`;
     case "note_append":
       return `${verb("Noted", "Note")} in ${fields.name}${suggested && fields.added ? `: ${fields.added}` : ""}`;
     case "folder":

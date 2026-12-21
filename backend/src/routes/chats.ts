@@ -35,7 +35,8 @@ export function chatsRouter(spaceOf: SpaceOf): Router {
 
   router.get("/", async (req, res) => {
     const { space } = await spaceOf(req, "manager:view");
-    res.json((await listChats(space, req.userId)).map((chat) => toChat(space, chat)));
+    const deskId = typeof req.query.deskId === "string" && req.query.deskId ? req.query.deskId : null;
+    res.json((await listChats(space, req.userId, deskId)).map((chat) => toChat(space, chat)));
   });
 
   // Starts a chat with its first question: { text?, attachmentIds? } → { chat, messages }.

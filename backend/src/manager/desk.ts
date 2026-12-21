@@ -1,0 +1,122 @@
+import type Anthropic from "@anthropic-ai/sdk";
+import type { DeskReport } from "life-dashboard-shared-types";
+import { type TableItem, queryByPk, updateItem } from "../db/client";
+import { sortKeys } from "../db/keys";
+import { deskItem } from "../lib/desks";
+import { driveItems } from "../lib/drive";
+import type { Space } from "../lib/spaces";
+import { spaceTasks } from "../lib/space-tasks";
+import { taskUpdatesPrefix } from "../lib/tasks";
+import { type ActionContext, ToolInputError, addNote, asToolInput, record } from "./actions";
+import type { SpaceContext } from "./context";
+
+/**
+ * A desk's manager (DESKS.md, How it works): the space's manager with the
+ * desk added to its context, and write_report to file a report in the
+ * desk's folder under Documents › Desks.
+ */
+
+/** The desk a chat belongs to, as its manager knows it. */
+export interface DeskRef {
+  id: string;
+  name: string;
+}
+
+/** Enough of each task's progress log to know where it stands. */
+const UPDATES_PER_TASK = 3;
+const NOTES_MAX_CHARS = 600;
+
+export const WRITE_REPORT_TOOL: Anthropic.Tool = {
+  name: "write_report",
+  description:
+    "Files a report for this desk in its folder under Documents › Desks: a Markdown note with a few summary points, each naming the document or task it came from, and every document and task you read for it. Read what you cite first.",
+  input_schema: {
+    type: "object",
+    properties: {
+      name: { type: "string", description: "The report's title." },
+      body: { type: "string", description: "The report, in Markdown. End with what the space still has to decide." },
+      summary: {
+        type: "array",
+        description: "Three to six short points.",
+        items: { type: "object", properties: { text: { type: "string" }, source_id: { type: "string", description: "The id of the document or task it came from." } }, required: ["text"] },
+      },
+      sources: {
+        type: "array",
+        items: { type: "object", properties: { kind: { type: "string", enum: ["document", "task"] }, id: { type: "string" } }, required: ["kind", "id"] },
+      },
+    },
+    required: ["name", "body", "summary", "sources"],
+  },
+};
+
+const clip = (text: string) => (text.length > NOTES_MAX_CHARS ? `${text.slice(0, NOTES_MAX_CHARS - 1)}…` : text);
+
+/** A desk task's line: where it stands, its notes and its latest progress. */
+async function deskTaskLines(task: TableItem): Promise<string[]> {
+  const id = sortKeys.task.idOf(task);
+  const updates = (await queryByPk(task.pk, taskUpdatesPrefix(id))).slice(-UPDATES_PER_TASK);
+  const details = [task.status as string, task.deadline && `due ${task.deadline}`, `id ${id}`].filter(Boolean).join(", ");
+  return [
+    `- ${task.name} (${details})`,
+    ...(task.description ? [`  Notes: ${clip(task.description as string)}`] : []),
+    ...updates.map((update) => `  Progress ${(update.createdAt as string).slice(0, 10)}: ${clip(update.text as string)}`),
+  ];
+}
+
+/** Adds the chat's desk to the manager's context: what it covers, its tasks, and its reports so far. */
+export async function withDesk(space: Space, context: SpaceContext, deskId: string): Promise<SpaceContext> {
+  const desk = await deskItem(space, deskId);
+  const tasks = (await spaceTasks(space, context.projects)).filter(({ task }) => task.deskId === deskId && !task.completed);
+  const reports = (await driveItems(space.drive))
+    .filter((item) => item.kind === "note" && desk.folderId && item.parentId === desk.folderId)
+    .sort((a, b) => (b.createdAt as string).localeCompare(a.createdAt as string));
+  const name = desk.name as string;
+  const text = [
+    `## This chat is the ${name} desk's`,
+    `You're the manager of the "${name}" desk, one part of this space's work. Stay on what it covers; say when a question belongs elsewhere.`,
+    `What it covers: ${(desk.covers as string | undefined) || "(not written yet)"}`,
+    "When asked for a report, read the documents and tasks it needs, then file it with write_report. Like any change, it waits for the person's OK.",
+    `### Its open tasks (${tasks.length})`,
+    ...(tasks.length ? (await Promise.all(tasks.map(({ task }) => deskTaskLines(task)))).flat() : ["None."]),
+    `### Its reports (${reports.length})`,
+    ...(reports.length ? reports.map((report) => `- ${report.name} [${(report.createdAt as string).slice(0, 10)}] id: ${space.drive.items.idOf(report)}`) : ["None yet."]),
+  ];
+  return { ...context, desk: { id: deskId, name }, text: `${context.text}\n${text.join("\n")}` };
+}
+
+function listOf(input: Record<string, unknown>, field: string): Record<string, unknown>[] {
+  const value = input[field];
+  if (!Array.isArray(value) || value.some((entry) => typeof entry !== "object" || entry === null)) throw new ToolInputError(`${field} must be a list`);
+  return value as Record<string, unknown>[];
+}
+
+const textOf = (entry: Record<string, unknown>, field: string): string | null => (typeof entry[field] === "string" && (entry[field] as string).trim()) || null;
+
+/**
+ * Files a report in its desk's folder: a note with its summary, sources and
+ * the AI jobs its reply used, recorded so Undo can take it back. The desk
+ * comes from the chat (desk_id, added when it was proposed), so a renamed
+ * desk's report still lands in its folder.
+ */
+export async function writeReport(actions: ActionContext, input: Record<string, unknown>): Promise<string> {
+  const deskId = textOf(input, "desk_id");
+  if (!deskId) throw new ToolInputError("write_report works only in a desk's chat");
+  const desk = await asToolInput(() => deskItem(actions.space, deskId));
+  const name = textOf(input, "name");
+  const body = textOf(input, "body");
+  if (!name || !body) throw new ToolInputError("name and body are required");
+  const summary: DeskReport["summary"] = listOf(input, "summary").flatMap((point) => {
+    const text = textOf(point, "text");
+    return text ? [{ text, sourceId: textOf(point, "source_id") }] : [];
+  });
+  const sources: DeskReport["sources"] = listOf(input, "sources").flatMap((source) => {
+    const id = textOf(source, "id");
+    return id && (source.kind === "document" || source.kind === "task") ? [{ kind: source.kind, id }] : [];
+  });
+  const noteId = await addNote(actions, { name, body, folderId: (desk.folderId as string | undefined) ?? undefined });
+  await updateItem(actions.space.drive.pk, actions.space.drive.items.for(noteId), { deskId, summary, sources, jobsUsed: actions.jobsUsed ?? null });
+  // The note it made is this report: recorded as one, so the reply says so and Undo deletes it.
+  const made = actions.actions.pop()!;
+  record(actions, { ...made, kind: "report" });
+  return `Filed the report "${name}" in Documents › Desks › ${desk.name as string}.`;
+}

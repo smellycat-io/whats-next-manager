@@ -10,6 +10,7 @@ import { spaceFrom } from "../lib/spaces";
 import { INSTRUCTIONS, ReplyJob, conversationFor } from "../manager/conversation";
 import { MATCH_SCHEMA, MATCH_SYSTEM, type MatchPrompt, applyMatch, giveUpMatch, matchPrompt } from "../manager/deadline-matching";
 import { dequeueReply, messageIdOf, queuedReplies, queuedReply } from "../manager/queue";
+import { type DeskRef, WRITE_REPORT_TOOL } from "../manager/desk";
 import { MANAGER_TOOLS, type ToolContext, runTool } from "../manager/tools";
 
 /**
@@ -29,11 +30,11 @@ const MAX_TOOL_RESULT_CHARS = 24_000;
 // calls run in the API's own short function (AI-MANAGER.md, Unzipping).
 const REPLY_FUNCTION_ONLY = ["unzip_file"];
 
-/** The manager's tools in Ollama's (OpenAI-style) shape. */
-const OLLAMA_TOOLS = MANAGER_TOOLS.filter((tool) => !REPLY_FUNCTION_ONLY.includes(tool.name)).map((tool) => ({
-  type: "function",
-  function: { name: tool.name, description: tool.description, parameters: tool.input_schema },
-}));
+/** The manager's tools in Ollama's (OpenAI-style) shape; a desk's chat can write reports too (DESKS.md). */
+const ollamaTools = (desk: DeskRef | undefined) =>
+  [...MANAGER_TOOLS, ...(desk ? [WRITE_REPORT_TOOL] : [])]
+    .filter((tool) => !REPLY_FUNCTION_ONLY.includes(tool.name))
+    .map((tool) => ({ type: "function", function: { name: tool.name, description: tool.description, parameters: tool.input_schema } }));
 
 function requireWorkerId(body: unknown): string {
   const { workerId } = bodyOf<{ workerId?: string }>(body);
@@ -67,7 +68,7 @@ managerWorkerRouter.post("/claim", async (req, res) => {
       continue;
     }
     const { context, history } = await conversationFor(job, reply);
-    res.json({ messageId: messageIdOf(entry), system: `${INSTRUCTIONS}\n\n${context.text}`, messages: history, tools: OLLAMA_TOOLS });
+    res.json({ messageId: messageIdOf(entry), system: `${INSTRUCTIONS}\n\n${context.text}`, messages: history, tools: ollamaTools(context.desk) });
     return;
   }
   res.status(204).send();
