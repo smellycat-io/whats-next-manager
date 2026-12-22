@@ -1849,6 +1849,16 @@ button.danger {
   justify-items: start;
   margin-bottom: 1rem;
 }
+.add-project-part {
+  display: grid;
+  gap: 0.35rem;
+  justify-items: start;
+}
+.add-project-part + .add-project-part {
+  border-top: 1px solid var(--border);
+  padding-top: 0.75rem;
+  width: 100%;
+}
 .add-project form,
 .add-project-move {
   display: flex;
