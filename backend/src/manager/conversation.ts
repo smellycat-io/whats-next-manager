@@ -1,7 +1,7 @@
 import type { MatchJob } from "../lib/deadline-match-queue";
 import { roleInSpace } from "../lib/space-access";
 import { type ProjectRole, can } from "../lib/project-roles";
-import { type ManagerAttachment, TRACKER_TABS, TRACKER_TEMPLATE } from "life-dashboard-shared-types";
+import { type ManagerAttachment, type ManagerEngine, TRACKER_TABS, TRACKER_TEMPLATE } from "life-dashboard-shared-types";
 import { TableItem, getItem } from "../db/client";
 import { listMembers } from "../lib/members";
 import { workspaceScope } from "../lib/scopes";
@@ -126,7 +126,7 @@ export async function conversationFor(
   // A desk's chat knows its desk too (DESKS.md).
   const chat = await getItem(space.pk, space.chats.for(job.chatId));
   const deskId = chat?.deskId as string | undefined;
-  const context = deskId ? await withDesk(space, spaceWide, deskId, chat?.purpose === "gaps") : spaceWide;
+  const context = deskId ? await withDesk(space, spaceWide, deskId, { gapCheck: chat?.purpose === "gaps", engine: reply.engine as ManagerEngine | undefined }) : spaceWide;
   const emails = new Map(context.people.map((person) => [person.userId, person.email ?? "someone"]));
   // The asker's role now: the manager does only what they could (PERMISSIONS.md).
   const role = await roleInSpace(space, question.sentBy as string);

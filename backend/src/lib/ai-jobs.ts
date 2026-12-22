@@ -20,6 +20,8 @@ export interface RunUsage {
   outputTokens: number;
   cacheWriteTokens: number;
   cacheReadTokens: number;
+  /** Claude's web searches, on a desk's chats (DESKS.md, Outside research). */
+  webSearches?: number;
 }
 
 const monthOf = (now: Date) => now.toISOString().slice(0, 7);
@@ -50,7 +52,7 @@ export function jobsFor(asked: number, usage: RunUsage): number {
 
 /**
  * Counts a finished run against the person's month and returns what it
- * counted. File drops call it now; gap checks and reports will too.
+ * counted: file drops, gap checks, and desk replies that write a report or search the web.
  */
 export async function countJobs(userId: string, asked: number, usage: RunUsage, now = new Date()): Promise<number> {
   const jobs = jobsFor(asked, usage);
