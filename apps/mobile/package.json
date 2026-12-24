@@ -18,12 +18,12 @@
     "life-dashboard-shared-types": "0.1.0",
     "life-dashboard-task-rules": "0.1.0",
     "life-dashboard-team-chat": "0.1.0",
-    "react": "19.3.0",
-    "react-native": "0.88.2",
+    "react": "19.3.1",
+    "react-native": "0.89.1",
     "react-native-safe-area-context": "~5.11.1"
   },
   "devDependencies": {
-    "@types/react": "~19.3.0",
+    "@types/react": "~19.3.4",
     "typescript": "~6.0.3"
   }
 }
