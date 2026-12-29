@@ -8,6 +8,7 @@ import { workspaceScope } from "../lib/scopes";
 import { chatMessages } from "../lib/chats";
 import { Space, SpaceRef, spaceFrom } from "../lib/spaces";
 import { SpaceContext, spaceContext } from "./context";
+import { seesDesk } from "../lib/desk-access";
 import { withDesk } from "./desk";
 
 /**
@@ -109,8 +110,14 @@ function historyOf(messages: TableItem[], shared: boolean, emailOf: (userId: str
 
 /** Who reads a Workspace manager chat's answers: everyone for a public chat, else the person who asked. */
 async function readersOf(space: Space, chatId: string, askedBy: string): Promise<string[]> {
-  if (space.kind !== "workspace" || (await getItem(space.pk, space.chats.for(chatId)))?.visibility !== "public") return [askedBy];
-  return (await listMembers(workspaceScope(space.id))).map((member) => member.userId);
+  const chat = await getItem(space.pk, space.chats.for(chatId));
+  if (space.kind !== "workspace" || chat?.visibility !== "public") return [askedBy];
+  const members = (await listMembers(workspaceScope(space.id))).map((member) => member.userId);
+  // A desk's chat is read only by those on the desk (desk-access.ts).
+  const deskId = chat.deskId as string | undefined;
+  if (!deskId) return members;
+  const onDesk = await Promise.all(members.map((userId) => seesDesk(space, userId, deskId)));
+  return members.filter((_, index) => onDesk[index]);
 }
 
 /** The space, its context, the chat up to the reply being written, and the question it answers. */

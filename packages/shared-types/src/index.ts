@@ -280,6 +280,8 @@ export interface ProjectMember {
   via: "project" | "workspace";
   /** On a Workspace's list: the only Projects it gives them, or null for all (COLLABORATION.md). */
   projectIds?: string[] | null;
+  /** On a Workspace's list: the only desks they see, its own and its Projects', or null for all (DESKS.md). */
+  deskIds?: string[] | null;
 }
 
 /** Anyone with the link joins with this role; never owner (or manager, who can invite). */
@@ -295,6 +297,8 @@ export interface EmailInvite {
   emailed: boolean;
   /** For a Workspace, the only Projects they'll get; null for all. */
   projectIds: string[] | null;
+  /** For a Workspace, the only desks they'll see; null for all. */
+  deskIds: string[] | null;
 }
 
 /** Something the caller joined on signing in, through an email invite. */

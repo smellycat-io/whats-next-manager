@@ -1,6 +1,6 @@
 import { TRACKER_TABS, TRACKER_TEMPLATE, type TrackerRowInput, type TrackerTab } from "life-dashboard-shared-types";
 import { columnsOf, readXlsxSheets, trackerRowsFromSheets, zipEntries, ZipError } from "life-dashboard-task-rules";
-import { projectPk, queryByPk, userPk } from "../db/client";
+import { type TableItem, projectPk, queryByPk, userPk } from "../db/client";
 import { METADATA_SK, sortKeys } from "../db/keys";
 import { HttpError, badRequest, conflict, forbidden, notFound } from "../http/errors";
 import type { StoredAction } from "../lib/chats";
@@ -45,6 +45,12 @@ export interface ActionContext {
 
 /** A request the model can fix: its message goes back to it as a tool error. */
 export class ToolInputError extends Error {}
+
+/** A document the chat's readers may see; one in a desk's folder some of them aren't on reads as missing. */
+async function seenDocument(actions: ActionContext, documentId: string): Promise<TableItem> {
+  if (actions.context.hiddenDocuments?.has(documentId)) throw new ToolInputError(`No document has the id ${documentId}`);
+  return asToolInput(() => driveItem(actions.space.drive, documentId));
+}
 
 /** Turns the app's own 4xx refusals (a bad cell, a missing row) into errors the model can fix. */
 export async function asToolInput<T>(work: () => Promise<T>): Promise<T> {
@@ -183,7 +189,7 @@ export async function saveContext(actions: ActionContext, text: string, today = 
 export async function addFolder(actions: ActionContext, input: { name: string; parentId?: string }, id?: string): Promise<string> {
   assertAskerCan(actions.role, "documents:edit");
   const { drive } = actions.space;
-  const parentName = input.parentId ? await asToolInput(async () => (await driveItem(drive, input.parentId as string)).name as string) : undefined;
+  const parentName = input.parentId ? ((await seenDocument(actions, input.parentId)).name as string) : undefined;
   const folder = await asToolInput(() => createDriveItem(drive, actions.askedBy, { kind: "folder", name: input.name, parentId: input.parentId ?? null }, id));
   const folderId = drive.items.idOf(folder);
   record(actions, { kind: "folder", fields: { name: input.name, parentName }, resultId: folderId });
@@ -194,8 +200,8 @@ export async function addFolder(actions: ActionContext, input: { name: string; p
 export async function moveDocument(actions: ActionContext, input: { id: string; folderId?: string }): Promise<string> {
   assertAskerCan(actions.role, "documents:edit");
   const { drive } = actions.space;
-  const item = await asToolInput(() => driveItem(drive, input.id));
-  const folderName = input.folderId ? await asToolInput(async () => (await driveItem(drive, input.folderId as string)).name as string) : undefined;
+  const item = await seenDocument(actions, input.id);
+  const folderName = input.folderId ? ((await seenDocument(actions, input.folderId)).name as string) : undefined;
   await asToolInput(() => updateDriveItem(drive, input.id, actions.askedBy, { parentId: input.folderId ?? null }));
   record(actions, { kind: "move", fields: { name: item.name as string, folderName }, resultId: input.id, previous: { parentId: (item.parentId as string | undefined) ?? "" } });
   return folderName ?? "the top of Documents";
@@ -215,7 +221,8 @@ const JUNK = /(^|\/)(__MACOSX\/|\._|\.DS_Store$|Thumbs\.db$|desktop\.ini$)/i;
 export async function unzipDocument(actions: ActionContext, input: { id: string; folderId?: string }): Promise<{ folderId: string; folderName: string; files: number }> {
   assertAskerCan(actions.role, "documents:edit");
   const { drive } = actions.space;
-  const zip = await asToolInput(() => driveItem(drive, input.id));
+  const zip = await seenDocument(actions, input.id);
+  if (input.folderId) await seenDocument(actions, input.folderId);
   if (zip.kind !== "file" || !ZIP_TYPES.includes(zip.mimeType as string)) throw new ToolInputError("id must be a .zip file in Documents");
   if (zip.uploadState !== "ready") throw new ToolInputError("That zip is still uploading");
   const entries = await asZipInput(async () =>
@@ -321,7 +328,7 @@ export async function importTracker(actions: ActionContext, projectId: string | 
   const { space, role } = await trackerSpace(actions, projectId);
   if ((await trackerRows(space)).length > 0) throw new ToolInputError("That tracker already has rows; add or update rows instead of importing over them");
   const { drive } = actions.space;
-  const item = (await driveItems(drive)).find((candidate) => drive.items.idOf(candidate) === documentId);
+  const item = (await driveItems(drive)).find((candidate) => drive.items.idOf(candidate) === documentId && !actions.context.hiddenDocuments?.has(documentId));
   if (!item || item.mimeType !== XLSX_TYPE || item.uploadState !== "ready") throw new ToolInputError("document_id must be an uploaded .xlsx in Documents");
   const sheets = await readXlsxSheets(await readFile(fileKey(documentId)), inflateRaw);
   const rows: TrackerRowInput[] = trackerRowsFromSheets(sheets);

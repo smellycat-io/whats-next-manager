@@ -3,6 +3,7 @@ import { requireRole } from "../auth/project-access";
 import { badRequest, notFound } from "../http/errors";
 import { bodyOf } from "../http/request-body";
 import { audit } from "../lib/audit";
+import { limitToDesks } from "../lib/desk-access";
 import { getItem } from "../db/client";
 import { sortKeys } from "../db/keys";
 import { callerAccount } from "../auth/account";
@@ -42,8 +43,8 @@ export function membersRouter(scopeOf: (req: Request) => Scope): Router {
     const callerRole = await requireRole(req, scope, "people:edit");
     const role = roleFrom(req.body);
     if (role === "owner" && callerRole !== "owner") throw forbidden();
-    const { email, projectIds = null } = bodyOf<{ email: string; projectIds: string[] | null }>(req.body);
-    const invite = await inviteByEmail(scope, email, role, req.userId, await callerAccount(req), projectIds);
+    const { email, projectIds = null, deskIds = null } = bodyOf<{ email: string; projectIds: string[] | null; deskIds: string[] | null }>(req.body);
+    const invite = await inviteByEmail(scope, email, role, req.userId, await callerAccount(req), projectIds, deskIds);
     audit("people.invited", { by: req.userId, scope: `${scope.kind}:${scope.id}`, role });
     res.status(201).json(invite);
   });
@@ -78,6 +79,18 @@ export function membersRouter(scopeOf: (req: Request) => Scope): Router {
     const changed = await limitToProjects(scope.id, req.params.userId, projectIds);
     audit("people.projects_changed", { by: req.userId, scope: `${scope.kind}:${scope.id}`, userId: req.params.userId, projectIds });
     res.json(changed);
+  });
+
+  // { deskIds }: on a Workspace, the only desks they see (its own and its Projects'), or null for all.
+  router.put("/:userId/desks", async (req, res) => {
+    const scope = scopeOf(req);
+    const callerRole = await requireRole(req, scope, "people:edit");
+    if (scope.kind !== "workspace") throw badRequest("Only a Workspace's people can be limited to some of its desks");
+    if (callerRole !== "owner" && (await isOwner(scope, req.params.userId))) throw forbidden();
+    const { deskIds = null } = bodyOf<{ deskIds: string[] | null }>(req.body);
+    await limitToDesks(scope.id, req.params.userId, deskIds);
+    audit("people.desks_changed", { by: req.userId, scope: `${scope.kind}:${scope.id}`, userId: req.params.userId, deskIds });
+    res.json((await listMembers(scope)).find((member) => member.userId === req.params.userId));
   });
 
   // An owner or Manager removes someone, or anyone leaves on their own.

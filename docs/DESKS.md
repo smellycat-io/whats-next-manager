@@ -20,7 +20,11 @@ Decided (Dec 18):
 - **Desks are on Workspaces and projects, shared or personal.** Areas have none.
 - **People can be limited to some desks** (Dec 18), like being limited
   to some of a Workspace's Projects (PERMISSIONS.md): the invite and
-  People pick which desks apply to a person. Built with desks.
+  People pick which desks apply to a person. **Built (backend):** `deskIds`
+  on the Workspace membership, an allowlist of the Workspace's desks and
+  its Projects' (a desk added later is hidden until it's added); owners
+  see all. `PUT /workspaces/:id/members/:userId/desks { deskIds }`, and
+  `deskIds` on an email invite. Rules in `backend/src/lib/desk-access.ts`.
 
 Decided (Dec 21):
 - **Reports show AI jobs, not dollars** ("Used 1 of your 30 AI jobs this
@@ -29,6 +33,11 @@ Decided (Dec 21):
 - **A desk someone isn't on is hidden from them, its tasks aren't:** they
   don't see its page, reports or chats, but its tasks still show in the
   Project's lists wherever they're on that Project.
+  Its whole Documents folder is hidden too (files put there by hand
+  included), and its reports wherever they've been moved; deleting a
+  folder that holds one is refused. The manager leaves them out for
+  anyone reading its answer who isn't on the desk (in #general, anyone
+  in it).
 - **Every change a desk's manager suggests waits for the asker's OK**
   (AI-MANAGER.md, Confirming changes), filing a report included: the
   report is drafted in the reply and filed on **Do it**.
@@ -222,5 +231,5 @@ cost includes the searches.
    Research it starts a desk chat asking for a report on the gap; Add a
    task opens Add a task with its text. Either marks it handled.
 6. Web search for reports. **Built.**
-7. Limiting people to some desks.
+7. Limiting people to some desks. Backend **built**; the picker in People and invites next.
 8. The phone: Android, then iPhone.
