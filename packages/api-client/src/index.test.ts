@@ -48,6 +48,13 @@ describe("ApiClient", () => {
     expect(personal.fetchMock.mock.calls[0][0]).toBe("https://api.example.test/stage/tasks/t1");
   });
 
+  it("sends a comment to its task's routes, encoding the comment's id", async () => {
+    const { client, fetchMock } = clientAnswering(new Response(null, { status: 204 }));
+    await client.deleteTaskComment("t1", "t1#2026-12-29T00:00:00Z#a1", "p1");
+    expect(fetchMock.mock.calls[0][0]).toBe("https://api.example.test/stage/projects/p1/tasks/t1/comments/t1%232026-12-29T00%3A00%3A00Z%23a1");
+    expect(fetchMock.mock.calls[0][1].method).toBe("DELETE");
+  });
+
   it("sends a JSON body on writes", async () => {
     const { client, fetchMock } = clientAnswering(json({ id: "t1" }, 201));
     await client.createTask({ name: "Buy milk", source: "web" });

@@ -14,6 +14,8 @@ import { AgentBadge } from "./AgentBadge";
 import { BlockerPicker } from "./BlockerPicker";
 import {
   areaChoices,
+  commentAuthor,
+  splitTaskLog,
   deskSpacesOfProject,
   toggledArea,
   hasActiveAgent,
@@ -22,6 +24,8 @@ import {
 } from "life-dashboard-task-rules";
 import { ImportanceSlider } from "./ImportanceSlider";
 import { SubtaskEditor } from "./SubtaskEditor";
+import { TaskComments } from "./TaskComments";
+import { useCurrentUserId } from "../auth/useCurrentUserId";
 import { TaskTextField } from "./TaskTextField";
 import { useTaskUpdates } from "./useTaskUpdates";
 import { Heading } from "../layout/Heading";
@@ -39,7 +43,7 @@ interface TaskPanelProps {
 /** What a progress entry is, when it isn't plain progress; "Report" is a desk report attached to it (DESKS.md). */
 const UPDATE_LABELS: Record<TaskUpdateKind, string> = { progress: "Progress", result: "Result", error: "Error", report: "Report", comment: "Comment" };
 
-/** A task's details, editable (its name and description in place), and its progress log from the dispatcher and agents. */
+/** A task's details, editable (its name and description in place), its comments, and its progress log from the dispatcher and agents. */
 export function TaskPanel({
   task,
   tasks,
@@ -50,11 +54,14 @@ export function TaskPanel({
 }: TaskPanelProps) {
   const budgetOn = usePreview("budget");
   const sharedProject = directory.sharedProjectOf(task);
-  const { updates, error } = useTaskUpdates(
+  const { updates, error, reload } = useTaskUpdates(
     task.id,
     hasActiveAgent(task),
     sharedProject?.id,
   );
+  const { comments, progress } = splitTaskLog(updates);
+  const currentUserId = useCurrentUserId();
+  const members = sharedProject ? directory.membersOf(sharedProject.id) : [];
   const where = directory.filedUnder(task) || "Not sorted yet";
   const readOnly = !directory.canEdit(task);
   const programs = useProgramsOf(task.projectId);
@@ -287,13 +294,23 @@ export function TaskPanel({
         </dl>
       )}
 
+      <TaskComments
+        taskId={task.id}
+        sharedProjectId={sharedProject?.id}
+        comments={comments}
+        currentUserId={currentUserId}
+        authorOf={(actorUserId) => commentAuthor(actorUserId, currentUserId, members)}
+        onChanged={reload}
+        canMention={Boolean(sharedProject)}
+      />
+
       <Heading level={3}>Progress</Heading>
       {error && <p className="status error">{error}</p>}
-      {updates.length === 0 && !error && (
+      {progress.length === 0 && !error && (
         <p className="empty">No progress yet.</p>
       )}
       <ol className="updates">
-        {updates.map((update) => (
+        {progress.map((update) => (
           <li key={update.id} className={`update update-${update.kind}`}>
             <span className="update-when">
               {update.kind !== "progress" && (

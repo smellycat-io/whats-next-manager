@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import type { TaskUpdate } from "life-dashboard-shared-types";
 import { api } from "../api";
 import { messageOf } from "../errors";
@@ -8,10 +8,16 @@ import { pageIsVisible } from "../page-visible";
 // waiting on it.
 const ACTIVE_REFRESH_SECONDS = 10;
 
-/** A task's progress log, re-read while an agent is still on it. Pass `sharedProjectId` for a task in a shared Project. */
+/**
+ * A task's log (progress and comments), re-read while an agent is still on
+ * it, and by `reload` after a comment. Pass `sharedProjectId` for a task in
+ * a shared Project.
+ */
 export function useTaskUpdates(taskId: string, agentActive: boolean, sharedProjectId?: string) {
   const [updates, setUpdates] = useState<TaskUpdate[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [loads, setLoads] = useState(0);
+  const reload = useCallback(() => setLoads((count) => count + 1), []);
 
   useEffect(() => {
     let cancelled = false;
@@ -32,7 +38,7 @@ export function useTaskUpdates(taskId: string, agentActive: boolean, sharedProje
       cancelled = true;
       window.clearInterval(timer);
     };
-  }, [taskId, agentActive, sharedProjectId]);
+  }, [taskId, agentActive, sharedProjectId, loads]);
 
-  return { updates, error };
+  return { updates, error, reload };
 }

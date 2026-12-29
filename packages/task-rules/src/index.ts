@@ -21,3 +21,4 @@ export * from "./chat";
 export * from "./deadlines";
 export * from "./desks";
 export * from "./permissions";
+export * from "./comments";

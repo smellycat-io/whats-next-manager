@@ -1063,6 +1063,49 @@ button.nav-add {
   color: var(--muted);
 }
 
+/* A task's comments (COLLABORATION.md, Task comments): each on a surface
+   card, the writer's own with Edit and Delete; the box to add one below. */
+.task-comments {
+  display: grid;
+  gap: 0.5rem;
+  margin-top: 1rem;
+}
+.comment-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 0.5rem;
+}
+.comment {
+  padding: 0.5rem 0.7rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-sunk);
+}
+.comment p {
+  margin: 0.15rem 0 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.comment-actions {
+  display: flex;
+  gap: 0.25rem;
+  margin-top: 0.25rem;
+}
+.comment-edit,
+.comment-new {
+  display: grid;
+  gap: 0.35rem;
+  justify-items: start;
+}
+.comment-edit textarea,
+.comment-new textarea {
+  width: 100%;
+  font: inherit;
+  resize: vertical;
+}
+
 .update p {
   margin: 0.15rem 0 0;
   white-space: pre-wrap;

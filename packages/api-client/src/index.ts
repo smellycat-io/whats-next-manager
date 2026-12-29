@@ -142,6 +142,19 @@ export class ApiClient {
     return this.request("GET", `${tasksPath(sharedProjectId, taskId)}/updates`);
   }
 
+  /** Comments (COLLABORATION.md, Task comments): anyone who sees the task adds one; only its writer changes it. */
+  addTaskComment(taskId: string, text: string, sharedProjectId?: string): Promise<TaskUpdate> {
+    return this.request("POST", `${tasksPath(sharedProjectId, taskId)}/comments`, { text });
+  }
+
+  editTaskComment(taskId: string, commentId: string, text: string, sharedProjectId?: string): Promise<TaskUpdate> {
+    return this.request("PUT", `${tasksPath(sharedProjectId, taskId)}/comments/${encodeURIComponent(commentId)}`, { text });
+  }
+
+  deleteTaskComment(taskId: string, commentId: string, sharedProjectId?: string): Promise<void> {
+    return this.request("DELETE", `${tasksPath(sharedProjectId, taskId)}/comments/${encodeURIComponent(commentId)}`);
+  }
+
   /** Every task in a shared Project. */
   listProjectTasks(projectId: string): Promise<Task[]> {
     return this.request("GET", tasksPath(projectId));
