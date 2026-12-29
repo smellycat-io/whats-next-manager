@@ -3,7 +3,8 @@ import { useState } from "react";
 import type { Workspace } from "life-dashboard-shared-types";
 import { api } from "../api";
 import { messageOf } from "../errors";
-import type { TaskDirectory } from "life-dashboard-task-rules";
+import { type TaskDirectory, deskChoices, deskSpacesOfPage } from "life-dashboard-task-rules";
+import { useDesksOf } from "../desks/useDesksOf";
 import { hashFor } from "../tasks/filter";
 import { ConfirmButton } from "./ConfirmButton";
 import { InviteByEmail } from "./InviteByEmail";
@@ -38,6 +39,8 @@ export function WorkspacePanel({ workspace, directory, currentUserId, onSaved, o
   const people = usePeople({ kind: "workspace", id: workspace.id }, canManage, onChanged);
   const [error, setError] = useState<string | null>(null);
   const projects = directory.projectsInWorkspace(workspace.id);
+  // Its desks and its Projects', for limiting people to some (DESKS.md).
+  const desks = deskChoices(useDesksOf(deskSpacesOfPage({ kind: "workspace", id: workspace.id }, directory)), directory);
 
   async function act(action: () => Promise<unknown>, failure: string): Promise<boolean> {
     try {
@@ -123,9 +126,9 @@ export function WorkspacePanel({ workspace, directory, currentUserId, onSaved, o
           ))}
         </ul>
       </section>
-      <PeopleSection people={people} currentUserId={currentUserId} callerRole={workspace.role} canManage={canManage} scopeKind="workspace" projects={projects} />
+      <PeopleSection people={people} currentUserId={currentUserId} callerRole={workspace.role} canManage={canManage} scopeKind="workspace" projects={projects} desks={desks} />
       <ChangeKindSection choices={kindChoices} busy={false} />
-      {canManage && <InviteByEmail people={people} callerRole={workspace.role} projects={projects} />}
+      {canManage && <InviteByEmail people={people} callerRole={workspace.role} projects={projects} desks={desks} />}
       {canManage && <InviteLinks people={people} />}
       <section className="panel-section" aria-label="Leaving">
         {currentUserId && (

@@ -2,7 +2,7 @@ import type { ProjectMember, ProjectRole } from "life-dashboard-shared-types";
 import { memberName } from "life-dashboard-task-rules";
 import { useState } from "react";
 import { ConfirmButton } from "./ConfirmButton";
-import { type ProjectChoice, ProjectPicker, projectsSummary } from "./ProjectPicker";
+import { DESK_LIMIT, type LimitChoice, type LimitKind, LimitPicker, PROJECT_LIMIT, limitSummary } from "./LimitPicker";
 import { ROLE_LABELS, type RoleChoice, roleChangeSummary, rolesGivenBy } from "./members";
 import type { People } from "./usePeople";
 import { Heading } from "../layout/Heading";
@@ -16,7 +16,16 @@ interface PeopleSectionProps {
   /** What these are the people of. */
   scopeKind: ProjectMember["via"];
   /** On a Workspace, its Projects: each person but an owner can be limited to some of them. */
-  projects?: ProjectChoice[];
+  projects?: LimitChoice[];
+  /** On a Workspace, its desks and its Projects': likewise (DESKS.md). */
+  desks?: LimitChoice[];
+}
+
+/** Which limit is being changed, for whom, and to what. */
+interface Limiting {
+  userId: string;
+  kind: LimitKind;
+  ids: string[] | null;
 }
 
 /**
@@ -26,14 +35,14 @@ interface PeopleSectionProps {
  * (PERMISSIONS.md). Managers never change or remove owners. A role change
  * waits for a confirm that says what it means. Leaving is under Sharing.
  */
-export function PeopleSection({ people, currentUserId, callerRole, canManage, scopeKind, projects }: PeopleSectionProps) {
+export function PeopleSection({ people, currentUserId, callerRole, canManage, scopeKind, projects, desks }: PeopleSectionProps) {
   const choices = rolesGivenBy(callerRole);
   const [pending, setPending] = useState<{ userId: string; choice: RoleChoice } | null>(null);
-  const [limiting, setLimiting] = useState<{ userId: string; projectIds: string[] | null } | null>(null);
+  const [limiting, setLimiting] = useState<Limiting | null>(null);
 
-  async function saveProjects() {
+  async function saveLimit() {
     if (!limiting) return;
-    await people.limitProjects(limiting.userId, limiting.projectIds);
+    await (limiting.kind === DESK_LIMIT ? people.limitDesks : people.limitProjects)(limiting.userId, limiting.ids);
     setLimiting(null);
   }
 
@@ -98,30 +107,42 @@ export function PeopleSection({ people, currentUserId, callerRole, canManage, sc
                   Remove
                 </ConfirmButton>
               )}
-              {projects && projects.length > 0 && member.role !== "owner" && (
-                <div className="person-projects">
-                  {limiting?.userId === member.userId ? (
-                    <>
-                      <ProjectPicker projects={projects} value={limiting.projectIds} onChange={(projectIds) => setLimiting({ userId: member.userId, projectIds })} label={`Which Projects ${isYou ? "you get" : `${memberName(member)} gets`}`} />
-                      <button type="button" onClick={() => void saveProjects()}>
-                        Save
-                      </button>
-                      <button type="button" className="quiet" onClick={() => setLimiting(null)}>
-                        Cancel
-                      </button>
-                    </>
-                  ) : (
-                    <>
-                      <span className="hint">{projectsSummary(projects, member.projectIds)}</span>
-                      {manageable && (
-                        <button type="button" className="quiet" onClick={() => setLimiting({ userId: member.userId, projectIds: member.projectIds ?? null })}>
-                          Change
-                        </button>
+              {member.role !== "owner" &&
+                [
+                  { kind: PROJECT_LIMIT, choices: projects, ids: member.projectIds },
+                  { kind: DESK_LIMIT, choices: desks, ids: member.deskIds },
+                ].map(({ kind, choices: limitChoices, ids }) =>
+                  limitChoices && limitChoices.length > 0 ? (
+                    <div className="person-limits" key={kind.plural}>
+                      {limiting?.userId === member.userId && limiting.kind === kind ? (
+                        <>
+                          <LimitPicker
+                            kind={kind}
+                            choices={limitChoices}
+                            value={limiting.ids}
+                            onChange={(value) => setLimiting({ ...limiting, ids: value })}
+                            label={`Which ${kind.plural} ${isYou ? "you get" : `${memberName(member)} gets`}`}
+                          />
+                          <button type="button" onClick={() => void saveLimit()}>
+                            Save
+                          </button>
+                          <button type="button" className="quiet" onClick={() => setLimiting(null)}>
+                            Cancel
+                          </button>
+                        </>
+                      ) : (
+                        <>
+                          <span className="hint">{limitSummary(kind, limitChoices, ids)}</span>
+                          {manageable && (
+                            <button type="button" className="quiet" aria-label={`Change ${memberName(member)}'s ${kind.plural}`} onClick={() => setLimiting({ userId: member.userId, kind, ids: ids ?? null })}>
+                              Change
+                            </button>
+                          )}
+                        </>
                       )}
-                    </>
-                  )}
-                </div>
-              )}
+                    </div>
+                  ) : null,
+                )}
             </li>
           );
         })}
