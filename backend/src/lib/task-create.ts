@@ -34,6 +34,9 @@ const CLAIM_ONLY_MESSAGE = "agentState claimed is set by POST /tasks/:id/claim";
 
 /** Validates the enum fields a create or update may carry. */
 export function assertValidTaskFields(body: Partial<TaskFields>): void {
+  // A rename can't leave a task without a name.
+  if (body.name !== undefined && (typeof body.name !== "string" || !body.name.trim())) throw badRequest("name can't be blank");
+  if (body.description !== undefined && body.description !== null && typeof body.description !== "string") throw badRequest("description must be text");
   assertOneOf(body.status, TASK_STATUSES, "status");
   assertOneOf(body.agentState, AGENT_STATES, "agentState");
   assertOneOf(body.source, TASK_SOURCES, "source");
