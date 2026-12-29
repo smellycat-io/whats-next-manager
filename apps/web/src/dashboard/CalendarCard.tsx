@@ -14,9 +14,9 @@ interface CalendarCardProps {
 
 /**
  * The sprint's 14 days (BUDGETS.md, Dashboards): a ring for a day with
- * tasks due, a dot for one with events, and a red outline, date and bar
- * for a deadline, listed first (DEADLINES.md). Google Calendar isn't
- * connected yet, so no day has events: a Connect slot keeps their place.
+ * tasks due, and a red outline, date and bar for a deadline, listed first
+ * (DEADLINES.md). Google Calendar isn't connected yet, so no day has events
+ * and the key leaves them out (wireframes): a Connect slot keeps their place.
  */
 export function CalendarCard({ tasks, deadlines, today, onOpenTask }: CalendarCardProps) {
   const [chosen, setChosen] = useState(today);
@@ -54,7 +54,7 @@ export function CalendarCard({ tasks, deadlines, today, onOpenTask }: CalendarCa
         })}
       </div>
       <p className="calendar-key hint">
-        <span className="mark-event" /> Event <span className="mark-due" /> Task due <span className="mark-deadline" /> <strong className="deadline-key">Deadline</strong>
+        <span className="mark-due" /> Task due <span className="mark-deadline" /> <strong className="deadline-key">Deadline</strong>
       </p>
       <Heading level={3}>{dayLabel(chosen, today)}</Heading>
       <ul className="calendar-list">

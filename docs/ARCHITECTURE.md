@@ -612,11 +612,12 @@ worth its own UI, given how much this app is expected to keep growing.
 - **API Gateway + Lambda** — Express app via `serverless-http`, same pattern
   used on other projects for familiarity, but its own separate deployment
 - **CORS** — required for the browser client; mobile apps aren't subject
-  to the same-origin policy. Handled in two places: the Express app
-  answers preflight (`OPTIONS` is unauthenticated and reaches the Lambda)
-  and adds CORS headers to its responses, and API Gateway's own error
-  responses (a 401 from the authorizer never reaches the Lambda) carry
-  the same headers. Allowed origins are an allowlist per environment
+  to the same-origin policy. API Gateway answers preflight itself
+  (`OPTIONS` is unauthenticated, a mock integration whose template checks
+  the allowlist), so preflights never take one of the account's Lambda
+  slots; the Express app adds CORS headers to its responses (and answers
+  preflight for local runs); and API Gateway's own error responses (a 401
+  from the authorizer never reaches the Lambda) carry the same headers. Allowed origins are an allowlist per environment
   (`ALLOWED_ORIGINS_BY_ENV` in the stack, passed to the Lambda as
   `CORS_ALLOWED_ORIGINS`): `http://localhost:5173` on stage for local
   development, plus each environment's web app CloudFront domain, which

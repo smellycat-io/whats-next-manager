@@ -10,8 +10,8 @@ import { useCurrentUserId } from "./auth/useCurrentUserId";
 import { AppShell } from "./layout/AppShell";
 import { CONNECTIONS_HASH, connectRequestFromHash } from "./connect/connect-link";
 import { ConnectionsPage } from "./connect/ConnectionsPage";
-import { ACCOUNT_HASH, AccountPage } from "./account/AccountPage";
-import { PROFILE_HASH, ProfilePage } from "./account/ProfilePage";
+import { AccountPage } from "./account/AccountPage";
+import { settingsTabOf } from "./account/settings-tabs";
 import { HOME_HASH, HomePage } from "./home/HomePage";
 import { BudgetPage, budgetScopeFromHash } from "./budget/BudgetPage";
 import { BudgetComingSoon } from "./budget/ComingSoon";
@@ -140,6 +140,7 @@ function SignedInApp({ onSignOut, joinToken, onJoinDone }: SignedInAppProps) {
   const hash = useHash();
   const budgetScope = budgetScopeFromHash(hash);
   const budgetOn = usePreview("budget");
+  const settingsTab = settingsTabOf(hash);
   useVisitCounting(filter);
   const workspaces = tasksState.directory.workspacesByName();
   const teamChats = useWorkspaceChats(workspaces.map((workspace) => workspace.id));
@@ -200,13 +201,9 @@ function SignedInApp({ onSignOut, joinToken, onJoinDone }: SignedInAppProps) {
           <PlainPage>
             <PreviewsPage />
           </PlainPage>
-        ) : hash === PROFILE_HASH ? (
+        ) : settingsTab ? (
           <PlainPage>
-            <ProfilePage directory={tasksState.directory} />
-          </PlainPage>
-        ) : hash === ACCOUNT_HASH ? (
-          <PlainPage>
-            <AccountPage onDeleted={onSignOut} onAreasChanged={tasksState.refresh} />
+            <AccountPage tab={settingsTab} directory={tasksState.directory} onDeleted={onSignOut} onAreasChanged={tasksState.refresh} />
           </PlainPage>
         ) : (
           <TodosPage tasksState={tasksState} filter={filter} deskId={deskFromHash(hash)} currentUserId={currentUserId} />

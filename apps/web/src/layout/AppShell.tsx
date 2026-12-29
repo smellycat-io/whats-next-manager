@@ -8,6 +8,7 @@ import { NewProjectForm } from "../tasks/NewProjectForm";
 import { NewWorkspaceForm } from "../tasks/NewWorkspaceForm";
 import type { TasksState } from "../tasks/useTasks";
 import { useSwipeLeft } from "./swipe";
+import { ACCOUNT_HASH, settingsTabOf } from "../account/settings-tabs";
 import { badgeText, titleWithCount } from "life-dashboard-task-rules";
 import { chatHash, chatTargetFromHash } from "../chat/chat-hash";
 import { type WorkspaceChats, chatSummary } from "life-dashboard-team-chat";
@@ -187,10 +188,7 @@ export function AppShell({ tasksState, filter, onSignOut, children }: AppShellPr
         <a className="quiet nav-footer-link" href="#connections" aria-current={hash === "#connections" ? "page" : undefined} onClick={closeMenu}>
           Connect Claude
         </a>
-        <a className="quiet nav-footer-link" href="#profile" aria-current={hash === "#profile" ? "page" : undefined} onClick={closeMenu}>
-          Profile
-        </a>
-        <a className="quiet nav-footer-link" href="#account" aria-current={hash === "#account" ? "page" : undefined} onClick={closeMenu}>
+        <a className="quiet nav-footer-link" href={ACCOUNT_HASH} aria-current={settingsTabOf(hash) ? "page" : undefined} onClick={closeMenu}>
           Account
         </a>
         <button type="button" className="quiet sign-out" onClick={onSignOut}>

@@ -4,6 +4,7 @@ import { api } from "../api";
 import { messageOf } from "../errors";
 import { localToday, TaskDirectory } from "life-dashboard-task-rules";
 import { destinationFields, destinationFor, type Placement } from "./placement";
+import { pageIsVisible } from "../page-visible";
 
 // Agents report progress every few minutes, so this keeps the board
 // current without hammering the API.
@@ -104,7 +105,7 @@ export function useTasks(): TasksState {
 
   useEffect(() => {
     void refresh();
-    const timer = window.setInterval(() => void loadTasks(), REFRESH_SECONDS * 1000);
+    const timer = window.setInterval(() => pageIsVisible() && void loadTasks(), REFRESH_SECONDS * 1000);
     return () => window.clearInterval(timer);
   }, [refresh, loadTasks]);
 

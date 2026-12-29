@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { DEFAULT_ARCHIVE_PERIOD, type ArchivePeriod, type Task } from "life-dashboard-shared-types";
 import { ARCHIVE_PERIOD_LABELS, archiveOf, deadlineChip, taskWhere, type TaskDirectory } from "life-dashboard-task-rules";
 import { api } from "../api";
-import { ACCOUNT_HASH } from "../account/AccountPage";
+import { settingsHash } from "../account/settings-tabs";
 import { ConfirmButton } from "../projects/ConfirmButton";
 import { Heading } from "../layout/Heading";
 import { useDeskNames } from "../desks/useDesksOf";
@@ -68,7 +68,7 @@ export function ArchiveView({ tasks, directory, today, onSelect, onReopen, onDel
         <div>
           <Heading level={2} id="archive-title">Archive</Heading>
           <p className="dash-card-sub">
-            Finished more than 2 weeks ago. Yours keeps them {keeps === "forever" ? "forever" : `for ${ARCHIVE_PERIOD_LABELS[keeps]}`} (<a href={ACCOUNT_HASH}>change</a>).
+            Finished more than 2 weeks ago. Yours keeps them {keeps === "forever" ? "forever" : `for ${ARCHIVE_PERIOD_LABELS[keeps]}`} (<a href={settingsHash("tasks")}>change</a>).
           </p>
         </div>
         <button type="button" className="link-button" onClick={onBack}>
