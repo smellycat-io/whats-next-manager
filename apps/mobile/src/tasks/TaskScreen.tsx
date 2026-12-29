@@ -3,6 +3,7 @@ import { BackHandler, Pressable, ScrollView, StyleSheet, Text, View } from "reac
 import { TASK_STATUSES, type Task, type TaskInput } from "life-dashboard-shared-types";
 import {
   AGENT_STATE_LABELS,
+  deskSpacesOfProject,
   hasActiveAgent,
   sortSubtasks,
   statusChange,
@@ -12,6 +13,8 @@ import {
 } from "life-dashboard-task-rules";
 import { Badge } from "../Badge";
 import { Button } from "../Button";
+import { useDesksOf } from "../desks/useDesksOf";
+import { Pill } from "../Pill";
 import { StatusMessage } from "../StatusMessage";
 import { AGENT_TONES, colors, radius, spacing } from "../theme";
 import { useTaskUpdates } from "./useTaskUpdates";
@@ -31,6 +34,8 @@ interface TaskScreenProps {
 /** A task's details, its status to change, and its progress log from the dispatcher and agents. */
 export function TaskScreen({ task, tasks, directory, error, onUpdate, onBack }: TaskScreenProps) {
   const sharedProject = directory.sharedProjectOf(task);
+  // The desks it can go on: its project's, and a shared project's Workspace's (DESKS.md).
+  const desks = useDesksOf(deskSpacesOfProject(task.projectId, directory));
   const progress = useTaskUpdates(task.id, hasActiveAgent(task), sharedProject?.id);
   const waiting = waitingLookup(tasks)(task);
   const level = directory.priorityName(task);
@@ -72,6 +77,19 @@ export function TaskScreen({ task, tasks, directory, error, onUpdate, onBack }: 
 
       <View style={styles.facts}>
         <Fact label="Filed under">{directory.filedUnder(task) || "Not sorted yet"}</Fact>
+        {desks.length > 0 &&
+          (readOnly ? (
+            <Fact label="Desk">{desks.find((desk) => desk.id === task.deskId)?.name ?? "No desk"}</Fact>
+          ) : (
+            <View style={styles.fact}>
+              <Text style={styles.factLabel}>Desk</Text>
+              <View style={styles.deskChoices}>
+                {[{ id: null, name: "No desk" }, ...desks].map((desk) => (
+                  <Pill key={desk.id ?? "none"} label={desk.name} on={(task.deskId ?? null) === desk.id} onPress={() => onUpdate({ deskId: desk.id })} />
+                ))}
+              </View>
+            </View>
+          ))}
         {level && <Fact label="Ladder level">{level}</Fact>}
         {task.importance !== null && <Fact label="Priority">P{task.importance}</Fact>}
         {task.startDate && <Fact label="Starts">{task.startDate}</Fact>}
@@ -125,6 +143,7 @@ function Fact({ label, children }: { label: string; children: ReactNode }) {
 
 const styles = StyleSheet.create({
   content: { padding: spacing.md, gap: spacing.md, paddingBottom: spacing.xl },
+  deskChoices: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm, flex: 1 },
   back: { alignItems: "flex-start" },
   name: { fontSize: 22, fontWeight: "700", color: colors.text },
   description: { fontSize: 15, color: colors.text },
