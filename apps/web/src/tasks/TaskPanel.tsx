@@ -22,6 +22,7 @@ import {
 } from "life-dashboard-task-rules";
 import { ImportanceSlider } from "./ImportanceSlider";
 import { SubtaskEditor } from "./SubtaskEditor";
+import { TaskTextField } from "./TaskTextField";
 import { useTaskUpdates } from "./useTaskUpdates";
 import { Heading } from "../layout/Heading";
 
@@ -38,7 +39,7 @@ interface TaskPanelProps {
 /** What a progress entry is, when it isn't plain progress; "Report" is a desk report attached to it (DESKS.md). */
 const UPDATE_LABELS: Record<TaskUpdateKind, string> = { progress: "Progress", result: "Result", error: "Error", report: "Report" };
 
-/** A task's details, editable, and its progress log from the dispatcher and agents. */
+/** A task's details, editable (its name and description in place), and its progress log from the dispatcher and agents. */
 export function TaskPanel({
   task,
   tasks,
@@ -65,7 +66,7 @@ export function TaskPanel({
   return (
     <aside className="task-panel" aria-label="Task details">
       <header>
-        <Heading level={2}>{task.name}</Heading>
+        <Heading level={2}>{readOnly ? task.name : <TaskTextField label="Task name" value={task.name} onSave={(name) => name && onUpdate(task.id, { name })} />}</Heading>
         <button
           type="button"
           className="quiet"
@@ -75,7 +76,11 @@ export function TaskPanel({
           ×
         </button>
       </header>
-      {task.description && <p className="description">{task.description}</p>}
+      {readOnly ? (
+        task.description && <p className="description">{task.description}</p>
+      ) : (
+        <TaskTextField label="Description" value={task.description} multiline placeholder="Add a description" onSave={(description) => onUpdate(task.id, { description })} />
+      )}
       {readOnly && (
         <p className="hint">
           You can see this project's tasks but not change them.

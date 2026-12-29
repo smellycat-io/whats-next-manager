@@ -988,6 +988,38 @@ button.nav-add {
   color: var(--muted);
 }
 
+/* A task's name and description, edited in place: plain text until hovered or focused. */
+.task-text {
+  width: 100%;
+  padding: 0.2rem 0.35rem;
+  margin-left: -0.35rem;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  background: none;
+  font: inherit;
+  color: inherit;
+}
+.task-text:hover {
+  border-color: var(--border);
+}
+.task-text:focus {
+  border-color: var(--accent);
+  background: var(--surface);
+  outline: none;
+}
+.task-panel header h2 {
+  flex: 1;
+}
+.task-description {
+  display: block;
+  margin: 0.5rem 0 0 -0.35rem;
+  resize: vertical;
+  color: var(--muted);
+}
+.task-description:focus {
+  color: var(--text);
+}
+
 .facts {
   display: grid;
   grid-template-columns: auto 1fr;
