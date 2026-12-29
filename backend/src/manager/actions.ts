@@ -1,4 +1,4 @@
-import { TRACKER_TABS, TRACKER_TEMPLATE, type TaskStatus, type TrackerRowInput, type TrackerTab } from "life-dashboard-shared-types";
+import { CHAT_MANAGER_ID, TRACKER_TABS, TRACKER_TEMPLATE, type TaskStatus, type TrackerRowInput, type TrackerTab } from "life-dashboard-shared-types";
 import { columnsOf, readXlsxSheets, trackerRowsFromSheets, zipEntries, ZipError } from "life-dashboard-task-rules";
 import { type TableItem, getItem, projectPk, queryByPk, userPk } from "../db/client";
 import { METADATA_SK, sortKeys } from "../db/keys";
@@ -14,7 +14,7 @@ import { roleInSpace, spaceAccess } from "../lib/space-access";
 import { type Space, type SpaceKind, spaceFrom } from "../lib/spaces";
 import { spaceTasks, workspaceProjects } from "../lib/space-tasks";
 import { TaskTarget, createTask } from "../lib/task-create";
-import { type TaskFields, deleteTask } from "../lib/tasks";
+import { type TaskFields, deleteTask, taskUpdatesPrefix } from "../lib/tasks";
 import { updateTask } from "../lib/task-update";
 import { addTrackerRow, deleteTrackerRow, replaceTracker, trackerRows, updateTrackerRow, visibleTrackerRows } from "../lib/tracker";
 import { fileKey, readFile } from "../storage/files";
@@ -177,9 +177,19 @@ export function taskChangeSummary(changes: TaskChanges): string {
     .join(", ");
 }
 
-/** One of a space's tasks, by id, where it lives, and the asker's role over it. A Workspace's are in its Projects the asker reaches. */
-async function taskOfSpace(space: Space, askedBy: string, spaceRole: ProjectRole, taskId: string): Promise<{ task: TableItem; target: TaskTarget; role: ProjectRole; projectId?: string }> {
-  const projects = space.kind === "workspace" ? await workspaceProjects(space.id, [askedBy]) : [];
+/**
+ * One of a space's tasks, by id, where it lives, and the asker's role over
+ * it. A Workspace's are in its Projects: those the context lists (what
+ * every reader reaches), or else those the asker reaches.
+ */
+async function taskOfSpace(
+  space: Space,
+  askedBy: string,
+  spaceRole: ProjectRole,
+  taskId: string,
+  known?: { id: string; name: string }[],
+): Promise<{ task: TableItem; target: TaskTarget; role: ProjectRole; projectId?: string }> {
+  const projects = space.kind === "workspace" ? (known ?? (await workspaceProjects(space.id, [askedBy]))) : [];
   const found = (await spaceTasks(space, projects)).find(({ task }) => sortKeys.task.idOf(task) === taskId);
   if (!found) throw new ToolInputError(`No task here has the id ${taskId}`);
   if (space.ownerId) return { task: found.task, target: { pk: userPk(space.ownerId), userId: space.ownerId, actorUserId: askedBy }, role: spaceRole };
@@ -190,8 +200,42 @@ async function taskOfSpace(space: Space, askedBy: string, spaceRole: ProjectRole
 }
 
 /** The task a proposed change is about, by its current name, so the person knows which one. */
-export async function proposedTaskName(space: Space, askedBy: string, spaceRole: ProjectRole, taskId: string): Promise<string> {
-  return (await taskOfSpace(space, askedBy, spaceRole, taskId)).task.name as string;
+export async function proposedTaskName(space: Space, askedBy: string, spaceRole: ProjectRole, taskId: string, known?: { id: string; name: string }[]): Promise<string> {
+  return (await taskOfSpace(space, askedBy, spaceRole, taskId, known)).task.name as string;
+}
+
+/** How many progress entries read_task shows, newest last. */
+const READ_TASK_PROGRESS = 10;
+
+/**
+ * A task in full, for the manager (AI-MANAGER.md, Changing tasks): its
+ * fields, description, every comment and its latest progress.
+ */
+export async function readTask(actions: ActionContext, taskId: string): Promise<string> {
+  const { task, target } = await taskOfSpace(actions.space, actions.askedBy, actions.role, taskId, actions.context.projects);
+  const people = actions.context.people;
+  const nameOf = (userId: unknown) =>
+    userId === CHAT_MANAGER_ID ? "Manager" : (people.find((person) => person.userId === userId)?.email ?? (actions.space.ownerId === userId ? "The owner" : "Someone"));
+  const log = await queryByPk(target.pk, taskUpdatesPrefix(taskId));
+  const line = (entry: TableItem) => `- [${String(entry.createdAt).slice(0, 16).replace("T", " ")}] ${entry.kind === "comment" ? nameOf(entry.actorUserId) : entry.kind}: ${entry.text}`;
+  const comments = log.filter((entry) => entry.kind === "comment");
+  const progress = log.filter((entry) => entry.kind !== "comment").slice(-READ_TASK_PROGRESS);
+  const facts = [
+    task.status as string,
+    task.deadline && `due ${task.deadline}`,
+    task.importance && `priority ${task.importance} of 10`,
+    task.assignedToUserId && `assigned to ${nameOf(task.assignedToUserId)}`,
+    typeof task.estimatedCost === "number" && `estimated $${task.estimatedCost}`,
+    task.costUnknown && "cost unknown",
+  ].filter(Boolean);
+  return [
+    `Task "${task.name}" (id ${taskId}): ${facts.join(", ")}`,
+    `Description: ${(task.description as string | undefined) || "none"}`,
+    `## Comments (${comments.length})`,
+    ...(comments.length ? comments.map(line) : ["None."]),
+    `## Progress (latest ${progress.length})`,
+    ...(progress.length ? progress.map(line) : ["None."]),
+  ].join("\n");
 }
 
 /** The task's fields as the update would send them: status carries completed, and an assignee is found by email. */
@@ -213,7 +257,7 @@ async function taskBodyOf(changes: TaskChanges, target: TaskTarget): Promise<Par
  * back. Costs take the budget's edit, the rest the tasks' (PERMISSIONS.md).
  */
 export async function changeTask(actions: ActionContext, taskId: string, changes: TaskChanges): Promise<string> {
-  const { task, target, role, projectId } = await taskOfSpace(actions.space, actions.askedBy, actions.role, taskId);
+  const { task, target, role, projectId } = await taskOfSpace(actions.space, actions.askedBy, actions.role, taskId, actions.context.projects);
   const changed = Object.keys(changes).filter((key) => changes[key as keyof TaskChanges] !== undefined);
   if (changed.length === 0) throw new ToolInputError("Say at least one thing to change");
   const touchesCosts = COST_CHANGES.some((field) => changes[field] !== undefined);

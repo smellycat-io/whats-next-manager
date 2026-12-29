@@ -110,7 +110,11 @@ One manager per space, used in a chat panel on the space's page.
   cost or cost unknown, desk, program); null clears a field. It can't
   delete a task. The proposal names the task as it is now and the change
   in words ("Change task: Walk daily (due 2027-02-01, marked done)"); a
-  wrong id goes back to the model at once. It runs through the app's own
+  wrong id goes back to the model at once. `read_task` shows a task in
+  full first (fields, description, every comment, latest progress), and
+  the manager reads it before changing or answering about a task;
+  @manager in a task's comments gets an answer there (COLLABORATION.md,
+  Task comments). It runs through the app's own
   update (`lib/task-update.ts`), so the same checks apply; costs take the
   budget's edit. Undo puts back what those fields were, but only while
   nobody has changed them since. #general has it too. The Claude

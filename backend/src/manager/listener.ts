@@ -1,4 +1,3 @@
-import type Anthropic from "@anthropic-ai/sdk";
 import type { ChatMessage } from "life-dashboard-shared-types";
 import { getItem, putItem, updateItem, workspacePk } from "../db/client";
 import { METADATA_SK } from "../db/keys";
@@ -14,11 +13,10 @@ import { roleInSpace } from "../lib/space-access";
 import { type Space, spaceFrom } from "../lib/spaces";
 import { undoAction } from "./actions";
 import { type Choice, assertAsker, confirmActions, skipActions } from "./approvals";
-import { askClaude } from "./claude";
 import { spaceContext } from "./context";
-import { MANAGER_MODEL } from "./model";
 import { managerSettings } from "./settings";
-import { CHAT_TOOLS, type ToolContext, runTool } from "./tools";
+import { converse } from "./converse";
+import { CHAT_TOOLS, type ToolContext } from "./tools";
 
 /**
  * The manager listening in team chat (CHAT.md, The manager in the main
@@ -37,14 +35,8 @@ export const CHAT_PASSES_PER_DAY = 200;
 export const UNDO_MS = 24 * 60 * 60 * 1000;
 const NEW_MESSAGES = 100;
 const CONTEXT_MESSAGES = 30;
-const MAX_ROUNDS = 6;
 /** What the model says when a pass needs nothing done. */
 const NOTHING = "NOTHING";
-const MENTIONS_MANAGER = /(^|\s)@manager\b/i;
-
-export function asksManager(text: string): boolean {
-  return MENTIONS_MANAGER.test(text);
-}
 
 const LISTEN_INSTRUCTIONS = `You're the AI manager of a Workspace in What's Next, a task app for teams. You're reading one of the team's chats. Most messages need nothing from you.
 Suggest changes only for clear new work or decisions in the messages marked new:
@@ -114,7 +106,7 @@ export async function listen(target: ChatTarget, answering?: string, now = new D
   const readers = target.chatId ? await privateChatMembers(target.chatId) : (await listMembers(workspaceScope(workspaceId))).map((member) => member.userId);
   const context = await spaceContext(space, now.toISOString().slice(0, 10), readers);
   const tools: ToolContext = { space, context, askedBy, role, actions: [], readsPdfs: false };
-  const text = await converse(tools, question ? ANSWER_INSTRUCTIONS : LISTEN_INSTRUCTIONS, await transcript(workspaceId, earlier, since, question));
+  const text = await converse(tools, question ? ANSWER_INSTRUCTIONS : LISTEN_INSTRUCTIONS, await transcript(workspaceId, earlier, since, question), CHAT_TOOLS);
 
   const report: StoredReport | undefined = tools.actions.length ? { actions: tools.actions, askedBy, undoUntil: new Date(now.getTime() + UNDO_MS).toISOString(), undone: false } : undefined;
   await setListenedThrough(target, last);
@@ -146,36 +138,6 @@ async function transcript(workspaceId: string, earlier: ChatMessage[], since: Ch
   ]
     .filter(Boolean)
     .join("\n\n");
-}
-
-/** Runs the model with the chat tools until it answers; returns its text. */
-async function converse(tools: ToolContext, instructions: string, chat: string): Promise<string> {
-  const messages: Anthropic.MessageParam[] = [{ role: "user", content: chat }];
-  for (let round = 0; ; round++) {
-    const response = await askClaude({
-      model: MANAGER_MODEL,
-      max_tokens: 4000,
-      system: [
-        { type: "text", text: instructions },
-        { type: "text", text: tools.context.text },
-      ],
-      tools: CHAT_TOOLS,
-      messages,
-    });
-    const calls = response.content.filter((block): block is Anthropic.ToolUseBlock => block.type === "tool_use");
-    if (response.stop_reason !== "tool_use" || calls.length === 0 || round >= MAX_ROUNDS) {
-      return response.content
-        .filter((block): block is Anthropic.TextBlock => block.type === "text")
-        .map((block) => block.text)
-        .join("\n")
-        .trim();
-    }
-    messages.push({ role: "assistant", content: response.content });
-    // One at a time: a task may go into the Project an earlier call made.
-    const results: Anthropic.ToolResultBlockParam[] = [];
-    for (const call of calls) results.push(await runTool(tools, call));
-    messages.push({ role: "user", content: results });
-  }
 }
 
 /**

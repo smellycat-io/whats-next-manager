@@ -26,8 +26,8 @@ export function usePersonalTasks(req: Request, _res: Response, next: NextFunctio
   next();
 }
 
-/** A task's comments: /:taskId/comments, and one of them. */
-const COMMENT_PATH = /^\/[^/]+\/comments(\/[^/]+)?$/;
+/** A task's comments: /:taskId/comments, one of them, and deciding on the manager's suggestions in one (whose changes check the role themselves). */
+const COMMENT_PATH = /^\/[^/]+\/comments(\/[^/]+(\/(approve|decline|undo))?)?$/;
 
 /**
  * For /projects/:projectId/tasks: the shared Project's tasks, read with

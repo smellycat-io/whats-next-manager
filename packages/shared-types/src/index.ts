@@ -121,6 +121,8 @@ export interface TaskUpdate {
   mentions?: string[];
   /** On a comment its writer changed: when. */
   editedAt?: string;
+  /** On the manager's answer to @manager: what it suggests or did, and who decides (AI-MANAGER.md, Confirming changes). */
+  report?: { actions: ManagerAction[]; askedBy: string };
 }
 
 export type AreaKind = "life" | "work" | "project";

@@ -183,6 +183,17 @@ Decided 2026-12-29.
   notifications on for (the background function's `task_comment_notify`).
   Editing doesn't notify again.
 - At most 4,000 characters.
+- **@manager** in a comment asks the manager (background job
+  `task_comment_answer`, `manager/task-comment-answers.ts`). It works in
+  the task's space (its shared Project; or its owner's project, first
+  Area, or Home) with what everyone who sees the task can see, reads the
+  task and its thread, and answers as a comment by `manager` that
+  mentions who asked. What it suggests (update_task, add_task, …) waits on
+  that comment for the asker's Do it or Skip (`.../comments/:commentId/
+  approve|decline {index | all}`), with per-change Undo (`.../undo
+  {index}`). It counts as one of the asker's manager replies for the day,
+  or uses their own key; on Ollama it says it can't answer here yet. The
+  web panel re-reads for up to two minutes until the answer comes.
 - API: `POST /tasks/:id/comments {text}`, `PUT` and `DELETE
   /tasks/:id/comments/:commentId`, and the same under
   `/projects/:projectId/tasks`; commenting there takes the tasks' view.

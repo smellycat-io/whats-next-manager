@@ -3,8 +3,10 @@ import {
   type Task,
   type TaskInput,
   type TaskStatus,
+  type TaskUpdate,
   type TaskUpdateKind,
 } from "life-dashboard-shared-types";
+import { useEffect, useState } from "react";
 import { MoneyField } from "../budget/MoneyField";
 import { usePreview } from "../previews/Previews";
 import { useProgramsOf } from "../budget/useProgramsOf";
@@ -14,6 +16,7 @@ import { AgentBadge } from "./AgentBadge";
 import { BlockerPicker } from "./BlockerPicker";
 import {
   areaChoices,
+  awaitingManager,
   commentAuthor,
   splitTaskLog,
   deskSpacesOfProject,
@@ -54,11 +57,15 @@ export function TaskPanel({
 }: TaskPanelProps) {
   const budgetOn = usePreview("budget");
   const sharedProject = directory.sharedProjectOf(task);
+  // After someone asks @manager here, re-read until it answers.
+  const [askedManagerAt, setAskedManagerAt] = useState<number | null>(null);
+  const [log, setLog] = useState<TaskUpdate[]>([]);
   const { updates, error, reload } = useTaskUpdates(
     task.id,
-    hasActiveAgent(task),
+    hasActiveAgent(task) || awaitingManager(askedManagerAt, log),
     sharedProject?.id,
   );
+  useEffect(() => setLog(updates), [updates]);
   const { comments, progress } = splitTaskLog(updates);
   const currentUserId = useCurrentUserId();
   const members = sharedProject ? directory.membersOf(sharedProject.id) : [];
@@ -302,6 +309,7 @@ export function TaskPanel({
         authorOf={(actorUserId) => commentAuthor(actorUserId, currentUserId, members)}
         onChanged={reload}
         canMention={Boolean(sharedProject)}
+        onAskedManager={() => setAskedManagerAt(Date.now())}
       />
 
       <Heading level={3}>Progress</Heading>

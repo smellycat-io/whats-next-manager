@@ -1,3 +1,4 @@
+import { CHAT_MANAGER_ID } from "life-dashboard-shared-types";
 import { memberName } from "life-dashboard-task-rules";
 import { getItem } from "../db/client";
 import { sortKeys } from "../db/keys";
@@ -19,6 +20,7 @@ export async function notifyTaskComment(pk: string, sk: string): Promise<void> {
   const writer = comment.actorUserId as string;
   const people = await listProjectPeople(projectId);
   const nameOf = (userId: string) => {
+    if (userId === CHAT_MANAGER_ID) return "Manager";
     const person = people.find((candidate) => candidate.userId === userId);
     return person ? memberName({ email: (person.email as string | null) ?? null, displayName: (person.displayName as string | null) ?? null }) : "Someone";
   };
