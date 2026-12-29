@@ -92,12 +92,10 @@ async function resolveDefaultPriorityLevelId(
   userId: string,
   task: Partial<TaskFields>,
 ): Promise<string | undefined> {
-  let effectiveAreaIds = task.areaIds;
-  if ((!effectiveAreaIds || effectiveAreaIds.length === 0) && task.projectId) {
-    const project = await getItem(userPk(userId), sortKeys.project.for(task.projectId));
-    effectiveAreaIds = (project?.areaIds as string[] | undefined) ?? [];
-  }
-  return resolveHighestUrgencyPriorityLevelId(userId, effectiveAreaIds ?? []);
+  // Its project's Area and its own Area tags, which add to it (AREAS.md, Tasks).
+  const project = task.projectId ? await getItem(userPk(userId), sortKeys.project.for(task.projectId)) : undefined;
+  const effectiveAreaIds = [...new Set([...((project?.areaIds as string[] | undefined) ?? []), ...(task.areaIds ?? [])])];
+  return resolveHighestUrgencyPriorityLevelId(userId, effectiveAreaIds);
 }
 
 /**

@@ -58,7 +58,9 @@ describe("matchesFilter", () => {
     const pin = { kind: "area", id: "pin" } as const;
     expect(matchesFilter(task({ areaIds: ["pin"] }), pin, directory)).toBe(true);
     expect(matchesFilter(task({ projectId: "maf" }), pin, directory)).toBe(true);
-    expect(matchesFilter(task({ projectId: "maf", areaIds: ["home"] }), pin, directory)).toBe(false);
+    // A task's own Areas add to its project's (AREAS.md, Tasks): it's in both.
+    expect(matchesFilter(task({ projectId: "maf", areaIds: ["home"] }), pin, directory)).toBe(true);
+    expect(matchesFilter(task({ projectId: "maf", areaIds: ["home"] }), { kind: "area", id: "home" }, directory)).toBe(true);
     expect(matchesFilter(task({}), pin, directory)).toBe(false);
   });
 

@@ -13,7 +13,9 @@ import { AssigneePicker } from "../projects/AssigneePicker";
 import { AgentBadge } from "./AgentBadge";
 import { BlockerPicker } from "./BlockerPicker";
 import {
+  areaChoices,
   deskSpacesOfProject,
+  toggledArea,
   hasActiveAgent,
   type TaskDirectory,
   timeAgo,
@@ -55,6 +57,8 @@ export function TaskPanel({
   const where = directory.filedUnder(task) || "Not sorted yet";
   const readOnly = !directory.canEdit(task);
   const programs = useProgramsOf(task.projectId);
+  // A personal task can be in more Areas than its project's (AREAS.md, Tasks).
+  const areas = areaChoices(task, directory);
   // The desks it can go on: its project's, and a shared project's Workspace's (DESKS.md).
   const desks = useDesksOf(deskSpacesOfProject(task.projectId, directory));
 
@@ -95,6 +99,21 @@ export function TaskPanel({
           </dd>
           <dt>Filed under</dt>
           <dd>{where}</dd>
+          {areas.length > 0 && (
+            <>
+              <dt>Areas</dt>
+              <dd>
+                <div className="limit-picker-list task-areas">
+                  {areas.map((area) => (
+                    <label key={area.id}>
+                      <input type="checkbox" checked={area.on} disabled={area.from !== null} onChange={() => onUpdate(task.id, toggledArea(task, area.id))} /> {area.name}
+                      {area.from && <span className="hint"> · with {area.from}</span>}
+                    </label>
+                  ))}
+                </div>
+              </dd>
+            </>
+          )}
           {sharedProject && (
             <>
               <dt>Assigned to</dt>
