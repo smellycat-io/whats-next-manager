@@ -3,10 +3,11 @@ import { type ConversationHost, useConversation as useSharedConversation } from 
 import { api } from "../api";
 import { messageOf } from "../errors";
 import { CHAT_READ_EVENT } from "./chat-hash";
+import { pageIsVisible } from "../page-visible";
 
 /** In the browser: active while the tab is visible; reading tells the sidebar's counts. */
 const browserHost: ConversationHost = {
-  isActive: () => document.visibilityState === "visible",
+  isActive: pageIsVisible,
   onRead: () => window.dispatchEvent(new Event(CHAT_READ_EVENT)),
   messageOf,
 };

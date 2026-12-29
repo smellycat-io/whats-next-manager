@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import type { TaskUpdate } from "life-dashboard-shared-types";
 import { api } from "../api";
 import { messageOf } from "../errors";
+import { pageIsVisible } from "../page-visible";
 
 // Faster than the board's refresh, since someone watching a task is
 // waiting on it.
@@ -26,7 +27,7 @@ export function useTaskUpdates(taskId: string, agentActive: boolean, sharedProje
       }
     }
     void load();
-    const timer = agentActive ? window.setInterval(() => void load(), ACTIVE_REFRESH_SECONDS * 1000) : undefined;
+    const timer = agentActive ? window.setInterval(() => pageIsVisible() && void load(), ACTIVE_REFRESH_SECONDS * 1000) : undefined;
     return () => {
       cancelled = true;
       window.clearInterval(timer);
