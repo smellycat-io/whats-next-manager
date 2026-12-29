@@ -1,4 +1,4 @@
-import { type Desk, type DeskReport, type DriveItem, type Section, type Task, can } from "life-dashboard-shared-types";
+import { type Desk, type DeskReport, type DriveItem, type Project, type Section, type Task, can } from "life-dashboard-shared-types";
 import type { TaskDirectory } from "./directory";
 
 /**
@@ -80,6 +80,26 @@ export function deskSpacesOfPage(space: DeskSpace, directory: TaskDirectory): De
 /** A Workspace's desks as People's picker lists them: a Project's desk says which Project, "Trust formation · MAF". */
 export function deskChoices(desks: Pick<Desk, "id" | "name" | "space">[], directory: TaskDirectory): { id: string; name: string }[] {
   return desks.map((desk) => ({ id: desk.id, name: desk.space.kind === "project" ? `${desk.name} · ${directory.project(desk.space.id)?.name ?? "a Project"}` : desk.name }));
+}
+
+/** What a desk's manager reads, under its prompt (DESKS.md, The desk page). */
+export function deskAbout(deskName: string, spaceName: string): string {
+  return `Reads ${spaceName}'s Documents, its tracker, and its tasks with their notes. Reports go in Documents › Desks › ${deskName}.`;
+}
+
+/** The desk's space's name and, for a Project in one, its Workspace: for the header's breadcrumb. */
+export function deskPlace(space: DeskSpace, directory: TaskDirectory): { spaceName: string; workspace: { id: string; name: string } | undefined } {
+  const project = space.kind === "project" ? directory.project(space.id) : undefined;
+  const workspace = space.kind === "workspace" ? directory.workspace(space.id) : project?.workspaceId ? directory.workspace(project.workspaceId) : undefined;
+  return { spaceName: project?.name ?? workspace?.name ?? "", workspace: space.kind === "project" ? workspace : undefined };
+}
+
+/** Where Add a task on a desk can put a task: its project, or a Workspace's Projects the person adds tasks to. */
+export function deskTaskProjects(space: DeskSpace, directory: TaskDirectory): Project[] {
+  const addsTasks = (project: Project) => !project.shared || can(project.role ?? "owner", "tasks", "edit");
+  if (space.kind === "workspace") return directory.projectsInWorkspace(space.id).filter(addsTasks);
+  const project = directory.project(space.id);
+  return project && addsTasks(project) ? [project] : [];
 }
 
 /** The page's own desks, for Show: a Workspace's desks don't show on its Projects' pages, nor theirs on its. */

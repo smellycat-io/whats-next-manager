@@ -1,10 +1,11 @@
 import { type ReactNode, useMemo, useState } from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import type { DriveSpace } from "life-dashboard-api-client";
-import { can } from "life-dashboard-shared-types";
+import { type Desk, can } from "life-dashboard-shared-types";
 import {
   contextOf,
   type DashboardScope,
+  type DeskSpace,
   type DashboardTracker,
   localToday,
   type OpenQuestion,
@@ -41,6 +42,8 @@ import { useBudget } from "./useBudget";
 import { useCalendarDeadlines } from "./useCalendarDeadlines";
 import { useTrackers } from "./useTrackers";
 import { Heading } from "../Heading";
+import { DesksCard } from "../desks/DesksCard";
+import { useDesks } from "../desks/useDesks";
 
 /** Whose dashboard: Home, a Workspace or a Project. */
 export type DashboardOf = { kind: "home" } | { kind: "workspace"; id: string } | { kind: "project"; id: string };
@@ -60,6 +63,8 @@ interface DashboardScreenProps {
   onOpenList: (item: Pick<SpaceItem, "kind" | "id">) => void;
   /** Back to Home, from a Workspace's or Project's dashboard. */
   onBack?: () => void;
+  /** Opens one of a Workspace's or Project's desks (DESKS.md). */
+  onOpenDesk: (desk: Desk) => void;
 }
 
 /** The phone's views of a space (BUDGETS.md, Dashboards); List opens To-dos. Kanban, Tracker and the rest join as their screens are built. */
@@ -71,7 +76,7 @@ type DashboardView = "dashboard" | "list" | "questions";
  * two-week sprint, open questions, the budget preview, and project (or
  * program) cards.
  */
-export function DashboardScreen({ of, tasksState, currentUserId, budgetOn, visits, onOpenTask, onOpenSpace, onOpenBudget, onEditLadder, onOpenList, onBack }: DashboardScreenProps) {
+export function DashboardScreen({ of, tasksState, currentUserId, budgetOn, visits, onOpenTask, onOpenSpace, onOpenBudget, onEditLadder, onOpenList, onBack, onOpenDesk }: DashboardScreenProps) {
   const { api } = useServices();
   const { allTasks, directory, updateTask, removeTask, refresh } = tasksState;
   const [error, setError] = useState<string | null>(null);
@@ -156,9 +161,16 @@ export function DashboardScreen({ of, tasksState, currentUserId, budgetOn, visit
       ) : (
         budget && <BudgetPreview budget={budget} onOpen={() => onOpenBudget(of.kind === "home" ? null : of)} />
       )}
+      {of.kind !== "home" && <SpaceDesks space={of} spaceName={spaceName(of, directory)} onOpen={onOpenDesk} />}
       <ProjectCards title={of.kind === "project" ? "Programs" : "Projects"} cards={projectCards(scope, tasks, trackers, directory, today)} today={today} onOpen={onOpenSpace} />
     </ScrollView>
   );
+}
+
+/** The space's desks, once loaded; Home has none. */
+function SpaceDesks({ space, spaceName: name, onOpen }: { space: DeskSpace; spaceName: string; onOpen: (desk: Desk) => void }) {
+  const { desks, documents } = useDesks(space);
+  return desks ? <DesksCard desks={desks} documents={documents} spaceName={name} onOpen={onOpen} /> : null;
 }
 
 /** Whether the person's role lets them see this space's budget (PERMISSIONS.md); their own spaces always. */

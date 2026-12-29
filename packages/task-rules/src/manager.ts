@@ -1,5 +1,16 @@
 import { type ManagerAction, type ManagerMessage, TRACKER_TEMPLATE, type TrackerTab } from "life-dashboard-shared-types";
 
+/** Two or three questions to start with, by kind of space, on the web and the phone (BUDGETS.md, Dashboards). */
+export const MANAGER_SUGGESTIONS: Record<"home" | "area" | "workspace" | "project", string[]> = {
+  home: ["What should I do first?", "Plan my next two weeks", "What did I miss yesterday?"],
+  area: ["What should I do first here?", "What is due soon?", "What is blocked?"],
+  workspace: ["Who has too much this week?", "What is blocked?", "Draft a client update"],
+  project: ["What is left before launch?", "What is blocked?", "Draft an update for the client"],
+};
+
+/** A desk's manager's (DESKS.md, The desk page). */
+export const DESK_SUGGESTIONS = ["What haven't we covered?", "Write a report on where this stands", "Which tasks need research?"];
+
 /** Whether the manager is still writing its last reply. */
 export function isAnswering(messages: ManagerMessage[]): boolean {
   const state = messages.at(-1)?.replyState;
