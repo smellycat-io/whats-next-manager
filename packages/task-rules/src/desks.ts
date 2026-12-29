@@ -77,6 +77,11 @@ export function deskSpacesOfPage(space: DeskSpace, directory: TaskDirectory): De
   return [space, ...directory.projectsInWorkspace(space.id).map(({ id }) => ({ kind: "project" as const, id }))];
 }
 
+/** A Workspace's desks as People's picker lists them: a Project's desk says which Project, "Trust formation · MAF". */
+export function deskChoices(desks: Pick<Desk, "id" | "name" | "space">[], directory: TaskDirectory): { id: string; name: string }[] {
+  return desks.map((desk) => ({ id: desk.id, name: desk.space.kind === "project" ? `${desk.name} · ${directory.project(desk.space.id)?.name ?? "a Project"}` : desk.name }));
+}
+
 /** The page's own desks, for Show: a Workspace's desks don't show on its Projects' pages, nor theirs on its. */
 export function ownDesks<T extends Pick<Desk, "space">>(desks: T[], space: DeskSpace): T[] {
   return desks.filter((desk) => desk.space.kind === space.kind && desk.space.id === space.id);

@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from "react";
 import type { ProjectRole } from "life-dashboard-shared-types";
 import { ConfirmButton } from "./ConfirmButton";
-import { type ProjectChoice, ProjectPicker, projectsSummary } from "./ProjectPicker";
+import { DESK_LIMIT, type LimitChoice, LimitPicker, PROJECT_LIMIT, limitSummary } from "./LimitPicker";
 import { ROLE_HINTS, ROLE_LABELS, rolesGivenBy } from "./members";
 import type { People } from "./usePeople";
 import { Heading } from "../layout/Heading";
@@ -11,21 +11,32 @@ import { Heading } from "../layout/Heading";
  * whenever they sign in with that email, now or after making an account,
  * they're on. Managers can't make owners (PERMISSIONS.md).
  */
-export function InviteByEmail({ people, callerRole, projects }: { people: People; callerRole: ProjectRole | null; projects?: ProjectChoice[] }) {
+interface InviteByEmailProps {
+  people: People;
+  callerRole: ProjectRole | null;
+  /** On a Workspace, its Projects and its desks (its own and its Projects'), to limit an invitee to. */
+  projects?: LimitChoice[];
+  desks?: LimitChoice[];
+}
+
+export function InviteByEmail({ people, callerRole, projects, desks }: InviteByEmailProps) {
   const [email, setEmail] = useState("");
   const [role, setRole] = useState<ProjectRole>("staff");
-  // A Workspace invite can name the only Projects they'll get; an owner has them all.
+  // A Workspace invite can name the only Projects and desks they'll get; an owner has them all.
   const [projectIds, setProjectIds] = useState<string[] | null>(null);
+  const [deskIds, setDeskIds] = useState<string[] | null>(null);
   const picksProjects = projects !== undefined && projects.length > 0 && role !== "owner";
+  const picksDesks = desks !== undefined && desks.length > 0 && role !== "owner";
   const [notice, setNotice] = useState<string | null>(null);
 
   async function send(event: FormEvent) {
     event.preventDefault();
     setNotice(null);
-    const made = await people.invite(email.trim(), role, picksProjects ? projectIds : null);
+    const made = await people.invite(email.trim(), role, { projectIds: picksProjects ? projectIds : null, deskIds: picksDesks ? deskIds : null });
     if (!made) return;
     setEmail("");
     setProjectIds(null);
+    setDeskIds(null);
     setNotice(
       made.emailed
         ? `Emailed ${made.email}. They're on as soon as they sign in with that email.`
@@ -46,7 +57,8 @@ export function InviteByEmail({ people, callerRole, projects }: { people: People
             </option>
           ))}
         </select>
-        {picksProjects && <ProjectPicker projects={projects} value={projectIds} onChange={setProjectIds} label="Which Projects they get" />}
+        {picksProjects && <LimitPicker kind={PROJECT_LIMIT} choices={projects} value={projectIds} onChange={setProjectIds} label="Which Projects they get" />}
+        {picksDesks && <LimitPicker kind={DESK_LIMIT} choices={desks} value={deskIds} onChange={setDeskIds} label="Which desks they see" />}
         <button type="submit" disabled={!email.trim()}>
           Invite
         </button>
@@ -62,7 +74,8 @@ export function InviteByEmail({ people, callerRole, projects }: { people: People
                 <span className="hint">
                   {" "}
                   · {ROLE_LABELS[invite.role]}
-                  {projects && invite.projectIds ? ` · ${projectsSummary(projects, invite.projectIds)}` : ""} · invited {new Date(invite.invitedAt).toLocaleDateString()}
+                  {projects && invite.projectIds ? ` · ${limitSummary(PROJECT_LIMIT, projects, invite.projectIds)}` : ""}
+                  {desks && invite.deskIds ? ` · ${limitSummary(DESK_LIMIT, desks, invite.deskIds)}` : ""} · invited {new Date(invite.invitedAt).toLocaleDateString()}
                   {invite.emailed ? "" : " · email not sent"}
                 </span>
               </span>

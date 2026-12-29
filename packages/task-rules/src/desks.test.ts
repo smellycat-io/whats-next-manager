@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { DeskReport, DriveItem, Project, Task } from "life-dashboard-shared-types";
-import { deskReports, deskSpacesOfPage, deskSpacesOfProject, deskTasks, openTasksLine, ownDesks, reportFooter, sourceName, webPage } from "./desks";
+import { deskChoices, deskReports, deskSpacesOfPage, deskSpacesOfProject, deskTasks, openTasksLine, ownDesks, reportFooter, sourceName, webPage } from "./desks";
 import { TaskDirectory } from "./directory";
 
 const task = (id: string, name: string, deskId: string | null, completed = false) => ({ id, name, deskId, completed }) as Task;
@@ -71,5 +71,19 @@ describe("a report", () => {
     expect(sourceName("trustees", [], [{ id: "trustees", name: "Ask two people" }])).toBe("Ask two people");
     expect(sourceName(null, [], [])).toBeNull();
     expect(sourceName("gone", [], [])).toBeNull();
+  });
+});
+
+describe("deskChoices", () => {
+  it("names a Project's desk with its Project, and a Workspace's desk alone", () => {
+    const directory = { project: (id: string) => (id === "maf" ? { name: "MAF" } : undefined) } as unknown as Parameters<typeof deskChoices>[1];
+    const desks = [
+      { id: "trust", name: "Trust formation", space: { kind: "project" as const, id: "maf" } },
+      { id: "hiring", name: "Hiring", space: { kind: "workspace" as const, id: "pmi" } },
+    ];
+    expect(deskChoices(desks, directory)).toEqual([
+      { id: "trust", name: "Trust formation · MAF" },
+      { id: "hiring", name: "Hiring" },
+    ]);
   });
 });
