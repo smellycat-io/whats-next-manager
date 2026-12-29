@@ -37,6 +37,8 @@ export function managerActionLabel({ kind, fields, status }: ManagerAction): str
         typeof fields.estimatedCost === "number" && `costs $${fields.estimatedCost}`,
         fields.costUnknown && "cost unknown",
       ])}`;
+    case "task_update":
+      return `${verb("Changed", "Change")} task: ${fields.name}${details([fields.changes])}`;
     case "note":
       return `${verb("Saved", "Save")} note: ${fields.name}`;
     case "report":

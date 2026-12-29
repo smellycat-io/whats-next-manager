@@ -444,11 +444,12 @@ export interface ManagerChat {
  * changed, or a tracker it imported.
  */
 export interface ManagerAction {
-  kind: "task" | "note" | "note_append" | "report" | "report_attach" | "folder" | "move" | "unzip" | "project" | "area" | "workspace" | "tracker_row" | "tracker_import";
+  kind: "task" | "task_update" | "note" | "note_append" | "report" | "report_attach" | "folder" | "move" | "unzip" | "project" | "area" | "workspace" | "tracker_row" | "tracker_import";
   /**
    * A task: name, description?, deadline?, importance?, assigneeEmail?,
    * estimatedCost?, costUnknown? (1 when its cost is unknown),
-   * projectId? (on a Workspace). A note: name, body, folderId?. Text added
+   * projectId? (on a Workspace). A change to a task: name (the task's,
+   * before), changes (in words), projectId?. A note: name, body, folderId?. Text added
    * to a note (team chat's "Chat notes"): name, added. A folder:
    * name, parentName?. A move: name, folderName (null for the top). An
    * unzip: name (the zip's), folderName, files (how many). A Project:
