@@ -24,9 +24,21 @@ export function invitedEmailPk(email: string): string {
 
 const scopeSk = (scope: Scope) => `${scope.kind}#${scope.id}`;
 
+/** The longest an email address can be (RFC 5321). */
+const EMAIL_MAX = 254;
+
+/**
+ * A trimmed, lower-cased email: one @, something before it, and a domain
+ * with a dot that doesn't start or end it, all without spaces. Checked by
+ * hand rather than with a regular expression, which could take very long
+ * on some long inputs (CodeQL js/polynomial-redos).
+ */
 export function normalizedEmail(email: unknown): string {
   const normalized = typeof email === "string" ? email.trim().toLowerCase() : "";
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalized)) throw badRequest("Enter an email address");
+  const [local, domain, ...extra] = normalized.split("@");
+  const dot = domain?.lastIndexOf(".") ?? -1;
+  const valid = normalized.length <= EMAIL_MAX && extra.length === 0 && !!local && !!domain && dot > 0 && dot < domain.length - 1 && !/\s/.test(normalized);
+  if (!valid) throw badRequest("Enter an email address");
   return normalized;
 }
 
