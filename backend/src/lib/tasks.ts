@@ -63,18 +63,19 @@ export interface Subtask {
 
 export interface TaskFields {
   name: string;
-  description: string;
-  deadline: string;
-  startDate: string;
+  /** null clears it on update, as for the dates, importance and assignee. */
+  description: string | null;
+  deadline: string | null;
+  startDate: string | null;
   blockedByTaskIds: string[];
   projectId: string;
   areaIds: string[];
   priorityLevelId: string;
-  importance: number;
+  importance: number | null;
   status: TaskStatus;
   completed: boolean;
   subtasks: Subtask[];
-  assignedToUserId: string;
+  assignedToUserId: string | null;
   source: TaskSource;
   agentState: AgentState;
   /** Why the dispatcher filed it where it did, until the user answers its check. */

@@ -1,0 +1,82 @@
+import { getItem, updateItem } from "../db/client";
+import { sortKeys } from "../db/keys";
+import { notFound } from "../http/errors";
+import { pickDefinedFields } from "../http/request-body";
+import { assertAtMostOneWorkArea } from "./areas";
+import { assertValidDesk } from "./desks";
+import { recordFilingLesson, verdictOf } from "./filing-lessons";
+import { TaskTarget, assertFitsTarget, assertValidProgram, assertValidTaskFields } from "./task-create";
+import { type TaskFields, normalizeSubtasks, validBlockers } from "./tasks";
+
+/** What an update may change. */
+export const UPDATABLE_FIELDS = [
+  "name",
+  "description",
+  "deadline",
+  "startDate",
+  "blockedByTaskIds",
+  "projectId",
+  "areaIds",
+  "priorityLevelId",
+  "importance",
+  "status",
+  "completed",
+  "subtasks",
+  "assignedToUserId",
+  "agentState",
+  "filingReason",
+  "estimatedCost",
+  "actualCost",
+  "programId",
+  "deskId",
+] as const satisfies readonly (keyof TaskFields)[];
+
+/**
+ * Changes a task's fields, for the app's PUT and the manager's
+ * update_task alike: validated, its costs, blockers, program and desk
+ * checked, and when it was finished kept. With `teachesFiling`, a person's
+ * own move or answer on their own task teaches the dispatcher.
+ */
+export async function updateTask(target: TaskTarget, taskId: string, body: Partial<TaskFields>, { teachesFiling = false } = {}) {
+  assertValidTaskFields(body);
+  await assertFitsTarget(target, body);
+  const updates = pickDefinedFields(body, UPDATABLE_FIELDS);
+  if (body.subtasks !== undefined) updates.subtasks = normalizeSubtasks(body.subtasks);
+  // Kept only while true; an estimate answers the question.
+  if (body.costUnknown !== undefined) updates.costUnknown = body.costUnknown ? true : null;
+  if (typeof body.estimatedCost === "number" && !body.costUnknown) updates.costUnknown = null;
+  if (body.blockedByTaskIds !== undefined) {
+    updates.blockedByTaskIds = await validBlockers(target.pk, taskId, body.blockedByTaskIds);
+  }
+  if (updates.areaIds) await assertAtMostOneWorkArea(target.userId, updates.areaIds as string[]);
+  const sk = sortKeys.task.for(taskId);
+  if (body.programId || body.deskId || body.projectId !== undefined) {
+    const current = await getItem(target.pk, sk);
+    const projectId = target.sharedProjectId ?? (body.projectId !== undefined ? body.projectId : current?.projectId);
+    await assertValidProgram(target, body.programId, projectId);
+    await assertValidDesk(target, body.deskId, projectId);
+    // A program and a desk belong to one project, so moving the task to another leaves them.
+    const moved = projectId !== current?.projectId;
+    if (moved && body.programId === undefined && current?.programId) updates.programId = null;
+    if (moved && body.deskId === undefined && current?.deskId) updates.deskId = null;
+  }
+
+  // Requeueing (e.g. after a stale heartbeat) releases the old claim.
+  if (body.agentState === "queued") {
+    Object.assign(updates, { agentClaimedBy: null, agentClaimedAt: null, agentHeartbeatAt: null });
+  }
+  updates.updatedAt = new Date().toISOString();
+  // When it was finished: set as it's marked done (not again while it stays done), cleared as it reopens.
+  if (body.completed === false) updates.completedAt = null;
+  if (body.completed === true && !(await getItem(target.pk, sk))?.completed) updates.completedAt = updates.updatedAt;
+
+  const learns = teachesFiling && !target.sharedProjectId && (body.projectId !== undefined || body.areaIds !== undefined || body.filingReason !== undefined);
+  const before = learns ? await getItem(target.pk, sk) : undefined;
+  const verdict = before ? verdictOf(before, body) : null;
+  if (verdict) updates.filingReason = null;
+
+  const updated = await updateItem(target.pk, sk, updates);
+  if (!updated) throw notFound("Task");
+  if (verdict) await recordFilingLesson(target.pk, taskId, updated, verdict);
+  return updated;
+}

@@ -56,8 +56,8 @@ function tool(name: string, title: string, description: string, properties: Reco
   return { name, title, description, inputSchema: { type: "object", properties, required }, annotations: { readOnlyHint: READ_ONLY.has(name), destructiveHint: false } };
 }
 
-/** The manager's tools, each taking the space it works in. */
-const SPACE_TOOLS: McpTool[] = MANAGER_TOOLS.map(({ name, description, input_schema }) =>
+/** The manager's tools, each taking the space it works in. Its update_task isn't one: the connector's own changes a task from My tasks, in any space. */
+const SPACE_TOOLS: McpTool[] = MANAGER_TOOLS.filter((candidate) => candidate.name !== "update_task").map(({ name, description, input_schema }) =>
   tool(name, TITLES[name] ?? name, description ?? "", { space: SPACE, ...(input_schema.properties as Record<string, unknown>) }, ["space", ...((input_schema.required as string[] | undefined) ?? [])]),
 );
 

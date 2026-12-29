@@ -131,6 +131,48 @@ describe("a chat with the manager", () => {
     expect((await undo(0)).status).toBe(409);
   });
 
+  it("changes a task once the person confirms it, says which and how, and undoes it while nobody's changed it since", async () => {
+    claude.mockResolvedValueOnce(calls("update_task", { task_id: "walk", name: "Walk 30 minutes daily", deadline: "2027-02-01", status: "Done" })).mockResolvedValueOnce(says("Changed."));
+    const { chat, messages } = await ask("/areas/health", "I walked, and make it 30 minutes");
+    const replyId = messages[1].id;
+    const [, proposed] = await messagesOf("/areas/health", chat.id);
+    expect(proposed.actions).toEqual([
+      expect.objectContaining({ kind: "task_update", status: "proposed", approvable: true, fields: expect.objectContaining({ name: "Walk daily", changes: 'renamed to "Walk 30 minutes daily", due 2027-02-01, marked done' }) }),
+    ]);
+    expect(allItems().find((item) => item.sk === "TASK#walk")).toMatchObject({ name: "Walk daily", status: "Backlog" });
+
+    await confirmAll("/areas/health", chat.id, replyId).expect(200);
+    const changed = allItems().find((item) => item.sk === "TASK#walk")!;
+    expect(changed).toMatchObject({ name: "Walk 30 minutes daily", deadline: "2027-02-01", status: "Done", completed: true });
+    expect(changed.completedAt).toEqual(expect.any(String));
+
+    const undo = () => request(app).post(`/areas/health/chats/${chat.id}/messages/${replyId}/undo`).send({ index: 0 });
+    await undo().expect(200);
+    const restored = allItems().find((item) => item.sk === "TASK#walk")!;
+    expect(restored).toMatchObject({ name: "Walk daily", status: "Backlog", completed: false });
+    // Fields it didn't have are cleared again.
+    expect(restored).not.toHaveProperty("deadline");
+    expect(restored).not.toHaveProperty("completedAt");
+
+    // Done again, then changed by hand: Undo leaves the person's change alone.
+    claude.mockResolvedValueOnce(calls("update_task", { task_id: "walk", importance: 3 })).mockResolvedValueOnce(says("Changed."));
+    const again = await ask("/areas/health", "Make walking priority 3");
+    await confirmAll("/areas/health", again.chat.id, again.messages[1].id).expect(200);
+    await request(app).put("/tasks/walk").send({ importance: 5 }).expect(200);
+    const refused = await request(app).post(`/areas/health/chats/${again.chat.id}/messages/${again.messages[1].id}/undo`).send({ index: 0 });
+    expect(refused.status).toBe(409);
+    expect(refused.body.message).toContain("changed since");
+  });
+
+  it("tells the model at once when update_task names a task that isn't there", async () => {
+    claude.mockResolvedValueOnce(calls("update_task", { task_id: "nope", name: "x" })).mockResolvedValueOnce(says("I couldn't find it."));
+    const { chat } = await ask("/areas/health", "Rename it");
+    const sent = JSON.stringify(claude.mock.calls[1][0].messages.at(-1));
+    expect(sent).toContain("No task here has the id nope");
+    const [, reply] = await messagesOf("/areas/health", chat.id);
+    expect(reply.actions ?? []).toEqual([]);
+  });
+
   it("adds a task whose cost is unknown, or known", async () => {
     claude
       .mockResolvedValueOnce(answer([
@@ -299,6 +341,23 @@ describe("chats on a shared space", () => {
     expect((await confirmAll("/workspaces/pin", chat.id, messages[1].id).expect(409)).body.message).toContain("project_id");
     expect(claude.mock.calls[0][0].system).toEqual(expect.arrayContaining([expect.objectContaining({ text: expect.stringContaining("- MAF id: maf") })]));
     expect(allItems().find((item) => item.name === "Send MAF the brief")).toMatchObject({ pk: "PROJECT#maf", assignedToUserId: "sam", createdBy: ME });
+  });
+
+  it("reassign and reprioritize a Workspace Project's task, never one in a personal space", async () => {
+    putItem({ pk: "PROJECT#maf", sk: "TASK#brief", type: "TASK", name: "Send the brief", status: "To Do", completed: false });
+    claude.mockResolvedValueOnce(calls("update_task", { task_id: "brief", assignee_email: "sam@example.com", importance: 2, description: "Use the new deck" })).mockResolvedValueOnce(says("Changed."));
+    const { chat, messages } = await ask("/workspaces/pin", "Sam takes the brief");
+    await confirmAll("/workspaces/pin", chat.id, messages[1].id).expect(200);
+    expect(allItems().find((item) => item.sk === "TASK#brief")).toMatchObject({ assignedToUserId: "sam", importance: 2, description: "Use the new deck" });
+    const [, reply] = await messagesOf("/workspaces/pin", chat.id);
+    expect(reply.actions[0]).toMatchObject({ kind: "task_update", status: "done", undoable: true, fields: expect.objectContaining({ name: "Send the brief", projectId: "maf" }) });
+    await request(app).post(`/workspaces/pin/chats/${chat.id}/messages/${messages[1].id}/undo`).send({ index: 0 }).expect(200);
+    const restored = allItems().find((item) => item.sk === "TASK#brief")!;
+    for (const field of ["assignedToUserId", "importance", "description"]) expect(restored).not.toHaveProperty(field);
+
+    claude.mockResolvedValueOnce(calls("update_task", { task_id: "walk", assignee_email: "sam@example.com" })).mockResolvedValueOnce(says("Hmm."));
+    const personal = await ask("/areas/health", "Give walking to Sam");
+    expect((await confirmAll("/areas/health", personal.chat.id, personal.messages[1].id)).body.message).toContain("no assignee");
   });
 
   it("propose a new Workspace Project and tasks in it, in one reply, made in order once confirmed; an empty one can be undone", async () => {

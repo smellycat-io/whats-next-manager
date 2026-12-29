@@ -2,16 +2,15 @@ import { Request, Router } from "express";
 import { requireUserId } from "../auth/current-user";
 import { isDelegated } from "../auth/delegation";
 import { usePersonalTasks, useSharedProjectTasks } from "../auth/task-partition";
-import { TableItem, getItem, queryByPk, updateItem, userPk } from "../db/client";
+import { TableItem, queryByPk, userPk } from "../db/client";
 import { sortKeys } from "../db/keys";
-import { notFound } from "../http/errors";
-import { assertIsoDate, bodyOf, pickDefinedFields } from "../http/request-body";
+import { assertIsoDate, bodyOf } from "../http/request-body";
 import { sharedTasksFor } from "../lib/my-tasks";
-import { assertAtMostOneWorkArea, hiddenByArchive } from "../lib/areas";
-import { assertValidFilingReason, listFilingLessons, recordFilingLesson, verdictOf } from "../lib/filing-lessons";
-import { TaskFields, deleteTask, normalizeSubtasks, toTask, validBlockers, withoutHiddenCosts } from "../lib/tasks";
-import { TaskTarget, assertFitsTarget, assertValidProgram, assertValidTaskFields, createTask } from "../lib/task-create";
-import { assertValidDesk } from "../lib/desks";
+import { hiddenByArchive } from "../lib/areas";
+import { assertValidFilingReason, listFilingLessons } from "../lib/filing-lessons";
+import { TaskFields, deleteTask, toTask, withoutHiddenCosts } from "../lib/tasks";
+import { TaskTarget, createTask } from "../lib/task-create";
+import { updateTask } from "../lib/task-update";
 import { taskQueueRouter } from "./task-queue";
 import { taskUpdatesRouter } from "./task-updates";
 import { askForImportanceGuess } from "../manager/reply-function";
@@ -24,27 +23,6 @@ function taskTargetOf(req: Request): TaskTarget {
   return { pk: req.taskPk, sharedProjectId: req.sharedProjectId, userId: req.userId, actorUserId: req.actorUserId };
 }
 
-const UPDATABLE_FIELDS = [
-  "name",
-  "description",
-  "deadline",
-  "startDate",
-  "blockedByTaskIds",
-  "projectId",
-  "areaIds",
-  "priorityLevelId",
-  "importance",
-  "status",
-  "completed",
-  "subtasks",
-  "assignedToUserId",
-  "agentState",
-  "filingReason",
-  "estimatedCost",
-  "actualCost",
-  "programId",
-  "deskId",
-] as const satisfies readonly (keyof TaskFields)[];
 
 interface TaskListFilters {
   status?: string;
@@ -119,48 +97,9 @@ taskRoutes.post("/", async (req, res) => {
 
 taskRoutes.put("/:id", async (req, res) => {
   const body = bodyOf<TaskFields>(req.body);
-  assertValidTaskFields(body);
   assertValidFilingReason(body.filingReason, isDelegated(req));
-  await assertFitsTarget(taskTargetOf(req), body);
-  const updates = pickDefinedFields(body, UPDATABLE_FIELDS);
-  if (body.subtasks !== undefined) updates.subtasks = normalizeSubtasks(body.subtasks);
-  // Kept only while true; an estimate answers the question.
-  if (body.costUnknown !== undefined) updates.costUnknown = body.costUnknown ? true : null;
-  if (typeof body.estimatedCost === "number" && !body.costUnknown) updates.costUnknown = null;
-  if (body.blockedByTaskIds !== undefined) {
-    updates.blockedByTaskIds = await validBlockers(req.taskPk, req.params.id, body.blockedByTaskIds);
-  }
-  if (updates.areaIds) await assertAtMostOneWorkArea(req.userId, updates.areaIds as string[]);
-  const sk = sortKeys.task.for(req.params.id);
-  if (body.programId || body.deskId || body.projectId !== undefined) {
-    const current = await getItem(req.taskPk, sk);
-    const projectId = req.sharedProjectId ?? (body.projectId !== undefined ? body.projectId : current?.projectId);
-    await assertValidProgram(taskTargetOf(req), body.programId, projectId);
-    await assertValidDesk(taskTargetOf(req), body.deskId, projectId);
-    // A program and a desk belong to one project, so moving the task to another leaves them.
-    const moved = projectId !== current?.projectId;
-    if (moved && body.programId === undefined && current?.programId) updates.programId = null;
-    if (moved && body.deskId === undefined && current?.deskId) updates.deskId = null;
-  }
-
-  // Requeueing (e.g. after a stale heartbeat) releases the old claim.
-  if (body.agentState === "queued") {
-    Object.assign(updates, { agentClaimedBy: null, agentClaimedAt: null, agentHeartbeatAt: null });
-  }
-  updates.updatedAt = new Date().toISOString();
-  // When it was finished: set as it's marked done (not again while it stays done), cleared as it reopens.
-  if (body.completed === false) updates.completedAt = null;
-  if (body.completed === true && !(await getItem(req.taskPk, sk))?.completed) updates.completedAt = updates.updatedAt;
-
   // The user's own answers and moves teach the dispatcher, which files only their own tasks.
-  const learns = !isDelegated(req) && !req.sharedProjectId && (body.projectId !== undefined || body.areaIds !== undefined || body.filingReason !== undefined);
-  const before = learns ? await getItem(req.taskPk, sk) : undefined;
-  const verdict = before ? verdictOf(before, body) : null;
-  if (verdict) updates.filingReason = null;
-
-  const updated = await updateItem(req.taskPk, sk, updates);
-  if (!updated) throw notFound("Task");
-  if (verdict) await recordFilingLesson(req.taskPk, req.params.id, updated, verdict);
+  const updated = await updateTask(taskTargetOf(req), req.params.id, body, { teachesFiling: !isDelegated(req) });
   res.json(shownTo(req)(updated));
 });
 
