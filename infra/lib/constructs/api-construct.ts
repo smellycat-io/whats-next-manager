@@ -178,11 +178,54 @@ export class ApiConstruct extends Construct {
       defaultIntegration: integration,
     });
 
-    // Preflight requests never carry tokens, so OPTIONS stays open and goes
-    // to the Lambda, where CORS can be handled if it's added later. API
-    // Gateway matches an explicit method before ANY.
+    // Preflight requests never carry tokens, so OPTIONS stays open. API
+    // Gateway answers them itself, so they never take one of the account's
+    // Lambda slots (each browser call would otherwise run the Lambda twice).
+    // The same allowlist as the Lambda's CORS middleware decides: only an
+    // allowed Origin gets Allow-Origin back, which the template sets the way
+    // CDK's own CORS preflight does. API Gateway matches an explicit method
+    // before ANY.
+    const preflight = new apigateway.MockIntegration({
+      requestTemplates: { "application/json": '{"statusCode": 204}' },
+      integrationResponses: [
+        {
+          statusCode: "204",
+          responseParameters: {
+            "method.response.header.Access-Control-Allow-Methods": "'GET,POST,PUT,DELETE,OPTIONS'",
+            "method.response.header.Access-Control-Allow-Headers": "'Authorization,Content-Type'",
+            // Two hours, the most Chrome keeps a preflight for.
+            "method.response.header.Access-Control-Max-Age": "'7200'",
+            "method.response.header.Vary": "'Origin'",
+          },
+          responseTemplates: {
+            "application/json": Lazy.string({
+              produce: () =>
+                [
+                  '#set($origin = $input.params().header.get("Origin"))',
+                  '#if($origin == "")',
+                  '#set($origin = $input.params().header.get("origin"))',
+                  "#end",
+                  `#if(${this.allowedOrigins.map((origin) => `$origin == "${origin}"`).join(" || ") || "false"})`,
+                  "#set($context.responseOverride.header.Access-Control-Allow-Origin = $origin)",
+                  "#end",
+                ].join("\n"),
+            }),
+          },
+        },
+      ],
+    });
+    const preflightResponse: apigateway.MethodResponse = {
+      statusCode: "204",
+      responseParameters: {
+        "method.response.header.Access-Control-Allow-Origin": true,
+        "method.response.header.Access-Control-Allow-Methods": true,
+        "method.response.header.Access-Control-Allow-Headers": true,
+        "method.response.header.Access-Control-Max-Age": true,
+        "method.response.header.Vary": true,
+      },
+    };
     const allowUnauthenticatedPreflight = (resource: apigateway.IResource) =>
-      resource.addMethod("OPTIONS", integration, noAuth);
+      resource.addMethod("OPTIONS", preflight, { ...noAuth, methodResponses: [preflightResponse] });
 
     // Every ANY method requires a token. They're given the options
     // explicitly, not through defaultMethodOptions: CDK merges defaults into

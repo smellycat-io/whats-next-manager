@@ -14,9 +14,10 @@ export function allowedOriginsFromEnv(): string[] {
 
 /**
  * CORS for the web app (see ARCHITECTURE.md). Only allowlisted origins get
- * CORS headers, and their preflight requests are answered here: API
- * Gateway sends OPTIONS to the Lambda without a token. The web app sends
- * tokens in the Authorization header, not cookies, so credentials stay off.
+ * CORS headers. Deployed, API Gateway answers preflights itself with the
+ * same allowlist (infra api-construct.ts), so they never run the Lambda;
+ * this answers them for local runs. The web app sends tokens in the
+ * Authorization header, not cookies, so credentials stay off.
  */
 export function cors(allowedOrigins: string[]): RequestHandler {
   const allowed = new Set(allowedOrigins);
