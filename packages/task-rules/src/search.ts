@@ -19,3 +19,9 @@ export function matchesSearch(task: Task, query: string, directory: TaskDirector
   const text = [task.name, task.description ?? "", ...task.subtasks.map((subtask) => subtask.name), project ?? "", ...directory.areaNames(task)].join("\n").toLowerCase();
   return words.every((word) => text.includes(word));
 }
+
+/** What a search found: "3 tasks match", or "No tasks match “deck”". */
+export function matchSummary(count: number, query: string): string {
+  if (count === 0) return `No tasks match “${query.trim()}”`;
+  return `${count} task${count === 1 ? "" : "s"} match${count === 1 ? "es" : ""}`;
+}

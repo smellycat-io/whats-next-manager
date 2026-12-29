@@ -2,8 +2,8 @@
 
 Expo (React Native + TypeScript). First release, the front desk: sign in,
 add a to-do to Unsorted (with `#agent` in its name for an agent to do it),
-see your open to-dos, and open one to change its status and read its agent
-progress. Design decisions are in `docs/ARCHITECTURE.md` (Client — Mobile).
+see your open to-dos (Search tasks narrows every list, matching as the web
+does), and open one to change its status and read its agent progress. Design decisions are in `docs/ARCHITECTURE.md` (Client — Mobile).
 
 ## Run it on an iPhone or Android phone with Expo Go
 

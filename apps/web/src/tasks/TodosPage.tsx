@@ -24,7 +24,7 @@ import { FilingCheck } from "./FilingCheck";
 import { filterTitle, hashFor, matchesFilter, type TaskFilter } from "./filter";
 import { ArchiveView } from "./ArchiveView";
 import { KanbanBoard } from "./KanbanBoard";
-import { TASK_GROUPINGS, areaParts, deskNamesOf, deskSpacesOfPage, localToday, ownDesks, matchesSearch, searchWords, sortTasks, statusChange, type TaskGrouping, type TaskSort } from "life-dashboard-task-rules";
+import { TASK_GROUPINGS, areaParts, deskNamesOf, deskSpacesOfPage, localToday, ownDesks, matchesSearch, matchSummary, searchWords, sortTasks, statusChange, type TaskGrouping, type TaskSort } from "life-dashboard-task-rules";
 import { TaskControls } from "./TaskControls";
 import { TaskList } from "./TaskList";
 import { TaskPanel } from "./TaskPanel";
@@ -356,10 +356,4 @@ export function TodosPage({ tasksState, filter, deskId = null, currentUserId }: 
     </div>
     </DeskNamesContext.Provider>
   );
-}
-
-/** What a search found: "3 tasks match", or "No tasks match “deck”". */
-function matchSummary(count: number, query: string): string {
-  if (count === 0) return `No tasks match “${query.trim()}”`;
-  return `${count} task${count === 1 ? "" : "s"} match${count === 1 ? "es" : ""}`;
 }
