@@ -1,9 +1,8 @@
 import { useState, type FormEvent } from "react";
-import type { Desk, DeskGap, ManagerChat, ManagerMessage, Project } from "life-dashboard-shared-types";
-import { type DeskSpace, deskReports, deskTasks, localToday, mayEditDesks, mayInDeskSpace, statusChange, waitingLookup } from "life-dashboard-task-rules";
+import type { Desk, DeskGap, ManagerChat, ManagerMessage } from "life-dashboard-shared-types";
+import { type DeskSpace, deskAbout, deskPlace, deskReports, deskTaskProjects, deskTasks, localToday, mayEditDesks, mayInDeskSpace, statusChange, waitingLookup } from "life-dashboard-task-rules";
 import { ManagerPrompt } from "../dashboard/ManagerPrompt";
 import { shortDate } from "../dates";
-import { accessFor } from "../projects/access";
 import { Heading } from "../layout/Heading";
 import { ConfirmButton } from "../projects/ConfirmButton";
 import { TaskCard } from "../tasks/TaskCard";
@@ -44,9 +43,7 @@ export function DeskPage({ space, deskId, tasksState, currentUserId, onOpenTask,
   const [editingCovers, setEditingCovers] = useState(false);
   const desk = desks?.find((each) => each.id === deskId);
   const canEdit = mayEditDesks(space, directory);
-  const project = space.kind === "project" ? directory.project(space.id) : undefined;
-  const workspace = space.kind === "workspace" ? directory.workspace(space.id) : project?.workspaceId ? directory.workspace(project.workspaceId) : undefined;
-  const spaceName = project?.name ?? workspace?.name ?? "";
+  const { spaceName, workspace } = deskPlace(space, directory);
   const back = hashFor(space);
 
   if (desks === null) return <p className="empty">{error ?? "Loading…"}</p>;
@@ -82,7 +79,7 @@ export function DeskPage({ space, deskId, tasksState, currentUserId, onOpenTask,
     <div className="desk-page">
       <header className="space-header">
         <p className="breadcrumb">
-          {workspace && space.kind === "project" && (
+          {workspace && (
             <>
               <a href={hashFor({ kind: "workspace", id: workspace.id })}>{workspace.name}</a> /{" "}
             </>
@@ -127,10 +124,10 @@ export function DeskPage({ space, deskId, tasksState, currentUserId, onOpenTask,
               key={desk.id}
               space={space}
               kind={space.kind}
-              shared={!project || project.shared}
+              shared={space.kind === "workspace" || directory.project(space.id)?.shared !== false}
               currentUserId={currentUserId}
               started={started}
-              desk={{ id: desk.id, name: desk.name, about: `Reads ${spaceName}'s Documents, its tracker, and its tasks with their notes. Reports go in Documents › Desks › ${desk.name}.` }}
+              desk={{ id: desk.id, name: desk.name, about: deskAbout(desk.name, spaceName) }}
               onChanged={() => {
                 setChecking(false);
                 void reload();
@@ -257,14 +254,11 @@ export function DeskPage({ space, deskId, tasksState, currentUserId, onOpenTask,
 /**
  * Add a task, straight onto the desk: into its project, or on a
  * Workspace's desk into one of its Projects the person can add tasks to.
+ * From a gap, it opens with the gap's text.
  */
-/** Add a task, straight onto the desk; from a gap, it opens with the gap's text. */
 function AddDeskTask({ desk, space, tasksState, initialName, onAdded }: { desk: Desk; space: DeskSpace; tasksState: TasksState; initialName?: string; onAdded?: () => void }) {
   const { directory, addTask } = tasksState;
-  const choices: Project[] =
-    space.kind === "workspace"
-      ? directory.projectsInWorkspace(space.id).filter((project) => accessFor(project.role)("tasks", "edit"))
-      : [directory.project(space.id)].filter((project): project is Project => project !== undefined && (!project.shared || accessFor(project.role)("tasks", "edit")));
+  const choices = deskTaskProjects(space, directory);
   const [open, setOpen] = useState(initialName !== undefined);
   const [name, setName] = useState(initialName ?? "");
   const [projectId, setProjectId] = useState("");

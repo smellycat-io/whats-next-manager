@@ -232,4 +232,10 @@ cost includes the searches.
    task opens Add a task with its text. Either marks it handled.
 6. Web search for reports. **Built.**
 7. Limiting people to some desks. **Built:** backend, and the picker in the Workspace's People and its email invites ("Which desks they see", a Project's desk named "Trust formation · MAF").
-8. The phone: Android, then iPhone.
+8. The phone: Android, then iPhone. **8a built:** a Desks card on a
+   Workspace's and Project's dashboards, and the desk screen in one
+   column (ask its manager with past chats, latest report, gaps with
+   Check for gaps, Research it and Add a task, tasks, reports read-only,
+   what it covers). New desk and desk settings stay on the web. Next
+   (8b): the desk in a task row's "where" line and a Desk choice on the
+   task screen.

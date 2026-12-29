@@ -7,17 +7,7 @@ import { ChatView } from "../manager/ChatView";
 import { Composer } from "../manager/Composer";
 import { Heading } from "../layout/Heading";
 import { shortDate } from "../dates";
-
-/** Two or three questions to start with, by kind of dashboard. */
-const SUGGESTIONS: Record<"home" | "area" | "workspace" | "project", string[]> = {
-  home: ["What should I do first?", "Plan my next two weeks", "What did I miss yesterday?"],
-  area: ["What should I do first here?", "What is due soon?", "What is blocked?"],
-  workspace: ["Who has too much this week?", "What is blocked?", "Draft a client update"],
-  project: ["What is left before launch?", "What is blocked?", "Draft an update for the client"],
-};
-
-/** A desk's manager's (DESKS.md, The desk page). */
-const DESK_SUGGESTIONS = ["What haven't we covered?", "Write a report on where this stands", "Which tasks need research?"];
+import { DESK_SUGGESTIONS, MANAGER_SUGGESTIONS } from "life-dashboard-task-rules";
 
 /** The desk whose manager it asks, and a line on what that manager reads. */
 export interface PromptDesk {
@@ -29,7 +19,7 @@ export interface PromptDesk {
 interface ManagerPromptProps {
   /** The space whose manager it asks: Home's manager on Home. */
   space: DriveSpace;
-  kind: keyof typeof SUGGESTIONS;
+  kind: keyof typeof MANAGER_SUGGESTIONS;
   shared: boolean;
   currentUserId: string | null;
   /** Opens the space's Manager view, with every chat. A desk lists its own chats here instead. */
@@ -139,7 +129,7 @@ export function ManagerPrompt({ space, kind, shared, currentUserId, onOpenChats,
         <>
           <Composer space={space} label={desk ? `Ask the ${desk.name} manager` : "Ask your manager"} placeholder="Ask about anything, or drop in notes" submitLabel="Ask" onSend={ask} />
           <div className="suggestions">
-            {(desk ? DESK_SUGGESTIONS : SUGGESTIONS[kind]).map((suggestion) => (
+            {(desk ? DESK_SUGGESTIONS : MANAGER_SUGGESTIONS[kind]).map((suggestion) => (
               <button key={suggestion} type="button" className="chip" onClick={() => void ask({ text: suggestion })}>
                 {suggestion}
               </button>

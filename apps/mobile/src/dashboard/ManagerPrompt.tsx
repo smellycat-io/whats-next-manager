@@ -1,8 +1,8 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
 import type { DriveSpace } from "life-dashboard-api-client";
 import type { ManagerChat, ManagerChoice, ManagerMessage } from "life-dashboard-shared-types";
-import { isAnswering } from "life-dashboard-task-rules";
+import { DESK_SUGGESTIONS, MANAGER_SUGGESTIONS, isAnswering, shortDate } from "life-dashboard-task-rules";
 import { messageOf } from "../errors";
 import { ManagerActions } from "../ManagerActions";
 import { Pill } from "../Pill";
@@ -15,18 +15,27 @@ import { Card } from "./Card";
 // How often to look for the manager's reply while it's being written, as on the web.
 const POLL_MS = 2000;
 
-/** Two or three questions to start with, by kind of dashboard; the same as the web's. */
-const SUGGESTIONS: Record<"home" | "workspace" | "project", string[]> = {
-  home: ["What should I do first?", "Plan my next two weeks", "What did I miss yesterday?"],
-  workspace: ["Who has too much this week?", "What is blocked?", "Draft a client update"],
-  project: ["What is left before launch?", "What is blocked?", "Draft an update for the client"],
-};
+/** The desk whose manager it asks, and a line on what that manager reads (DESKS.md, The desk page). */
+export interface PromptDesk {
+  id: string;
+  name: string;
+  about: string;
+}
+
+/** A chat started elsewhere on the screen (a desk's gap check, Research it), to show here. */
+export interface StartedChat {
+  chat: ManagerChat;
+  firstMessages: ManagerMessage[];
+}
 
 interface ManagerPromptProps {
   /** The space whose manager it asks: Home's manager on Home. */
   space: DriveSpace;
-  kind: keyof typeof SUGGESTIONS;
-  /** After changes are confirmed. */
+  kind: "home" | "workspace" | "project";
+  /** Asks a desk's manager instead of the space's, with its past chats under it. */
+  desk?: PromptDesk;
+  started?: StartedChat | null;
+  /** After changes are confirmed, and when a reply finishes. */
   onChanged: () => void;
 }
 
@@ -35,14 +44,35 @@ interface ManagerPromptProps {
  * questions. The reply, with Do it and Skip on anything it asks first,
  * shows under it, and follow-ups go to the same chat.
  */
-export function ManagerPrompt({ space, kind, onChanged }: ManagerPromptProps) {
+export function ManagerPrompt({ space, kind, desk, started, onChanged }: ManagerPromptProps) {
   const { api } = useServices();
   const [text, setText] = useState("");
   const [chat, setChat] = useState<ManagerChat | null>(null);
   const [messages, setMessages] = useState<ManagerMessage[]>([]);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [pastChats, setPastChats] = useState<ManagerChat[]>([]);
   const answering = isAnswering(messages);
+  const wasAnswering = useRef(false);
+
+  // A desk lists its own chats under the box.
+  useEffect(() => {
+    if (!desk || chat) return;
+    api.listChats(space, desk.id).then(setPastChats, () => setPastChats([]));
+  }, [api, space, desk?.id, chat]);
+
+  // A chat the screen started opens here.
+  useEffect(() => {
+    if (!started) return;
+    setChat(started.chat);
+    setMessages(started.firstMessages);
+  }, [started]);
+
+  // The screen reloads once a reply is done: a gap check records its gaps as it answers.
+  useEffect(() => {
+    if (wasAnswering.current && !answering) onChanged();
+    wasAnswering.current = answering;
+  }, [answering]);
 
   useEffect(() => {
     if (!chat || !answering) return;
@@ -74,10 +104,10 @@ export function ManagerPrompt({ space, kind, onChanged }: ManagerPromptProps) {
       const added = await attempt(() => api.askManager(space, chat.id, { text: question }), "Couldn't send that");
       if (added) setMessages((all) => [...all, ...added]);
     } else {
-      const started = await attempt(() => api.startChat(space, { text: question }), "Couldn't ask");
-      if (started) {
-        setChat(started.chat);
-        setMessages(started.messages);
+      const begun = await attempt(() => api.startChat(space, { text: question, ...(desk && { deskId: desk.id }) }), "Couldn't ask");
+      if (begun) {
+        setChat(begun.chat);
+        setMessages(begun.messages);
       }
     }
     setText("");
@@ -99,8 +129,15 @@ export function ManagerPrompt({ space, kind, onChanged }: ManagerPromptProps) {
     setMessages([]);
   }
 
+  async function openPast(past: ManagerChat) {
+    const loaded = await attempt(() => api.listChatMessages(space, past.id), "Couldn't open that chat");
+    if (!loaded) return;
+    setChat(past);
+    setMessages(loaded);
+  }
+
   return (
-    <Card title="Ask your manager" link={chat ? { label: "New question", onPress: startOver } : undefined}>
+    <Card title={desk ? `Ask the ${desk.name} manager` : "Ask your manager"} sub={desk?.about} link={chat ? { label: "New question", onPress: startOver } : undefined}>
       {messages.map((message) => (
         <View key={message.id} style={message.role === "user" ? styles.question : styles.reply}>
           {message.replyState === "queued" || message.replyState === "working" ? (
@@ -125,8 +162,21 @@ export function ManagerPrompt({ space, kind, onChanged }: ManagerPromptProps) {
       </View>
       {!chat && (
         <View style={styles.choices}>
-          {SUGGESTIONS[kind].map((suggestion) => (
+          {(desk ? DESK_SUGGESTIONS : MANAGER_SUGGESTIONS[kind]).map((suggestion) => (
             <Pill key={suggestion} label={suggestion} soft onPress={() => void ask(suggestion)} />
+          ))}
+        </View>
+      )}
+      {!chat && pastChats.length > 0 && (
+        <View style={styles.past}>
+          <Text style={styles.muted}>Past chats</Text>
+          {pastChats.slice(0, 5).map((past) => (
+            <Pressable key={past.id} accessibilityRole="link" onPress={() => void openPast(past)} style={styles.pastRow}>
+              <Text style={styles.pastTitle} numberOfLines={1}>
+                {past.title}
+              </Text>
+              <Text style={styles.muted}>{shortDate(past.lastMessageAt)}</Text>
+            </Pressable>
           ))}
         </View>
       )}
@@ -148,4 +198,7 @@ const styles = StyleSheet.create({
   replyText: { ...type.body, color: colors.text },
   thinking: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
   muted: { ...type.small, color: colors.muted },
+  past: { gap: spacing.xs },
+  pastRow: { flexDirection: "row", justifyContent: "space-between", gap: spacing.md, paddingVertical: spacing.xs },
+  pastTitle: { ...type.body, color: colors.accent, textDecorationLine: "underline", flex: 1 },
 });
