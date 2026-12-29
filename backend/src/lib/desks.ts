@@ -4,6 +4,7 @@ import { type TableItem, deleteItem, getItem, projectPk, putItem, queryByPk, upd
 import { METADATA_SK } from "../db/keys";
 import { badRequest, conflict, notFound } from "../http/errors";
 import { pickDefinedFields } from "../http/request-body";
+import { hiddenDesks } from "./desk-access";
 import { createDriveItem, driveItems, updateDriveItem } from "./drive";
 import { spaceTasks, workspaceProjects } from "./space-tasks";
 import { type Space, spaceFrom } from "./spaces";
@@ -75,8 +76,10 @@ export async function deskItem(space: Space, deskId: string): Promise<TableItem>
 /** The space's desks, by name, each counting the open tasks on it the person sees. */
 export async function listDesks(space: Space, userId: string): Promise<Desk[]> {
   assertHasDesks(space);
-  const [items, tasks] = await Promise.all([queryByPk(space.pk, space.desks.prefix), tasksOfSpace(space, [userId])]);
-  return items.map((item) => toDesk(space, item, tasks)).sort((a, b) => a.name.localeCompare(b.name));
+  const [items, tasks, hidden] = await Promise.all([queryByPk(space.pk, space.desks.prefix), tasksOfSpace(space, [userId]), hiddenDesks(space, [userId])]);
+  // A desk they aren't on isn't listed (desk-access.ts).
+  const shown = items.filter((item) => !hidden.some((desk) => desk.sk === item.sk));
+  return shown.map((item) => toDesk(space, item, tasks)).sort((a, b) => a.name.localeCompare(b.name));
 }
 
 async function assertNameFree(space: Space, name: string, deskId?: string): Promise<void> {

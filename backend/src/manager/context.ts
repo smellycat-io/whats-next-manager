@@ -1,5 +1,6 @@
 import { TableItem, getItem, userPk } from "../db/client";
 import { METADATA_SK, sortKeys } from "../db/keys";
+import { hiddenDocuments } from "../lib/desk-access";
 import { driveItems, toDriveItem } from "../lib/drive";
 import { listMembers, listProjectPeople } from "../lib/members";
 import { workspaceScope } from "../lib/scopes";
@@ -29,7 +30,12 @@ export interface SpaceContext {
   text: string;
   /** In a desk's chat, its desk (DESKS.md). */
   desk?: DeskRef;
+  /** Documents hidden from the chat's readers: desks' folders some of them aren't on (desk-access.ts). */
+  hiddenDocuments?: ReadonlySet<string>;
 }
+
+/** Whether the manager may read or touch a document, given who reads its answers. */
+export const seesDocument = (context: SpaceContext, documentId: string) => !context.hiddenDocuments?.has(documentId);
 
 export async function nameOf(space: Space): Promise<string> {
   if (space.kind === "home") return "Home";
@@ -57,8 +63,10 @@ function sizeLabel(bytes: number): string {
 }
 
 /** The Drive as an indented outline, folders first, each with the id read_document takes. */
-async function outlineOf(space: Space): Promise<string[]> {
-  const items = (await driveItems(space.drive)).map((item) => toDriveItem(space.drive, item)).filter((item) => item.uploadState !== "uploading");
+async function outlineOf(space: Space, hidden: ReadonlySet<string>): Promise<string[]> {
+  const items = (await driveItems(space.drive))
+    .map((item) => toDriveItem(space.drive, item))
+    .filter((item) => item.uploadState !== "uploading" && !hidden.has(item.id));
   const lines: string[] = [];
   const walk = (parentId: string | null, depth: number) => {
     const children = items
@@ -88,13 +96,14 @@ export async function spaceContext(space: Space, today: string, readers: readonl
       ? (space.kind === "project" ? await listProjectPeople(space.id) : await listMembers(workspaceScope(space.id))).map(({ userId, email }) => ({ userId, email: email as string | null }))
       : [];
   const projects = space.kind === "workspace" ? await workspaceProjects(space.id, readers) : [];
+  const hidden = await hiddenDocuments(space, readers);
 
   const tasks = (await spaceTasks(space, projects)).filter(({ task }) => !task.completed);
   const kindLabel = { area: "life Area", project: space.ownerId ? "personal project" : "shared Project", workspace: "Workspace", home: "person's own" }[space.kind];
   const sections = [
     `Today is ${today}. This is the ${kindLabel} "${name}".`,
     "## Documents",
-    ...((await outlineOf(space)).join("\n") || "None yet.").split("\n"),
+    ...((await outlineOf(space, hidden)).join("\n") || "None yet.").split("\n"),
     `## Open tasks (${tasks.length})`,
     ...(tasks.length ? tasks.slice(0, MAX_TASKS).map((entry) => taskLine(entry, people)) : ["None."]),
   ];
@@ -102,5 +111,5 @@ export async function spaceContext(space: Space, today: string, readers: readonl
   if (projects.length) sections.push("## Projects (a new task goes into one of these)", ...projects.map((project) => `- ${project.name} id: ${project.id}`));
   if (space.kind === "home") return homeContext(space, { name, people, projects }, sections);
   if (space.kind === "area") sections.push(...reachSection(await areaReach(space.ownerId as string, space.id)));
-  return { name, people, projects, text: sections.join("\n") };
+  return { name, people, projects, text: sections.join("\n"), hiddenDocuments: hidden };
 }

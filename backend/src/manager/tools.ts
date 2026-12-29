@@ -20,7 +20,7 @@ import {
   saveContext,
   updateTrackerRows,
 } from "./actions";
-import { nameOf, spaceContext } from "./context";
+import { nameOf, seesDocument, spaceContext } from "./context";
 import { CREATING_TOOLS, addArea, addPersonalProject, addWorkspace, addWorkspaceProject, namedSpace, plannedSpace, propose, reaches, reachingTools } from "./home";
 import { DESK_TOOLS, type DeskRef, GAP_CHECK_TOOLS, attachReport, deskTaskName, recordGapsTool, writeReport } from "./desk";
 
@@ -242,7 +242,7 @@ const ZIP_LISTED = 100;
 
 async function readDocument(tools: ToolContext, id: string): Promise<ToolContent> {
   const { drive } = tools.space;
-  const all = await driveItems(drive);
+  const all = (await driveItems(drive)).filter((item) => seesDocument(tools.context, drive.items.idOf(item)));
   const item = all.find((candidate) => drive.items.idOf(candidate) === id);
   if (!item) return `No document has the id ${id}.`;
   const name = item.name as string;
@@ -302,6 +302,7 @@ async function searchDocuments(tools: ToolContext, query: string): Promise<strin
   if (words.length === 0) return "Give at least one word to search for.";
   const { drive } = tools.space;
   const hits = (await driveItems(drive)).filter((item) => {
+    if (!seesDocument(tools.context, drive.items.idOf(item))) return false;
     const text = [item.name, item.body, item.extract].filter((part) => typeof part === "string").join("\n").toLowerCase();
     return words.every((word) => text.includes(word));
   });

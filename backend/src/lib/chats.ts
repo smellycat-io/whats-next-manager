@@ -6,7 +6,7 @@ import type { ManagerEngine } from "../manager/settings";
 import { checkJobsLeft } from "./ai-jobs";
 import { hasOwnKey } from "./own-key";
 import type { ManagerAction, ManagerAttachment } from "life-dashboard-shared-types";
-import { deskItem } from "./desks";
+import { seenDesk, seesDesk } from "./desk-access";
 import { driveItems } from "./drive";
 import type { Space } from "./spaces";
 
@@ -109,14 +109,16 @@ export function toMessage(item: TableItem) {
  * desk, everywhere else.
  */
 export async function listChats(space: Space, userId: string, deskId: string | null = null): Promise<TableItem[]> {
+  if (deskId) await seenDesk(space, userId, deskId);
   const chats = await queryByPk(space.pk, space.chats.prefix);
   return chats.filter((chat) => (chat.visibility === "public" || chat.startedBy === userId) && ((chat.deskId as string | undefined) ?? null) === deskId).sort((a, b) => (b.lastMessageAt as string).localeCompare(a.lastMessageAt as string));
 }
 
-/** A chat the user can see; someone else's private chat is not found. */
+/** A chat the user can see; someone else's private chat, or one on a desk they aren't on, is not found. */
 export async function chatFor(space: Space, chatId: string, userId: string): Promise<TableItem> {
   const chat = await getItem(space.pk, space.chats.for(chatId));
   if (!chat || (chat.visibility === "private" && chat.startedBy !== userId)) throw notFound("Chat");
+  if (chat.deskId && !(await seesDesk(space, userId, chat.deskId as string))) throw notFound("Chat");
   return chat;
 }
 
@@ -202,7 +204,7 @@ async function ask(space: Space, chatId: string, userId: string, { text, attachm
 export async function startChat(space: Space, userId: string, raw: Question, engine: ManagerEngine, purpose?: ChatPurpose) {
   const question = await questionFrom(space, raw);
   if (raw.deskId !== undefined && typeof raw.deskId !== "string") throw badRequest("deskId must be a desk's id");
-  if (raw.deskId) await deskItem(space, raw.deskId);
+  if (raw.deskId) await seenDesk(space, userId, raw.deskId);
   const text = question.text || `Attached ${question.attachments.map((attachment) => attachment.name).join(", ")}`;
   const now = new Date().toISOString();
   const chat: TableItem = {

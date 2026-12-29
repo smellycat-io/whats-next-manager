@@ -21,6 +21,8 @@ function toMember(scope: Scope, item: TableItem) {
     via: scope.kind,
     /** On a Workspace, the only Projects it gives them; null for all of them. */
     projectIds: scope.kind === "workspace" ? ((item.projectIds as string[] | undefined) ?? null) : undefined,
+    /** On a Workspace, the only desks they see (desk-access.ts); null for all of them. */
+    deskIds: scope.kind === "workspace" ? ((item.deskIds as string[] | undefined) ?? null) : undefined,
   };
 }
 
@@ -135,8 +137,8 @@ export async function changeRole(scope: Scope, userId: string, role: ProjectRole
   if (role === NO_ACCESS && current.joinedVia !== "override") throw badRequest("Only a Workspace member can be given no access to one of its Projects");
   if (current.role === "owner" && role !== "owner") await assertAnotherOwnerRemains(scope, userId);
 
-  // An owner has all of a Workspace's Projects.
-  const updated = { ...current, role, ...(scope.kind === "workspace" && role === "owner" ? { projectIds: undefined } : {}) };
+  // An owner has all of a Workspace's Projects and desks.
+  const updated = { ...current, role, ...(scope.kind === "workspace" && role === "owner" ? { projectIds: undefined, deskIds: undefined } : {}) };
   await putItem(updated);
   if (!canBeAssigned(toRole(role))) await Promise.all((await affectedProjectIds(scope)).map((projectId) => handOffIfUnassignable(projectId, userId)));
   return toMember(scope, updated);
