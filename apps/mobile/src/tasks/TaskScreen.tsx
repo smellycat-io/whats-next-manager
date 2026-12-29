@@ -3,12 +3,14 @@ import { BackHandler, Pressable, ScrollView, StyleSheet, Text, View } from "reac
 import { TASK_STATUSES, type Task, type TaskInput } from "life-dashboard-shared-types";
 import {
   AGENT_STATE_LABELS,
+  areaChoices,
   deskSpacesOfProject,
   hasActiveAgent,
   sortSubtasks,
   statusChange,
   type TaskDirectory,
   timeAgo,
+  toggledArea,
   waitingLookup,
 } from "life-dashboard-task-rules";
 import { Badge } from "../Badge";
@@ -36,6 +38,7 @@ export function TaskScreen({ task, tasks, directory, error, onUpdate, onBack }: 
   const sharedProject = directory.sharedProjectOf(task);
   // The desks it can go on: its project's, and a shared project's Workspace's (DESKS.md).
   const desks = useDesksOf(deskSpacesOfProject(task.projectId, directory));
+  const areas = areaChoices(task, directory);
   const progress = useTaskUpdates(task.id, hasActiveAgent(task), sharedProject?.id);
   const waiting = waitingLookup(tasks)(task);
   const level = directory.priorityName(task);
@@ -77,6 +80,17 @@ export function TaskScreen({ task, tasks, directory, error, onUpdate, onBack }: 
 
       <View style={styles.facts}>
         <Fact label="Filed under">{directory.filedUnder(task) || "Not sorted yet"}</Fact>
+        {areas.length > 0 && (
+          <View style={styles.fact}>
+            <Text style={styles.factLabel}>Areas</Text>
+            <View style={styles.deskChoices}>
+              {/* Its project's Area comes with the project; the rest add to it (AREAS.md, Tasks). */}
+              {areas.map((area) => (
+                <Pill key={area.id} label={area.from ? `${area.name} · with ${area.from}` : area.name} on={area.on} onPress={() => area.from === null && onUpdate(toggledArea(task, area.id))} />
+              ))}
+            </View>
+          </View>
+        )}
         {desks.length > 0 &&
           (readOnly ? (
             <Fact label="Desk">{desks.find((desk) => desk.id === task.deskId)?.name ?? "No desk"}</Fact>
