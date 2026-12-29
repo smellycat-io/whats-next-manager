@@ -1,7 +1,7 @@
-import { useEffect, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import type { Desk } from "life-dashboard-shared-types";
-import { filterKey, type SpaceItem, type TaskFilter } from "life-dashboard-task-rules";
+import { type DeskSpace, deskNamesOf, filterKey, type SpaceItem, type TaskFilter } from "life-dashboard-task-rules";
 import { useServices } from "./services";
 import { chatSummary, useWorkspaceChats } from "life-dashboard-team-chat";
 import { badgeText } from "life-dashboard-task-rules";
@@ -12,6 +12,7 @@ import { BudgetScreen, type BudgetScope } from "./budget/BudgetScreen";
 import { usePreviews } from "./usePreviews";
 import { type DashboardOf, DashboardScreen } from "./dashboard/DashboardScreen";
 import { DeskScreen } from "./desks/DeskScreen";
+import { DeskNamesContext, useDesksOf } from "./desks/useDesksOf";
 import { LadderScreen } from "./ladder/LadderScreen";
 import { TaskScreen } from "./tasks/TaskScreen";
 import { TodosScreen } from "./tasks/TodosScreen";
@@ -53,6 +54,10 @@ export function MainScreen({ onSignOut }: { onSignOut: () => void }) {
   // The tab's badge: unread private messages and @mentions (CHAT.md, In the apps).
   const chatBadge = chatSummary(teamChats.chats.values()).badge;
   const openTask = allTasks.find((task) => task.id === openTaskId);
+  // Every desk's name, for task rows' "where" line: the Workspaces' and projects' desks.
+  const deskSpaces: DeskSpace[] = [...workspaces.map(({ id }) => ({ kind: "workspace" as const, id })), ...directory.projectsByName().map(({ id }) => ({ kind: "project" as const, id }))];
+  const deskNames = deskNamesOf(useDesksOf(deskSpaces));
+  const withDeskNames = (screen: ReactNode) => <DeskNamesContext.Provider value={deskNames}>{screen}</DeskNamesContext.Provider>;
 
   function openSpace(item: Pick<SpaceItem, "kind" | "id">) {
     listVisits.recordVisit(filterKey(item));
@@ -71,10 +76,10 @@ export function MainScreen({ onSignOut }: { onSignOut: () => void }) {
   }
   if (editingLadder) return <LadderScreen tasksState={tasksState} onBack={() => setEditingLadder(false)} />;
   if (openDesk && tab === "home") {
-    return <DeskScreen key={openDesk.deskId} space={openDesk.space} deskId={openDesk.deskId} tasksState={tasksState} onOpenTask={setOpenTaskId} onBack={() => setOpenDesk(null)} />;
+    return withDeskNames(<DeskScreen key={openDesk.deskId} space={openDesk.space} deskId={openDesk.deskId} tasksState={tasksState} onOpenTask={setOpenTaskId} onBack={() => setOpenDesk(null)} />);
   }
 
-  return (
+  return withDeskNames(
     <View style={styles.screen}>
       <View style={styles.body}>
         {tab === "home" && (

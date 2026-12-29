@@ -236,6 +236,6 @@ cost includes the searches.
    Workspace's and Project's dashboards, and the desk screen in one
    column (ask its manager with past chats, latest report, gaps with
    Check for gaps, Research it and Add a task, tasks, reports read-only,
-   what it covers). New desk and desk settings stay on the web. Next
-   (8b): the desk in a task row's "where" line and a Desk choice on the
-   task screen.
+   what it covers). New desk and desk settings stay on the web. **8b
+   built:** the desk in a task row's "where" line ("MAF · Trust
+   formation") and a Desk choice on the task screen.

@@ -1,7 +1,8 @@
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import type { Task } from "life-dashboard-shared-types";
-import { AGENT_STATE_LABELS, dueLabel, isWaiting, localToday, type TaskDirectory, type Waiting } from "life-dashboard-task-rules";
+import { AGENT_STATE_LABELS, deskName, dueLabel, isWaiting, localToday, type TaskDirectory, type Waiting } from "life-dashboard-task-rules";
 import { Badge } from "../Badge";
+import { useDeskNames } from "../desks/useDesksOf";
 import { AGENT_TONES, ASSIGNEE_TONE, colors, DUE_TONES, NEUTRAL_TONE, radius, spacing, STATUS_TONES, WAITING_TONE } from "../theme";
 
 interface TaskRowProps {
@@ -16,7 +17,8 @@ interface TaskRowProps {
 /** One task in the list, like the web app's card; tapping it opens its details, its circle marks it done. */
 export function TaskRow({ task, directory, waiting, onOpen, onComplete }: TaskRowProps) {
   const level = directory.priorityName(task);
-  const where = directory.filedUnder(task);
+  // Where it's filed, and the desk it's on: "MAF · Trust formation".
+  const where = [directory.filedUnder(task), deskName(task, useDeskNames())].filter(Boolean).join(" · ");
   const assignee = directory.assigneeName(task);
   const doneSubtasks = task.subtasks.filter((subtask) => subtask.completed).length;
   const due = task.deadline ? dueLabel(task.deadline, localToday(), task.completed) : null;
