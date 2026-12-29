@@ -96,7 +96,7 @@ export function Composer({ space, label, placeholder, submitLabel, onSend, disab
         {error && <p className="status error">{error}</p>}
       </div>
       <input ref={picker} type="file" multiple hidden onChange={(event) => add(event.target.files)} />
-      <button type="button" className="quiet" onClick={() => picker.current?.click()} disabled={busy !== null}>
+      <button type="button" className="outline-button" onClick={() => picker.current?.click()} disabled={busy !== null}>
         Attach
       </button>
       <button type="submit" disabled={empty || disabled || busy !== null}>

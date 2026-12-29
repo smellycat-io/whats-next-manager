@@ -15,8 +15,9 @@ front and an arrow on it. The apostrophe in the name takes the icon's color.
 - Use the files as they are. Typing the name in the brand font does not
   give the logo, because the apostrophe is custom.
 - `logo-on-light.svg` on white or pale backgrounds; `logo-on-dark.svg` on
-  evergreen or dark ones. The web sidebar switches between them with the
-  color scheme (`Logo` in `layout/AppShell.tsx`).
+  evergreen or dark ones. The web sidebar is evergreen, so it always uses
+  `logo-on-dark.svg`; the narrow-screen top bar switches with the color
+  scheme (`Logo` in `layout/AppShell.tsx`).
 - `icon-on-light.svg` / `icon-on-dark.svg` where the name is already
   nearby. `app-icon.svg` is the app icon.
 - Keep clear space of half the icon's width. Smallest logo: 110px wide.
@@ -38,6 +39,10 @@ white is unreadable: on light backgrounds use `accent`. In dark mode
 
 The tokens (light and dark) are in `apps/web/src/styles.css` `:root` and
 `apps/mobile/src/theme.ts` `colors`; keep both in step with the kit.
+
+The web sidebar is a brand panel, as in the Dec 17 wireframes: `brand`
+background, `brand-text` links, `brand-muted` section labels and quiet
+links, and the current page as an `accent` pill.
 
 ## Type
 
