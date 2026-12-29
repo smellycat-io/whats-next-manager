@@ -3,6 +3,7 @@ import { TableItem, deleteItem, getItem, putItem, queryByPk } from "../db/client
 import { METADATA_SK, sortKeys } from "../db/keys";
 import { badRequest, conflict } from "../http/errors";
 import type { Account } from "../auth/account";
+import { assertWorkspaceDesks, limitToDesks, workspaceDeskIds } from "./desk-access";
 import { sendEmail } from "./mailer";
 import { join, limitToProjects } from "./members";
 import type { ProjectRole } from "./project-roles";
@@ -38,6 +39,8 @@ function toEmailInvite(item: TableItem) {
     emailed: item.emailed === true,
     /** For a Workspace, the only Projects they'll get; null for all. */
     projectIds: (item.projectIds as string[] | undefined) ?? null,
+    /** For a Workspace, the only desks they'll see; null for all. */
+    deskIds: (item.deskIds as string[] | undefined) ?? null,
   };
 }
 
@@ -72,10 +75,25 @@ function inviteMessage({ email, spaceName, inviter, webOrigin }: InviteEmail) {
  * again changes the role and sends the email again. Someone already on it
  * can't be invited.
  */
-export async function inviteByEmail(scope: Scope, rawEmail: unknown, role: ProjectRole, inviterId: string, inviter: Account, projectIds: string[] | null = null): Promise<EmailInvite> {
+export async function inviteByEmail(
+  scope: Scope,
+  rawEmail: unknown,
+  role: ProjectRole,
+  inviterId: string,
+  inviter: Account,
+  projectIds: string[] | null = null,
+  deskIds: string[] | null = null,
+): Promise<EmailInvite> {
   const email = normalizedEmail(rawEmail);
   if (projectIds !== null) await assertLimitable(scope, role, projectIds);
-  const only = projectIds === null ? {} : { projectIds: [...new Set(projectIds)] };
+  if (deskIds !== null) {
+    if (scope.kind !== "workspace") throw badRequest("Only a Workspace invite can name desks");
+    if (role === "owner") throw badRequest("A Workspace owner has all its desks");
+  }
+  const only = {
+    ...(projectIds !== null && { projectIds: [...new Set(projectIds)] }),
+    ...(deskIds !== null && { deskIds: await assertWorkspaceDesks(scope.id, deskIds) }),
+  };
   const members = await queryByPk(scope.pk, sortKeys.member.prefix);
   if (members.some((member) => typeof member.email === "string" && member.email.toLowerCase() === email)) {
     throw conflict(`${email} is already on this ${scope.label}`);
@@ -128,6 +146,11 @@ export async function claimEmailInvites(userId: string, account: Account): Promi
       if (!existing && invite.projectIds) {
         const stillThere = await workspaceProjectIds(scope.id);
         await limitToProjects(scope.id, userId, (invite.projectIds as string[]).filter((id) => stillThere.includes(id)));
+      }
+      // So are desks deleted since.
+      if (!existing && invite.deskIds) {
+        const stillThere = await workspaceDeskIds(scope.id);
+        await limitToDesks(scope.id, userId, (invite.deskIds as string[]).filter((id) => stillThere.includes(id)));
       }
       claimed.push({ kind: scope.kind, id: scope.id, name: metadata.name as string, role });
     }

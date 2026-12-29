@@ -220,21 +220,29 @@ export async function updateDriveItem(drive: Drive, itemId: string, userId: stri
 }
 
 /** Deletes an item; a folder takes everything inside it along. */
-export async function deleteDriveItem(drive: Drive, itemId: string): Promise<void> {
-  const item = await driveItem(drive, itemId);
-  const all = await driveItems(drive);
-  const going = new Set([itemId]);
+/** The given items' ids with everything in them, however deep. */
+export function withContents(drive: Drive, all: TableItem[], itemIds: Iterable<string>): Set<string> {
+  const found = new Set(itemIds);
   // Parents before children isn't guaranteed, so sweep until nothing new joins.
   for (let grew = true; grew; ) {
     grew = false;
     for (const other of all) {
       const id = drive.items.idOf(other);
-      if (!going.has(id) && going.has(other.parentId as string)) {
-        going.add(id);
+      if (!found.has(id) && found.has(other.parentId as string)) {
+        found.add(id);
         grew = true;
       }
     }
   }
+  return found;
+}
+
+/** Deletes an item and what's in it; `kept` (items hidden from the deleter) refuses the delete if any are inside. */
+export async function deleteDriveItem(drive: Drive, itemId: string, kept: ReadonlySet<string> = new Set()): Promise<void> {
+  const item = await driveItem(drive, itemId);
+  const all = await driveItems(drive);
+  const going = withContents(drive, all, [itemId]);
+  if ([...going].some((id) => kept.has(id))) throw conflict("That folder holds a desk's folder you aren't on");
   await deleteStoredFiles(all.filter((other) => going.has(drive.items.idOf(other))));
   await Promise.all([...going].map((id) => deleteItem(item.pk, drive.items.for(id))));
 }
