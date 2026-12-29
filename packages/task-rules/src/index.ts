@@ -20,3 +20,4 @@ export * from "./search";
 export * from "./chat";
 export * from "./deadlines";
 export * from "./desks";
+export * from "./permissions";

@@ -99,6 +99,12 @@ these are the recommended answers, built 2026-12-29 (review them):
   {kind, id}`; for owners and Managers, `GET /workspaces/:id/access-requests`
   and `POST .../access-requests/approve|decline {userId, kind, id}`. Code:
   `lib/access-requests.ts`.
+- **Web:** **Profile** (`#profile`, beside Account in the sidebar) shows
+  each Workspace and shared Project as a card: the role and its hint,
+  what it allows section by section (`roleAllows` in task-rules), the
+  Project and desk limits, and **You can ask to join** with Ask to join,
+  or "Asked · waiting for an owner or Manager". The setting is a checkbox
+  in a Workspace Project's settings (owners) and in a desk's settings.
 
 ## Sharing documents and files
 
