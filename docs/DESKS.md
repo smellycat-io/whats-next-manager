@@ -231,5 +231,5 @@ cost includes the searches.
    Research it starts a desk chat asking for a report on the gap; Add a
    task opens Add a task with its text. Either marks it handled.
 6. Web search for reports. **Built.**
-7. Limiting people to some desks. Backend **built**; the picker in People and invites next.
+7. Limiting people to some desks. **Built:** backend, and the picker in the Workspace's People and its email invites ("Which desks they see", a Project's desk named "Trust formation · MAF").
 8. The phone: Android, then iPhone.
