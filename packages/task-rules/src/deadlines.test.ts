@@ -131,6 +131,7 @@ describe("clearDate", () => {
     ["Application closes March 15, 2027", "2027-03-15"],
     ["Mar. 15th 2027 (board vote)", "2027-03-15"],
     ["15 Mar 2027", "2027-03-15"],
+    ["Mar 15 2027", "2027-03-15"],
     ["March 15, 2027; confirm by 2027-03-15", "2027-03-15"],
   ])("reads %s", (text, date) => expect(clearDate(text)).toBe(date));
 

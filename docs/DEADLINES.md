@@ -131,6 +131,8 @@ task-rules `deadlines.ts`.
    description, done count and bar, linked tasks (circle to finish, due
    badge, warnings, Unlink then Undo), Suggested by the manager with Link
    and Link all, Link another task, Re-check matches, and past deadlines
-   folded away. **Next:** Add a deadline and Edit on the phone, with typed
-   dates read by `clearDate`. Until then, add deadlines on the web. From the
-   tracker stays on the web.
+   folded away. **Also built:** Add a deadline (a button at the top) and
+   Edit (after the description, with Save, Cancel and Delete, which asks
+   first). The date is typed and read by `clearDate`, so "Mar 15 2027",
+   "3/15/2027" and "2027-03-15" all work, and the form shows what it read.
+   From the tracker stays on the web.
