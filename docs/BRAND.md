@@ -41,8 +41,12 @@ The tokens (light and dark) are in `apps/web/src/styles.css` `:root` and
 `apps/mobile/src/theme.ts` `colors`; keep both in step with the kit.
 
 The web sidebar is a brand panel, as in the Dec 17 wireframes: `brand`
-background, `brand-text` links, `brand-muted` section labels and quiet
-links, and the current page as an `accent` pill.
+background, `brand-text` links, `brand-muted` section labels, "None yet"
+and footer links, the current page as an `accent` pill, unread counts as
+`signal` pills, and heading apostrophes in `signal`. On narrow screens the
+top bar stays `surface-sunk`. A page's own list, like a chat's, marks its
+current item the same way, as an `accent` pill. `surface-sunk` is for wells,
+neutral badges, the view switch's track and the narrow-screen top bar.
 
 ## Type
 
@@ -80,6 +84,15 @@ so its headings are checked by review.
 Spacing steps are 4, 8, 12, 16 and 24px. Inputs, rows and standard cards
 use an 8px radius; the Next card uses 20px. Primary buttons and badges are
 pills.
+
+- **Primary button:** an `accent` pill.
+- **Secondary button** (`.outline-button`): an outlined pill, with a
+  `surface` fill, a `border` edge, and `text` at label weight. Attach, New
+  desk, Add project and See what's coming use it.
+- **View switch** (`ViewSwitch`): pills on a `surface-sunk` track, with the
+  chosen one an `accent` pill and counts inside. Page views, tracker tabs
+  and the settings tabs all use it.
+- **Settings:** each setting is on its own card.
 
 ## The Next card
 

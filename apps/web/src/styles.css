@@ -1804,11 +1804,25 @@ button.danger {
   border-top: 0;
   padding-top: 0.25rem;
 }
-.connections,
-.account {
+.connections {
   max-width: 44rem;
   display: grid;
   gap: 0.75rem;
+}
+/* Your settings (wireframes): tabs, then each setting on its own card. */
+.account {
+  max-width: 60rem;
+  display: grid;
+  gap: var(--space-md);
+}
+.account p,
+.account h2 {
+  margin: 0;
+}
+.settings-card > button,
+.settings-card > .confirm,
+.settings-card .field {
+  justify-self: start;
 }
 .connections ol {
   display: grid;
@@ -1854,7 +1868,6 @@ button.danger {
 .profile-limits dt {
   font-weight: 600;
 }
-.account h2,
 .connections h2 {
   margin-top: 1rem;
 }
@@ -1865,7 +1878,6 @@ button.danger {
   border-radius: 6px;
   background: var(--surface);
 }
-.account > button,
 .mfa-setup button {
   justify-self: start;
 }
@@ -2414,8 +2426,7 @@ button.calendar-day[aria-pressed="true"] {
   display: flex;
   gap: 2px;
 }
-.mark-due,
-.mark-event {
+.mark-due {
   display: inline-block;
   width: 0.45rem;
   height: 0.45rem;
@@ -2423,9 +2434,6 @@ button.calendar-day[aria-pressed="true"] {
 }
 .mark-due {
   border: 1.5px solid currentColor;
-}
-.mark-event {
-  background: currentColor;
 }
 .calendar-key {
   display: flex;
@@ -3075,12 +3083,18 @@ button.calendar-item:hover {
   border-right: 1px solid var(--border);
   overflow: auto;
 }
-.team-chat-list h1 {
-  margin: 0 0 0.75rem 0.5rem;
-  font-size: 1.2rem;
+/* The list's name and Private are labels (wireframes); the chat's own title is the big one. */
+.team-chat-list h1,
+.team-chat-list h3 {
+  margin: 0 0 0.5rem 0.5rem;
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 600;
+  letter-spacing: 0;
+  color: var(--muted);
 }
 .team-chat-list h3 {
-  margin: 1rem 0 0.25rem 0.5rem;
+  margin-top: 1rem;
 }
 .team-chat-list > p,
 .team-chat-list > button {
@@ -3094,8 +3108,10 @@ button.calendar-item:hover {
   color: inherit;
   text-decoration: none;
 }
+/* The chosen chat: an accent pill, like the sidebar's current page. */
 .team-chat-link.active {
-  background: var(--surface);
+  background: var(--accent);
+  color: var(--accent-text);
   font-weight: 600;
 }
 .team-chat-link.unread {

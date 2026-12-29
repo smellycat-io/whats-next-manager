@@ -90,11 +90,11 @@ export function ChatPage({ workspace, chatId, chats, onChatsChanged, currentUser
   return (
     <div className="team-chat">
       <nav className="team-chat-list" aria-label={`${workspace.name} chat`}>
-        <Heading level={1}>{workspace.name}</Heading>
+        <Heading level={1}>{workspace.name} chat</Heading>
         <a href={chatHash(workspace.id)} className={`team-chat-link${!chatId ? " active" : ""}${general?.unread ? " unread" : ""}`} aria-current={!chatId ? "page" : undefined}>
           # general {general && badge(badgeCount(general, false))}
         </a>
-        <Heading level={3}>Private chats</Heading>
+        <Heading level={3}>Private</Heading>
         {chats?.privateChats.length === 0 && <p className="chat-meta">None yet.</p>}
         {chats?.privateChats.map((chat) => (
           <a

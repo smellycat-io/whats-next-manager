@@ -7,19 +7,16 @@ import { messageOf } from "../errors";
 import { Heading } from "../layout/Heading";
 import { ROLE_HINTS, ROLE_LABELS } from "../projects/members";
 
-export const PROFILE_HASH = "#profile";
-
 /**
- * Your profile (PERMISSIONS.md, Profiles): for each Workspace and shared
- * Project you're on, your role and what it allows, your limits, and the
- * Projects and desks you can ask to join.
+ * Settings' Profile tab (PERMISSIONS.md, Profiles): for each Workspace and
+ * shared Project you're on, a card with your role and what it allows, your
+ * limits, and the Projects and desks you can ask to join.
  */
-export function ProfilePage({ directory }: { directory: TaskDirectory }) {
+export function ProfileSpaces({ directory }: { directory: TaskDirectory }) {
   const workspaces = directory.workspacesByName();
   const projects = directory.projectsByName().filter((project) => project.shared && !project.workspaceId && project.role);
   return (
-    <section className="account profile" aria-label="Profile">
-      <Heading level={1}>Profile</Heading>
+    <>
       <p>What you can do in each shared space, and anything you can ask to join.</p>
       {workspaces.length === 0 && projects.length === 0 && <p className="empty">You aren't in any Workspaces or shared Projects yet.</p>}
       {workspaces.map((workspace) => (
@@ -33,7 +30,7 @@ export function ProfilePage({ directory }: { directory: TaskDirectory }) {
           <RoleAllows role={project.role!} />
         </article>
       ))}
-    </section>
+    </>
   );
 }
 
