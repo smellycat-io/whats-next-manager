@@ -42,6 +42,7 @@ import { useBudget } from "./useBudget";
 import { useCalendarDeadlines } from "./useCalendarDeadlines";
 import { useTrackers } from "./useTrackers";
 import { Heading } from "../Heading";
+import { DeadlinesView } from "../deadlines/DeadlinesView";
 import { DesksCard } from "../desks/DesksCard";
 import { useDesks } from "../desks/useDesks";
 
@@ -68,7 +69,7 @@ interface DashboardScreenProps {
 }
 
 /** The phone's views of a space (BUDGETS.md, Dashboards); List opens To-dos. Kanban, Tracker and the rest join as their screens are built. */
-type DashboardView = "dashboard" | "list" | "questions";
+type DashboardView = "dashboard" | "list" | "deadlines" | "questions";
 
 /**
  * A dashboard as one scrolling screen, in the wireframe's order (BUDGETS.md,
@@ -110,7 +111,7 @@ export function DashboardScreen({ of, tasksState, currentUserId, budgetOn, visit
   const groups = questionGroups(scope, tasks, trackers, today, { costs: budgetOn });
   const views: { view: DashboardView; label: string }[] = [
     { view: "dashboard", label: "Dashboard" },
-    ...(of.kind === "home" ? [] : [{ view: "list" as const, label: "List" }]),
+    ...(of.kind === "home" ? [] : [{ view: "list" as const, label: "List" }, { view: "deadlines" as const, label: "Deadlines" }]),
     { view: "questions", label: "Questions" },
   ];
   const header = (
@@ -123,6 +124,15 @@ export function DashboardScreen({ of, tasksState, currentUserId, budgetOn, visit
       switcher={<ViewSwitch views={views} current={view} onChange={(next) => (next === "list" && of.kind !== "home" ? onOpenList(of) : setView(next))} />}
     />
   );
+
+  if (view === "deadlines" && of.kind !== "home") {
+    return (
+      <ScrollView contentContainerStyle={styles.content}>
+        {header}
+        <DeadlinesView of={of} tasksState={tasksState} onOpenTask={onOpenTask} />
+      </ScrollView>
+    );
+  }
 
   if (view === "questions") {
     return (

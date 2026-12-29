@@ -51,7 +51,7 @@ export const NEUTRAL_TONE: BadgeTone = { color: colors.muted, backgroundColor: c
 export const WAITING_TONE: BadgeTone = { color: "#7a5c00", backgroundColor: "#fdf3d6" };
 
 const RUNNING_TONE: BadgeTone = { color: "#1d5fa8", backgroundColor: "#e3eefb" };
-const ERROR_TONE: BadgeTone = { color: colors.error, backgroundColor: colors.errorBg };
+export const ERROR_TONE: BadgeTone = { color: colors.error, backgroundColor: colors.errorBg };
 
 /** Matches the web app's status badge colors. */
 export const STATUS_TONES: Record<TaskStatus, BadgeTone> = {
