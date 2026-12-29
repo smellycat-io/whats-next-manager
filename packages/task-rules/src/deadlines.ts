@@ -1,4 +1,4 @@
-import { can, type CalendarDeadline, type Deadline, type Task } from "life-dashboard-shared-types";
+import { can, type CalendarDeadline, type Deadline, type Task, type TrackerRow } from "life-dashboard-shared-types";
 import { shortDate } from "./dashboard";
 import type { TaskDirectory } from "./directory";
 import { matchesFilter } from "./filters";
@@ -114,4 +114,67 @@ export function linksLine(deadline: Deadline, linked: Task[]): string {
   const count = `${linked.length} task${linked.length === 1 ? "" : "s"} linked`;
   const auto = new Set(deadline.links.filter((link) => link.source === "auto").map((link) => link.taskId));
   return linked.length > 0 && linked.every((task) => auto.has(task.id)) ? `${count} from the description` : count;
+}
+
+const MONTH_NAMES = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"];
+
+function isoDate(year: number, month: number, day: number): string | null {
+  const date = new Date(Date.UTC(year, month - 1, day));
+  if (date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) return null;
+  return date.toISOString().slice(0, 10);
+}
+
+function monthOf(word: string): number | null {
+  const index = MONTH_NAMES.findIndex((name) => word.length >= 3 && name.startsWith(word.toLowerCase().replace(/\.$/, "")));
+  return index === -1 ? null : index + 1;
+}
+
+// The full dates a tracker cell can hold: 2027-03-15, 3/15/2027, March 15, 2027 (or Mar 15 2027), 15 March 2027.
+const DATE_PATTERNS: { pattern: RegExp; read: (match: RegExpMatchArray) => string | null }[] = [
+  { pattern: /\b(\d{4})-(\d{2})-(\d{2})\b/g, read: ([, y, m, d]) => isoDate(+y, +m, +d) },
+  { pattern: /\b(\d{1,2})\/(\d{1,2})\/(\d{4})\b/g, read: ([, m, d, y]) => isoDate(+y, +m, +d) },
+  { pattern: /\b([A-Za-z]{3,9}\.?) (\d{1,2})(?:st|nd|rd|th)?,? (\d{4})\b/g, read: ([, m, d, y]) => (monthOf(m) ? isoDate(+y, monthOf(m)!, +d) : null) },
+  { pattern: /\b(\d{1,2}) ([A-Za-z]{3,9}\.?),? (\d{4})\b/g, read: ([, d, m, y]) => (monthOf(m) ? isoDate(+y, monthOf(m)!, +d) : null) },
+];
+
+/**
+ * The one date a tracker's Deadlines cell gives, as YYYY-MM-DD; null when
+ * it isn't clear: no full date (a month without a year doesn't count), one
+ * that doesn't exist, or two different dates.
+ */
+export function clearDate(text: string): string | null {
+  const dates = new Set<string>();
+  for (const { pattern, read } of DATE_PATTERNS) {
+    for (const match of text.matchAll(pattern)) {
+      const date = read(match);
+      if (date) dates.add(date);
+    }
+  }
+  return dates.size === 1 ? [...dates][0] : null;
+}
+
+/** A Programs row whose Deadlines cell has a clear date, offered as a deadline. */
+export interface TrackerOffer {
+  rowId: string;
+  name: string;
+  date: string;
+  /** The cell's text, kept as what has to be true by then. */
+  description: string;
+}
+
+/**
+ * The tracker's Programs rows a Deadlines tab offers to add (DEADLINES.md,
+ * From the tracker): those whose Deadlines cell has a clear date and that
+ * aren't a deadline yet. Soonest first.
+ */
+export function trackerOffers(rows: TrackerRow[], deadlines: Pick<Deadline, "trackerRowId">[]): TrackerOffer[] {
+  const added = new Set(deadlines.map((deadline) => deadline.trackerRowId));
+  return rows
+    .filter((row) => row.tab === "programs" && !added.has(row.id))
+    .flatMap((row) => {
+      const cell = (row.cells.deadlines ?? "").trim();
+      const date = clearDate(cell);
+      return date ? [{ rowId: row.id, name: row.cells.name?.trim() || "Program", date, description: cell }] : [];
+    })
+    .sort((a, b) => a.date.localeCompare(b.date));
 }

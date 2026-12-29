@@ -696,6 +696,8 @@ export interface Deadline {
   matching: "working" | "queued" | null;
   /** When the manager last checked, or null if it never has. */
   matchedAt: string | null;
+  /** The tracker's Programs row it was made from (DEADLINES.md, From the tracker), or null. */
+  trackerRowId: string | null;
 }
 
 export interface DeadlineLink {
@@ -706,7 +708,8 @@ export interface DeadlineLink {
   linkedAt: string;
 }
 
-export type DeadlineInput = Partial<Pick<Deadline, "name" | "date" | "description">>;
+/** trackerRowId is set only when it's made, from the tracker. */
+export type DeadlineInput = Partial<Pick<Deadline, "name" | "date" | "description">> & { trackerRowId?: string };
 
 /** A deadline as a calendar shows it: no links; on Home, with its space's name. */
 export type CalendarDeadline = Pick<Deadline, "id" | "name" | "date" | "space"> & { spaceName?: string };
