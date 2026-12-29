@@ -221,6 +221,8 @@ export interface SharedProjectSettings {
   includeUnassignedDueSoon: boolean;
   /** Takes over the tasks of anyone who leaves. */
   backupAssigneeUserId: string | null;
+  /** In a Workspace: its people who aren't on it can see it on their profile and ask to join (PERMISSIONS.md, Profiles). */
+  joinable: boolean;
 }
 
 export interface Project {
@@ -658,6 +660,8 @@ export interface Desk {
   gapsCheckedAt: string | null;
   /** Its gaps not yet handled: the card's "open questions". */
   openQuestions: number;
+  /** Its Workspace's people who aren't on it can see it on their profile and ask to join (PERMISSIONS.md, Profiles). */
+  joinable: boolean;
   createdBy: string;
   createdAt: string;
   updatedAt: string;
@@ -672,7 +676,38 @@ export interface DeskGap {
   handledAt: string | null;
 }
 
-export type DeskInput = Partial<Pick<Desk, "name" | "covers">>;
+export type DeskInput = Partial<Pick<Desk, "name" | "covers" | "joinable">>;
+
+/** A Project or desk in a Workspace that someone can ask to join (PERMISSIONS.md, Profiles). */
+export interface JoinTarget {
+  kind: "project" | "desk";
+  id: string;
+  name: string;
+  /** For a desk, the Project or Workspace it's in. */
+  spaceName: string;
+}
+
+/** What someone has on a Workspace, for their profile: role, limits, and what they can ask to join. */
+export interface MyWorkspaceAccess {
+  role: ProjectRole;
+  /** The Projects they're limited to; null for all of them. */
+  projectIds: string[] | null;
+  /** The desks they're limited to; null for all of them. */
+  deskIds: string[] | null;
+  /** Projects and desks marked "anyone can ask to join" that they aren't on. */
+  joinable: JoinTarget[];
+  /** Those they've asked to join, waiting on an owner or Manager. */
+  requested: JoinTarget[];
+}
+
+/** Someone asking to join a Project or desk, as owners and Managers see it in People. */
+export interface AccessRequest {
+  userId: string;
+  /** Their name, or their email when they have none. */
+  name: string;
+  target: JoinTarget;
+  requestedAt: string;
+}
 
 /**
  * A date something has to be done by, in a Workspace, Project or Area

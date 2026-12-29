@@ -71,6 +71,35 @@ changes for Staff: they stop seeing budgets and tasks' costs. Viewers
 stop seeing the AI manager's chats. Owners keep everything. "Member" still means anyone with a
 role on a space, whatever the role.
 
+## Profiles and asking to join
+
+Requested 2026-12-28: each person gets a profile showing their
+permissions, the parts of a Workspace they aren't on that they could
+join, and a way to ask. Elise was away when the questions went out, so
+these are the recommended answers, built 2026-12-29 (review them):
+- **What can be asked for:** a Workspace's Projects and desks stay hidden
+  from people limited out of them, as before, unless the Project's owner
+  (in its settings) or the desk's settings mark it **Anyone in the
+  Workspace can ask to join** (`joinable`, off by default). Only then does
+  it show, by name, on the profile of someone it's hidden from. A desk in
+  a Project they don't reach shows once they have the Project. Someone
+  given their own role on a Project (even No access) was placed there by
+  hand and isn't offered it.
+- **Who decides:** the Workspace's owners and Managers (People: edit),
+  in People: Approve adds it to the person's Project or desk list (the
+  same as ticking it in their limits), and Decline drops the request.
+  Both are in the audit log (`people.access_approved`,
+  `people.access_declined`), as is the asking (`people.access_requested`).
+- **The profile** shows, for each Workspace and shared Project: the
+  person's role and what it allows by section (the table above), their
+  limits ("Only MAF, PEN"; "No desks"), what they can ask to join with
+  **Ask to join**, and what they've asked for.
+- **API:** `GET /workspaces/:id/me` (role, `projectIds`, `deskIds`,
+  `joinable`, `requested`); `POST /workspaces/:id/access-requests
+  {kind, id}`; for owners and Managers, `GET /workspaces/:id/access-requests`
+  and `POST .../access-requests/approve|decline {userId, kind, id}`. Code:
+  `lib/access-requests.ts`.
+
 ## Sharing documents and files
 
 Decided 2026-12-17. A document, file or folder is shared with

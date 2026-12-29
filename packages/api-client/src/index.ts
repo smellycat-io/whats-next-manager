@@ -1,4 +1,5 @@
 import type {
+  AccessRequest,
   Area,
   AreaInput,
   ArchivedDocuments,
@@ -10,6 +11,8 @@ import type {
   Desk,
   DeskInput,
   DeadlineInput,
+  JoinTarget,
+  MyWorkspaceAccess,
   DeadlineLink,
   DriveItem,
   DriveItemInput,
@@ -250,6 +253,27 @@ export class ApiClient {
   /** Limits a Workspace member to some of its desks (its own and its Projects'); null gives them all. */
   limitToDesks(workspaceId: string, userId: string, deskIds: string[] | null): Promise<ProjectMember> {
     return this.request("PUT", scopePath({ kind: "workspace", id: workspaceId }, `/members/${encodeURIComponent(userId)}/desks`), { deskIds });
+  }
+
+  // Profiles and asking to join (PERMISSIONS.md, Profiles)
+
+  /** The caller's role and limits on a Workspace, and what they can ask to join. */
+  myWorkspaceAccess(workspaceId: string): Promise<MyWorkspaceAccess> {
+    return this.request("GET", scopePath({ kind: "workspace", id: workspaceId }, "/me"));
+  }
+
+  askToJoin(workspaceId: string, target: Pick<JoinTarget, "kind" | "id">): Promise<MyWorkspaceAccess> {
+    return this.request("POST", scopePath({ kind: "workspace", id: workspaceId }, "/access-requests"), { kind: target.kind, id: target.id });
+  }
+
+  /** A Workspace's open requests to join; for its owners and Managers. */
+  accessRequests(workspaceId: string): Promise<AccessRequest[]> {
+    return this.request("GET", scopePath({ kind: "workspace", id: workspaceId }, "/access-requests"));
+  }
+
+  decideAccessRequest(workspaceId: string, request: Pick<AccessRequest, "userId" | "target">, approve: boolean): Promise<void> {
+    const body = { userId: request.userId, kind: request.target.kind, id: request.target.id };
+    return this.request("POST", scopePath({ kind: "workspace", id: workspaceId }, `/access-requests/${approve ? "approve" : "decline"}`), body);
   }
 
   limitToProjects(workspaceId: string, userId: string, projectIds: string[] | null): Promise<ProjectMember> {

@@ -22,6 +22,7 @@ import { driveRouter } from "./drive";
 import { trackerRouter } from "./tracker";
 import { inviteLinksRouter } from "./invite-links";
 import { meetingsRouter } from "./meetings";
+import { accessRequestsRouter } from "./access-requests";
 import { membersRouter } from "./members";
 import { workspaceChatRouter } from "./team-chat";
 
@@ -36,6 +37,7 @@ workspacesRouter.use(requireUserId);
 // The :workspaceId from this route, for the routers mounted under it.
 const scopeOf = (req: Request) => workspaceScope((req.params as { workspaceId: string }).workspaceId);
 workspacesRouter.use("/:workspaceId/members", membersRouter(scopeOf));
+workspacesRouter.use("/:workspaceId", accessRequestsRouter(scopeOf));
 workspacesRouter.use("/:workspaceId/invite-links", inviteLinksRouter(scopeOf));
 workspacesRouter.use("/:workspaceId/meetings", meetingsRouter(scopeOf));
 /** The Workspace as a space, for someone on it whose role meets `need`. */

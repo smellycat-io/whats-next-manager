@@ -30,6 +30,8 @@ export const sortKeys = {
   // FILING_LESSON#<taskId>: what the dispatcher learned from one of the user's tasks.
   filingLesson: new SortKey("FILING_LESSON#"),
   inviteLink: new SortKey("INVITE_LINK#"),
+  // ACCESS_REQUEST#<userId>#<kind>#<targetId>: someone asking to join a Project or desk, in its Workspace's partition.
+  accessRequest: new SortKey("ACCESS_REQUEST#"),
   // A person on a shared Project or a Workspace, in its partition.
   member: new SortKey("MEMBER#"),
   // MEETING#<createdAt>#<meetingId>: a Workspace's Google Meet, in its partition.
