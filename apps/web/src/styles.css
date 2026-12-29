@@ -3431,9 +3431,16 @@ button.calendar-item:hover {
   border-radius: var(--radius);
   background: var(--surface-sunk);
 }
-.might-fit h3 {
+.might-fit h3,
+.might-fit-title {
   margin: 0;
   font-size: 13px;
+  font-weight: 700;
+}
+.request-actions {
+  display: flex;
+  gap: var(--space-sm);
+  align-items: center;
 }
 .might-fit-row {
   display: flex;

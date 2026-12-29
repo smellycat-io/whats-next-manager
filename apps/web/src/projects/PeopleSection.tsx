@@ -1,5 +1,5 @@
 import type { ProjectMember, ProjectRole } from "life-dashboard-shared-types";
-import { memberName } from "life-dashboard-task-rules";
+import { joinTargetLabel, memberName } from "life-dashboard-task-rules";
 import { useState } from "react";
 import { ConfirmButton } from "./ConfirmButton";
 import { DESK_LIMIT, type LimitChoice, type LimitKind, LimitPicker, PROJECT_LIMIT, limitSummary } from "./LimitPicker";
@@ -54,6 +54,26 @@ export function PeopleSection({ people, currentUserId, callerRole, canManage, sc
   return (
     <section className="panel-section" aria-label="People">
       <Heading level={3}>People</Heading>
+      {people.requests.length > 0 && (
+        <section className="might-fit" aria-label="Asking to join">
+          <p className="might-fit-title">Asking to join</p>
+          {people.requests.map((request) => (
+            <div key={`${request.userId}:${request.target.kind}:${request.target.id}`} className="might-fit-row">
+              <span>
+                {request.name} asks to join {joinTargetLabel(request.target)}
+              </span>
+              <span className="request-actions">
+                <button type="button" className="outline-button small" onClick={() => void people.decide(request, true)}>
+                  Approve
+                </button>
+                <button type="button" className="quiet" onClick={() => void people.decide(request, false)}>
+                  Decline
+                </button>
+              </span>
+            </div>
+          ))}
+        </section>
+      )}
       <ul className="people">
         {people.members.map((member: ProjectMember) => {
           const isYou = member.userId === currentUserId;

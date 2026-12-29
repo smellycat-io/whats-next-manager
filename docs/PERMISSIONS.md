@@ -105,6 +105,9 @@ these are the recommended answers, built 2026-12-29 (review them):
   Project and desk limits, and **You can ask to join** with Ask to join,
   or "Asked · waiting for an owner or Manager". The setting is a checkbox
   in a Workspace Project's settings (owners) and in a desk's settings.
+- **People:** on a Workspace, owners and Managers see **Asking to join**
+  above the list ("Sam asks to join Beta (Project)") with Approve and
+  Decline.
 
 ## Sharing documents and files
 

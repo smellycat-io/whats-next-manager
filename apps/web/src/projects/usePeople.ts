@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import type { PeopleScope } from "life-dashboard-api-client";
-import type { EmailInvite, InviteLink, InviteLinkRole, ProjectMember, ProjectRole } from "life-dashboard-shared-types";
+import type { AccessRequest, EmailInvite, InviteLink, InviteLinkRole, ProjectMember, ProjectRole } from "life-dashboard-shared-types";
 import { api } from "../api";
 import { messageOf } from "../errors";
 
@@ -10,6 +10,10 @@ export interface People {
   links: InviteLink[];
   /** Emails invited and not yet signed in; for those who manage people. */
   invites: EmailInvite[];
+  /** On a Workspace, people asking to join a Project or desk (PERMISSIONS.md, Profiles); for those who manage people. */
+  requests: AccessRequest[];
+  /** Approves (adds it to their list) or declines a request. */
+  decide: (request: AccessRequest, approve: boolean) => Promise<void>;
   error: string | null;
   changeRole: (userId: string, role: ProjectRole | "none") => Promise<void>;
   /** Resolves true once the person is off the Project. */
@@ -35,6 +39,7 @@ export function usePeople(scope: PeopleScope | null, canManage: boolean, onPeopl
   const [members, setMembers] = useState<ProjectMember[]>([]);
   const [links, setLinks] = useState<InviteLink[]>([]);
   const [invites, setInvites] = useState<EmailInvite[]>([]);
+  const [requests, setRequests] = useState<AccessRequest[]>([]);
   const [error, setError] = useState<string | null>(null);
 
   // Kept stable across renders that pass an equal scope.
@@ -44,14 +49,16 @@ export function usePeople(scope: PeopleScope | null, canManage: boolean, onPeopl
   const load = useCallback(async () => {
     if (!kind || !id) return;
     try {
-      const [loadedMembers, loadedLinks, loadedInvites] = await Promise.all([
+      const [loadedMembers, loadedLinks, loadedInvites, loadedRequests] = await Promise.all([
         api.listMembers({ kind, id }),
         canManage ? api.listInviteLinks({ kind, id }) : Promise.resolve([]),
         canManage ? api.listEmailInvites({ kind, id }) : Promise.resolve([]),
+        canManage && kind === "workspace" ? api.accessRequests(id) : Promise.resolve([]),
       ]);
       setMembers(loadedMembers);
       setLinks(loadedLinks);
       setInvites(loadedInvites);
+      setRequests(loadedRequests);
       setError(null);
     } catch (loadError) {
       setError(`Couldn't load the people: ${messageOf(loadError)}`);
@@ -84,7 +91,12 @@ export function usePeople(scope: PeopleScope | null, canManage: boolean, onPeopl
     members,
     links,
     invites,
+    requests,
     error,
+    decide: async (request, approve) => {
+      // Approving adds a Project or desk to their list, which can change what their tasks show.
+      if ((await run(() => api.decideAccessRequest(target().id, request, approve), approve ? "Couldn't approve it" : "Couldn't decline it")) && approve) await onPeopleChanged();
+    },
     changeRole: async (userId, role) => {
       if (await run(() => api.changeMemberRole(target(), userId, role), "Couldn't change the role")) await onPeopleChanged();
     },
