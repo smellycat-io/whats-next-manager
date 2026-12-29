@@ -167,6 +167,27 @@ their own name, and only they see them.
   and the owners see that it needs a new one.
 - Personal (unshared) tasks have no assignee.
 
+## Task comments
+
+Decided 2026-12-29.
+
+- Anyone who can see a task can comment on it, view-only people too; a
+  personal task's comments are its owner's notes. Only a comment's writer
+  edits or deletes it.
+- A comment is an entry in the task's progress log (`TASK_UPDATE`, kind
+  `comment`, with `mentions` and `editedAt`), so it goes when the task
+  does, and agents read comments with the rest of the log.
+- `@name` (display name, or the part of the email before the @) mentions
+  one of the Project's people. Those mentioned and the task's assignee
+  are notified, never the writer, on every device they turned
+  notifications on for (the background function's `task_comment_notify`).
+  Editing doesn't notify again.
+- At most 4,000 characters.
+- API: `POST /tasks/:id/comments {text}`, `PUT` and `DELETE
+  /tasks/:id/comments/:commentId`, and the same under
+  `/projects/:projectId/tasks`; commenting there takes the tasks' view.
+  `GET .../:id/updates` lists comments with the rest of the log.
+
 ## Sharing an existing project
 
 Sharing a personal project moves it into its own partition: the project

@@ -25,6 +25,8 @@ export type BackgroundJob =
   | { kind: "guess_importance"; pk: string; sk: string }
   | { kind: "chat_answer" | "chat_notify"; workspaceId: string; chatId?: string; messageId: string }
   | { kind: "chat_sweep" }
+  /** A new comment on a task (COLLABORATION.md, Task comments), by its item. */
+  | { kind: "task_comment_notify"; pk: string; sk: string }
   | ({ kind: "match_deadline" } & MatchJob);
 
 /** A manager reply to write: the unfinished reply message, in its chat and space. */

@@ -37,7 +37,7 @@ interface TaskPanelProps {
 }
 
 /** What a progress entry is, when it isn't plain progress; "Report" is a desk report attached to it (DESKS.md). */
-const UPDATE_LABELS: Record<TaskUpdateKind, string> = { progress: "Progress", result: "Result", error: "Error", report: "Report" };
+const UPDATE_LABELS: Record<TaskUpdateKind, string> = { progress: "Progress", result: "Result", error: "Error", report: "Report", comment: "Comment" };
 
 /** A task's details, editable (its name and description in place), and its progress log from the dispatcher and agents. */
 export function TaskPanel({
