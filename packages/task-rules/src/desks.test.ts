@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { DeskReport, DriveItem, Project, Task } from "life-dashboard-shared-types";
-import { deskChoices, deskReports, deskSpacesOfPage, deskSpacesOfProject, deskTasks, openTasksLine, ownDesks, reportFooter, sourceName, webPage } from "./desks";
+import { deskAbout, deskChoices, deskPlace, deskReports, deskTaskProjects, deskSpacesOfPage, deskSpacesOfProject, deskTasks, openTasksLine, ownDesks, reportFooter, sourceName, webPage } from "./desks";
 import { TaskDirectory } from "./directory";
 
 const task = (id: string, name: string, deskId: string | null, completed = false) => ({ id, name, deskId, completed }) as Task;
@@ -85,5 +85,30 @@ describe("deskChoices", () => {
       { id: "trust", name: "Trust formation · MAF" },
       { id: "hiring", name: "Hiring" },
     ]);
+  });
+});
+
+describe("a desk's place and what Add a task offers", () => {
+  const projects = [
+    { id: "maf", name: "MAF", shared: true, role: "staff", workspaceId: "pmi" },
+    { id: "pen", name: "PEN", shared: true, role: "viewer", workspaceId: "pmi" },
+    { id: "mba", name: "My MBA", shared: false, role: null, workspaceId: null },
+  ];
+  const directory = {
+    project: (id: string) => projects.find((project) => project.id === id),
+    workspace: (id: string) => (id === "pmi" ? { id: "pmi", name: "PMI" } : undefined),
+    projectsInWorkspace: (id: string) => projects.filter((project) => project.workspaceId === id),
+  } as unknown as Parameters<typeof deskPlace>[1];
+
+  it("names the space, and a Project's Workspace for the breadcrumb", () => {
+    expect(deskPlace({ kind: "project", id: "maf" }, directory)).toEqual({ spaceName: "MAF", workspace: { id: "pmi", name: "PMI" } });
+    expect(deskPlace({ kind: "workspace", id: "pmi" }, directory)).toEqual({ spaceName: "PMI", workspace: undefined });
+    expect(deskAbout("Trust formation", "MAF")).toBe("Reads MAF's Documents, its tracker, and its tasks with their notes. Reports go in Documents › Desks › Trust formation.");
+  });
+
+  it("offers the desk's project, or a Workspace's Projects the person adds tasks to", () => {
+    expect(deskTaskProjects({ kind: "workspace", id: "pmi" }, directory).map((project) => project.id)).toEqual(["maf"]);
+    expect(deskTaskProjects({ kind: "project", id: "mba" }, directory).map((project) => project.id)).toEqual(["mba"]);
+    expect(deskTaskProjects({ kind: "project", id: "pen" }, directory)).toEqual([]);
   });
 });

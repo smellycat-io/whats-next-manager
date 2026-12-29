@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
+import type { Desk } from "life-dashboard-shared-types";
 import { filterKey, type SpaceItem, type TaskFilter } from "life-dashboard-task-rules";
 import { useServices } from "./services";
 import { chatSummary, useWorkspaceChats } from "life-dashboard-team-chat";
@@ -10,6 +11,7 @@ import { chatsHost } from "./chat/host";
 import { BudgetScreen, type BudgetScope } from "./budget/BudgetScreen";
 import { usePreviews } from "./usePreviews";
 import { type DashboardOf, DashboardScreen } from "./dashboard/DashboardScreen";
+import { DeskScreen } from "./desks/DeskScreen";
 import { LadderScreen } from "./ladder/LadderScreen";
 import { TaskScreen } from "./tasks/TaskScreen";
 import { TodosScreen } from "./tasks/TodosScreen";
@@ -28,8 +30,8 @@ type Tab = (typeof TABS)[number]["key"];
 
 /**
  * The signed-in app: Home (the dashboards), To-dos, Chat and Budget, sharing one
- * set of tasks. A task opened anywhere shows over the tabs, as does the
- * Priority Ladder.
+ * set of tasks. A task opened anywhere shows over the tabs, as do the
+ * Priority Ladder and a desk.
  */
 export function MainScreen({ onSignOut }: { onSignOut: () => void }) {
   const tasksState = useTasks();
@@ -42,6 +44,8 @@ export function MainScreen({ onSignOut }: { onSignOut: () => void }) {
   const [budgetScope, setBudgetScope] = useState<BudgetScope>(null);
   const [openTaskId, setOpenTaskId] = useState<string | null>(null);
   const [editingLadder, setEditingLadder] = useState(false);
+  // A desk opened from a dashboard shows over Home; a task opened from it shows over the desk.
+  const [openDesk, setOpenDesk] = useState<{ space: Desk["space"]; deskId: string } | null>(null);
   const { allTasks, directory, error, updateTask } = tasksState;
   const { api } = useServices();
   const workspaces = directory.workspacesByName();
@@ -66,6 +70,9 @@ export function MainScreen({ onSignOut }: { onSignOut: () => void }) {
     return <TaskScreen task={openTask} tasks={allTasks} directory={directory} error={error} onUpdate={(fields) => void updateTask(openTask, fields)} onBack={() => setOpenTaskId(null)} />;
   }
   if (editingLadder) return <LadderScreen tasksState={tasksState} onBack={() => setEditingLadder(false)} />;
+  if (openDesk && tab === "home") {
+    return <DeskScreen key={openDesk.deskId} space={openDesk.space} deskId={openDesk.deskId} tasksState={tasksState} onOpenTask={setOpenTaskId} onBack={() => setOpenDesk(null)} />;
+  }
 
   return (
     <View style={styles.screen}>
@@ -91,6 +98,7 @@ export function MainScreen({ onSignOut }: { onSignOut: () => void }) {
               setTab("todos");
             }}
             onBack={dashboard.kind === "home" ? undefined : () => setDashboard({ kind: "home" })}
+            onOpenDesk={(desk) => setOpenDesk({ space: desk.space, deskId: desk.id })}
           />
         )}
         {tab === "todos" && <TodosScreen key={todosStart ? filterKey(todosStart) : "todos"} tasksState={tasksState} listVisits={listVisits} startAt={todosStart} onOpenTask={setOpenTaskId} onSignOut={onSignOut} />}
@@ -106,7 +114,10 @@ export function MainScreen({ onSignOut }: { onSignOut: () => void }) {
             accessibilityLabel={key === "chat" && chatBadge > 0 ? `${label}, ${chatBadge} unread` : label}
             onPress={() => {
               // Home always opens on Home's own dashboard; To-dos on the most visited list.
-              if (key === "home") setDashboard({ kind: "home" });
+              if (key === "home") {
+                setDashboard({ kind: "home" });
+                setOpenDesk(null);
+              }
               if (key === "todos") setTodosStart(undefined);
               setTab(key);
             }}
