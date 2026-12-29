@@ -84,15 +84,18 @@ h3 {
   line-height: 1.2;
 }
 
+/* BRAND.md, Type: title 24/29 bold; section labels sentence case at label size. */
 h1 {
-  font-size: 1.5rem;
+  font-size: 24px;
+  line-height: 29px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
 }
 
 h2 {
-  font-size: 0.8rem;
+  font-size: 13px;
+  line-height: 18px;
   font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
   color: var(--muted);
 }
 
@@ -237,8 +240,10 @@ button.quiet:hover {
   flex-direction: column;
   gap: 0.25rem;
   padding: 1.25rem 0.75rem;
-  border-right: 1px solid var(--border);
-  background: var(--surface-sunk);
+  /* Evergreen, as in the wireframes: a brand panel, so its heading apostrophes are leaf. */
+  background: var(--brand);
+  color: var(--brand-text);
+  --apostrophe: var(--signal);
 }
 
 .brand {
@@ -338,7 +343,8 @@ button.quiet:hover {
 }
 
 .nav-item.active {
-  background: var(--surface);
+  background: var(--accent);
+  color: var(--accent-text);
   font-weight: 600;
 }
 
@@ -357,11 +363,9 @@ button.quiet:hover {
 }
 
 .nav-section h2 {
-  font-size: 0.75rem;
+  font-size: 13px;
   font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--muted);
+  color: var(--brand-muted);
   margin: 0;
   padding: 0 0.6rem;
 }
@@ -373,9 +377,10 @@ button.nav-add {
   border-radius: var(--radius);
 }
 
-button.nav-add:hover,
-button.nav-add[aria-expanded="true"] {
-  background: var(--surface);
+.sidebar button.nav-add:hover,
+.sidebar button.nav-add[aria-expanded="true"] {
+  background: var(--accent);
+  color: var(--accent-text);
 }
 
 .nav-new {
@@ -387,6 +392,7 @@ button.nav-add[aria-expanded="true"] {
 
 .nav-new input:not([type="checkbox"]),
 .nav-new select {
+  color: var(--text);
   width: 100%;
   min-width: 0;
   padding: 0.35rem 0.5rem;
@@ -405,13 +411,21 @@ button.nav-add[aria-expanded="true"] {
 .nav-empty {
   margin: 0;
   padding: 0.25rem 0.6rem;
-  color: var(--muted);
+  color: var(--brand-muted);
   font-size: 0.9rem;
 }
 
 .sign-out {
   margin-top: auto;
   text-align: left;
+}
+
+/* On the evergreen sidebar, quiet buttons (+, Cancel, Sign out) read in lichen. */
+.sidebar button.quiet {
+  color: var(--brand-muted);
+}
+.sidebar button.quiet:hover {
+  color: var(--brand-text);
 }
 
 .content {
@@ -677,7 +691,8 @@ button.nav-add[aria-expanded="true"] {
   margin: 0;
   padding: 0.6rem 0;
   border-bottom: 1px solid var(--border);
-  font-size: 0.95rem;
+  font-size: 15px;
+  color: var(--text);
 }
 
 .task-group h2 .count,
@@ -738,7 +753,8 @@ button.nav-add[aria-expanded="true"] {
   display: flex;
   justify-content: space-between;
   margin: 0;
-  font-size: 0.9rem;
+  font-size: 15px;
+  color: var(--text);
 }
 
 .kanban-column.drop-target {
@@ -1031,10 +1047,8 @@ button.nav-add[aria-expanded="true"] {
 .shared-badge {
   display: inline-block;
   vertical-align: middle;
-  font-size: 0.7rem;
+  font-size: 0.75rem;
   font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
   padding: 0.1rem 0.45rem;
   border-radius: 999px;
   background: var(--accent);
@@ -1094,10 +1108,8 @@ button.nav-add[aria-expanded="true"] {
 
 .panel-section h3 {
   margin: 0;
-  font-size: 0.8rem;
+  font-size: 13px;
   font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
   color: var(--muted);
 }
 
@@ -1221,7 +1233,7 @@ button.danger {
   margin-left: 0.4rem;
   font-size: 0.55rem;
   vertical-align: middle;
-  color: var(--accent);
+  color: var(--brand-muted);
 }
 
 .task-fields {
@@ -1650,10 +1662,8 @@ button.danger {
   gap: 0.35rem;
 }
 .tracker-row-panel .field > span {
-  font-size: 0.75rem;
+  font-size: 13px;
   font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
   color: var(--muted);
 }
 .tracker-row-panel textarea,
@@ -1781,13 +1791,12 @@ button.danger {
 /* The first of the app's own links (Connect Claude) has a thin line above it, setting them apart from the spaces. */
 .nav-footer-link {
   margin-top: auto;
-  border-top: 1px solid var(--border);
   padding: 0.75rem 0.5rem 0.25rem;
-  color: var(--muted);
+  color: var(--brand-muted);
   text-decoration: none;
 }
 .nav-footer-link:hover {
-  color: var(--text);
+  color: var(--brand-text);
 }
 .nav-footer-link + .nav-footer-link,
 .nav-footer-link + .sign-out {
@@ -2953,7 +2962,7 @@ button.calendar-item:hover {
 }
 
 .nav-footer-link[aria-current="page"] {
-  color: var(--text);
+  color: var(--brand-text);
   font-weight: 600;
 }
 
