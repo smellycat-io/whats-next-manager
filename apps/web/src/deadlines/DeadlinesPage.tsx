@@ -24,6 +24,7 @@ import { Heading } from "../layout/Heading";
 import { ConfirmButton } from "../projects/ConfirmButton";
 import { TaskCard } from "../tasks/TaskCard";
 import type { TasksState } from "../tasks/useTasks";
+import { FromTracker } from "./FromTracker";
 import { useDeadlines, type ShownDeadline } from "./useDeadlines";
 
 interface DeadlinesPageProps {
@@ -45,6 +46,8 @@ export function DeadlinesPage({ page, tasksState, onOpenTask }: DeadlinesPagePro
   const today = localToday();
   const own = spaces[0];
   const canAdd = own !== undefined && mayEditDeadlines(own, directory);
+  // A Workspace and its shared Projects have a tracker (TRACKER.md), whose dated Programs rows it offers.
+  const hasTracker = own?.kind === "workspace" || (own?.kind === "project" && directory.project(own.id)?.shared === true);
   const { upcoming, past } = byDate(state.deadlines ?? [], today);
   const cardProps = { page, tasks: allTasks, directory, today, state, onOpenTask, onUpdateTask: updateTask };
 
@@ -68,12 +71,15 @@ export function DeadlinesPage({ page, tasksState, onOpenTask }: DeadlinesPagePro
           )}
         </div>
         {canAdd && (
-          <aside className="dash-card new-deadline" aria-labelledby="new-deadline-title">
-            <Heading level={2} id="new-deadline-title">
-              New deadline
-            </Heading>
-            <DeadlineForm submitLabel="Add deadline" hint="When you save, the manager suggests matching tasks in this space for you to link. Tasks due after the date are flagged." onSave={(fields) => state.add(own, fields)} />
-          </aside>
+          <div className="deadlines-side">
+            <aside className="dash-card new-deadline" aria-labelledby="new-deadline-title">
+              <Heading level={2} id="new-deadline-title">
+                New deadline
+              </Heading>
+              <DeadlineForm submitLabel="Add deadline" hint="When you save, the manager suggests matching tasks in this space for you to link. Tasks due after the date are flagged." onSave={(fields) => state.add(own, fields)} />
+            </aside>
+            {hasTracker && state.deadlines && <FromTracker space={own} deadlines={state.deadlines} onAdd={(fields) => state.add(own, fields)} />}
+          </div>
         )}
       </div>
     </div>

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import type { Deadline, Project, Task } from "life-dashboard-shared-types";
+import type { Deadline, Project, Task, TrackerRow } from "life-dashboard-shared-types";
 import { weekdayDate } from "./dashboard";
-import { byDate, calendarLabel, countdown, deadlinesOn, linksLine, suggestedTasks, dateBlock, deadlineSpaces, doneCount, linkableTasks, linkedTasks, linkWarning, mayEditDeadlines } from "./deadlines";
+import { byDate, calendarLabel, clearDate, trackerOffers, countdown, deadlinesOn, linksLine, suggestedTasks, dateBlock, deadlineSpaces, doneCount, linkableTasks, linkedTasks, linkWarning, mayEditDeadlines } from "./deadlines";
 import { TaskDirectory } from "./directory";
 
 /** Made-up sample spaces: a Harbor Workspace with Pier and Dock Projects, filed under a Work Area, and a Garden project. */
@@ -39,6 +39,7 @@ const deadline = (fields: Partial<Deadline> = {}): Deadline => ({
   suggestions: [],
   matching: null,
   matchedAt: null,
+  trackerRowId: null,
   ...fields,
 });
 
@@ -120,5 +121,39 @@ describe("a deadline's tasks", () => {
     expect(linksLine(deadline(), [])).toBe("0 tasks linked");
     expect(linksLine(deadline({ matching: "working" }), [])).toBe("Checking for matching tasks…");
     expect(linksLine(deadline({ matching: "queued" }), [])).toBe("Waiting for the Mac to check for matching tasks…");
+  });
+});
+
+describe("clearDate", () => {
+  it.each([
+    ["2027-03-15", "2027-03-15"],
+    ["Grant due 3/15/2027", "2027-03-15"],
+    ["Application closes March 15, 2027", "2027-03-15"],
+    ["Mar. 15th 2027 (board vote)", "2027-03-15"],
+    ["15 Mar 2027", "2027-03-15"],
+    ["March 15, 2027; confirm by 2027-03-15", "2027-03-15"],
+  ])("reads %s", (text, date) => expect(clearDate(text)).toBe(date));
+
+  it.each([["March 15"], ["Spring 2027"], ["2027-02-30"], ["Mar 1, 2027 and Apr 1, 2027"], ["Maybe 15 2027"], [""]])("finds no clear date in %j", (text) =>
+    expect(clearDate(text)).toBeNull(),
+  );
+});
+
+describe("trackerOffers", () => {
+  const row = (id: string, cells: Record<string, string>, tab: TrackerRow["tab"] = "programs"): TrackerRow =>
+    ({ id, tab, ledBy: null, position: 0, cells, clientAnswer: null }) as TrackerRow;
+
+  it("offers the Programs rows with a clear date that aren't deadlines yet, soonest first", () => {
+    const rows = [
+      row("gala", { name: "Spring gala", deadlines: "Venue booked by April 2, 2027" }),
+      row("grant", { name: "Arts grant", deadlines: "2027-03-15" }),
+      row("added", { name: "Board retreat", deadlines: "2027-01-10" }),
+      row("vague", { name: "Summer camp", deadlines: "Sometime in June" }),
+      row("asset", { name: "Carousel", deadlines: "2027-01-01" }, "assets"),
+    ];
+    expect(trackerOffers(rows, [{ trackerRowId: "added" }])).toEqual([
+      { rowId: "grant", name: "Arts grant", date: "2027-03-15", description: "2027-03-15" },
+      { rowId: "gala", name: "Spring gala", date: "2027-04-02", description: "Venue booked by April 2, 2027" },
+    ]);
   });
 });

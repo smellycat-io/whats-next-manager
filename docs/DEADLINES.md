@@ -104,11 +104,26 @@ says "Waiting for the Mac to check for matching tasks…".
 On the deadline item: `suggestions` (task ids), `matchState`
 (`working`/`queued`), `matchRequestedBy`, `matchRequestedAt`, `matchedAt`.
 
+## From the tracker
+
+On a Workspace's or shared Project's Deadlines tab, someone who can add
+deadlines sees a **From the tracker** card when its tracker has Programs
+rows whose Deadlines cell holds one clear date: "2027-03-15", "3/15/2027",
+"March 15, 2027" or "15 Mar 2027". A month without a year, a date that
+doesn't exist, or two different dates in one cell isn't clear, and the row
+isn't offered. **Review and add** lists each row (program, date, the cell's
+text) with **Add**. That makes a deadline named after the program, with the
+cell's text as what has to be true by then, and the manager then suggests
+its tasks as usual. Nothing is made without that click.
+
+A deadline made this way keeps the row's id (`trackerRowId`, set only when
+it's made), so the row isn't offered again, even after the deadline is
+renamed or its date changes. Rules: `clearDate` and `trackerOffers` in
+task-rules `deadlines.ts`.
+
 ## Still to build
 
-In order, each its own PR:
-1. **The Mac's side** of matching, in `second-brain`'s worker.
-2. **From the tracker**: on Projects with a tracker, Programs rows whose
-   Deadlines cell has a clear date are offered for review; nothing is
-   made without a yes.
+1. **The Mac's side** of matching: built in `second-brain`'s worker
+   (`second-brain-work` matches queued deadlines after manager replies).
+2. **From the tracker**: built (above).
 3. **Phone**: the Deadlines tab on the phone (wireframes p26).

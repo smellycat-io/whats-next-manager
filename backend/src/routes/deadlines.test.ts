@@ -53,6 +53,15 @@ describe("a space's deadlines", () => {
     expect(allItems().find((item) => item.type === "DEADLINE")?.sk).toMatch(/^DEADLINE#area:health#/);
   });
 
+  it("keeps the tracker row a deadline was made from, set only when it's made", async () => {
+    const grant = await add("/projects/maf", { name: "Sample grant", date: "2027-03-15", trackerRowId: "row-1" });
+    expect(grant.trackerRowId).toBe("row-1");
+    const { body: renamed } = await request(app).put(`/projects/maf/deadlines/${grant.id}`).send({ name: "Sample grant due", trackerRowId: "row-2" }).expect(200);
+    expect(renamed).toMatchObject({ name: "Sample grant due", trackerRowId: "row-1" });
+    expect((await add("/projects/maf", { name: "Sample typed", date: "2027-03-16" })).trackerRowId).toBeNull();
+    await request(app).post("/projects/maf/deadlines").send({ name: "Sample", date: "2027-03-15", trackerRowId: 7 }).expect(400);
+  });
+
   it("refuses a missing name or a date that isn't YYYY-MM-DD", async () => {
     await request(app).post("/projects/maf/deadlines").send({ name: " ", date: "2027-01-22" }).expect(400);
     await request(app).post("/projects/maf/deadlines").send({ name: "Sample", date: "Jan 22" }).expect(400);
