@@ -126,4 +126,11 @@ task-rules `deadlines.ts`.
 1. **The Mac's side** of matching: built in `second-brain`'s worker
    (`second-brain-work` matches queued deadlines after manager replies).
 2. **From the tracker**: built (above).
-3. **Phone**: the Deadlines tab on the phone (wireframes p26).
+3. **Phone**: the Deadlines view on a Workspace's or Project's dashboard
+   (wireframes p26). **Built:** cards with the date block, countdown,
+   description, done count and bar, linked tasks (circle to finish, due
+   badge, warnings, Unlink then Undo), Suggested by the manager with Link
+   and Link all, Link another task, Re-check matches, and past deadlines
+   folded away. **Next:** Add a deadline and Edit on the phone, with typed
+   dates read by `clearDate`. Until then, add deadlines on the web. From the
+   tracker stays on the web.
