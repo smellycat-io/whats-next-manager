@@ -6,6 +6,7 @@ import { BudgetView } from "../budget/ComingSoon";
 import { QuestionsPage } from "../dashboard/QuestionsPage";
 import { DeadlinesPage } from "../deadlines/DeadlinesPage";
 import { DeskPage } from "../desks/DeskPage";
+import { useProgramsOf } from "../budget/useProgramsOf";
 import { DeskNamesContext, useDesksOf } from "../desks/useDesksOf";
 import { DrivePage } from "../drive/DrivePage";
 import { chatHash } from "../chat/chat-hash";
@@ -90,6 +91,12 @@ export function TodosPage({ tasksState, filter, deskId = null, currentUserId }: 
   const project = filter.kind === "project" ? directory.project(filter.id) : undefined;
   const workspace = filter.kind === "workspace" ? directory.workspace(filter.id) : undefined;
   const area = filter.kind === "area" ? directory.area(filter.id) : undefined;
+  // A shared Project's programs (its tracker's Programs rows), for Show (DESKS.md, List and Kanban).
+  const programParts = useProgramsOf(project?.shared ? project.id : null).map((row) => ({
+    key: `program:${row.id}`,
+    label: `${row.cells.name || "Untitled"} program`,
+    matches: (task: Task) => task.programId === row.id,
+  }));
   // A Workspace and its shared Projects have a project tracker (TRACKER.md), which their pages open on.
   const hasTracker = Boolean(workspace || project?.shared);
   // What the caller's role allows here, by section (PERMISSIONS.md); their own spaces allow everything.
@@ -151,13 +158,14 @@ export function TodosPage({ tasksState, filter, deskId = null, currentUserId }: 
     setSelectedTaskId(taskId);
     if (taskId) setSettingsOpen(false);
   };
-  // Show narrows a Workspace's List and Kanban to one of its Projects or its own desks, a project's to one of its desks (DESKS.md), and an Area's to a space filed under it or its own tasks (AREAS.md).
+  // Show narrows a Workspace's List and Kanban to one of its Projects or its own desks, a project's to one of its desks or programs (DESKS.md), and an Area's to a space filed under it or its own tasks (AREAS.md).
+  const projectParts = [...deskParts, ...programParts];
   const showParts = workspace
     ? [...directory.projectsInWorkspace(workspace.id).map(({ id, name }) => ({ key: id, label: name, matches: (task: Task) => task.projectId === id })), ...deskParts]
     : area
       ? areaParts(area.id, directory)
-      : deskParts.length > 0
-        ? deskParts
+      : projectParts.length > 0
+        ? projectParts
         : undefined;
   // Group by Desk where the page has desks; elsewhere it falls back to Project.
   const groupings = TASK_GROUPINGS.filter((option) => option.key !== "desk" || pageDesks.length > 0);
