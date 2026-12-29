@@ -27,6 +27,7 @@ import { Heading } from "../Heading";
 import { StatusMessage } from "../StatusMessage";
 import { colors, DUE_TONES, ERROR_TONE, NEUTRAL_TONE, radius, radiusCard, spacing, WAITING_TONE } from "../theme";
 import type { TasksState } from "../tasks/useTasks";
+import { DeadlineForm } from "./DeadlineForm";
 import { type DeadlinesState, type ShownDeadline, useDeadlines } from "./useDeadlines";
 
 interface DeadlinesViewProps {
@@ -43,7 +44,11 @@ interface DeadlinesViewProps {
  */
 export function DeadlinesView({ of, tasksState, onOpenTask }: DeadlinesViewProps) {
   const { allTasks, directory } = tasksState;
-  const state = useDeadlines(deadlineSpaces(of, directory));
+  const spaces = deadlineSpaces(of, directory);
+  const state = useDeadlines(spaces);
+  const own = spaces[0];
+  const canAdd = own !== undefined && mayEditDeadlines(own, directory);
+  const [adding, setAdding] = useState(false);
   const today = localToday();
   const { upcoming, past } = byDate(state.deadlines ?? [], today);
   const [showPast, setShowPast] = useState(false);
@@ -52,11 +57,27 @@ export function DeadlinesView({ of, tasksState, onOpenTask }: DeadlinesViewProps
   return (
     <View style={styles.view}>
       <Text style={styles.intro}>A deadline is a date with a description of what has to be true by then. The manager reads the description and suggests the tasks that match; nothing is linked until you confirm it.</Text>
+      {canAdd &&
+        (adding ? (
+          <View style={styles.card}>
+            <DeadlineForm
+              submitLabel="Add deadline"
+              onSave={async (fields) => {
+                const added = await state.add(own, fields);
+                if (added) setAdding(false);
+                return added;
+              }}
+              onCancel={() => setAdding(false)}
+            />
+          </View>
+        ) : (
+          <Button label="Add a deadline" onPress={() => setAdding(true)} />
+        ))}
       {state.error && <StatusMessage text={state.error} error />}
       {state.deadlines === null ? (
         <Text style={styles.muted}>Loading…</Text>
       ) : upcoming.length === 0 && past.length === 0 ? (
-        <Text style={styles.muted}>No deadlines yet. Add them on the web for now.</Text>
+        <Text style={styles.muted}>No deadlines yet.{canAdd ? " Add the first one." : ""}</Text>
       ) : (
         <>
           {upcoming.map((deadline) => (
@@ -84,12 +105,12 @@ interface DeadlineCardProps {
 /** One deadline, as on the web: linked tasks with Unlink, then Undo; the manager's suggestions with Link. */
 function DeadlineCard({ deadline, of, tasks, directory, today, state, tasksState, onOpenTask }: DeadlineCardProps) {
   const [picking, setPicking] = useState(false);
+  const [editing, setEditing] = useState(false);
   // Tasks unlinked here, offered back with Undo until the view is left.
   const [unlinked, setUnlinked] = useState<Task[]>([]);
   const canEdit = mayEditDeadlines(deadline.space, directory);
   const linked = linkedTasks(deadline, tasks);
   const suggested = suggestedTasks(deadline, tasks);
-  const { month, day } = dateBlock(deadline.date);
   const elsewhere = deadline.space.kind !== of.kind || deadline.space.id !== of.id;
   const done = linked.filter((task) => task.completed).length;
 
@@ -103,25 +124,21 @@ function DeadlineCard({ deadline, of, tasks, directory, today, state, tasksState
 
   return (
     <View style={[styles.card, deadline.date < today && styles.past]} accessibilityLabel={`Deadline: ${deadline.name}`}>
-      <View style={styles.head}>
-        <View style={styles.dateBlock} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-          <Text style={styles.month}>{month}</Text>
-          <Text style={styles.day}>{day}</Text>
-        </View>
-        <View style={styles.about}>
-          <View style={styles.titleRow}>
-            <Heading level={2} style={styles.name}>
-              {deadline.name}
-            </Heading>
-            <Text style={styles.countdown}>{countdown(deadline.date, today)}</Text>
-          </View>
-          <Text style={styles.muted}>
-            {weekdayDate(deadline.date)}
-            {elsewhere && ` · ${deadline.spaceName}`}
-          </Text>
-          {deadline.description && <Text style={styles.description}>{deadline.description}</Text>}
-        </View>
-      </View>
+      {editing ? (
+        <DeadlineForm
+          initial={deadline}
+          submitLabel="Save"
+          onSave={async (fields) => {
+            const saved = await state.update(deadline, fields);
+            if (saved) setEditing(false);
+            return saved;
+          }}
+          onCancel={() => setEditing(false)}
+          onDelete={() => void state.remove(deadline)}
+        />
+      ) : (
+        <DeadlineHead deadline={deadline} elsewhere={elsewhere} today={today} onEdit={canEdit ? () => setEditing(true) : undefined} />
+      )}
 
       <View style={styles.meterLabel}>
         <Text style={styles.small}>{doneCount(linked)}</Text>
@@ -191,6 +208,33 @@ function DeadlineCard({ deadline, of, tasks, directory, today, state, tasksState
             {deadline.matching === null && <TextLink label="Re-check matches" onPress={() => void state.recheck(deadline)} />}
           </View>
         ))}
+    </View>
+  );
+}
+
+/** A deadline's date block, name, countdown, date and description, with Edit for those who may. */
+function DeadlineHead({ deadline, elsewhere, today, onEdit }: { deadline: ShownDeadline; elsewhere: boolean; today: string; onEdit?: () => void }) {
+  const { month, day } = dateBlock(deadline.date);
+  return (
+    <View style={styles.head}>
+      <View style={styles.dateBlock} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+        <Text style={styles.month}>{month}</Text>
+        <Text style={styles.day}>{day}</Text>
+      </View>
+      <View style={styles.about}>
+        <View style={styles.titleRow}>
+          <Heading level={2} style={styles.name}>
+            {deadline.name}
+          </Heading>
+          <Text style={styles.countdown}>{countdown(deadline.date, today)}</Text>
+        </View>
+        <Text style={styles.muted}>
+          {weekdayDate(deadline.date)}
+          {elsewhere && ` · ${deadline.spaceName}`}
+        </Text>
+        {deadline.description && <Text style={styles.description}>{deadline.description}</Text>}
+        {onEdit && <TextLink label="Edit" onPress={onEdit} />}
+      </View>
     </View>
   );
 }
