@@ -91,19 +91,31 @@ export interface ApiClientOptions {
   /** A current Cognito access token; the caller's auth layer refreshes it. */
   getAccessToken: () => Promise<string>;
   fetch?: typeof fetch;
+  /** The waits before each retry of a read the API was too busy for. */
+  retryDelaysMs?: number[];
 }
+
+/** A read is tried twice more, after 0.3 s and then 1 s. */
+const READ_RETRY_DELAYS_MS = [300, 1000];
+/**
+ * What a busy API answers: the account's Lambda limit turns calls away as a
+ * 500 or 429 from API Gateway, and 502–504 mean the same.
+ */
+const BUSY_STATUSES = new Set([429, 500, 502, 503, 504]);
 
 /** Typed calls to the What's Next API, one method per endpoint a client uses. */
 export class ApiClient {
   private readonly baseUrl: string;
   private readonly getAccessToken: () => Promise<string>;
   private readonly fetchImpl: typeof fetch;
+  private readonly retryDelaysMs: number[];
 
   constructor(options: ApiClientOptions) {
     this.baseUrl = options.baseUrl.replace(/\/+$/, "");
     this.getAccessToken = options.getAccessToken;
     // Bound so a bare `fetch` keeps its window receiver in the browser.
     this.fetchImpl = options.fetch ?? fetch.bind(globalThis);
+    this.retryDelaysMs = options.retryDelaysMs ?? READ_RETRY_DELAYS_MS;
   }
 
   listTasks(filters: TaskFilters = {}): Promise<Task[]> {
@@ -708,11 +720,27 @@ export class ApiClient {
     const headers: Record<string, string> = { Authorization: `Bearer ${await this.getAccessToken()}` };
     if (body !== undefined) headers["Content-Type"] = "application/json";
 
-    const response = await this.fetchImpl(`${this.baseUrl}${path}`, {
-      method,
-      headers,
-      body: body === undefined ? undefined : JSON.stringify(body),
-    });
+    const send = () =>
+      this.fetchImpl(`${this.baseUrl}${path}`, {
+        method,
+        headers,
+        body: body === undefined ? undefined : JSON.stringify(body),
+      });
+    // A read the API was too busy for (a busy status, or a refused preflight,
+    // which fetch reports as a network error) is tried again. Writes never
+    // are, so nothing happens twice.
+    const waits = method === "GET" ? this.retryDelaysMs : [];
+    let response: Response | undefined;
+    for (let attempt = 0; !response; attempt++) {
+      const last = attempt >= waits.length;
+      try {
+        const answer = await send();
+        if (last || !BUSY_STATUSES.has(answer.status)) response = answer;
+      } catch (error) {
+        if (last) throw error;
+      }
+      if (!response) await new Promise((resolve) => setTimeout(resolve, waits[attempt]));
+    }
     if (!response.ok) throw new ApiError(response.status, await errorMessageOf(response));
     return (response.status === 204 ? undefined : await response.json()) as T;
   }
