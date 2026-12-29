@@ -10,11 +10,13 @@ interface SharedSettingsProps {
   members: ProjectMember[];
   /** Only owners change settings; everyone else sees them. */
   editable: boolean;
+  /** In a Workspace, whose people can be offered it (PERMISSIONS.md, Profiles). */
+  inWorkspace: boolean;
   onSave: (fields: ProjectUpdate) => void;
 }
 
 /** Which unassigned tasks reach everyone, and who takes over when someone leaves (COLLABORATION.md). */
-export function SharedSettings({ settings, members, editable, onSave }: SharedSettingsProps) {
+export function SharedSettings({ settings, members, editable, inWorkspace, onSave }: SharedSettingsProps) {
   return (
     <section className="panel-section" aria-label="Settings">
       <Heading level={3}>Settings</Heading>
@@ -61,6 +63,15 @@ export function SharedSettings({ settings, members, editable, onSave }: SharedSe
         />
       </label>
       <p className="hint">The backup person gets the tasks of anyone who leaves.</p>
+      {inWorkspace && (
+        <>
+          <label className="check">
+            <input type="checkbox" disabled={!editable} checked={settings.joinable} onChange={(event) => onSave({ joinable: event.target.checked })} />
+            Anyone in the Workspace can ask to join
+          </label>
+          <p className="hint">People kept out of this Project see it on their profile and can ask; an owner or Manager approves in People.</p>
+        </>
+      )}
     </section>
   );
 }

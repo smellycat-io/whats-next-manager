@@ -118,7 +118,7 @@ export function ProjectPanel({ project, directory, currentUserId, onSaved, onMov
       />
       {project.shared && project.settings && (
         <>
-          <SharedSettings settings={project.settings} members={people.members} editable={isOwner} onSave={save} />
+          <SharedSettings settings={project.settings} members={people.members} editable={isOwner} inWorkspace={project.workspaceId !== null} onSave={save} />
           <PeopleSection people={people} currentUserId={currentUserId} callerRole={project.role} canManage={canManage} scopeKind="project" />
           {canManage && <InviteByEmail people={people} callerRole={project.role} />}
           {canManage && <InviteLinks people={people} />}

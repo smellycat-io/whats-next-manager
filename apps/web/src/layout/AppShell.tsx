@@ -181,6 +181,9 @@ export function AppShell({ tasksState, filter, onSignOut, children }: AppShellPr
         <a className="quiet nav-footer-link" href="#connections" aria-current={hash === "#connections" ? "page" : undefined} onClick={closeMenu}>
           Connect Claude
         </a>
+        <a className="quiet nav-footer-link" href="#profile" aria-current={hash === "#profile" ? "page" : undefined} onClick={closeMenu}>
+          Profile
+        </a>
         <a className="quiet nav-footer-link" href="#account" aria-current={hash === "#account" ? "page" : undefined} onClick={closeMenu}>
           Account
         </a>

@@ -11,6 +11,7 @@ import { AppShell } from "./layout/AppShell";
 import { CONNECTIONS_HASH, connectRequestFromHash } from "./connect/connect-link";
 import { ConnectionsPage } from "./connect/ConnectionsPage";
 import { ACCOUNT_HASH, AccountPage } from "./account/AccountPage";
+import { PROFILE_HASH, ProfilePage } from "./account/ProfilePage";
 import { HOME_HASH, HomePage } from "./home/HomePage";
 import { BudgetPage, budgetScopeFromHash } from "./budget/BudgetPage";
 import { BudgetComingSoon } from "./budget/ComingSoon";
@@ -198,6 +199,10 @@ function SignedInApp({ onSignOut, joinToken, onJoinDone }: SignedInAppProps) {
         ) : hash === PREVIEWS_HASH ? (
           <PlainPage>
             <PreviewsPage />
+          </PlainPage>
+        ) : hash === PROFILE_HASH ? (
+          <PlainPage>
+            <ProfilePage directory={tasksState.directory} />
           </PlainPage>
         ) : hash === ACCOUNT_HASH ? (
           <PlainPage>

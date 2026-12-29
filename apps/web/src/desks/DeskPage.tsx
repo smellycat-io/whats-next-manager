@@ -102,6 +102,7 @@ export function DeskPage({ space, deskId, tasksState, currentUserId, onOpenTask,
           <DeskForm
             initial={desk}
             submitLabel="Save"
+            askToJoin={space.kind === "workspace" || workspace !== undefined}
             onSave={async (fields) => {
               const saved = await update(desk.id, fields);
               if (saved) setSettingsOpen(false);
