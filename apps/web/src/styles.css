@@ -3287,6 +3287,9 @@ button.calendar-item:hover {
   gap: 0.25rem;
   padding-left: 1.5rem;
 }
+.limit-picker-list.task-areas {
+  padding-left: 0;
+}
 
 /* Deadlines tab (DEADLINES.md; wireframes p17): cards with a red edge and date block beside New deadline. Red is the error token. */
 .deadlines-intro {

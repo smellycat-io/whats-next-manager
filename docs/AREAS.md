@@ -24,10 +24,20 @@ any number of them: Legal could have a project for each court case.
   `PUT /workspaces/:id/area { areaIds }` for anyone on the Workspace.
 - **Settings:** the project's and the Workspace's settings panel has a
   "Filed under" choice.
-- **Tasks:** a task belongs to its own Area tags if it has any, otherwise
-  to its project's Area, otherwise to the Area its project's Workspace is
-  filed under (`TaskDirectory.effectiveAreaIds`). An Area's List, Kanban
-  and dashboard show those tasks.
+- **Tasks:** a task is in its project's Area (or the Area its project's
+  Workspace is filed under), plus its own Area tags, which add to it
+  (`TaskDirectory.effectiveAreaIds`; decided 2026-12-29, on the FAFSA
+  example: a task in Divorce, under Legal, can also be in My MBA). Before,
+  a task's own tags replaced its project's Area. An Area's List, Kanban
+  and dashboard show those tasks. A task tagged into an Area from a
+  project filed elsewhere is among that Area's "Not in a project" tasks.
+- **Choosing a task's Areas:** the web task panel and the phone task
+  screen have an **Areas** choice listing every Area. The project's Area
+  is ticked and fixed ("with Divorce"), and the rest toggle the task's
+  own tags (`areaChoices`, `toggledArea`). It's offered only on personal
+  tasks the person can edit: Areas are personal, and a shared project's
+  task is the same for all its people, so it keeps its project's Area.
+  The API's one-Work-Area rule still applies.
 
 ## Sidebar
 

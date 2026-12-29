@@ -145,14 +145,21 @@ export class TaskDirectory {
     return this.projects.get(id);
   }
 
-  /** The task's own Area tags if it has any, otherwise the Area its project is filed under, directly or through its Workspace. */
+  /**
+   * The Areas a task is in (AREAS.md, Tasks): the Area its project is filed
+   * under, directly or through its Workspace, then its own Area tags, which
+   * add to it ("Fill in the FAFSA" in Divorce, also in My MBA).
+   */
   effectiveAreaIds(task: Task): string[] {
-    if (task.areaIds.length > 0) return task.areaIds;
+    const inherited = this.inheritedAreaId(task);
+    return [...new Set([...(inherited ? [inherited] : []), ...task.areaIds])];
+  }
+
+  /** The Area a task's project is filed under, directly or through its Workspace; none outside a project. */
+  inheritedAreaId(task: Pick<Task, "projectId">): string | undefined {
     const project = task.projectId ? this.projects.get(task.projectId) : undefined;
-    if (!project) return [];
-    if (project.areaIds.length > 0) return project.areaIds;
-    const workspaceArea = this.workspaceAreaId(project.workspaceId);
-    return workspaceArea ? [workspaceArea] : [];
+    if (!project) return undefined;
+    return this.knownArea(project.areaIds) ?? this.workspaceAreaId(project.workspaceId);
   }
 
   // ---- Filing projects and Workspaces under Areas (AREAS.md, Filing) ----

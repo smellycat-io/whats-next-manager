@@ -69,9 +69,9 @@ describe("TaskDirectory.filedUnder", () => {
     projects: [{ ...project("maf", false), name: "MAF engagement", areaIds: ["pin"] }],
   });
 
-  it("names the project, then its Areas, or the task's own Areas when it has them", () => {
+  it("names the project, its Area, then the task's own Areas, which add to it", () => {
     expect(filing.filedUnder(task({ projectId: "maf" }))).toBe("MAF engagement · PIN");
-    expect(filing.filedUnder(task({ projectId: "maf", areaIds: ["home"] }))).toBe("MAF engagement · Personal");
+    expect(filing.filedUnder(task({ projectId: "maf", areaIds: ["home"] }))).toBe("MAF engagement · PIN · Personal");
     expect(filing.filedUnder(task({ areaIds: ["home"] }))).toBe("Personal");
   });
 
@@ -118,7 +118,8 @@ describe("filing under Areas (AREAS.md, Filing)", () => {
   it("gives a task its Workspace's Area when neither it nor its Project is filed", () => {
     expect(filing.effectiveAreaIds(task({ projectId: "maf" }))).toEqual(["legal"]);
     expect(filing.effectiveAreaIds(task({ projectId: "pin" }))).toEqual(["health"]);
-    expect(filing.effectiveAreaIds(task({ projectId: "maf", areaIds: ["health"] }))).toEqual(["health"]);
+    expect(filing.effectiveAreaIds(task({ projectId: "maf", areaIds: ["health"] }))).toEqual(["legal", "health"]);
+    expect(filing.effectiveAreaIds(task({ projectId: "maf", areaIds: ["legal"] }))).toEqual(["legal"]);
     expect(filing.effectiveAreaIds(task({ projectId: "gala" }))).toEqual(["health"]);
   });
 });

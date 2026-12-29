@@ -169,8 +169,8 @@ describe("hasActiveAgent", () => {
 });
 
 describe("TaskDirectory", () => {
-  it("uses the task's own Areas, falling back to its project's", () => {
-    expect(directory.areaNames(task("t", { areaIds: ["personal"], projectId: "maf" }))).toEqual(["Personal"]);
+  it("uses its project's Area and the task's own Areas, which add to it", () => {
+    expect(directory.areaNames(task("t", { areaIds: ["personal"], projectId: "maf" }))).toEqual(["PIN", "Personal"]);
     expect(directory.areaNames(task("t", { projectId: "maf" }))).toEqual(["PIN"]);
     expect(directory.areaNames(task("t", { areaIds: ["deleted-area"] }))).toEqual([]);
   });
