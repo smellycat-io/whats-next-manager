@@ -21,6 +21,7 @@ import { managerSettings } from "../manager/settings";
 
 const NAME_MAX = 200;
 const DESCRIPTION_MAX = 2000;
+const ID_MAX = 100;
 
 export function linkKey(deadlineId: string, taskId: string): string {
   return `${deadlineId}#${taskId}`;
@@ -37,7 +38,8 @@ function checked(input: DeadlineInput, creating: boolean): DeadlineInput {
   assertIsoDate(input.date, "date");
   if (creating && !input.date) throw badRequest("date is required");
   if (input.description !== undefined && input.description !== null) assertText(input.description, "description", DESCRIPTION_MAX, false);
-  const fields = pickDefinedFields(input, ["name", "date", "description"]);
+  if (creating && input.trackerRowId !== undefined) assertText(input.trackerRowId, "trackerRowId", ID_MAX, true);
+  const fields = pickDefinedFields(input, creating ? ["name", "date", "description", "trackerRowId"] : ["name", "date", "description"]);
   if (typeof fields.name === "string") fields.name = fields.name.trim();
   // An empty description is none.
   if (fields.description === "") fields.description = null;
@@ -69,6 +71,7 @@ function toDeadline(space: Space, item: TableItem, links: TableItem[], seen?: Se
     suggestions: ((item.suggestions as string[] | undefined) ?? []).filter((taskId) => !linked.has(taskId) && (!seen || seen.has(taskId))),
     matching: matchingOf(item),
     matchedAt: (item.matchedAt as string | undefined) ?? null,
+    trackerRowId: (item.trackerRowId as string | undefined) ?? null,
   };
 }
 

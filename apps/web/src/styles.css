@@ -3305,6 +3305,7 @@ button.calendar-item:hover {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+.deadlines-side,
 .deadlines-list,
 .deadlines-past {
   display: grid;
