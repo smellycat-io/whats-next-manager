@@ -1,20 +1,83 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import QRCode from "qrcode";
 import type { MfaSetup } from "life-dashboard-auth";
 import { ARCHIVE_PERIODS, type ArchivePeriod } from "life-dashboard-shared-types";
-import { ARCHIVE_PERIOD_LABELS } from "life-dashboard-task-rules";
+import { ARCHIVE_PERIOD_LABELS, type TaskDirectory } from "life-dashboard-task-rules";
 import { api, authSession } from "../api";
 import { messageOf } from "../errors";
 import { ArchivedAreas } from "../projects/ArchivedAreas";
 import { ConfirmButton } from "../projects/ConfirmButton";
 import { DesktopNotifications } from "./DesktopNotifications";
 import { OwnKeySetting } from "./OwnKeySetting";
+import { ProfileSpaces } from "./ProfileSpaces";
+import { SETTINGS_TABS, settingsHash, type SettingsTab } from "./settings-tabs";
 import { Heading } from "../layout/Heading";
+import { ViewSwitch } from "../layout/ViewSwitch";
 
-export const ACCOUNT_HASH = "#account";
+interface AccountPageProps {
+  tab: SettingsTab;
+  directory: TaskDirectory;
+  onDeleted: () => void;
+  onAreasChanged: () => Promise<void>;
+}
 
-/** Two-step sign-in, desktop notifications, how long the task archive keeps things, the person's own Anthropic key, archived Areas to restore, and the person's data to download or delete (SECURITY.md, Your data). */
-export function AccountPage({ onDeleted, onAreasChanged }: { onDeleted: () => void; onAreasChanged: () => Promise<void> }) {
+/**
+ * Your settings (wireframes, Account / Settings), one tab at a time, each
+ * setting a card. Profile: what you can do in each shared space, two-step
+ * sign-in, and your data to download or delete (SECURITY.md, Your data).
+ * Tasks: how long the archive keeps things, and archived Areas. Notifications:
+ * this browser's. Plan: the person's own Anthropic key.
+ */
+export function AccountPage({ tab, directory, onDeleted, onAreasChanged }: AccountPageProps) {
+  return (
+    <section className="account" aria-label="Your settings">
+      <header className="space-header">
+        <p className="breadcrumb">Account / Settings</p>
+        <Heading level={1}>Your settings</Heading>
+        <ViewSwitch label="Settings" views={[...SETTINGS_TABS]} current={tab} onChange={(next) => (window.location.hash = settingsHash(next))} />
+      </header>
+      {tab === "profile" && (
+        <>
+          <ProfileSpaces directory={directory} />
+          <SettingsCard>
+            <TwoStepSignIn />
+          </SettingsCard>
+          <SettingsCard>
+            <YourData onDeleted={onDeleted} />
+          </SettingsCard>
+        </>
+      )}
+      {tab === "tasks" && (
+        <>
+          <SettingsCard>
+            <TaskArchiveSetting />
+          </SettingsCard>
+          <SettingsCard>
+            <ArchivedAreas onRestored={onAreasChanged} />
+          </SettingsCard>
+        </>
+      )}
+      {tab === "notifications" && (
+        <SettingsCard>
+          <DesktopNotifications />
+        </SettingsCard>
+      )}
+      {tab === "plan" && (
+        <SettingsCard>
+          <OwnKeySetting />
+        </SettingsCard>
+      )}
+    </section>
+  );
+}
+
+/** One setting on its own card. */
+function SettingsCard({ children }: { children: ReactNode }) {
+  return <section className="dash-card settings-card">{children}</section>;
+}
+
+/** The person's data: download it all, or delete the account. */
+function YourData({ onDeleted }: { onDeleted: () => void }) {
   const [error, setError] = useState<string | null>(null);
 
   async function download() {
@@ -43,16 +106,10 @@ export function AccountPage({ onDeleted, onAreasChanged }: { onDeleted: () => vo
   }
 
   return (
-    <section className="account" aria-label="Account">
-      <Heading level={1}>Account</Heading>
-      <TwoStepSignIn />
-      <DesktopNotifications />
-      <TaskArchiveSetting />
-      <OwnKeySetting />
-      <ArchivedAreas onRestored={onAreasChanged} />
+    <>
       <Heading level={2}>Your data</Heading>
       <p>Download everything in your own Areas and projects as a file.</p>
-      <button type="button" className="quiet" onClick={() => void download()}>
+      <button type="button" className="outline-button" onClick={() => void download()}>
         Download my data
       </button>
       <p>
@@ -63,7 +120,7 @@ export function AccountPage({ onDeleted, onAreasChanged }: { onDeleted: () => vo
         Delete my account
       </ConfirmButton>
       {error && <p className="status error">{error}</p>}
-    </section>
+    </>
   );
 }
 
@@ -92,9 +149,10 @@ function TaskArchiveSetting() {
 
   return (
     <>
-      <Heading level={2}>Tasks</Heading>
+      <Heading level={2}>Finished tasks</Heading>
+      <p>Your Done columns show tasks finished in the last 2 weeks. Older ones move to your archive. This setting covers every Workspace and Project you're in.</p>
       <label className="field">
-        Keep finished tasks in the archive for
+        Keep my archived tasks for
         <select value={keeps ?? ""} disabled={keeps === null} onChange={(event) => void choose(event.target.value as ArchivePeriod)}>
           {ARCHIVE_PERIODS.map((period) => (
             <option key={period} value={period}>
@@ -104,8 +162,8 @@ function TaskArchiveSetting() {
         </select>
       </label>
       <p className="hint">
-        It covers every space you're in. Kanban's Done column shows the last 2 weeks; the archive has the rest. Tasks past your period are set apart in the archive. Nothing is deleted on
-        its own; you can delete a finished task by hand from the archive.
+        Tasks past your period are set apart in the archive. Nothing is deleted on its own; you can delete a finished task by hand from the archive. Open the archive from a
+        Kanban's Done column.
       </p>
       {status && <p className="status">{status}</p>}
     </>
