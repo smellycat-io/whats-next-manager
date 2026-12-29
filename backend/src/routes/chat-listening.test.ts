@@ -51,6 +51,9 @@ beforeEach(() => {
 
 const post = (text: string, headers = {}) => request(app).post(`${general}/messages`).set(headers).send({ text });
 const messages = async () => (await request(app).get(`${general}/messages`)).body;
+// Messages sent in the same millisecond list in either order, so a test finds the manager's by who sent it, not by position.
+const latestReport = async () => (await messages()).findLast((message: { report?: object }) => message.report);
+const latestFromManager = async () => (await messages()).findLast((message: { sentBy: string }) => message.sentBy === "manager");
 const tasks = () => allItems().filter((item) => item.type === "TASK");
 /** Do it on everything a report proposed, as the person it acted for (AI-MANAGER.md, Confirming changes). */
 const confirmReport = (id: string, userId = "sam") => request(app).post(`${general}/messages/${id}/approve`).set(as(userId)).send({ all: true });
@@ -64,7 +67,7 @@ describe("listening after a lull", () => {
     claude.mockResolvedValueOnce(calls("add_task", { name: "Call Ena about the trustees", project_id: "maf" })).mockResolvedValueOnce(says("I'd add **Call Ena about the trustees** to MAF."));
     await sweepQuietChannels(later());
     expect(tasks()).toEqual([]);
-    const report = (await messages()).at(-1);
+    const report = await latestReport();
     // Sam spoke last, so it's Sam's to confirm, and Sam is told.
     expect(report).toMatchObject({ sentBy: "manager", text: "I'd add **Call Ena about the trustees** to MAF.", mentions: ["sam"], report: { askedBy: "sam", undone: false, actions: [expect.objectContaining({ kind: "task", status: "proposed", approvable: true })] } });
     for (const decision of ["approve", "decline"]) expect((await request(app).post(`${general}/messages/${report.id}/${decision}`).send({ all: true })).status).toBe(403);
@@ -165,7 +168,7 @@ describe("Undo", () => {
       .mockResolvedValueOnce(calls("save_context", { text: "Sam is booking the garden." }))
       .mockResolvedValueOnce(says("Made **KAWS show** and noted that Sam is booking the garden."));
     await sweepQuietChannels(later());
-    const report = (await messages()).at(-1);
+    const report = await latestReport();
     await confirmReport(report.id).expect(200);
     return report;
   }
@@ -196,7 +199,7 @@ describe("Undo", () => {
     await sweepQuietChannels(later());
     const note = () => allItems().find((item) => item.kind === "note" && String(item.name).startsWith("Chat notes"))!;
     expect(note().body).toMatch(/Sam is booking the garden\.$/);
-    const second = (await messages()).at(-1);
+    const second = await latestReport();
     await confirmReport(second.id).expect(200);
     expect(note().body).toMatch(/Sam is booking the garden\.\n.*Launch is March 3\./);
     await request(app).post(`${general}/messages/${second.id}/undo`).expect(200);
@@ -214,7 +217,7 @@ describe("skipping", () => {
       ] as Anthropic.ContentBlock[], "tool_use"))
       .mockResolvedValueOnce(says("I'd add the task and note the client."));
     await sweepQuietChannels(later());
-    const report = (await messages()).at(-1);
+    const report = await latestReport();
     await request(app).post(`${general}/messages/${report.id}/decline`).set(as("sam")).send({ index: 1 }).expect(200);
     const done = (await confirmReport(report.id).expect(200)).body;
     expect(done.report.actions.map((action: { status: string }) => action.status)).toEqual(["done", "declined"]);
@@ -229,8 +232,9 @@ describe("@manager", () => {
     expect(invokeReplyFunction).toHaveBeenCalledWith({ kind: "chat_answer", workspaceId: "pin", messageId: sent.id });
     claude.mockResolvedValueOnce(says("Nothing's due this week."));
     await listen({ workspaceId: "pin" }, sent.id);
-    expect((await messages()).at(-1)).toMatchObject({ sentBy: "manager", text: "Nothing's due this week." });
-    expect((await messages()).at(-1).report).toBeUndefined();
+    const reply = await latestFromManager();
+    expect(reply).toMatchObject({ sentBy: "manager", text: "Nothing's due this week." });
+    expect(reply.report).toBeUndefined();
   });
 
   it("isn't asked for by a plain mention of the word", async () => {
