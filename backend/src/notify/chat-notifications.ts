@@ -7,9 +7,9 @@ import { notifyLevel } from "../lib/chat-notify-levels";
 import { messageItem, toChatMessage } from "../lib/conversations";
 import { listMembers } from "../lib/members";
 import { privateChatMembers } from "../lib/private-chats";
-import { devicesOf, removeDevice } from "../lib/push-devices";
 import { workspaceScope } from "../lib/scopes";
-import { type PushMessage, sendWebPush } from "./web-push";
+import { preview, pushToPerson } from "./push";
+import type { PushMessage } from "./web-push";
 
 /**
  * Notifying people of a new chat message (CHAT.md, Notifications). Runs in
@@ -19,16 +19,11 @@ import { type PushMessage, sendWebPush } from "./web-push";
  * showing it when that chat is already on screen.
  */
 
-/** How much of the message a notification shows. */
-export const PREVIEW_CHARS = 150;
-
 /** Whether a message notifies someone at their level: everything, or what's for them (an @mention, or a manager's report). */
 export function notifies(level: NotifyLevel, message: ChatMessage, userId: string): boolean {
   if (level === "all") return true;
   return level === "mentions" && (message.mentions.includes(userId) || message.report !== undefined);
 }
-
-const preview = (text: string) => (text.length > PREVIEW_CHARS ? `${text.slice(0, PREVIEW_CHARS - 1)}…` : text);
 
 export async function notifyMessage(target: ChatTarget, messageId: string): Promise<void> {
   const conversation = conversationOf(target);
@@ -58,16 +53,7 @@ export async function notifyMessage(target: ChatTarget, messageId: string): Prom
       .map(async (userId) => {
         if (!notifies(await notifyLevel(userId, conversation), message, userId)) return;
         const push: PushMessage = { title: titleFor(userId), body: preview(message.text), url: `/${chatHash(target.workspaceId, target.chatId ?? null)}`, tag: conversation.id };
-        await Promise.all(
-          (await devicesOf(userId)).map(async (device) => {
-            try {
-              if (!(await sendWebPush(device, push))) await removeDevice(userId, device.id);
-            } catch (error) {
-              // One device's push service failing doesn't stop the rest.
-              console.error("Sending a notification failed", error);
-            }
-          }),
-        );
+        await pushToPerson(userId, push);
       }),
   );
 }

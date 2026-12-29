@@ -105,7 +105,7 @@ export type TaskInput = Partial<
 >;
 
 /** "report": a desk's report attached to the task (DESKS.md), with the report's note. */
-export type TaskUpdateKind = "progress" | "result" | "error" | "report";
+export type TaskUpdateKind = "progress" | "result" | "error" | "report" | "comment";
 
 /** One entry in a task's progress log. */
 export interface TaskUpdate {
@@ -117,6 +117,10 @@ export interface TaskUpdate {
   createdAt: string;
   /** On a "report" update, the report's note. */
   driveItemId?: string;
+  /** On a comment (COLLABORATION.md, Task comments): the people it @mentions. */
+  mentions?: string[];
+  /** On a comment its writer changed: when. */
+  editedAt?: string;
 }
 
 export type AreaKind = "life" | "work" | "project";
