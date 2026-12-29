@@ -14,7 +14,7 @@ vi.mock("../db/client", () => import("../test-support/fake-table"));
 const app = createApp();
 
 const ME = TEST_USER_ID;
-const settings = { showUnassignedToEveryone: true, unassignedPriorityCutoff: 3, includeUnassignedDueSoon: true, backupAssigneeUserId: null };
+const settings = { showUnassignedToEveryone: true, unassignedPriorityCutoff: 3, includeUnassignedDueSoon: true, backupAssigneeUserId: null, joinable: false };
 const reach = { userId: ME, role: "staff" as const, settings, windowEnd: "2026-12-21" };
 const task = (fields: Record<string, unknown>): TableItem => ({ pk: "PROJECT#p", sk: "TASK#t", name: "t", ...fields });
 
