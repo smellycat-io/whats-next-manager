@@ -22,7 +22,8 @@ const COVERS_MAX = 2000;
 export const DESKS_FOLDER = "Desks";
 
 function checked(input: DeskInput, creating: boolean): DeskInput {
-  const fields = pickDefinedFields(input, ["name", "covers"]);
+  const fields = pickDefinedFields(input, ["name", "covers", "joinable"]);
+  if (fields.joinable !== undefined && typeof fields.joinable !== "boolean") throw badRequest("joinable must be true or false");
   if (fields.name !== undefined || creating) {
     if (typeof fields.name !== "string" || !fields.name.trim()) throw badRequest("name is required");
     if (fields.name.length > NAME_MAX) throw badRequest(`name can be up to ${NAME_MAX} characters`);
@@ -61,6 +62,7 @@ function toDesk(space: Space, item: TableItem, tasks: TableItem[]): Desk {
     gaps: gapsOf(item),
     gapsCheckedAt: (item.gapsCheckedAt as string | undefined) ?? null,
     openQuestions: gapsOf(item).filter((gap) => !gap.handledAt).length,
+    joinable: item.joinable === true,
     createdBy: item.createdBy as string,
     createdAt: item.createdAt as string,
     updatedAt: item.updatedAt as string,

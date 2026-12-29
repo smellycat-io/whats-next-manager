@@ -17,6 +17,7 @@ export interface SharedProjectSettings {
   unassignedPriorityCutoff: number;
   includeUnassignedDueSoon: boolean;
   backupAssigneeUserId: string | null;
+  joinable: boolean;
 }
 
 const DEFAULT_SETTINGS: SharedProjectSettings = {
@@ -24,6 +25,7 @@ const DEFAULT_SETTINGS: SharedProjectSettings = {
   unassignedPriorityCutoff: 3,
   includeUnassignedDueSoon: true,
   backupAssigneeUserId: null,
+  joinable: false,
 };
 
 export const SETTINGS_FIELDS = Object.keys(DEFAULT_SETTINGS) as (keyof SharedProjectSettings)[];
@@ -34,6 +36,7 @@ export function settingsOf(metadata: TableItem): SharedProjectSettings {
     unassignedPriorityCutoff: (metadata.unassignedPriorityCutoff as number | undefined) ?? DEFAULT_SETTINGS.unassignedPriorityCutoff,
     includeUnassignedDueSoon: (metadata.includeUnassignedDueSoon as boolean | undefined) ?? DEFAULT_SETTINGS.includeUnassignedDueSoon,
     backupAssigneeUserId: (metadata.backupAssigneeUserId as string | undefined) ?? DEFAULT_SETTINGS.backupAssigneeUserId,
+    joinable: (metadata.joinable as boolean | undefined) ?? DEFAULT_SETTINGS.joinable,
   };
 }
 
@@ -157,7 +160,7 @@ export async function listSharedProjects(userId: string) {
 
 /** Validates settings changes: booleans, a 1–10 cutoff, and a backup who can take tasks. */
 export async function assertValidSettings(projectId: string, settings: Partial<SharedProjectSettings>): Promise<void> {
-  for (const field of ["showUnassignedToEveryone", "includeUnassignedDueSoon"] as const) {
+  for (const field of ["showUnassignedToEveryone", "includeUnassignedDueSoon", "joinable"] as const) {
     if (settings[field] !== undefined && typeof settings[field] !== "boolean") throw badRequest(`${field} must be true or false`);
   }
   const cutoff = settings.unassignedPriorityCutoff;
