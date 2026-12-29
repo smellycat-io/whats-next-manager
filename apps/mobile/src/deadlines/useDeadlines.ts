@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import type { Deadline } from "life-dashboard-shared-types";
+import type { Deadline, DeadlineInput } from "life-dashboard-shared-types";
 import type { DeadlineSpace } from "life-dashboard-task-rules";
 import { messageOf } from "../errors";
 import { useServices } from "../services";
@@ -61,6 +61,9 @@ export function useDeadlines(spaces: DeadlineSpace[]) {
   return {
     deadlines,
     error,
+    add: (space: DeadlineSpace, fields: DeadlineInput) => change("add the deadline", () => api.addDeadline(space, fields)),
+    update: (deadline: Deadline, fields: DeadlineInput) => change("save the deadline", () => api.updateDeadline(deadline.space, deadline.id, fields)),
+    remove: (deadline: Deadline) => change("delete the deadline", () => api.deleteDeadline(deadline.space, deadline.id)),
     link: (deadline: Deadline, taskId: string) => change("link the task", () => api.linkToDeadline(deadline.space, deadline.id, taskId)),
     unlink: (deadline: Deadline, taskId: string) => change("unlink the task", () => api.unlinkFromDeadline(deadline.space, deadline.id, taskId)),
     recheck: (deadline: Deadline) => change("re-check matches", () => api.recheckDeadline(deadline.space, deadline.id)),
