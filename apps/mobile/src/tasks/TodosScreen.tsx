@@ -1,7 +1,9 @@
-import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
+import { useState } from "react";
+import { ActivityIndicator, StyleSheet, View } from "react-native";
 import { statusChange, type TaskFilter } from "life-dashboard-task-rules";
 import { Button } from "../Button";
 import { StatusMessage } from "../StatusMessage";
+import { TextField } from "../TextField";
 import { colors, spacing, type } from "../theme";
 import { AddTaskBar } from "./AddTaskBar";
 import { FilingCheck } from "./FilingCheck";
@@ -22,6 +24,8 @@ interface TodosScreenProps {
 /** The to-dos, as lists to swipe between. */
 export function TodosScreen({ tasksState, listVisits, startAt, onOpenTask, onSignOut }: TodosScreenProps) {
   const { tasks, directory, loading, error, addTask, updateTask, refresh } = tasksState;
+  // The search narrows every list to the open tasks that match (task-rules matchesSearch, as on the web).
+  const [query, setQuery] = useState("");
   return (
     <View style={styles.screen}>
       <View style={styles.header}>
@@ -29,6 +33,16 @@ export function TodosScreen({ tasksState, listVisits, startAt, onOpenTask, onSig
         <Button label="Sign out" onPress={onSignOut} quiet />
       </View>
       <AddTaskBar onAdd={addTask} />
+      <TextField
+        value={query}
+        onChangeText={setQuery}
+        placeholder="Search tasks"
+        accessibilityLabel="Search tasks"
+        autoCorrect={false}
+        returnKeyType="search"
+        clearButtonMode="while-editing"
+        style={styles.search}
+      />
       <FilingCheck tasks={tasks} directory={directory} onUpdate={(task, fields) => void updateTask(task, fields)} />
       {error && <StatusMessage text={error} error />}
       {loading || !listVisits.loaded ? (
@@ -42,6 +56,7 @@ export function TodosScreen({ tasksState, listVisits, startAt, onOpenTask, onSig
           onRefresh={refresh}
           listVisits={listVisits}
           startAt={startAt}
+          query={query}
         />
       )}
     </View>
@@ -53,4 +68,5 @@ const styles = StyleSheet.create({
   header: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingHorizontal: spacing.md },
   title: { ...type.title, color: colors.text },
   loading: { marginTop: spacing.xl },
+  search: { marginHorizontal: spacing.md, marginTop: spacing.sm },
 });
