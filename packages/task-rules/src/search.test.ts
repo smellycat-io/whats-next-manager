@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Subtask, Task } from "life-dashboard-shared-types";
 import { TaskDirectory } from "./directory";
-import { matchesSearch, searchWords } from "./search";
+import { matchSummary, matchesSearch, searchWords } from "./search";
 
 /** Made-up sample tasks in a Household Area and a Harbor project. */
 const directory = new TaskDirectory({
@@ -43,5 +43,13 @@ describe("searching tasks", () => {
   it("matches everything when blank", () => {
     expect(matchesSearch(dogs, "   ", directory)).toBe(true);
     expect(searchWords("  Pitch   deck ")).toEqual(["pitch", "deck"]);
+  });
+});
+
+describe("matchSummary", () => {
+  it("counts the matches, or says none matched the search", () => {
+    expect(matchSummary(3, "deck")).toBe("3 tasks match");
+    expect(matchSummary(1, "deck")).toBe("1 task matches");
+    expect(matchSummary(0, " deck ")).toBe("No tasks match “deck”");
   });
 });

@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from "react";
 import { FlatList, type NativeScrollEvent, type NativeSyntheticEvent, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import type { Task } from "life-dashboard-shared-types";
-import { byMostVisited, filterKey, filterTitle, isSameFilter, matchesFilter, swipeLists, type TaskDirectory, type TaskFilter } from "life-dashboard-task-rules";
+import { byMostVisited, filterKey, filterTitle, isSameFilter, matchesFilter, matchesSearch, matchSummary, searchWords, swipeLists, type TaskDirectory, type TaskFilter } from "life-dashboard-task-rules";
 import { colors, spacing } from "../theme";
 import { TaskList } from "./TaskList";
 import type { ListVisits } from "./useListVisits";
@@ -19,13 +19,15 @@ interface SwipeListsProps {
   listVisits: ListVisits;
   /** The list to open on; the most visited otherwise. */
   startAt?: TaskFilter;
+  /** The search box's words; each list shows only its open tasks that match. */
+  query: string;
 }
 
 /**
  * The to-dos as lists to swipe between, most visited first: tabs on top,
  * dots below them, the next list's name, and its edge peeking in.
  */
-export function SwipeLists({ tasks, directory, onOpen, onComplete, onRefresh, listVisits, startAt }: SwipeListsProps) {
+export function SwipeLists({ tasks, directory, onOpen, onComplete, onRefresh, listVisits, startAt, query }: SwipeListsProps) {
   const { width } = useWindowDimensions();
   const pageWidth = width - PEEK;
   const { visits, loaded, recordVisit } = listVisits;
@@ -41,6 +43,9 @@ export function SwipeLists({ tasks, directory, onOpen, onComplete, onRefresh, li
   const [at, setAt] = useState(() => Math.max(0, startAt ? lists.findIndex((list) => isSameFilter(list, startAt)) : 0));
   const current = Math.min(at, lists.length - 1);
   const next = lists[(current + 1) % lists.length];
+  const searching = searchWords(query).length > 0;
+  const shows = (list: TaskFilter) => (task: Task) => matchesFilter(task, list, directory) && matchesSearch(task, query, directory);
+  const openIn = (list: TaskFilter) => tasks.filter((task) => !task.completed && shows(list)(task)).length;
 
   function show(index: number) {
     if (index !== current) recordVisit(filterKey(lists[index]));
@@ -63,7 +68,7 @@ export function SwipeLists({ tasks, directory, onOpen, onComplete, onRefresh, li
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tabs}>
         {lists.map((list, index) => {
           const on = index === current;
-          const count = tasks.filter((task) => !task.completed && matchesFilter(task, list, directory)).length;
+          const count = openIn(list);
           return (
             <Pressable
               key={filterKey(list)}
@@ -93,8 +98,11 @@ export function SwipeLists({ tasks, directory, onOpen, onComplete, onRefresh, li
         )}
       </View>
 
+      {searching && lists[current] && <Text style={styles.summary}>{matchSummary(openIn(lists[current]), query)}</Text>}
+
       <FlatList
         ref={pages}
+        extraData={query}
         data={lists}
         keyExtractor={filterKey}
         horizontal
@@ -109,7 +117,8 @@ export function SwipeLists({ tasks, directory, onOpen, onComplete, onRefresh, li
           <View style={{ width: pageWidth }}>
             <TaskList
               tasks={tasks}
-              show={(task) => matchesFilter(task, item, directory)}
+              show={shows(item)}
+              emptyText={searching ? `No open tasks match “${query.trim()}” here.` : undefined}
               directory={directory}
               onOpen={onOpen}
               onComplete={onComplete}
@@ -134,5 +143,6 @@ const styles = StyleSheet.create({
   dots: { flexDirection: "row", gap: 6 },
   dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: colors.border },
   dotOn: { width: 18, backgroundColor: colors.accent },
+  summary: { fontSize: 13, color: colors.muted, paddingHorizontal: spacing.md, paddingTop: spacing.sm },
   nextLabel: { fontSize: 13, fontWeight: "600", color: colors.accent },
 });

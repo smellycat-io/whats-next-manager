@@ -14,10 +14,12 @@ interface TaskListProps {
   onOpen: (taskId: string) => void;
   onComplete: (task: Task) => void;
   onRefresh: () => Promise<void>;
+  /** Said when the list is empty; "Nothing open here." by default. */
+  emptyText?: string;
 }
 
 /** Open tasks grouped by project, in Priority Ladder order; pull down to reload. */
-export function TaskList({ tasks, show = () => true, directory, onOpen, onComplete, onRefresh }: TaskListProps) {
+export function TaskList({ tasks, show = () => true, directory, onOpen, onComplete, onRefresh, emptyText = "Nothing open here." }: TaskListProps) {
   const [refreshing, setRefreshing] = useState(false);
   const sections = groupByProject(
     tasks.filter((task) => !task.completed && show(task)),
@@ -38,7 +40,7 @@ export function TaskList({ tasks, show = () => true, directory, onOpen, onComple
       renderSectionHeader={({ section }) => <Text style={styles.heading}>{section.title}</Text>}
       renderItem={({ item }) => <TaskRow task={item} directory={directory} waiting={waitingOn(item)} onOpen={onOpen} onComplete={onComplete} />}
       ItemSeparatorComponent={Separator}
-      ListEmptyComponent={<Text style={styles.empty}>Nothing open here.</Text>}
+      ListEmptyComponent={<Text style={styles.empty}>{emptyText}</Text>}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void refresh()} colors={[colors.accent]} />}
       contentContainerStyle={styles.content}
       stickySectionHeadersEnabled={false}
