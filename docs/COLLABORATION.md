@@ -127,7 +127,7 @@ is, so it never reaches CloudFront logs. The invite id is a random UUID.
 A member's own task views (their personal Daily and To-Dos on the
 full-life plan) include a shared Project's:
 
-- tasks assigned to them,
+- tasks they lead or are Involved in (see Task people),
 - open unassigned tasks they made, or their AI manager made for them,
   so filing work into a shared Project never hides it from them, and
 - unassigned tasks that need someone, which by default means an open
@@ -149,22 +149,44 @@ owners change and everyone can see:
 | Show unassigned tasks to everyone | on | Whether unassigned tasks reach members' own views at all |
 | Priority cutoff | P3 | Unassigned tasks at this priority or higher reach everyone |
 | Include unassigned tasks due soon | on | Unassigned tasks due within the sprint window reach everyone |
-| Backup person | the person who shared or created the Project | Gets the tasks of anyone who leaves (see Task assignment) |
+| Backup person | the person who shared or created the Project | Leads the tasks of anyone who leaves (see Task people) |
 
 Each member's private Areas for the Project live in the same panel, under
 their own name, and only they see them.
 
-## Task assignment
+## Task people
 
-- `TASK.assignedToUserId` is optional and names an owner or member of the
-  Project (directly or through its Workspace). Viewers can't be assigned.
-- Any owner or member can assign or unassign any task.
-- When someone loses access to a Project, the tasks assigned to them
-  there move to the Project's backup person. If there's no backup, or
-  the backup is the one leaving, they're unassigned. The backup must be
-  an owner or member; if the backup loses access, the setting is cleared
-  and the owners see that it needs a new one.
-- Personal (unshared) tasks have no assignee.
+Decided 2026-12-29. A shared task has one **Lead**, who sees it through,
+and a list of others **Involved**. "Unassigned" means it has no Lead.
+The rules live in task-rules (`people.ts`); the API checks them
+(`lib/task-people.ts`).
+
+- The Lead is `TASK.assignedToUserId`, optional: someone on the Project
+  (directly or through its Workspace) whose role can edit tasks. Viewers
+  and Finance can't lead.
+- Involved is `TASK.involvedUserIds`, a list on the task item (no index of
+  its own): anyone with access to the Project, viewers included.
+- No one is both the Lead and Involved, or Involved twice; the API refuses
+  either. Changing the Lead never changes Involved, so to make someone
+  Involved the Lead, take them off Involved first. The apps only offer
+  people who fit.
+- Involved people see the task and hear about it the way the Lead does:
+  it reaches their own views, and they're notified of its comments.
+- **Someone invited who hasn't joined yet** can be the Lead or Involved,
+  so tasks don't wait for them. On a task they're `invite:<email>`, the
+  email of a pending email invite to the Project, or to its Workspace
+  that reaches the Project; leading uses the role they were invited with.
+  When they join (claiming their invites after signing in), each task in
+  the Projects the invite covered gets their user id in that place. A
+  withdrawn invite takes them off those tasks. The apps show them by
+  email, marked invited.
+- When someone loses access to a Project, the tasks they lead there move
+  to the Project's backup person, and they come off Involved everywhere
+  there. If there's no backup, or the backup is the one leaving, those
+  tasks have no Lead. Someone made a viewer stops leading but stays
+  Involved. The backup must be able to lead; if the backup loses access,
+  the setting is cleared and the owners see that it needs a new one.
+- Personal (unshared) tasks have neither.
 
 ## Task comments
 
@@ -177,8 +199,8 @@ Decided 2026-12-29.
   `comment`, with `mentions` and `editedAt`), so it goes when the task
   does, and agents read comments with the rest of the log.
 - `@name` (display name, or the part of the email before the @) mentions
-  one of the Project's people. Those mentioned and the task's assignee
-  are notified, never the writer, on every device they turned
+  one of the Project's people. Those mentioned, the task's Lead and
+  everyone Involved are notified, never the writer, on every device they turned
   notifications on for (the background function's `task_comment_notify`).
   Editing doesn't notify again.
 - At most 4,000 characters.
@@ -287,7 +309,7 @@ stored once, on `MEMBER`.
 | `PROJECT#<projectId>` | `MEMBER#<userId>` | `MEMBER` | role (owner/member/viewer), email, displayName, joinedAt, joinedVia (direct/email/link) |
 | `PROJECT#<projectId>` | `INVITE#<inviteId>` | `INVITE` | email, role, invitedBy, createdAt, expiresAt |
 | `PROJECT#<projectId>` | `INVITE_LINK#<linkId>` | `INVITE_LINK` | role (member/viewer), createdBy, createdAt, expiresAt (optional) |
-| `PROJECT#<projectId>` | `TASK#<taskId>` | `TASK` | the personal `TASK` shape in `DATA-MODEL.md`, minus priorityLevelId and areaIds, plus assignedToUserId |
+| `PROJECT#<projectId>` | `TASK#<taskId>` | `TASK` | the personal `TASK` shape in `DATA-MODEL.md`, minus priorityLevelId and areaIds, plus assignedToUserId (the Lead) and involvedUserIds |
 | `PROJECT#<projectId>` | `TASK_UPDATE#<taskId>#<timestamp>` | `TASK_UPDATE` | same as personal |
 | `WORKSPACE#<workspaceId>` | `METADATA` | `WORKSPACE` | name, createdBy, createdAt |
 | `WORKSPACE#<workspaceId>` | `MEMBER#<userId>` | `MEMBER` | same as on a Project |
@@ -333,7 +355,8 @@ listed by `GET /projects` says which it is.
   /projects/:projectId/tasks/:id/updates` — the personal task routes,
   run against the Project's partition. Same handlers, mounted twice. They
   refuse `priorityLevelId` and `areaIds`, keep every task in its Project,
-  and check the assignee. A personal task refuses an assignee.
+  and check its Lead and Involved (see Task people). A personal task
+  refuses both.
 - `GET /tasks/mine?today=YYYY-MM-DD` — the shared tasks that reach the
   caller across their Projects (see Which shared tasks reach each
   person), for "My tasks" and the personal views. `today` is the
@@ -347,6 +370,9 @@ listed by `GET /projects` says which it is.
   leaving). On a Workspace's Project, the list also has the Workspace's
   people who aren't on the Project directly, marked `via: "workspace"`
   (everyone else is `via: "project"`); they're managed on the Workspace.
+  `?withInvited=1` adds those invited by email who haven't joined
+  (`pending: true`, `userId` `invite:<email>`), for the task pickers; the
+  People panel lists invites on their own.
   Someone leaving a Workspace drops off its Projects unless they're on
   one directly, and their tasks there go to each Project's backup person.
 - `GET|POST /projects/:id/invites`, `DELETE /projects/:id/invites/:inviteId`
@@ -378,12 +404,14 @@ one module handles them for both scopes.
 - The project list groups shared Projects by Workspace, then those shared
   directly, then personal ones.
 - A shared Project's List and Kanban views sort as described in Priority
-  in shared Projects. Each task shows its assignee, and an "Assigned to
-  me" filter narrows the view.
-- "My tasks" lists only the shared tasks assigned to the user across all
-  their Projects (`isAssignedTo` in task-rules), whatever the sort. The
-  unassigned tasks that need someone reach Daily and To-Dos, not My
-  tasks. On the phone, the dashboards' "Your tasks" sprint list is the
+  in shared Projects. Each task's people show as chips, the Lead ringed
+  and someone invited dashed (one `PersonChips` component per app, on
+  List rows, Kanban cards and the task details).
+- "My tasks" lists the shared tasks the user leads across all their
+  Projects (`isLead` in task-rules), whatever the sort, and below them,
+  in a box of their own, the open ones they're only Involved in
+  (`involvedTasks`). The unassigned tasks that need someone reach Daily
+  and To-Dos, not My tasks. The phone has no My tasks list. On the phone, the dashboards' "Your tasks" sprint list is the
   same set plus the person's own personal tasks.
 - **Seeing each other's changes.** Both apps re-read tasks every 15
   seconds (`TASKS_REFRESH_SECONDS` in task-rules); the web app skips
@@ -400,8 +428,9 @@ one module handles them for both scopes.
   what is being joined before accepting. In the web app a link is
   `<app address>#join=<token>`: the token stays in the URL fragment, out
   of CloudFront's logs, and is kept while the person signs in.
-- The task form on a shared Project has an assignee and no Area or ladder
-  fields.
+- The task form on a shared Project has a Lead and no Area or ladder
+  fields. The web task panel sets the Lead and Involved; the phone shows
+  them.
 
 ## Email
 

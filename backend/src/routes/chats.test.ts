@@ -385,6 +385,23 @@ describe("chats on a shared space", () => {
     expect(JSON.stringify(claude.mock.calls.at(-1)![0].messages.at(-1))).toContain('Waits on: \\"Finish the deck\\" (task_id deck)');
   });
 
+  it("set a task's Lead and who's Involved, someone invited included, behind Do it, with Undo", async () => {
+    putItem({ pk: "PROJECT#maf", sk: "TASK#brief", type: "TASK", name: "Send the brief", status: "To Do", completed: false, projectId: "maf" });
+    putItem({ pk: "WORKSPACE#pin", sk: "EMAIL_INVITE#curt@example.com", type: "EMAIL_INVITE", email: "curt@example.com", role: "staff" });
+    claude
+      .mockResolvedValueOnce(calls("update_task", { task_id: "brief", assignee_email: "Curt@example.com", involved_emails: ["sam@example.com", "reader@example.com"] }))
+      .mockResolvedValueOnce(says("I'd give it to Curt with Sam and the reader."));
+    const { chat, messages } = await ask("/workspaces/pin", "Curt leads the brief; Sam and the reader help");
+    const [, proposed] = await messagesOf("/workspaces/pin", chat.id);
+    expect(proposed.actions[0]).toMatchObject({ status: "proposed", fields: { changes: "Lead Curt@example.com, involved sam@example.com, reader@example.com" } });
+
+    await confirmAll("/workspaces/pin", chat.id, messages[1].id).expect(200);
+    expect(allItems().find((item) => item.sk === "TASK#brief")).toMatchObject({ assignedToUserId: "invite:curt@example.com", involvedUserIds: ["sam", "reader"] });
+    await request(app).post(`/workspaces/pin/chats/${chat.id}/messages/${messages[1].id}/undo`).send({ index: 0 }).expect(200);
+    expect(allItems().find((item) => item.sk === "TASK#brief")).toMatchObject({ involvedUserIds: [] });
+    expect(allItems().find((item) => item.sk === "TASK#brief")).not.toHaveProperty("assignedToUserId");
+  });
+
   it("ask which task is meant when a name matches several, and say when none does", async () => {
     putItem({ pk: "PROJECT#maf", sk: "TASK#brief", type: "TASK", name: "Send the brief", status: "To Do", completed: false });
     putItem({ pk: "PROJECT#maf", sk: "TASK#deck1", type: "TASK", name: "Draft the deck", status: "To Do", completed: false });

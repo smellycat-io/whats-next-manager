@@ -1,4 +1,5 @@
 import { toRole } from "life-dashboard-shared-types";
+import { invitedPersonId } from "life-dashboard-task-rules";
 import { TableItem, deleteItem, getItem, putItem, queryByPk } from "../db/client";
 import { METADATA_SK, sortKeys } from "../db/keys";
 import { badRequest, conflict } from "../http/errors";
@@ -8,6 +9,7 @@ import { sendEmail } from "./mailer";
 import { join, limitToProjects } from "./members";
 import type { ProjectRole } from "./project-roles";
 import { type Scope, scopeOf } from "./scopes";
+import { handOverTaskPeople } from "./task-people";
 import { workspaceProjectIds } from "./workspace-projects";
 
 /**
@@ -127,10 +129,24 @@ async function assertLimitable(scope: Scope, role: ProjectRole, projectIds: unkn
   if (!Array.isArray(projectIds) || projectIds.some((id) => typeof id !== "string" || !inWorkspace.includes(id))) throw badRequest("projectIds must be Projects in this Workspace");
 }
 
+/** Withdraws an invite; tasks waiting for that person lose them (as Lead or Involved). */
 export async function withdrawEmailInvite(scope: Scope, rawEmail: unknown): Promise<boolean> {
   const email = normalizedEmail(rawEmail);
   await deleteItem(invitedEmailPk(email), scopeSk(scope));
-  return deleteItem(scope.pk, sortKeys.emailInvite.for(email));
+  const withdrawn = await deleteItem(scope.pk, sortKeys.emailInvite.for(email));
+  if (withdrawn) await handOverInvitedTasks(scope, email, null);
+  return withdrawn;
+}
+
+/**
+ * Gives the tasks an invited email leads or is Involved in, in the
+ * Projects the invite covered, to `userId` once they join, or to no one
+ * when the invite is withdrawn (COLLABORATION.md, Task people).
+ */
+async function handOverInvitedTasks(scope: Scope, email: string, userId: string | null, onlyProjects?: string[]): Promise<void> {
+  const projectIds = scope.kind === "project" ? [scope.id] : (onlyProjects ?? (await workspaceProjectIds(scope.id)));
+  const to = { lead: userId, involved: userId };
+  await Promise.all(projectIds.map((projectId) => handOverTaskPeople(projectId, invitedPersonId(email), to)));
 }
 
 export interface Claimed {
@@ -164,6 +180,8 @@ export async function claimEmailInvites(userId: string, account: Account): Promi
         const stillThere = await workspaceDeskIds(scope.id);
         await limitToDesks(scope.id, userId, (invite.deskIds as string[]).filter((id) => stillThere.includes(id)));
       }
+      // Tasks already given to them while invited are theirs now.
+      await handOverInvitedTasks(scope, email, userId, invite.projectIds as string[] | undefined);
       claimed.push({ kind: scope.kind, id: scope.id, name: metadata.name as string, role });
     }
     await deleteItem(invite.pk, invite.sk);

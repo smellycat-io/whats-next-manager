@@ -68,7 +68,7 @@ export function useTasks(): TasksState {
       // Each shared Project's people, so an overdue task can be given to one of them.
       const shared = projects.filter((project) => project.shared).map((project) => project.id);
       sharedProjectIds.current = shared;
-      const members = await Promise.all(shared.map((id) => api.listMembers({ kind: "project", id })));
+      const members = await Promise.all(shared.map((id) => api.listMembers({ kind: "project", id }, { withInvited: true })));
       setDirectory(new TaskDirectory({ areas, projects, levels, workspaces, members: new Map(shared.map((id, index) => [id, members[index]])) }));
     } catch (loadError) {
       setError(`Couldn't load Areas and projects: ${messageOf(loadError)}`);

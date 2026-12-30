@@ -49,7 +49,14 @@ export interface Task {
   completedAt: string | null;
   subtasks: Subtask[];
   linkedCalendarEventId: string | null;
+  /**
+   * The Lead: the one person who sees a shared task through (COLLABORATION.md,
+   * Task people). A user id, or `invite:<email>` for someone invited who
+   * hasn't joined yet.
+   */
   assignedToUserId: string | null;
+  /** Everyone else involved in a shared task, never the Lead; ids as for the Lead. */
+  involvedUserIds: string[];
   source: TaskSource | null;
   createdAt: string | null;
   updatedAt: string | null;
@@ -95,6 +102,7 @@ export type TaskInput = Partial<
     | "filingReason"
     /** Shared Projects only. */
     | "assignedToUserId"
+    | "involvedUserIds"
     | "estimatedCost"
     | "actualCost"
     /** Giving an estimatedCost clears it. */
@@ -290,6 +298,8 @@ export interface ProjectMember {
   projectIds?: string[] | null;
   /** On a Workspace's list: the only desks they see, its own and its Projects', or null for all (DESKS.md). */
   deskIds?: string[] | null;
+  /** On a Project's list: invited by email and not joined yet, so tasks can be theirs already; their userId is `invite:<email>`. */
+  pending?: boolean;
 }
 
 /** Anyone with the link joins with this role; never owner (or manager, who can invite). */

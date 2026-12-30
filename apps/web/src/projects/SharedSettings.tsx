@@ -1,5 +1,6 @@
 import type { ProjectMember, ProjectUpdate, SharedProjectSettings } from "life-dashboard-shared-types";
 import { IMPORTANCE_MAX, IMPORTANCE_MIN } from "life-dashboard-shared-types";
+import { canLead } from "life-dashboard-task-rules";
 import { AssigneePicker } from "./AssigneePicker";
 import { Heading } from "../layout/Heading";
 
@@ -56,7 +57,7 @@ export function SharedSettings({ settings, members, editable, inWorkspace, onSav
         Backup person
         <AssigneePicker
           label="Backup person"
-          members={members}
+          choices={members.filter(canLead)}
           disabled={!editable}
           value={settings.backupAssigneeUserId}
           onChange={(backupAssigneeUserId) => onSave({ backupAssigneeUserId })}

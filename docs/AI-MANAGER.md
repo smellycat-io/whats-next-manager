@@ -114,7 +114,9 @@ One manager per space, used in a chat panel on the space's page.
 - **Changing tasks** (decided 2026-12-29): `update_task` changes a task
   that's already there, by the id the context lists: everything the task
   panel can (name, description, deadline, importance, status (Done marks
-  it done), assignee by email on a shared space, estimated and actual
+  it done), the Lead (`assignee_email`) and everyone Involved
+  (`involved_emails`, replacing the list) by email on a shared space,
+  someone invited who hasn't joined included, estimated and actual
   cost or cost unknown, desk, program, and what it waits on); null clears
   a field. It can't delete a task. `waits_on` (the app's "Waits on",
   `blockedByTaskIds`) is a list of other tasks where it lives, each by

@@ -2,7 +2,7 @@ import { useState, type FormEvent } from "react";
 import type { Project, Subtask, Task } from "life-dashboard-shared-types";
 import { AssigneePicker } from "../projects/AssigneePicker";
 import { BlockerPicker } from "./BlockerPicker";
-import type { TaskDirectory } from "life-dashboard-task-rules";
+import { type TaskDirectory, leadChoices } from "life-dashboard-task-rules";
 import { ImportanceSlider } from "./ImportanceSlider";
 import { EMPTY_DRAFT, lockedAreaIds, placementFromDraft } from "./placement";
 import { PlacementPicker } from "./PlacementPicker";
@@ -115,10 +115,10 @@ export function AddTaskForm({ directory, tasks, sharedProject: fixedProject, pro
       )}
       {sharedProject ? (
         <label className="field inline">
-          Assigned to
+          Lead
           <AssigneePicker
-            label="Assigned to"
-            members={directory.membersOf(sharedProject.id)}
+            label="Lead"
+            choices={leadChoices(directory.membersOf(sharedProject.id), [])}
             value={assignedToUserId}
             onChange={setAssignedToUserId}
           />

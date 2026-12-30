@@ -1,5 +1,6 @@
 import type { Task } from "life-dashboard-shared-types";
 import type { TaskDirectory } from "./directory";
+import { isLead } from "./people";
 
 /**
  * A list of tasks: everything in the user's own view, the shared tasks
@@ -28,20 +29,16 @@ export function isSameFilter(a: TaskFilter, b: TaskFilter): boolean {
   return filterKey(a) === filterKey(b);
 }
 
-/** Whether a task is assigned to this person; a personal task, and an unassigned shared one, are no one's. */
-export function isAssignedTo(task: Task, userId: string | null): boolean {
-  return userId !== null && task.assignedToUserId === userId;
-}
-
 /**
  * An Area matches the tasks filed under it, directly or through their
- * project. My tasks matches only the tasks assigned to `userId`, the
- * signed-in person (COLLABORATION.md); without it nothing matches.
+ * project. My tasks matches only the tasks `userId`, the signed-in
+ * person, leads (COLLABORATION.md); those they're Involved in are their
+ * own section there. Without `userId` nothing matches.
  */
 export function matchesFilter(task: Task, filter: TaskFilter, directory: TaskDirectory, userId: string | null = null): boolean {
   if (filter.kind === "project") return task.projectId === filter.id;
   if (filter.kind === "area") return directory.effectiveAreaIds(task).includes(filter.id);
-  if (filter.kind === "mine") return isAssignedTo(task, userId);
+  if (filter.kind === "mine") return isLead(task, userId);
   if (filter.kind === "workspace") return directory.sharedProjectOf(task)?.workspaceId === filter.id;
   if (filter.kind === "unsorted") return task.status === "Unsorted";
   return true;

@@ -143,7 +143,7 @@ describe("shared Project tasks", () => {
   it("refuses an assignee on a personal task", async () => {
     const response = await request(app).post("/tasks").send({ name: "x", assignedToUserId: MEMBER });
     expect(response.status).toBe(400);
-    expect(response.body.message).toBe("Only tasks in shared Projects can be assigned");
+    expect(response.body.message).toBe("Only tasks in shared Projects have a Lead or people Involved");
   });
 });
 

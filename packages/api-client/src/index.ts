@@ -258,9 +258,13 @@ export class ApiClient {
   // People and invite links work the same on a shared Project and a
   // Workspace, so these take which one as a PeopleScope.
 
-  /** On a Project, also lists its Workspace's people (`via: "workspace"`). */
-  listMembers(scope: PeopleScope): Promise<ProjectMember[]> {
-    return this.request("GET", scopePath(scope, "/members"));
+  /**
+   * On a Project, also lists its Workspace's people (`via: "workspace"`),
+   * and with `withInvited` those invited who haven't joined (`pending`),
+   * who can already lead or be Involved in tasks.
+   */
+  listMembers(scope: PeopleScope, { withInvited = false }: { withInvited?: boolean } = {}): Promise<ProjectMember[]> {
+    return this.request("GET", scopePath(scope, withInvited ? "/members?withInvited=1" : "/members"));
   }
 
   /** On a Project, also gives a Workspace member a role of their own there, or "none" (PERMISSIONS.md). */
