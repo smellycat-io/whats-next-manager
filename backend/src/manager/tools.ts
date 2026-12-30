@@ -87,7 +87,7 @@ export const MANAGER_TOOLS: Anthropic.Tool[] = [
   {
     name: "update_task",
     description:
-      "Changes a task that's already there, once the person asking confirms it: rename it, rewrite its description, move its deadline, reprioritize it, move it along or mark it done, reassign it, set its costs, put it on a desk or in a program, or set what it waits on. Give its task_id from the open tasks and only what changes; null clears a field. It can't delete tasks.",
+      "Changes a task that's already there, once the person asking confirms it: rename it, rewrite its description, move its deadline, reprioritize it, move it along or mark it done, change its Lead or who's Involved, set its costs, put it on a desk or in a program, or set what it waits on. Give its task_id from the open tasks and only what changes; null clears a field. It can't delete tasks.",
     input_schema: {
       type: "object",
       properties: {
@@ -97,7 +97,12 @@ export const MANAGER_TOOLS: Anthropic.Tool[] = [
         deadline: { type: ["string", "null"], description: "YYYY-MM-DD." },
         importance: { type: ["integer", "null"], minimum: 1, maximum: 10, description: "1 is most important." },
         status: { type: "string", enum: [...TASK_STATUSES], description: "Done marks it done; any other reopens it." },
-        assignee_email: { type: ["string", "null"], description: "Shared spaces only: one of the space's people." },
+        assignee_email: { type: ["string", "null"], description: "The Lead, who sees it through. Shared spaces only: one of the space's people who can take tasks, or someone invited who hasn't joined yet." },
+        involved_emails: {
+          type: "array",
+          items: { type: "string" },
+          description: "Everyone else Involved, never the Lead. Shared spaces only: the space's people, or people invited who haven't joined. Replaces the whole list (read_task shows who's on it now); [] clears it.",
+        },
         estimated_cost: { type: ["number", "null"], minimum: 0 },
         actual_cost: { type: ["number", "null"], minimum: 0 },
         cost_unknown: { type: "boolean" },
@@ -416,6 +421,7 @@ function taskChangesOf(input: Record<string, unknown>): TaskChanges {
     importance: input.importance === null ? null : importanceOf(input),
     status: status as TaskStatus | undefined,
     assigneeEmail: clearableText(input, "assignee_email"),
+    involvedEmails: textList(input, "involved_emails"),
     estimatedCost: clearableCost(input, "estimated_cost"),
     actualCost: clearableCost(input, "actual_cost"),
     costUnknown: input.cost_unknown as boolean | undefined,
@@ -425,11 +431,11 @@ function taskChangesOf(input: Record<string, unknown>): TaskChanges {
   };
 }
 
-/** An optional list of text, such as the tasks a task waits on. */
+/** An optional list of text, such as the tasks a task waits on or the emails of those Involved. */
 function textList(input: Record<string, unknown>, name: string): string[] | undefined {
   const value = input[name];
   if (value === undefined) return undefined;
-  if (!Array.isArray(value) || value.some((each) => typeof each !== "string" || !each.trim())) throw new ToolInputError(`${name} must be a list of task names or ids`);
+  if (!Array.isArray(value) || value.some((each) => typeof each !== "string" || !each.trim())) throw new ToolInputError(`${name} must be a list of text`);
   return value as string[];
 }
 

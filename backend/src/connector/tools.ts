@@ -74,7 +74,7 @@ export const CONNECTOR_TOOLS: McpTool[] = [
   tool(
     "update_task",
     "Update a task",
-    "Changes a task: its status (Done completes it), name, description, deadline, priority or, in a shared Project, who it's assigned to.",
+    "Changes a task: its status (Done completes it), name, description, deadline, priority or, in a shared Project, its Lead (who sees it through).",
     {
       task_id: { type: "string" },
       project_id: { type: "string", description: "Required for a task in a shared or Workspace Project: the Project it's in." },

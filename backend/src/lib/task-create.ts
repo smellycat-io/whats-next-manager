@@ -7,7 +7,7 @@ import { assertAtMostOneWorkArea } from "./areas";
 import { assertValidDesk } from "./desks";
 import { spaceFrom } from "./spaces";
 import { resolveHighestUrgencyPriorityLevelId } from "./priority-resolution";
-import { canBeAssigned, projectRole } from "./project-roles";
+import { assertTaskPeople } from "./task-people";
 import {
   AGENT_STATES,
   TASK_SOURCES,
@@ -63,23 +63,19 @@ const LADDER_FIELDS = ["priorityLevelId", "areaIds"] as const;
 
 /**
  * Shared Project tasks stay in their Project, carry no ladder fields, and
- * can be assigned to its owners and members. Personal tasks have no
- * assignee (COLLABORATION.md).
+ * have a Lead and people Involved from the Project (lib/task-people.ts).
+ * Personal tasks have neither (COLLABORATION.md). `current` is the task as
+ * it is, for an update.
  */
-export async function assertFitsTarget(target: TaskTarget, body: Partial<TaskFields>): Promise<void> {
+export async function assertFitsTarget(target: TaskTarget, body: Partial<TaskFields>, current?: TableItem): Promise<void> {
   const projectId = target.sharedProjectId;
-  if (!projectId) {
-    if (body.assignedToUserId) throw badRequest("Only tasks in shared Projects can be assigned");
-    return;
-  }
+  await assertTaskPeople(projectId, body, current);
+  if (!projectId) return;
   if (LADDER_FIELDS.some((field) => body[field] !== undefined)) {
     throw badRequest("Tasks in a shared Project have no Areas or ladder level");
   }
   if (body.projectId !== undefined && body.projectId !== projectId) {
     throw badRequest("A shared Project's tasks can't move to another project");
-  }
-  if (body.assignedToUserId && !canBeAssigned(await projectRole(projectId, body.assignedToUserId))) {
-    throw badRequest("assignedToUserId must be an owner or member of the Project");
   }
 }
 
@@ -135,6 +131,7 @@ export async function createTask(target: TaskTarget, body: Partial<TaskFields>):
     completed: body.completed ?? false,
     subtasks: normalizeSubtasks(body.subtasks ?? []),
     assignedToUserId: body.assignedToUserId,
+    involvedUserIds: body.involvedUserIds?.length ? body.involvedUserIds : undefined,
     // An agent can't pass its tasks off as the user's own.
     source: target.actorUserId !== target.userId ? "agent" : body.source,
     agentState: body.agentState,

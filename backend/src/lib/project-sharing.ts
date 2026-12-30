@@ -88,7 +88,7 @@ export async function unshareProject(userId: string, projectId: string): Promise
 
   const areaIds = (membership?.areaIds as string[] | undefined) ?? [];
   const priorityLevelId = await resolveHighestUrgencyPriorityLevelId(userId, areaIds);
-  await copyInto(personalPk, tasks, () => ({ assignedToUserId: undefined, priorityLevelId, areaIds: [] }));
+  await copyInto(personalPk, tasks, () => ({ assignedToUserId: undefined, involvedUserIds: undefined, priorityLevelId, areaIds: [] }));
   await copyInto(personalPk, await updatesOf(tasks));
   await moveSpaceContent(spaceFrom({ kind: "project", id: projectId, ownerId: null }), spaceFrom({ kind: "project", id: projectId, ownerId: userId }));
 

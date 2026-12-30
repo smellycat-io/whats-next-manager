@@ -12,6 +12,7 @@ import { usePreview } from "../previews/Previews";
 import { useProgramsOf } from "../budget/useProgramsOf";
 import { useDesksOf } from "../desks/useDesksOf";
 import { AssigneePicker } from "../projects/AssigneePicker";
+import { InvolvedPicker } from "../projects/InvolvedPicker";
 import { AgentBadge } from "./AgentBadge";
 import { BlockerPicker } from "./BlockerPicker";
 import {
@@ -22,6 +23,9 @@ import {
   deskSpacesOfProject,
   toggledArea,
   hasActiveAgent,
+  involvedChoices,
+  leadChoices,
+  taskPeople,
   type TaskDirectory,
   timeAgo,
 } from "life-dashboard-task-rules";
@@ -135,15 +139,23 @@ export function TaskPanel({
           )}
           {sharedProject && (
             <>
-              <dt>Assigned to</dt>
+              <dt>Lead</dt>
               <dd>
                 <AssigneePicker
-                  label="Assigned to"
-                  members={directory.membersOf(sharedProject.id)}
+                  label="Lead"
+                  choices={leadChoices(members, task.involvedUserIds)}
                   value={task.assignedToUserId}
-                  onChange={(assignedToUserId) =>
-                    onUpdate(task.id, { assignedToUserId })
-                  }
+                  disabled={readOnly}
+                  onChange={(assignedToUserId) => onUpdate(task.id, { assignedToUserId })}
+                />
+              </dd>
+              <dt>Involved</dt>
+              <dd>
+                <InvolvedPicker
+                  involved={(taskPeople(task, directory) ?? []).filter((person) => !person.lead)}
+                  choices={involvedChoices(members, task.assignedToUserId, task.involvedUserIds)}
+                  disabled={readOnly}
+                  onChange={(involvedUserIds) => onUpdate(task.id, { involvedUserIds })}
                 />
               </dd>
             </>

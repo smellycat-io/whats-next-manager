@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Project, ProjectMember, Task } from "life-dashboard-shared-types";
 import { TaskDirectory } from "./directory";
-import { archiveOf, deadlineChip, groupTasks, personInitial, recentlyDone, sortTasks, taskWhere } from "./task-views";
+import { archiveOf, deadlineChip, groupTasks, recentlyDone, sortTasks, taskWhere } from "./task-views";
 
 const TODAY = "2026-12-18";
 
@@ -93,9 +93,6 @@ describe("a task's row", () => {
     expect(taskWhere(task("x", { projectId: "maf" }), directory)).toBe("MAF");
     expect(taskWhere(task("x"), directory)).toBe("Not filed yet");
     expect(taskWhere(task("x", { projectId: "maf", deskId: "trust", assignedToUserId: "sam" }), directory, new Map([["trust", "Trust formation"]]))).toBe("MAF · Trust formation · Sam");
-    expect(personInitial(task("x", { projectId: "maf", assignedToUserId: "dana" }), directory)).toBe("D");
-    expect(personInitial(task("x", { projectId: "maf" }), directory)).toBe("–");
-    expect(personInitial(task("x"), directory)).toBeNull();
   });
 
   it("has a deadline chip: red overdue, yellow today, No deadline when none", () => {

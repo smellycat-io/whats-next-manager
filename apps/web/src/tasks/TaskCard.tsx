@@ -1,6 +1,7 @@
 import type { DragEvent, ReactNode } from "react";
 import { IMPORTANCE_MAX, IMPORTANCE_MIN, type Task } from "life-dashboard-shared-types";
-import { deadlineChip, isWaiting, personInitial, taskWhere, type TaskDirectory, type Waiting } from "life-dashboard-task-rules";
+import { deadlineChip, isWaiting, taskPeople, taskWhere, type TaskDirectory, type Waiting } from "life-dashboard-task-rules";
+import { PersonChips } from "./PersonChips";
 import { AgentBadge } from "./AgentBadge";
 import { useDeskNames } from "../desks/useDesksOf";
 
@@ -30,15 +31,14 @@ interface TaskCardProps {
 
 /**
  * One task in List or Kanban (ARCHITECTURE.md, To-Dos view switcher): done circle,
- * name, where it lives, a deadline chip, its person's initial and a
+ * name, where it lives, a deadline chip, its people's initials and a
  * priority picker. Clicking the name opens its details.
  */
 export function TaskCard({ task, directory, today, waiting, selected, onSelect, onPriority, layout, onComplete, note, actions }: TaskCardProps) {
   const deskNames = useDeskNames();
   const canEdit = directory.canEdit(task);
   const chip = deadlineChip(task, today);
-  const initial = personInitial(task, directory);
-  const person = directory.assigneeName(task);
+  const people = taskPeople(task, directory);
 
   function startDrag(event: DragEvent) {
     event.dataTransfer.setData(TASK_ID_DRAG_TYPE, task.id);
@@ -75,11 +75,7 @@ export function TaskCard({ task, directory, today, waiting, selected, onSelect, 
       </button>
       <span className="task-side">
         <span className={`badge due ${chip.tone}`}>{chip.label}</span>
-        {initial && (
-          <span className={`initial${initial === "–" ? " none" : ""}`} title={person === "Unassigned" ? "Nobody yet" : (person ?? undefined)}>
-            {initial}
-          </span>
-        )}
+        {people && <PersonChips people={people} compact />}
         <select
           className="priority-picker"
           aria-label={`Priority for ${task.name}`}

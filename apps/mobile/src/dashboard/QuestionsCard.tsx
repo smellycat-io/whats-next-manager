@@ -16,6 +16,7 @@ import {
   type TaskDirectory,
   type TaskQuestion,
   taskQuestionText,
+  leadChoices,
 } from "life-dashboard-task-rules";
 import { Button } from "../Button";
 import { Pill } from "../Pill";
@@ -137,7 +138,7 @@ function TaskQuestionRow({ question, directory, today, onUpdateTask, onRemoveTas
   }
   if (question.kind === "overdue") {
     const shared = directory.sharedProjectOf(task);
-    const others = shared ? directory.membersOf(shared.id).filter((member) => member.role !== "none" && member.userId !== task.assignedToUserId) : [];
+    const others = shared ? leadChoices(directory.membersOf(shared.id), task.involvedUserIds).filter((member) => member.userId !== task.assignedToUserId) : [];
     return (
       <View style={styles.question}>
         <Text style={styles.text}>{taskQuestionText(question, directory)}</Text>

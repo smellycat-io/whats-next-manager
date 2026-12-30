@@ -8,6 +8,7 @@ import { getItem } from "../db/client";
 import { sortKeys } from "../db/keys";
 import { callerAccount } from "../auth/account";
 import { inviteByEmail, listEmailInvites, withdrawEmailInvite } from "../lib/email-invites";
+import { invitedProjectPeople } from "../lib/task-people";
 import { changeRole, limitToProjects, listMembers, listProjectPeople, removeMember } from "../lib/members";
 import { NO_ACCESS, type ProjectRole } from "../lib/project-roles";
 import { forbidden } from "../http/errors";
@@ -28,7 +29,9 @@ export function membersRouter(scopeOf: (req: Request) => Scope): Router {
   router.get("/", async (req, res) => {
     const scope = scopeOf(req);
     await requireRole(req, scope, "settings:view");
-    res.json(scope.kind === "project" ? await listProjectPeople(scope.id) : await listMembers(scope));
+    // Asked for, a Project's list adds those invited who haven't joined, so tasks can be theirs already (COLLABORATION.md, Task people).
+    const invited = scope.kind === "project" && req.query.withInvited === "1" ? await invitedProjectPeople(scope.id) : [];
+    res.json(scope.kind === "project" ? [...(await listProjectPeople(scope.id)), ...invited] : await listMembers(scope));
   });
 
   // Invites by email: owners and Managers see, send and withdraw them (COLLABORATION.md, Joining).

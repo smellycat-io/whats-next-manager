@@ -95,13 +95,6 @@ export function taskWhere(task: Task, directory: TaskDirectory, desks: DeskNames
   return [directory.filedUnder(task) || NOT_FILED, deskName(task, desks), person !== NOBODY ? person : null].filter(Boolean).join(" · ");
 }
 
-/** A row's initial: its person's first letter, "–" for nobody yet, null on a personal task. */
-export function personInitial(task: Task, directory: TaskDirectory): string | null {
-  const person = personOf(task, directory);
-  if (person === null) return null;
-  return person === NOBODY ? "–" : person.charAt(0).toUpperCase();
-}
-
 export interface DeadlineChip {
   label: string;
   /** Red when overdue, yellow for today, plain otherwise (and with none). */

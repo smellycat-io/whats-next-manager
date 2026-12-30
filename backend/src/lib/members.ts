@@ -8,6 +8,7 @@ import { type Scope, projectScope, workspaceScope } from "./scopes";
 import { workspaceProjectIds } from "./workspace-projects";
 import { forgetChannelsFor } from "./channels";
 import { leaveWorkspaceChats } from "./private-chats";
+import { handOverTaskPeople } from "./task-people";
 
 function toMember(scope: Scope, item: TableItem) {
   return {
@@ -61,11 +62,11 @@ export async function assertAnotherOwnerRemains(scope: Scope, userId: string): P
 }
 
 /**
- * Moves a Project's tasks assigned to someone who can no longer take
+ * Moves a Project's tasks led by someone who can no longer take
  * tasks there (they left, were removed, or became a viewer, on the Project
- * and its Workspace both) to the backup person, or unassigns them when
+ * and its Workspace both) to the backup person, or leaves them with no Lead when
  * there's no backup or the backup is that person, in which case the backup
- * setting is cleared too (COLLABORATION.md, Task assignment).
+ * setting is cleared too (COLLABORATION.md, Task people).
  */
 async function handOffIfUnassignable(projectId: string, userId: string): Promise<void> {
   if (canBeAssigned(await projectRole(projectId, userId))) return;
@@ -76,13 +77,9 @@ async function handOffIfUnassignable(projectId: string, userId: string): Promise
     await updateItem(pk, METADATA_SK, { backupAssigneeUserId: null });
     backup = null;
   }
-  const now = new Date().toISOString();
-  const tasks = await queryByPk(pk, sortKeys.task.prefix);
-  await Promise.all(
-    tasks
-      .filter((task) => task.assignedToUserId === userId)
-      .map((task) => updateItem(pk, task.sk, { assignedToUserId: backup, updatedAt: now })),
-  );
+  // Someone who left drops off Involved too; a viewer stays, since anyone with access can be Involved.
+  const left = (await projectRole(projectId, userId)) === undefined;
+  await handOverTaskPeople(projectId, userId, { lead: backup, involved: left ? null : userId });
 }
 
 /** The Projects a change to someone's place on `scope` can affect: it, or every Project in the Workspace. */

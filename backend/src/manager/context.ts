@@ -1,3 +1,4 @@
+import { invitedEmail } from "life-dashboard-task-rules";
 import { TableItem, getItem, userPk } from "../db/client";
 import { METADATA_SK, sortKeys } from "../db/keys";
 import { hiddenDocuments } from "../lib/desk-access";
@@ -46,12 +47,27 @@ export async function nameOf(space: Space): Promise<string> {
   return ((await getItem(space.pk, METADATA_SK))?.name as string | undefined) ?? "(deleted)";
 }
 
+/**
+ * A task's people as the manager reads them (COLLABORATION.md, Task
+ * people): "Lead sam@example.com, involved me@example.com", with someone
+ * invited by email marked invited; null when it has none.
+ */
+export function taskPeopleWords(task: TableItem, emailOf: (userId: string) => string | undefined): string | null {
+  const named = (userId: string) => {
+    const invited = invitedEmail(userId);
+    return invited ? `${invited} (invited)` : (emailOf(userId) ?? "someone");
+  };
+  const involved = (task.involvedUserIds as string[] | undefined) ?? [];
+  const parts = [task.assignedToUserId && `Lead ${named(task.assignedToUserId as string)}`, involved.length && `involved ${involved.map(named).join(", ")}`].filter(Boolean);
+  return parts.length ? parts.join(", ") : null;
+}
+
 function taskLine({ task, project }: { task: TableItem; project?: string }, people: Person[]): string {
   const details = [
     task.status as string,
     task.deadline && `due ${task.deadline}`,
     task.importance && `priority ${task.importance} of 10`,
-    task.assignedToUserId && `assigned to ${people.find((person) => person.userId === task.assignedToUserId)?.email ?? "someone"}`,
+    taskPeopleWords(task, (userId) => people.find((person) => person.userId === userId)?.email ?? undefined),
     project && `in ${project}`,
     `id ${sortKeys.task.idOf(task)}`,
   ].filter(Boolean);

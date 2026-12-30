@@ -23,6 +23,7 @@ export const UPDATABLE_FIELDS = [
   "completed",
   "subtasks",
   "assignedToUserId",
+  "involvedUserIds",
   "agentState",
   "filingReason",
   "estimatedCost",
@@ -39,7 +40,10 @@ export const UPDATABLE_FIELDS = [
  */
 export async function updateTask(target: TaskTarget, taskId: string, body: Partial<TaskFields>, { teachesFiling = false } = {}) {
   assertValidTaskFields(body);
-  await assertFitsTarget(target, body);
+  const sk = sortKeys.task.for(taskId);
+  // Whether someone would be both the Lead and Involved depends on what it has now.
+  const touchesPeople = body.assignedToUserId !== undefined || body.involvedUserIds !== undefined;
+  await assertFitsTarget(target, body, touchesPeople ? await getItem(target.pk, sk) : undefined);
   const updates = pickDefinedFields(body, UPDATABLE_FIELDS);
   if (body.subtasks !== undefined) updates.subtasks = normalizeSubtasks(body.subtasks);
   // Kept only while true; an estimate answers the question.
@@ -49,7 +53,6 @@ export async function updateTask(target: TaskTarget, taskId: string, body: Parti
     updates.blockedByTaskIds = await validBlockers(target.pk, taskId, body.blockedByTaskIds);
   }
   if (updates.areaIds) await assertAtMostOneWorkArea(target.userId, updates.areaIds as string[]);
-  const sk = sortKeys.task.for(taskId);
   if (body.programId || body.deskId || body.projectId !== undefined) {
     const current = await getItem(target.pk, sk);
     const projectId = target.sharedProjectId ?? (body.projectId !== undefined ? body.projectId : current?.projectId);
