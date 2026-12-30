@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Project, ProjectMember, Task } from "life-dashboard-shared-types";
 import { TaskDirectory } from "./directory";
-import { archiveOf, deadlineChip, groupTasks, recentlyDone, sortTasks, taskWhere } from "./task-views";
+import { archiveOf, deadlineChip, groupTasks, heldOrder, recentlyDone, sortTasks, taskWhere } from "./task-views";
 
 const TODAY = "2026-12-18";
 
@@ -128,4 +128,13 @@ it("archives what was finished before the last two weeks, past the person's peri
   expect(ids(sixMonths.past)).toEqual(["spring"]);
   expect(ids(archiveOf(done, "1m", TODAY).past)).toEqual(["autumn", "spring"]);
   expect(archiveOf(done, "forever", TODAY).past).toEqual([]);
+});
+
+describe("a held order", () => {
+  const ids = (tasks: Task[]) => tasks.map((each) => each.id);
+  it("keeps rows where they were, adds new ones after, drops gone ones, and lets go when nothing is held", () => {
+    const resorted = [task("b"), task("new"), task("a")];
+    expect(ids(heldOrder(resorted, ["a", "gone", "b"]))).toEqual(["a", "b", "new"]);
+    expect(ids(heldOrder(resorted, null))).toEqual(["b", "new", "a"]);
+  });
 });

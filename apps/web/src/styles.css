@@ -240,6 +240,12 @@ button.quiet:hover {
   flex-direction: column;
   gap: 0.25rem;
   padding: 1.25rem 0.75rem;
+  /* It scrolls on its own, beside the page (wireframes: a fixed side menu). */
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   /* Evergreen, as in the wireframes: a brand panel, so its heading apostrophes are leaf. */
   background: var(--brand);
   color: var(--brand-text);
@@ -305,7 +311,7 @@ button.quiet:hover {
     inset: 0 auto 0 0;
     z-index: 30;
     width: min(18rem, 85vw);
-    overflow-y: auto;
+    height: auto;
     transform: translateX(-100%);
     visibility: hidden;
     transition:
@@ -798,6 +804,12 @@ button.nav-add {
 
 .task-item.card:hover {
   border-color: var(--muted);
+}
+
+/* The open task's row stays marked while you work through the list. */
+.task-item.selected {
+  background: var(--surface-sunk);
+  box-shadow: inset 3px 0 0 var(--accent);
 }
 
 .task-item.selected .task-name {

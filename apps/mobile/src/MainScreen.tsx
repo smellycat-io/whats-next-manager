@@ -15,6 +15,7 @@ import { DeskScreen } from "./desks/DeskScreen";
 import { DeskNamesContext, useDesksOf } from "./desks/useDesksOf";
 import { LadderScreen } from "./ladder/LadderScreen";
 import { TaskScreen } from "./tasks/TaskScreen";
+import { OpenedTaskContext } from "./tasks/opened-task";
 import { TodosScreen } from "./tasks/TodosScreen";
 import { useListVisits } from "./tasks/useListVisits";
 import { useTasks } from "./tasks/useTasks";
@@ -44,6 +45,8 @@ export function MainScreen({ onSignOut }: { onSignOut: () => void }) {
   const [todosStart, setTodosStart] = useState<TaskFilter | undefined>();
   const [budgetScope, setBudgetScope] = useState<BudgetScope>(null);
   const [openTaskId, setOpenTaskId] = useState<string | null>(null);
+  // Kept after going back, so the list marks the row you were on.
+  const [lastOpenedTaskId, setLastOpenedTaskId] = useState<string | null>(null);
   const [editingLadder, setEditingLadder] = useState(false);
   // A desk opened from a dashboard shows over Home; a task opened from it shows over the desk.
   const [openDesk, setOpenDesk] = useState<{ space: Desk["space"]; deskId: string } | null>(null);
@@ -59,6 +62,11 @@ export function MainScreen({ onSignOut }: { onSignOut: () => void }) {
   const deskNames = deskNamesOf(useDesksOf(deskSpaces));
   const withDeskNames = (screen: ReactNode) => <DeskNamesContext.Provider value={deskNames}>{screen}</DeskNamesContext.Provider>;
 
+  function openTaskScreen(taskId: string) {
+    setOpenTaskId(taskId);
+    setLastOpenedTaskId(taskId);
+  }
+
   function openSpace(item: Pick<SpaceItem, "kind" | "id">) {
     listVisits.recordVisit(filterKey(item));
     // An Area has no dashboard of its own here: it opens its to-do list.
@@ -71,71 +79,88 @@ export function MainScreen({ onSignOut }: { onSignOut: () => void }) {
     }
   }
 
-  if (openTask) {
-    return <TaskScreen task={openTask} tasks={allTasks} directory={directory} error={error} onUpdate={(fields) => void updateTask(openTask, fields)} onBack={() => setOpenTaskId(null)} />;
-  }
-  if (editingLadder) return <LadderScreen tasksState={tasksState} onBack={() => setEditingLadder(false)} />;
-  if (openDesk && tab === "home") {
-    return withDeskNames(<DeskScreen key={openDesk.deskId} space={openDesk.space} deskId={openDesk.deskId} tasksState={tasksState} onOpenTask={setOpenTaskId} onBack={() => setOpenDesk(null)} />);
-  }
-
-  return withDeskNames(
-    <View style={styles.screen}>
-      <View style={styles.body}>
-        {tab === "home" && (
-          <DashboardScreen
-            key={dashboard.kind === "home" ? "home" : filterKey(dashboard)}
-            of={dashboard}
-            tasksState={tasksState}
-            currentUserId={currentUserId}
-            budgetOn={budgetOn}
-            visits={listVisits.visits}
-            onOpenTask={setOpenTaskId}
-            onOpenSpace={openSpace}
-            onOpenBudget={(scope) => {
-              setBudgetScope(scope);
-              setTab("budget");
-            }}
-            onEditLadder={() => setEditingLadder(true)}
-            onOpenList={(item) => {
-              listVisits.recordVisit(filterKey(item));
-              setTodosStart(item);
-              setTab("todos");
-            }}
-            onBack={dashboard.kind === "home" ? undefined : () => setDashboard({ kind: "home" })}
-            onOpenDesk={(desk) => setOpenDesk({ space: desk.space, deskId: desk.id })}
-          />
+  // A task opens over the screen it came from, which stays as it was (its list's scroll and page) for when you go back.
+  return (
+    <OpenedTaskContext.Provider value={lastOpenedTaskId}>
+      <View style={styles.screen}>
+        <View style={styles.screen} accessibilityElementsHidden={Boolean(openTask)} importantForAccessibility={openTask ? "no-hide-descendants" : "auto"}>
+          {editingLadder ? (
+            <LadderScreen tasksState={tasksState} onBack={() => setEditingLadder(false)} />
+          ) : openDesk && tab === "home" ? (
+            withDeskNames(<DeskScreen key={openDesk.deskId} space={openDesk.space} deskId={openDesk.deskId} tasksState={tasksState} onOpenTask={openTaskScreen} onBack={() => setOpenDesk(null)} />)
+          ) : (
+            tabs()
+          )}
+        </View>
+        {openTask && (
+          <View style={styles.overlay}>
+            <TaskScreen task={openTask} tasks={allTasks} directory={directory} error={error} onUpdate={(fields) => void updateTask(openTask, fields)} onBack={() => setOpenTaskId(null)} />
+          </View>
         )}
-        {tab === "todos" && <TodosScreen key={todosStart ? filterKey(todosStart) : "todos"} tasksState={tasksState} listVisits={listVisits} startAt={todosStart} onOpenTask={setOpenTaskId} onSignOut={onSignOut} />}
-        {tab === "chat" && <ChatScreen workspaces={workspaces} chats={teamChats.chats} onChatsChanged={teamChats.reload} currentUserId={currentUserId} />}
-        {tab === "budget" && (budgetOn ? <BudgetScreen scope={budgetScope} directory={directory} onScope={setBudgetScope} /> : <BudgetComingSoon />)}
       </View>
-      <View style={styles.tabs} accessibilityRole="tablist">
-        {TABS.map(({ key, label }) => (
-          <Pressable
-            key={key}
-            accessibilityRole="tab"
-            accessibilityState={{ selected: tab === key }}
-            accessibilityLabel={key === "chat" && chatBadge > 0 ? `${label}, ${chatBadge} unread` : label}
-            onPress={() => {
-              // Home always opens on Home's own dashboard; To-dos on the most visited list.
-              if (key === "home") {
-                setDashboard({ kind: "home" });
-                setOpenDesk(null);
-              }
-              if (key === "todos") setTodosStart(undefined);
-              setTab(key);
-            }}
-            style={styles.tab}
-          >
-            <View style={[styles.tabMark, tab === key && styles.tabMarkOn]} />
-            <Text style={[styles.tabLabel, tab === key && styles.tabLabelOn]}>{label}</Text>
-            {key === "chat" && chatBadge > 0 && <Text style={styles.tabBadge}>{badgeText(chatBadge)}</Text>}
-          </Pressable>
-        ))}
-      </View>
-    </View>
+    </OpenedTaskContext.Provider>
   );
+
+  /** The tabs and the screen of the one showing. */
+  function tabs() {
+    return withDeskNames(
+      <View style={styles.screen}>
+        <View style={styles.body}>
+          {tab === "home" && (
+            <DashboardScreen
+              key={dashboard.kind === "home" ? "home" : filterKey(dashboard)}
+              of={dashboard}
+              tasksState={tasksState}
+              currentUserId={currentUserId}
+              budgetOn={budgetOn}
+              visits={listVisits.visits}
+              onOpenTask={openTaskScreen}
+              onOpenSpace={openSpace}
+              onOpenBudget={(scope) => {
+                setBudgetScope(scope);
+                setTab("budget");
+              }}
+              onEditLadder={() => setEditingLadder(true)}
+              onOpenList={(item) => {
+                listVisits.recordVisit(filterKey(item));
+                setTodosStart(item);
+                setTab("todos");
+              }}
+              onBack={dashboard.kind === "home" ? undefined : () => setDashboard({ kind: "home" })}
+              onOpenDesk={(desk) => setOpenDesk({ space: desk.space, deskId: desk.id })}
+            />
+          )}
+          {tab === "todos" && <TodosScreen key={todosStart ? filterKey(todosStart) : "todos"} tasksState={tasksState} listVisits={listVisits} startAt={todosStart} onOpenTask={openTaskScreen} onSignOut={onSignOut} />}
+          {tab === "chat" && <ChatScreen workspaces={workspaces} chats={teamChats.chats} onChatsChanged={teamChats.reload} currentUserId={currentUserId} />}
+          {tab === "budget" && (budgetOn ? <BudgetScreen scope={budgetScope} directory={directory} onScope={setBudgetScope} /> : <BudgetComingSoon />)}
+        </View>
+        <View style={styles.tabs} accessibilityRole="tablist">
+          {TABS.map(({ key, label }) => (
+            <Pressable
+              key={key}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: tab === key }}
+              accessibilityLabel={key === "chat" && chatBadge > 0 ? `${label}, ${chatBadge} unread` : label}
+              onPress={() => {
+                // Home always opens on Home's own dashboard; To-dos on the most visited list.
+                if (key === "home") {
+                  setDashboard({ kind: "home" });
+                  setOpenDesk(null);
+                }
+                if (key === "todos") setTodosStart(undefined);
+                setTab(key);
+              }}
+              style={styles.tab}
+            >
+              <View style={[styles.tabMark, tab === key && styles.tabMarkOn]} />
+              <Text style={[styles.tabLabel, tab === key && styles.tabLabelOn]}>{label}</Text>
+              {key === "chat" && chatBadge > 0 && <Text style={styles.tabBadge}>{badgeText(chatBadge)}</Text>}
+            </Pressable>
+          ))}
+        </View>
+      </View>
+    );
+  }
 }
 
 /** The signed-in user's id, for "Your tasks"; null until it's read. */
@@ -150,6 +175,7 @@ function useCurrentUserId(): string | null {
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
+  overlay: { position: "absolute", top: 0, right: 0, bottom: 0, left: 0, backgroundColor: colors.bg },
   body: { flex: 1 },
   tabs: { flexDirection: "row", borderTopWidth: 1, borderTopColor: colors.border, backgroundColor: colors.surface, paddingTop: spacing.sm },
   tab: { flex: 1, alignItems: "center", gap: spacing.xs, paddingBottom: spacing.xs },

@@ -51,6 +51,8 @@ and billing. Until they exist every account has every feature.
 
 Each Workspace also gets a **Chat** entry under it, its team chat
 (`CHAT.md`). Calendar joins the sidebar, after Budget, once its page exists.
+The sidebar scrolls on its own, beside the page; on a narrow screen it's a
+drawer that does the same.
 
 **Space pages.** A Workspace's and a Project's page has views: Dashboard,
 List, Kanban, Tracker, Documents and Manager. The Dashboard (`BUDGETS.md`,
@@ -288,10 +290,17 @@ switching applies uniformly to every list/project, quick or structured:
 
   Each row: a done circle (not for a shared Project's viewer), the name,
   where it lives ("MAF · Trust formation · Sam"), a deadline chip on
-  every row (red overdue, yellow today, "No deadline"), the person's
-  initial ("–" for nobody yet) and a priority picker, P1 to P10 or none,
-  which sets `importance`. Done tasks show in Kanban only. The phone's
-  list is unchanged so far.
+  every row (red overdue, yellow today, "No deadline"), its people's
+  initials (the Lead first, "–" for no Lead) and a priority picker, P1 to
+  P10 or none, which sets `importance`. Done tasks show in Kanban only.
+
+  **Working through a list.** The open task's row stays marked, and while
+  a task is open List and Kanban hold their order (`heldOrder` in
+  task-rules, `useHeldOrder` on the web): editing or reprioritizing it, or
+  a refresh, doesn't move rows or the scroll under you. Closing the task,
+  or changing the page, sort, Show or search, sorts again. On the phone a
+  task opens over its list, which keeps its scroll and page, and the row
+  last opened stays marked when you go back.
 - **Kanban** — status-based columns (`Unsorted / Backlog / To Do / In
   Progress / Done`). `Unsorted` holds tasks dropped in from the phone (or
   later, email) that haven't been sorted into an Area and project yet;

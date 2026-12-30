@@ -27,6 +27,7 @@ import { KanbanBoard } from "./KanbanBoard";
 import { TASK_GROUPINGS, areaParts, deskNamesOf, deskSpacesOfPage, involvedTasks, localToday, ownDesks, matchesSearch, matchSummary, searchWords, sortTasks, statusChange, type TaskGrouping, type TaskSort, waitingLookup } from "life-dashboard-task-rules";
 import { TaskControls } from "./TaskControls";
 import { TaskGroup, TaskList } from "./TaskList";
+import { useHeldOrder } from "./useHeldOrder";
 import { TaskPanel } from "./TaskPanel";
 import type { TasksState } from "./useTasks";
 import { Heading } from "../layout/Heading";
@@ -172,10 +173,10 @@ export function TodosPage({ tasksState, filter, deskId = null, currentUserId }: 
   const shownGrouping = groupings.some((option) => option.key === grouping) ? grouping : "project";
   const showOptions = showParts && [{ id: "", label: `All of ${filterTitle(filter, directory)}` }, ...showParts.map(({ key, label }) => ({ id: key, label }))];
   const shownPart = showParts?.find((part) => part.key === showKey);
-  const sortedTasks = sortTasks(
-    (shownPart ? shownTasks.filter(shownPart.matches) : shownTasks).filter((task) => matchesSearch(task, query, directory)),
-    sort,
-    directory,
+  const sortedTasks = useHeldOrder(
+    sortTasks((shownPart ? shownTasks.filter(shownPart.matches) : shownTasks).filter((task) => matchesSearch(task, query, directory)), sort, directory),
+    selectedTaskId !== null,
+    [page, sort, showKey, query].join("|"),
   );
   const searching = searchWords(query).length > 0;
   const openTasks = sortedTasks.filter((task) => !task.completed);
