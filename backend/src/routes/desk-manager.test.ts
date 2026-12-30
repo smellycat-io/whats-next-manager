@@ -158,7 +158,7 @@ describe("a desk's gap check", () => {
     expect(started.chat).toMatchObject({ title: "Check for gaps", deskId: "trust" });
     const { messageId, system, tools } = (await claim().expect(200)).body;
     expect(system).toContain("This chat is a gap check");
-    expect(tools.map((each: { function: { name: string } }) => each.function.name).sort()).toEqual(["read_document", "read_tracker", "record_gaps", "search_documents"]);
+    expect(tools.map((each: { function: { name: string } }) => each.function.name).sort()).toEqual(["read_document", "read_task", "read_tracker", "record_gaps", "search_documents"]);
 
     const recorded = await tool(messageId, "record_gaps", { gaps: [{ text: "Nothing on registering the trust", kind: "research" }, { text: "No task to open the bank account", kind: "task" }, { text: "Odd one", kind: "other" }] });
     expect(recorded.body).toMatchObject({ isError: false, content: "Recorded 2 gaps on the desk." });

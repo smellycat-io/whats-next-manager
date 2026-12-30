@@ -25,10 +25,10 @@ export async function workspaceProjects(workspaceId: string, seenBy: readonly st
  * person's own; an Area those tagged with it, or untagged in a project
  * tagged with it.
  */
-export async function spaceTasks(space: Space, projects: ProjectRef[]): Promise<{ task: TableItem; project?: string }[]> {
+export async function spaceTasks(space: Space, projects: ProjectRef[]): Promise<{ task: TableItem; project?: string; projectId?: string }[]> {
   if (space.kind === "workspace") {
     const perProject = await Promise.all(
-      projects.map(async (project) => (await queryByPk(projectPk(project.id), sortKeys.task.prefix)).map((task) => ({ task, project: project.name }))),
+      projects.map(async (project) => (await queryByPk(projectPk(project.id), sortKeys.task.prefix)).map((task) => ({ task, project: project.name, projectId: project.id }))),
     );
     return perProject.flat();
   }

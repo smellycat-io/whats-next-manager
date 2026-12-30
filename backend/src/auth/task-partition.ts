@@ -26,18 +26,23 @@ export function usePersonalTasks(req: Request, _res: Response, next: NextFunctio
   next();
 }
 
+/** A task's comments: /:taskId/comments, one of them, and deciding on the manager's suggestions in one (whose changes check the role themselves). */
+const COMMENT_PATH = /^\/[^/]+\/comments(\/[^/]+(\/(approve|decline|undo))?)?$/;
+
 /**
  * For /projects/:projectId/tasks: the shared Project's tasks, read with
  * the tasks section's view and changed with its edit (PERMISSIONS.md).
  * Their costs belong to the Budget section: changing only those takes the
  * budget's edit instead (so Finance can), and changing them at all needs it.
+ * Commenting takes only the view: anyone who sees a task can comment on it.
  */
 export async function useSharedProjectTasks(req: Request, _res: Response, next: NextFunction) {
   const { projectId } = req.params as { projectId: string };
   const body = (req.body ?? {}) as Record<string, unknown>;
   const touchesCosts = req.method !== "GET" && COST_FIELDS.some((field) => body[field] !== undefined);
   const onlyCosts = touchesCosts && req.method === "PUT" && Object.keys(body).every((field) => (COST_FIELDS as readonly string[]).includes(field));
-  const role = await requireProjectRole(req, projectId, req.method === "GET" ? "tasks:view" : onlyCosts ? "budget:edit" : "tasks:edit");
+  const commenting = COMMENT_PATH.test(req.path);
+  const role = await requireProjectRole(req, projectId, req.method === "GET" || commenting ? "tasks:view" : onlyCosts ? "budget:edit" : "tasks:edit");
   if (touchesCosts) assertMeets(role, "budget:edit");
   req.taskRole = role;
   req.taskPk = projectPk(projectId);

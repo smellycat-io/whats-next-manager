@@ -54,6 +54,11 @@ export function badgeText(count: number): string {
   return count > BADGE_MAX ? `${BADGE_MAX}+` : String(count);
 }
 
+/** Whether a team chat message or a task comment asks the manager: "@manager" as a word, in any case. */
+export function asksManager(text: string): boolean {
+  return /(^|\s)@manager\b/i.test(text);
+}
+
 /** Whether a message names a project, as a whole word in any case: "MAF" in "the MAF tracker", not in "MAFIA". */
 export function mentionsName(text: string, name: string): boolean {
   const escaped = name.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");

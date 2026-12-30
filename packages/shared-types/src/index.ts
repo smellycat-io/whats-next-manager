@@ -105,7 +105,7 @@ export type TaskInput = Partial<
 >;
 
 /** "report": a desk's report attached to the task (DESKS.md), with the report's note. */
-export type TaskUpdateKind = "progress" | "result" | "error" | "report";
+export type TaskUpdateKind = "progress" | "result" | "error" | "report" | "comment";
 
 /** One entry in a task's progress log. */
 export interface TaskUpdate {
@@ -117,6 +117,12 @@ export interface TaskUpdate {
   createdAt: string;
   /** On a "report" update, the report's note. */
   driveItemId?: string;
+  /** On a comment (COLLABORATION.md, Task comments): the people it @mentions. */
+  mentions?: string[];
+  /** On a comment its writer changed: when. */
+  editedAt?: string;
+  /** On the manager's answer to @manager: what it suggests or did, and who decides (AI-MANAGER.md, Confirming changes). */
+  report?: { actions: ManagerAction[]; askedBy: string };
 }
 
 export type AreaKind = "life" | "work" | "project";
@@ -444,11 +450,12 @@ export interface ManagerChat {
  * changed, or a tracker it imported.
  */
 export interface ManagerAction {
-  kind: "task" | "note" | "note_append" | "report" | "report_attach" | "folder" | "move" | "unzip" | "project" | "area" | "workspace" | "tracker_row" | "tracker_import";
+  kind: "task" | "task_update" | "note" | "note_append" | "report" | "report_attach" | "folder" | "move" | "unzip" | "project" | "area" | "workspace" | "tracker_row" | "tracker_import";
   /**
    * A task: name, description?, deadline?, importance?, assigneeEmail?,
    * estimatedCost?, costUnknown? (1 when its cost is unknown),
-   * projectId? (on a Workspace). A note: name, body, folderId?. Text added
+   * projectId? (on a Workspace). A change to a task: name (the task's,
+   * before), changes (in words), projectId?. A note: name, body, folderId?. Text added
    * to a note (team chat's "Chat notes"): name, added. A folder:
    * name, parentName?. A move: name, folderName (null for the top). An
    * unzip: name (the zip's), folderName, files (how many). A Project:

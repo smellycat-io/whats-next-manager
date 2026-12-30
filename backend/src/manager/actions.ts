@@ -1,6 +1,6 @@
-import { TRACKER_TABS, TRACKER_TEMPLATE, type TrackerRowInput, type TrackerTab } from "life-dashboard-shared-types";
+import { CHAT_MANAGER_ID, TRACKER_TABS, TRACKER_TEMPLATE, type TaskStatus, type TrackerRowInput, type TrackerTab } from "life-dashboard-shared-types";
 import { columnsOf, readXlsxSheets, trackerRowsFromSheets, zipEntries, ZipError } from "life-dashboard-task-rules";
-import { type TableItem, projectPk, queryByPk, userPk } from "../db/client";
+import { type TableItem, getItem, projectPk, queryByPk, userPk } from "../db/client";
 import { METADATA_SK, sortKeys } from "../db/keys";
 import { HttpError, badRequest, conflict, forbidden, notFound } from "../http/errors";
 import type { StoredAction } from "../lib/chats";
@@ -12,8 +12,10 @@ import { projectScope, workspaceScope } from "../lib/scopes";
 import { createSharedProject, deleteSharedProject } from "../lib/shared-projects";
 import { roleInSpace, spaceAccess } from "../lib/space-access";
 import { type Space, type SpaceKind, spaceFrom } from "../lib/spaces";
+import { spaceTasks, workspaceProjects } from "../lib/space-tasks";
 import { TaskTarget, createTask } from "../lib/task-create";
-import { deleteTask } from "../lib/tasks";
+import { type TaskFields, deleteTask, taskUpdatesPrefix } from "../lib/tasks";
+import { updateTask } from "../lib/task-update";
 import { addTrackerRow, deleteTrackerRow, replaceTracker, trackerRows, updateTrackerRow, visibleTrackerRows } from "../lib/tracker";
 import { fileKey, readFile } from "../storage/files";
 import type { SpaceContext } from "./context";
@@ -133,6 +135,158 @@ export async function addTask(actions: ActionContext, input: TaskInput): Promise
   if (input.trackerRowId) await asToolInput(() => updateTrackerRow(project, actions.askedBy, input.trackerRowId!, { taskId }, role));
   record(actions, { kind: "task", fields: { name: input.name, deadline: input.deadline, assigneeEmail: input.assigneeEmail, projectId: input.projectId, ...costFields }, resultId: taskId });
   return taskId;
+}
+
+// ---- Changing tasks ----
+
+/** What update_task may change: everything the task panel does, but never deleting (AI-MANAGER.md, Changing tasks). */
+export interface TaskChanges {
+  name?: string;
+  description?: string | null;
+  deadline?: string | null;
+  importance?: number | null;
+  status?: TaskStatus;
+  /** Shared spaces only; null unassigns it. */
+  assigneeEmail?: string | null;
+  estimatedCost?: number | null;
+  actualCost?: number | null;
+  costUnknown?: boolean;
+  deskId?: string | null;
+  programId?: string | null;
+}
+
+const COST_CHANGES = ["estimatedCost", "actualCost", "costUnknown"] as const;
+
+/** The changes in words, for the person to read on the proposal and after: "due 2027-01-05, priority 3". */
+export function taskChangeSummary(changes: TaskChanges): string {
+  const set = (value: unknown) => value !== undefined;
+  return [
+    set(changes.name) && `renamed to "${changes.name}"`,
+    set(changes.description) && (changes.description ? "new description" : "description cleared"),
+    set(changes.deadline) && (changes.deadline ? `due ${changes.deadline}` : "no deadline"),
+    set(changes.importance) && (changes.importance ? `priority ${changes.importance}` : "no priority"),
+    set(changes.status) && (changes.status === "Done" ? "marked done" : `moved to ${changes.status}`),
+    set(changes.assigneeEmail) && (changes.assigneeEmail ? `assigned to ${changes.assigneeEmail}` : "unassigned"),
+    set(changes.estimatedCost) && (changes.estimatedCost === null ? "no estimate" : `estimated $${changes.estimatedCost}`),
+    changes.costUnknown === true && "cost unknown",
+    set(changes.actualCost) && (changes.actualCost === null ? "no actual cost" : `cost $${changes.actualCost}`),
+    set(changes.deskId) && (changes.deskId ? "onto a desk" : "off its desk"),
+    set(changes.programId) && (changes.programId ? "into a program" : "out of its program"),
+  ]
+    .filter(Boolean)
+    .join(", ");
+}
+
+/**
+ * One of a space's tasks, by id, where it lives, and the asker's role over
+ * it. A Workspace's are in its Projects: those the context lists (what
+ * every reader reaches), or else those the asker reaches.
+ */
+async function taskOfSpace(
+  space: Space,
+  askedBy: string,
+  spaceRole: ProjectRole,
+  taskId: string,
+  known?: { id: string; name: string }[],
+): Promise<{ task: TableItem; target: TaskTarget; role: ProjectRole; projectId?: string }> {
+  const projects = space.kind === "workspace" ? (known ?? (await workspaceProjects(space.id, [askedBy]))) : [];
+  const found = (await spaceTasks(space, projects)).find(({ task }) => sortKeys.task.idOf(task) === taskId);
+  if (!found) throw new ToolInputError(`No task here has the id ${taskId}`);
+  if (space.ownerId) return { task: found.task, target: { pk: userPk(space.ownerId), userId: space.ownerId, actorUserId: askedBy }, role: spaceRole };
+  const projectId = found.projectId ?? space.id;
+  const role = found.projectId ? await roleIn(projectScope(projectId), askedBy) : spaceRole;
+  if (!role) throw new ToolInputError("The person asking isn't on that task's Project");
+  return { task: found.task, target: { pk: projectPk(projectId), sharedProjectId: projectId, userId: askedBy, actorUserId: askedBy }, role, projectId: found.projectId };
+}
+
+/** The task a proposed change is about, by its current name, so the person knows which one. */
+export async function proposedTaskName(space: Space, askedBy: string, spaceRole: ProjectRole, taskId: string, known?: { id: string; name: string }[]): Promise<string> {
+  return (await taskOfSpace(space, askedBy, spaceRole, taskId, known)).task.name as string;
+}
+
+/** How many progress entries read_task shows, newest last. */
+const READ_TASK_PROGRESS = 10;
+
+/**
+ * A task in full, for the manager (AI-MANAGER.md, Changing tasks): its
+ * fields, description, every comment and its latest progress.
+ */
+export async function readTask(actions: ActionContext, taskId: string): Promise<string> {
+  const { task, target } = await taskOfSpace(actions.space, actions.askedBy, actions.role, taskId, actions.context.projects);
+  const people = actions.context.people;
+  const nameOf = (userId: unknown) =>
+    userId === CHAT_MANAGER_ID ? "Manager" : (people.find((person) => person.userId === userId)?.email ?? (actions.space.ownerId === userId ? "The owner" : "Someone"));
+  const log = await queryByPk(target.pk, taskUpdatesPrefix(taskId));
+  const line = (entry: TableItem) => `- [${String(entry.createdAt).slice(0, 16).replace("T", " ")}] ${entry.kind === "comment" ? nameOf(entry.actorUserId) : entry.kind}: ${entry.text}`;
+  const comments = log.filter((entry) => entry.kind === "comment");
+  const progress = log.filter((entry) => entry.kind !== "comment").slice(-READ_TASK_PROGRESS);
+  const facts = [
+    task.status as string,
+    task.deadline && `due ${task.deadline}`,
+    task.importance && `priority ${task.importance} of 10`,
+    task.assignedToUserId && `assigned to ${nameOf(task.assignedToUserId)}`,
+    typeof task.estimatedCost === "number" && `estimated $${task.estimatedCost}`,
+    task.costUnknown && "cost unknown",
+  ].filter(Boolean);
+  return [
+    `Task "${task.name}" (id ${taskId}): ${facts.join(", ")}`,
+    `Description: ${(task.description as string | undefined) || "none"}`,
+    `## Comments (${comments.length})`,
+    ...(comments.length ? comments.map(line) : ["None."]),
+    `## Progress (latest ${progress.length})`,
+    ...(progress.length ? progress.map(line) : ["None."]),
+  ].join("\n");
+}
+
+/** The task's fields as the update would send them: status carries completed, and an assignee is found by email. */
+async function taskBodyOf(changes: TaskChanges, target: TaskTarget): Promise<Partial<TaskFields>> {
+  const { assigneeEmail, status, ...rest } = changes;
+  const body: Partial<TaskFields> = Object.fromEntries(Object.entries(rest).filter(([, value]) => value !== undefined));
+  if (status) Object.assign(body, { status, completed: status === "Done" });
+  if (assigneeEmail === undefined) return body;
+  if (!target.sharedProjectId) throw new ToolInputError("Tasks in a personal space have no assignee");
+  const email = assigneeEmail?.toLowerCase();
+  const assignee = email ? (await listProjectPeople(target.sharedProjectId)).find((person) => (person.email as string | null)?.toLowerCase() === email) : undefined;
+  if (email && !assignee) throw new ToolInputError(`${assigneeEmail} isn't on that Project`);
+  return { ...body, assignedToUserId: assignee?.userId ?? null };
+}
+
+/**
+ * Changes one of the space's tasks, once the asker confirms it, through
+ * the app's own update. What it had before is kept, so Undo can put it
+ * back. Costs take the budget's edit, the rest the tasks' (PERMISSIONS.md).
+ */
+export async function changeTask(actions: ActionContext, taskId: string, changes: TaskChanges): Promise<string> {
+  const { task, target, role, projectId } = await taskOfSpace(actions.space, actions.askedBy, actions.role, taskId, actions.context.projects);
+  const changed = Object.keys(changes).filter((key) => changes[key as keyof TaskChanges] !== undefined);
+  if (changed.length === 0) throw new ToolInputError("Say at least one thing to change");
+  const touchesCosts = COST_CHANGES.some((field) => changes[field] !== undefined);
+  assertAskerCan(role, touchesCosts && changed.every((key) => (COST_CHANGES as readonly string[]).includes(key)) ? "budget:edit" : "tasks:edit");
+  if (touchesCosts) assertAskerCan(role, "budget:edit");
+
+  const body = await taskBodyOf(changes, target);
+  // A field it hadn't is null, so Undo clears it; one never marked done is open.
+  const fieldsOf = (item: TableItem) => Object.fromEntries(Object.keys(body).map((key) => [key, key === "completed" ? item.completed === true : (item[key] ?? null)]));
+  const before = fieldsOf(task);
+  const updated = await asToolInput(() => updateTask(target, taskId, body));
+  record(actions, {
+    kind: "task_update",
+    fields: { name: task.name as string, changes: taskChangeSummary(changes), projectId },
+    resultId: taskId,
+    previous: { before: JSON.stringify(before), after: JSON.stringify(fieldsOf(updated)) },
+  });
+  return `Updated the task "${updated.name}".`;
+}
+
+/** A task the manager changed gets its fields back, but only while nobody's changed them since. */
+async function undoTaskUpdate(target: TaskTarget, action: StoredAction): Promise<void> {
+  const taskId = action.resultId!;
+  const current = await getItem(target.pk, sortKeys.task.for(taskId));
+  if (!current) throw conflict("That task is gone");
+  const after = JSON.parse(action.previous?.after ?? "{}") as Record<string, unknown>;
+  const since = Object.entries(after).some(([key, value]) => JSON.stringify(current[key] ?? null) !== JSON.stringify(value));
+  if (since) throw conflict(`${action.fields.name} has changed since; change it by hand instead`);
+  await updateTask(target, taskId, JSON.parse(action.previous?.before ?? "{}") as Partial<TaskFields>);
 }
 
 export async function addProject(actions: ActionContext, name: string, id?: string): Promise<string> {
@@ -359,6 +513,12 @@ export async function undoAction(chatSpace: Space, action: StoredAction, userId:
     case "task":
       assertMeets(role, "tasks:edit");
       return deleteTask(space.ownerId ? userPk(space.ownerId) : target.pk, action.resultId);
+    case "task_update":
+      assertMeets(role, "tasks:edit");
+      return undoTaskUpdate(
+        space.ownerId ? { pk: userPk(space.ownerId), userId: space.ownerId, actorUserId: userId } : { pk: target.pk, sharedProjectId: target.id, userId, actorUserId: userId },
+        action,
+      );
     case "note":
     case "report":
       assertMeets(spaceRole ?? role, "documents:edit");

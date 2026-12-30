@@ -106,12 +106,19 @@ describe("task details", () => {
     expect(vi.mocked(updateItem).mock.calls[2][2]).toMatchObject({ completedAt: null });
   });
 
+  it("renames a task and clears its description with null", async () => {
+    await request(app).put("/tasks/t1").send({ name: "Call Sam", description: null });
+    expect(vi.mocked(updateItem).mock.calls[0][2]).toMatchObject({ name: "Call Sam", description: null });
+  });
+
   it("clears importance and the deadline with null", async () => {
     await request(app).put("/tasks/t1").send({ importance: null, deadline: null });
     expect(vi.mocked(updateItem).mock.calls[0][2]).toMatchObject({ importance: null, deadline: null });
   });
 
   it.each([
+    [{ name: "  " }, "name can't be blank"],
+    [{ description: 5 }, "description must be text"],
     [{ importance: 11 }, "importance must be a whole number from 1 to 10"],
     [{ importance: 2.5 }, "importance must be a whole number from 1 to 10"],
     [{ deadline: "next week" }, "deadline must be a date in YYYY-MM-DD form"],

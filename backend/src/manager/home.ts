@@ -266,6 +266,7 @@ const KIND_OF: Record<string, StoredAction["kind"]> = {
   add_workspace: "workspace",
   add_project: "project",
   add_task: "task",
+  update_task: "task_update",
   add_note: "note",
   write_report: "report",
   attach_report: "report_attach",
@@ -291,7 +292,7 @@ export function propose(
   actions: ActionContext,
   name: string,
   input: Record<string, unknown>,
-  { where, whereName, plannedId }: { where?: string; whereName?: string; plannedId?: string },
+  { where, whereName, plannedId, fields: given }: { where?: string; whereName?: string; plannedId?: string; fields?: StoredAction["fields"] },
 ): string {
   const rows = Array.isArray(input.rows) ? input.rows.length : 0;
   // What the person reads on the proposal: the call's own words, since nothing has been looked up yet.
@@ -304,6 +305,8 @@ export function propose(
     costUnknown: input.cost_unknown === true && typeof input.estimated_cost !== "number" ? 1 : undefined,
     personal: name === "add_personal_project" ? 1 : undefined,
     change: name === "add_tracker_rows" ? "added" : name === "update_tracker_rows" ? "updated" : undefined,
+    // A tool that looked up what it's about (update_task: the task's name now) says so itself.
+    ...given,
   };
   const kind = KIND_OF[name] ?? "task";
   actions.actions.push({ kind, fields, where, whereName, status: "proposed", tool: { name, input }, plannedId });

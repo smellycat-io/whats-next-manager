@@ -988,6 +988,38 @@ button.nav-add {
   color: var(--muted);
 }
 
+/* A task's name and description, edited in place: plain text until hovered or focused. */
+.task-text {
+  width: 100%;
+  padding: 0.2rem 0.35rem;
+  margin-left: -0.35rem;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  background: none;
+  font: inherit;
+  color: inherit;
+}
+.task-text:hover {
+  border-color: var(--border);
+}
+.task-text:focus {
+  border-color: var(--accent);
+  background: var(--surface);
+  outline: none;
+}
+.task-panel header h2 {
+  flex: 1;
+}
+.task-description {
+  display: block;
+  margin: 0.5rem 0 0 -0.35rem;
+  resize: vertical;
+  color: var(--muted);
+}
+.task-description:focus {
+  color: var(--text);
+}
+
 .facts {
   display: grid;
   grid-template-columns: auto 1fr;
@@ -1029,6 +1061,49 @@ button.nav-add {
 .update-when {
   font-size: 0.8rem;
   color: var(--muted);
+}
+
+/* A task's comments (COLLABORATION.md, Task comments): each on a surface
+   card, the writer's own with Edit and Delete; the box to add one below. */
+.task-comments {
+  display: grid;
+  gap: 0.5rem;
+  margin-top: 1rem;
+}
+.comment-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 0.5rem;
+}
+.comment {
+  padding: 0.5rem 0.7rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-sunk);
+}
+.comment p {
+  margin: 0.15rem 0 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.comment-actions {
+  display: flex;
+  gap: 0.25rem;
+  margin-top: 0.25rem;
+}
+.comment-edit,
+.comment-new {
+  display: grid;
+  gap: 0.35rem;
+  justify-items: start;
+}
+.comment-edit textarea,
+.comment-new textarea {
+  width: 100%;
+  font: inherit;
+  resize: vertical;
 }
 
 .update p {

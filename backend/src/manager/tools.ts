@@ -1,6 +1,7 @@
 import { randomUUID } from "crypto";
 import type Anthropic from "@anthropic-ai/sdk";
 import mammoth from "mammoth";
+import { TASK_STATUSES, type TaskStatus } from "life-dashboard-shared-types";
 import { readXlsxSheets, sheetsAsText, zipEntries, ZipError } from "life-dashboard-task-rules";
 import { TableItem, updateItem } from "../db/client";
 import { driveItems, toDriveItem } from "../lib/drive";
@@ -10,16 +11,23 @@ import { fileKey, readFile } from "../storage/files";
 import {
   type ActionContext,
   type NewRow,
+  type TaskChanges,
   ToolInputError,
   addFolder, addNote, moveDocument, unzipDocument,
   addProject,
   addTask,
   addTrackerRows,
+  changeTask,
   importTracker,
+  proposedTaskName,
+  readTask,
   readTracker,
   saveContext,
+  taskChangeSummary,
   updateTrackerRows,
 } from "./actions";
+import type { StoredAction } from "../lib/chats";
+import type { ProjectRole } from "../lib/project-roles";
 import { nameOf, seesDocument, spaceContext } from "./context";
 import { CREATING_TOOLS, addArea, addPersonalProject, addWorkspace, addWorkspaceProject, namedSpace, plannedSpace, propose, reaches, reachingTools } from "./home";
 import { DESK_TOOLS, type DeskRef, GAP_CHECK_TOOLS, attachReport, deskTaskName, recordGapsTool, writeReport } from "./desk";
@@ -69,6 +77,34 @@ export const MANAGER_TOOLS: Anthropic.Tool[] = [
         tracker_row_id: { type: "string", description: "Shared spaces only: the tracker row this task carries out, to link them." },
       },
       required: ["name"],
+    },
+  },
+  {
+    name: "read_task",
+    description: "A task in full: its fields, description, every comment and its latest progress. Read it before changing a task or answering about one.",
+    input_schema: { type: "object", properties: { task_id: { type: "string" } }, required: ["task_id"] },
+  },
+  {
+    name: "update_task",
+    description:
+      "Changes a task that's already there, once the person asking confirms it: rename it, rewrite its description, move its deadline, reprioritize it, move it along or mark it done, reassign it, set its costs, or put it on a desk or in a program. Give its task_id from the open tasks and only what changes; null clears a field. It can't delete tasks.",
+    input_schema: {
+      type: "object",
+      properties: {
+        task_id: { type: "string" },
+        name: { type: "string", description: "A new name, short, starting with a verb." },
+        description: { type: ["string", "null"] },
+        deadline: { type: ["string", "null"], description: "YYYY-MM-DD." },
+        importance: { type: ["integer", "null"], minimum: 1, maximum: 10, description: "1 is most important." },
+        status: { type: "string", enum: [...TASK_STATUSES], description: "Done marks it done; any other reopens it." },
+        assignee_email: { type: ["string", "null"], description: "Shared spaces only: one of the space's people." },
+        estimated_cost: { type: ["number", "null"], minimum: 0 },
+        actual_cost: { type: ["number", "null"], minimum: 0 },
+        cost_unknown: { type: "boolean" },
+        desk_id: { type: ["string", "null"], description: "One of the project's or its Workspace's desks." },
+        program_id: { type: ["string", "null"], description: "A Programs row on its project's tracker." },
+      },
+      required: ["task_id"],
     },
   },
   {
@@ -195,8 +231,8 @@ const SAVE_CONTEXT_TOOL: Anthropic.Tool = {
   input_schema: { type: "object", properties: { text: { type: "string" } }, required: ["text"] },
 };
 
-/** What the manager can do in #general (CHAT.md): make Projects and tasks, and note what was decided. */
-export const CHAT_TOOLS: Anthropic.Tool[] = [...MANAGER_TOOLS.filter((tool) => tool.name === "add_project" || tool.name === "add_task"), SAVE_CONTEXT_TOOL];
+/** What the manager can do in #general (CHAT.md): make Projects, make and change tasks, and note what was decided. */
+export const CHAT_TOOLS: Anthropic.Tool[] = [...MANAGER_TOOLS.filter((tool) => ["add_project", "add_task", "read_task", "update_task"].includes(tool.name)), SAVE_CONTEXT_TOOL];
 
 /** What a tool run needs: the space, who asked, and the actions the reply has taken. */
 export interface ToolContext extends ActionContext {
@@ -346,6 +382,48 @@ function costOf(input: Record<string, unknown>): { estimatedCost?: number; costU
   return unknown ? { costUnknown: true } : {};
 }
 
+/** A text field update_task may clear with null (or blank). */
+function clearableText(input: Record<string, unknown>, name: string): string | null | undefined {
+  return input[name] === null || input[name] === "" ? null : stringField(input, name);
+}
+
+/** A number of dollars update_task may clear with null. */
+function clearableCost(input: Record<string, unknown>, name: string): number | null | undefined {
+  const value = input[name];
+  if (value === undefined || value === null) return value as null | undefined;
+  if (typeof value !== "number" || !Number.isFinite(value) || value < 0) throw new ToolInputError(`${name} must be a number of dollars, 0 or more`);
+  return value;
+}
+
+/** update_task's changes, checked. */
+function taskChangesOf(input: Record<string, unknown>): TaskChanges {
+  const deadline = clearableText(input, "deadline");
+  if (deadline && !/^\d{4}-\d{2}-\d{2}$/.test(deadline)) throw new ToolInputError("deadline must be YYYY-MM-DD");
+  const status = stringField(input, "status");
+  if (status && !(TASK_STATUSES as readonly string[]).includes(status)) throw new ToolInputError(`status must be one of ${TASK_STATUSES.join(", ")}`);
+  if (input.cost_unknown !== undefined && typeof input.cost_unknown !== "boolean") throw new ToolInputError("cost_unknown must be true or false");
+  if (input.name !== undefined && !stringField(input, "name")) throw new ToolInputError("name can't be blank");
+  return {
+    name: stringField(input, "name"),
+    description: clearableText(input, "description"),
+    deadline,
+    importance: input.importance === null ? null : importanceOf(input),
+    status: status as TaskStatus | undefined,
+    assigneeEmail: clearableText(input, "assignee_email"),
+    estimatedCost: clearableCost(input, "estimated_cost"),
+    actualCost: clearableCost(input, "actual_cost"),
+    costUnknown: input.cost_unknown as boolean | undefined,
+    deskId: clearableText(input, "desk_id"),
+    programId: clearableText(input, "program_id"),
+  };
+}
+
+/** What a proposed update_task shows: which task, by its name now, and the changes in words. A wrong id goes back to the model at once. */
+export async function taskChangeFields(tools: ToolContext, space: Space, role: ProjectRole, input: Record<string, unknown>): Promise<StoredAction["fields"]> {
+  const known = space === tools.space ? tools.context.projects : undefined;
+  return { name: await proposedTaskName(space, tools.askedBy, role, stringField(input, "task_id", true)!, known), changes: taskChangeSummary(taskChangesOf(input)) };
+}
+
 /** Each changing tool, run once the person who asked confirms it; `id` is the one promised when it was proposed. */
 const ACTIONS: Record<string, (tools: ToolContext, input: Record<string, unknown>, id?: string) => Promise<string>> = {
   save_context: (tools, input) => saveContext(tools, stringField(input, "text", true)!),
@@ -365,6 +443,7 @@ const ACTIONS: Record<string, (tools: ToolContext, input: Record<string, unknown
     });
     return `Added the task "${name}" (id ${taskId}).`;
   },
+  update_task: (tools, input) => changeTask(tools, stringField(input, "task_id", true)!, taskChangesOf(input)),
   async add_project(tools, input, id) {
     const name = stringField(input, "name", true)!;
     return `Made the Project "${name}". Its project_id is ${await addProject(tools, name, id)}.`;
@@ -385,6 +464,7 @@ const ACTIONS: Record<string, (tools: ToolContext, input: Record<string, unknown
     const { folderId, folderName, files } = await unzipDocument(tools, { id: stringField(input, "id", true)!, folderId: stringField(input, "folder_id") });
     return `Unzipped ${files} file${files === 1 ? "" : "s"} into the folder "${folderName}" (folder_id ${folderId}).`;
   },
+  read_task: (tools, input) => readTask(tools, stringField(input, "task_id", true)!),
   read_tracker: (tools, input) => readTracker(tools, stringField(input, "project_id")),
   add_tracker_rows: (tools, input) =>
     addTrackerRows(
@@ -425,7 +505,7 @@ export function withDeskTools(tools: Anthropic.Tool[], desk?: DeskRef): Anthropi
  * on the reply for the person who asked to confirm it (AI-MANAGER.md,
  * Confirming changes), in every space.
  */
-const READ_ONLY_TOOLS = new Set(["open_space", "read_document", "search_documents", "read_tracker"]);
+const READ_ONLY_TOOLS = new Set(["open_space", "read_document", "search_documents", "read_tracker", "read_task"]);
 /** Tools that run at once though they write: a gap check's findings aren't a change to the space (DESKS.md). */
 const RUNS_AT_ONCE = new Set([...READ_ONLY_TOOLS, "record_gaps"]);
 
@@ -475,7 +555,10 @@ export async function runHomeTool(tools: ToolContext, name: string, given: Recor
   const elsewhere = space !== tools.space;
   const where = elsewhere ? `${space.kind}:${space.id}` : undefined;
   const whereName = elsewhere ? await nameOf(space) : undefined;
-  if (!readOnly && !approved) return propose(tools, name, input, { where, whereName, ...promisedId(name) });
+  if (!readOnly && !approved) {
+    const fields = name === "update_task" ? await taskChangeFields(tools, space, role, input) : undefined;
+    return propose(tools, name, input, { where, whereName, ...promisedId(name), fields });
+  }
   const inSpace: ToolContext = { ...tools, space, role, context: elsewhere ? await spaceContext(space, new Date().toISOString().slice(0, 10), [tools.askedBy]) : tools.context, actions: [] };
   if (name === "open_space") return inSpace.context.text;
   const { space: _named, ...rest } = input;
@@ -509,7 +592,13 @@ export async function runTool(tools: ToolContext, call: Pick<Anthropic.ToolUseBl
     if (!(call.name in ACTIONS) || RUNS_AT_ONCE.has(call.name)) return runSpaceTool(tools, call);
     const missing = missingField(tools.space, call.name, input, desk);
     if (missing) return { type: "tool_result", tool_use_id: call.id, content: missing, is_error: true };
-    return { type: "tool_result", tool_use_id: call.id, content: propose(tools, call.name, input, promisedId(call.name)) };
+    try {
+      const fields = call.name === "update_task" ? await taskChangeFields(tools, tools.space, tools.role, input) : undefined;
+      return { type: "tool_result", tool_use_id: call.id, content: propose(tools, call.name, input, { ...promisedId(call.name), fields }) };
+    } catch (error) {
+      if (!(error instanceof ToolInputError)) throw error;
+      return { type: "tool_result", tool_use_id: call.id, content: error.message, is_error: true };
+    }
   }
   try {
     return { type: "tool_result", tool_use_id: call.id, content: await runHomeTool(tools, call.name, (call.input ?? {}) as Record<string, unknown>) };

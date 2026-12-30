@@ -84,7 +84,8 @@ One manager per space, used in a chat panel on the space's page.
   to confirm each one (below, Confirming changes). Its changing tools:
   `add_task` (name, description, deadline, importance; an assignee on a
   shared space; the Project, on a Workspace; the tracker row it carries
-  out), `add_note` (name, Markdown body, folder), `add_project` (on a
+  out), `update_task` (below, Changing tasks), `add_note` (name,
+  Markdown body, folder), `add_project` (on a
   Workspace; returns its id, so the same reply can fill it), and the
   tracker tools (TRACKER.md): `read_tracker`, `add_tracker_rows`,
   `update_tracker_rows` and `import_tracker` (an empty tracker only, from
@@ -96,11 +97,28 @@ One manager per space, used in a chat panel on the space's page.
 - **Records what it suggests and does** on the reply, as it goes
   (`actions`), so the chat lists every change: **Do it** and **Skip**
   while it waits, **Undo** once it's made. Undo deletes a task, note or
-  added tracker row; puts an updated row's cells back; and deletes a
+  added tracker row; puts an updated row's cells or a changed task's
+  fields back; and deletes a
   Project it made, but only while nothing's been put in it. An import
   can't be undone. Members and owners undo, and on a Workspace's Project,
   only its members. Replies from before this keep their unconfirmed
   `proposals`, shown as not added.
+- **Changing tasks** (decided 2026-12-29): `update_task` changes a task
+  that's already there, by the id the context lists: everything the task
+  panel can (name, description, deadline, importance, status (Done marks
+  it done), assignee by email on a shared space, estimated and actual
+  cost or cost unknown, desk, program); null clears a field. It can't
+  delete a task. The proposal names the task as it is now and the change
+  in words ("Change task: Walk daily (due 2027-02-01, marked done)"); a
+  wrong id goes back to the model at once. `read_task` shows a task in
+  full first (fields, description, every comment, latest progress), and
+  the manager reads it before changing or answering about a task;
+  @manager in a task's comments gets an answer there (COLLABORATION.md,
+  Task comments). It runs through the app's own
+  update (`lib/task-update.ts`), so the same checks apply; costs take the
+  budget's edit. Undo puts back what those fields were, but only while
+  nobody has changed them since. #general has it too. The Claude
+  connector keeps its own `update_task`, which works from My tasks.
 - **Confirming changes** (decided 2026-12-21; this replaces "no confirm
   step" from 2026-12-16). Every change the manager suggests, in every
   space (Home, Areas, personal and shared spaces, Manager chats, dumps,
