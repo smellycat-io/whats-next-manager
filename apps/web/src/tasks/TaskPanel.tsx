@@ -15,6 +15,7 @@ import { AssigneePicker } from "../projects/AssigneePicker";
 import { InvolvedPicker } from "../projects/InvolvedPicker";
 import { AgentBadge } from "./AgentBadge";
 import { BlockerPicker } from "./BlockerPicker";
+import { DateField } from "./DateField";
 import {
   areaChoices,
   awaitingManager,
@@ -176,14 +177,7 @@ export function TaskPanel({
           </dd>
           <dt>Start</dt>
           <dd>
-            <input
-              type="date"
-              aria-label="Start date"
-              value={task.startDate ?? ""}
-              onChange={(event) =>
-                onUpdate(task.id, { startDate: event.target.value || null })
-              }
-            />
+            <DateField label="Start date" value={task.startDate} disabled={readOnly} onChange={(startDate) => onUpdate(task.id, { startDate })} />
           </dd>
           <dt>Waits on</dt>
           <dd>
@@ -203,14 +197,7 @@ export function TaskPanel({
           </dd>
           <dt>Deadline</dt>
           <dd>
-            <input
-              type="date"
-              aria-label="Deadline"
-              value={task.deadline?.slice(0, 10) ?? ""}
-              onChange={(event) =>
-                onUpdate(task.id, { deadline: event.target.value || null })
-              }
-            />
+            <DateField label="Deadline" value={task.deadline?.slice(0, 10) ?? null} disabled={readOnly} onChange={(deadline) => onUpdate(task.id, { deadline })} />
           </dd>
           {programs.length > 0 && (
             <>

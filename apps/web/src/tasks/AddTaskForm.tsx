@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import type { Project, Subtask, Task } from "life-dashboard-shared-types";
 import { AssigneePicker } from "../projects/AssigneePicker";
+import { DateField } from "./DateField";
 import { BlockerPicker } from "./BlockerPicker";
 import { type TaskDirectory, leadChoices } from "life-dashboard-task-rules";
 import { ImportanceSlider } from "./ImportanceSlider";
@@ -129,11 +130,11 @@ export function AddTaskForm({ directory, tasks, sharedProject: fixedProject, pro
       <div className="task-details">
         <label>
           Start
-          <input type="date" value={startDate} onChange={(event) => setStartDate(event.target.value)} />
+          <DateField label="Start date" value={startDate || null} onChange={(date) => setStartDate(date ?? "")} />
         </label>
         <label>
           Deadline
-          <input type="date" value={deadline} onChange={(event) => setDeadline(event.target.value)} />
+          <DateField label="Deadline" value={deadline || null} onChange={(date) => setDeadline(date ?? "")} />
         </label>
         <ImportanceSlider label="Priority within its project" value={importance} onChange={setImportance} />
         <BlockerPicker
