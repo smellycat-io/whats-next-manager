@@ -1441,9 +1441,18 @@ button.danger {
   gap: 0.5rem;
 }
 
+/* The manager's input stands out from the page and the chat rows around it: a sunken box with a stronger border and a readable placeholder. */
 .chat-composer textarea {
   flex: 1;
   resize: vertical;
+  min-height: 4.5rem;
+  background: var(--surface-sunk);
+  border: 1px solid var(--muted);
+}
+
+.chat-composer textarea::placeholder {
+  color: var(--muted);
+  opacity: 1;
 }
 
 .chat-list,

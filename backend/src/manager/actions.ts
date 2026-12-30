@@ -93,6 +93,40 @@ async function trackerSpace(actions: ActionContext, projectId: string | undefine
 
 // ---- Tasks, notes and Projects ----
 
+/** Someone on a shared Project, by email (any case): their user id, and the name the manager's lines show. */
+async function projectPerson(projectId: string, email: string): Promise<{ userId: string; name: string } | undefined> {
+  const lower = email.toLowerCase();
+  const person = (await listProjectPeople(projectId)).find((each) => (each.email as string | null)?.toLowerCase() === lower);
+  return person && { userId: person.userId as string, name: (person.displayName as string | null | undefined) || (person.email as string) };
+}
+
+/**
+ * Who a task the manager adds is for, as its line in the reply says
+ * (AI-MANAGER.md, Confirming changes): the assignee by name, or that a
+ * shared task is unassigned. Checked when it's proposed, so a wrong email
+ * goes back to the model at once. A Project proposed in the same reply has
+ * no people to check yet, so its assignee shows by email.
+ */
+export async function proposedTaskAssignee(
+  space: Space,
+  askedBy: string,
+  input: { projectId?: string; assigneeEmail?: string },
+  plannedIds: string[],
+): Promise<StoredAction["fields"]> {
+  if (space.ownerId) {
+    if (input.assigneeEmail) throw new ToolInputError("Tasks in a personal space have no assignee");
+    return {};
+  }
+  if (space.kind === "workspace" && !input.projectId) throw new ToolInputError("On a Workspace, project_id says which Project the task goes into");
+  if (!input.assigneeEmail) return { unassigned: 1 };
+  const projectId = space.kind === "workspace" ? input.projectId! : space.id;
+  if (plannedIds.includes(projectId)) return { assigneeEmail: input.assigneeEmail };
+  if (!(await roleIn(projectScope(projectId), askedBy))) throw new ToolInputError("The person asking isn't on that Project");
+  const person = await projectPerson(projectId, input.assigneeEmail);
+  if (!person) throw new ToolInputError(`${input.assigneeEmail} isn't on that Project`);
+  return { assigneeName: person.name };
+}
+
 export interface TaskInput {
   name: string;
   description?: string;
@@ -127,13 +161,13 @@ export async function addTask(actions: ActionContext, input: TaskInput): Promise
   const { space: project, role } = await targetSpace(actions, input.projectId);
   assertAskerCan(role, "tasks:edit");
   if (hasCost) assertAskerCan(role, "budget:edit");
-  const email = input.assigneeEmail?.toLowerCase();
-  const assignee = email ? (await listProjectPeople(project.id)).find((person) => (person.email as string | null)?.toLowerCase() === email) : undefined;
-  if (email && !assignee) throw new ToolInputError(`${input.assigneeEmail} isn't on that Project`);
+  const assignee = input.assigneeEmail ? await projectPerson(project.id, input.assigneeEmail) : undefined;
+  if (input.assigneeEmail && !assignee) throw new ToolInputError(`${input.assigneeEmail} isn't on that Project`);
   const target: TaskTarget = { pk: project.pk, sharedProjectId: project.id, userId: actions.askedBy, actorUserId: actions.askedBy };
   const taskId = sortKeys.task.idOf(await asToolInput(() => createTask(target, { ...task, assignedToUserId: assignee?.userId })));
   if (input.trackerRowId) await asToolInput(() => updateTrackerRow(project, actions.askedBy, input.trackerRowId!, { taskId }, role));
-  record(actions, { kind: "task", fields: { name: input.name, deadline: input.deadline, assigneeEmail: input.assigneeEmail, projectId: input.projectId, ...costFields }, resultId: taskId });
+  const who = assignee ? { assigneeName: assignee.name } : { unassigned: 1 };
+  record(actions, { kind: "task", fields: { name: input.name, deadline: input.deadline, ...who, projectId: input.projectId, ...costFields }, resultId: taskId });
   return taskId;
 }
 
@@ -153,12 +187,14 @@ export interface TaskChanges {
   costUnknown?: boolean;
   deskId?: string | null;
   programId?: string | null;
+  /** What it waits on before it can start (the app's "Waits on"): task names or ids as given, task ids once resolved; [] clears it. */
+  waitsOn?: string[];
 }
 
 const COST_CHANGES = ["estimatedCost", "actualCost", "costUnknown"] as const;
 
-/** The changes in words, for the person to read on the proposal and after: "due 2027-01-05, priority 3". */
-export function taskChangeSummary(changes: TaskChanges): string {
+/** The changes in words, for the person to read on the proposal and after: "due 2027-01-05, priority 3". `blockers` names what it waits on. */
+export function taskChangeSummary(changes: TaskChanges, blockers: string[] = changes.waitsOn ?? []): string {
   const set = (value: unknown) => value !== undefined;
   return [
     set(changes.name) && `renamed to "${changes.name}"`,
@@ -172,6 +208,7 @@ export function taskChangeSummary(changes: TaskChanges): string {
     set(changes.actualCost) && (changes.actualCost === null ? "no actual cost" : `cost $${changes.actualCost}`),
     set(changes.deskId) && (changes.deskId ? "onto a desk" : "off its desk"),
     set(changes.programId) && (changes.programId ? "into a program" : "out of its program"),
+    set(changes.waitsOn) && (blockers.length ? `waits on ${blockers.map((name) => `"${name}"`).join(", ")}` : "waits on nothing"),
   ]
     .filter(Boolean)
     .join(", ");
@@ -199,9 +236,54 @@ async function taskOfSpace(
   return { task: found.task, target: { pk: projectPk(projectId), sharedProjectId: projectId, userId: askedBy, actorUserId: askedBy }, role, projectId: found.projectId };
 }
 
-/** The task a proposed change is about, by its current name, so the person knows which one. */
-export async function proposedTaskName(space: Space, askedBy: string, spaceRole: ProjectRole, taskId: string, known?: { id: string; name: string }[]): Promise<string> {
-  return (await taskOfSpace(space, askedBy, spaceRole, taskId, known)).task.name as string;
+/**
+ * The tasks a task is to wait on, from names or ids, among the other tasks
+ * where it lives (blockers share a partition). An id matches exactly; a
+ * name matches an open task's name in any case, or else part of one. A
+ * name that matches no task, or several, goes back to the model, with the
+ * candidates so it can ask the person which one they mean.
+ */
+async function resolveBlockers(pk: string, taskId: string, refs: string[]): Promise<{ id: string; name: string }[]> {
+  const others = (await queryByPk(pk, sortKeys.task.prefix))
+    .map((item) => ({ id: sortKeys.task.idOf(item), name: item.name as string, open: item.completed !== true }))
+    .filter((task) => task.id !== taskId);
+  return refs.map((ref) => {
+    const byId = others.find((task) => task.id === ref);
+    if (byId) return byId;
+    const wanted = ref.trim().toLowerCase();
+    const open = others.filter((task) => task.open);
+    const exact = open.filter((task) => task.name.toLowerCase() === wanted);
+    const matches = exact.length ? exact : open.filter((task) => task.name.toLowerCase().includes(wanted));
+    if (matches.length === 1) return matches[0];
+    if (matches.length === 0) throw new ToolInputError(`No open task here is called "${ref}"`);
+    const listed = matches.map((task) => `"${task.name}" (task_id ${task.id})`).join(", ");
+    throw new ToolInputError(`"${ref}" matches several tasks: ${listed}. Ask the person which one they mean, then give its task_id.`);
+  });
+}
+
+/** A change with what it waits on found (ids, and their names for the summary), or as it was. */
+async function withBlockers(target: TaskTarget, taskId: string, changes: TaskChanges): Promise<{ changes: TaskChanges; blockers?: string[] }> {
+  if (changes.waitsOn === undefined) return { changes };
+  const found = await resolveBlockers(target.pk, taskId, changes.waitsOn);
+  return { changes: { ...changes, waitsOn: found.map((task) => task.id) }, blockers: found.map((task) => task.name) };
+}
+
+/**
+ * What a proposed change shows: which task, by its name now, and the
+ * changes in words; what it's to wait on is found by name here, and the
+ * change comes back with their ids, so Do it changes exactly those.
+ */
+export async function proposedTaskChange(
+  space: Space,
+  askedBy: string,
+  spaceRole: ProjectRole,
+  taskId: string,
+  changes: TaskChanges,
+  known?: { id: string; name: string }[],
+): Promise<{ name: string; summary: string; changes: TaskChanges }> {
+  const { task, target } = await taskOfSpace(space, askedBy, spaceRole, taskId, known);
+  const found = await withBlockers(target, taskId, changes);
+  return { name: task.name as string, summary: taskChangeSummary(found.changes, found.blockers), changes: found.changes };
 }
 
 /** How many progress entries read_task shows, newest last. */
@@ -228,9 +310,12 @@ export async function readTask(actions: ActionContext, taskId: string): Promise<
     typeof task.estimatedCost === "number" && `estimated $${task.estimatedCost}`,
     task.costUnknown && "cost unknown",
   ].filter(Boolean);
+  const blockerIds = (task.blockedByTaskIds as string[] | undefined) ?? [];
+  const blockers = blockerIds.length ? (await queryByPk(target.pk, sortKeys.task.prefix)).filter((item) => blockerIds.includes(sortKeys.task.idOf(item))) : [];
   return [
     `Task "${task.name}" (id ${taskId}): ${facts.join(", ")}`,
     `Description: ${(task.description as string | undefined) || "none"}`,
+    `Waits on: ${blockers.length ? blockers.map((item) => `"${item.name}" (task_id ${sortKeys.task.idOf(item)})`).join(", ") : "nothing"}`,
     `## Comments (${comments.length})`,
     ...(comments.length ? comments.map(line) : ["None."]),
     `## Progress (latest ${progress.length})`,
@@ -238,17 +323,24 @@ export async function readTask(actions: ActionContext, taskId: string): Promise<
   ].join("\n");
 }
 
-/** The task's fields as the update would send them: status carries completed, and an assignee is found by email. */
+/** The task's fields as the update would send them: status carries completed, waiting is blockedByTaskIds, and an assignee is found by email. */
 async function taskBodyOf(changes: TaskChanges, target: TaskTarget): Promise<Partial<TaskFields>> {
-  const { assigneeEmail, status, ...rest } = changes;
+  const { assigneeEmail, status, waitsOn, ...rest } = changes;
   const body: Partial<TaskFields> = Object.fromEntries(Object.entries(rest).filter(([, value]) => value !== undefined));
   if (status) Object.assign(body, { status, completed: status === "Done" });
+  if (waitsOn) body.blockedByTaskIds = waitsOn;
   if (assigneeEmail === undefined) return body;
   if (!target.sharedProjectId) throw new ToolInputError("Tasks in a personal space have no assignee");
-  const email = assigneeEmail?.toLowerCase();
-  const assignee = email ? (await listProjectPeople(target.sharedProjectId)).find((person) => (person.email as string | null)?.toLowerCase() === email) : undefined;
-  if (email && !assignee) throw new ToolInputError(`${assigneeEmail} isn't on that Project`);
+  const assignee = assigneeEmail ? await projectPerson(target.sharedProjectId, assigneeEmail) : undefined;
+  if (assigneeEmail && !assignee) throw new ToolInputError(`${assigneeEmail} isn't on that Project`);
   return { ...body, assignedToUserId: assignee?.userId ?? null };
+}
+
+/** A task field as it was, for Undo: nothing it waited on is an empty list (the API takes no null there), any other missing field null. */
+function fieldBefore(item: TableItem, key: string): unknown {
+  if (key === "completed") return item.completed === true;
+  if (key === "blockedByTaskIds") return item.blockedByTaskIds ?? [];
+  return item[key] ?? null;
 }
 
 /**
@@ -256,8 +348,9 @@ async function taskBodyOf(changes: TaskChanges, target: TaskTarget): Promise<Par
  * the app's own update. What it had before is kept, so Undo can put it
  * back. Costs take the budget's edit, the rest the tasks' (PERMISSIONS.md).
  */
-export async function changeTask(actions: ActionContext, taskId: string, changes: TaskChanges): Promise<string> {
+export async function changeTask(actions: ActionContext, taskId: string, given: TaskChanges): Promise<string> {
   const { task, target, role, projectId } = await taskOfSpace(actions.space, actions.askedBy, actions.role, taskId, actions.context.projects);
+  const { changes, blockers } = await withBlockers(target, taskId, given);
   const changed = Object.keys(changes).filter((key) => changes[key as keyof TaskChanges] !== undefined);
   if (changed.length === 0) throw new ToolInputError("Say at least one thing to change");
   const touchesCosts = COST_CHANGES.some((field) => changes[field] !== undefined);
@@ -265,13 +358,13 @@ export async function changeTask(actions: ActionContext, taskId: string, changes
   if (touchesCosts) assertAskerCan(role, "budget:edit");
 
   const body = await taskBodyOf(changes, target);
-  // A field it hadn't is null, so Undo clears it; one never marked done is open.
-  const fieldsOf = (item: TableItem) => Object.fromEntries(Object.keys(body).map((key) => [key, key === "completed" ? item.completed === true : (item[key] ?? null)]));
+  // A field it hadn't is null (or an empty list), so Undo clears it; one never marked done is open.
+  const fieldsOf = (item: TableItem) => Object.fromEntries(Object.keys(body).map((key) => [key, fieldBefore(item, key)]));
   const before = fieldsOf(task);
   const updated = await asToolInput(() => updateTask(target, taskId, body));
   record(actions, {
     kind: "task_update",
-    fields: { name: task.name as string, changes: taskChangeSummary(changes), projectId },
+    fields: { name: task.name as string, changes: taskChangeSummary(changes, blockers), projectId },
     resultId: taskId,
     previous: { before: JSON.stringify(before), after: JSON.stringify(fieldsOf(updated)) },
   });

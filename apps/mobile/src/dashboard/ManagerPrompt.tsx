@@ -155,7 +155,7 @@ export function ManagerPrompt({ space, kind, desk, started, onChanged }: Manager
         </View>
       ))}
       <View style={styles.composer}>
-        <TextField style={styles.field} accessibilityLabel="Ask your manager" placeholder={chat ? "Ask more" : "Ask, or drop in notes"} value={text} onChangeText={setText} multiline />
+        <TextField style={styles.field} accessibilityLabel="Ask your manager" placeholder={chat ? "Type a follow-up" : "Type a question, or paste in notes"} value={text} onChangeText={setText} multiline />
         <Pressable accessibilityRole="button" disabled={sending || !text.trim()} onPress={() => void ask(text)} style={({ pressed }) => [styles.ask, (sending || !text.trim()) && styles.dimmed, pressed && styles.dimmed]}>
           <Text style={styles.askLabel}>Ask</Text>
         </Pressable>
@@ -187,7 +187,8 @@ export function ManagerPrompt({ space, kind, desk, started, onChanged }: Manager
 
 const styles = StyleSheet.create({
   composer: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
-  field: { flex: 1 },
+  // Stands out from the card it's on: a sunken box with a stronger border, tall enough to read as a place to type.
+  field: { flex: 1, minHeight: 72, backgroundColor: colors.bg, borderColor: colors.muted, textAlignVertical: "top" },
   ask: { backgroundColor: colors.accent, borderRadius: radiusPill, paddingVertical: spacing.md, paddingHorizontal: spacing.lg },
   askLabel: { ...type.label, fontSize: 15, color: colors.accentText },
   dimmed: { opacity: 0.6 },

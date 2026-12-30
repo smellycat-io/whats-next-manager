@@ -13,6 +13,9 @@ describe("managerActionLabel", () => {
 
   it("says what a waiting or skipped change would do (AI-MANAGER.md, Confirming changes)", () => {
     expect(managerActionLabel(action("proposed", "task", { name: "Call Sam" }))).toBe("Add task: Call Sam");
+    expect(managerActionLabel(action("proposed", "task", { name: "Send the brief", deadline: "2027-01-10", assigneeName: "Sam Lee" }))).toBe("Add task: Send the brief (due 2027-01-10, for Sam Lee)");
+    expect(managerActionLabel(action("proposed", "task", { name: "Send the brief", assigneeEmail: "sam@example.com" }))).toBe("Add task: Send the brief (for sam@example.com)");
+    expect(managerActionLabel(action("done", "task", { name: "Send the brief", unassigned: 1 }))).toBe("Added task: Send the brief (unassigned)");
     expect(managerActionLabel(action("proposed", "task_update", { name: "Call Sam", changes: "priority 2" }))).toBe("Change task: Call Sam (priority 2)");
     expect(managerActionLabel(action("proposed", "note_append", { name: "Chat notes", added: "Launch is March 3." }))).toBe("Note in Chat notes: Launch is March 3.");
     expect(managerActionLabel(action("declined", "move", { name: "a document" }))).toBe("File a document in the top of Documents");
