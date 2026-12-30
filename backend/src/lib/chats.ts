@@ -141,8 +141,8 @@ function textFrom(value: unknown, required = true): string {
   return text;
 }
 
-/** Counts a Claude reply against the user's daily cap, refusing it once the cap is reached. */
-async function countReply(userId: string): Promise<void> {
+/** Counts a Claude reply against the user's daily cap, refusing it once the cap is reached; task comments' @manager answers count too. */
+export async function countReply(userId: string): Promise<void> {
   const sk = `MANAGER_USAGE#${new Date().toISOString().slice(0, 10)}`;
   const usage = await getItem(userPk(userId), sk);
   const replies = (usage?.replies as number | undefined) ?? 0;

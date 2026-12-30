@@ -1,9 +1,18 @@
 import type { ManagerAction } from "life-dashboard-shared-types";
 import { describe, expect, it } from "vitest";
 import type { ChatMessage } from "life-dashboard-shared-types";
-import { badgeCount, badgeText, canUndoReport, groupMessages, mentionsName, privateChatName, senderName, titleWithCount, waitingCount } from "./chat";
+import { asksManager, badgeCount, badgeText, canUndoReport, groupMessages, mentionsName, privateChatName, senderName, titleWithCount, waitingCount } from "./chat";
 
 const message = (id: string, sentBy: string, createdAt: string): ChatMessage => ({ id, sentBy, text: id, mentions: [], createdAt, editedAt: null, deleted: false });
+
+describe("asksManager", () => {
+  it("is @manager as a word, in any case", () => {
+    expect(asksManager("@Manager when's the deadline?")).toBe(true);
+    expect(asksManager("ok @manager")).toBe(true);
+    expect(asksManager("email@manager.com")).toBe(false);
+    expect(asksManager("@managers all")).toBe(false);
+  });
+});
 
 describe("groupMessages", () => {
   it("runs a sender's messages together, and starts again for someone else, a pause or a new day", () => {

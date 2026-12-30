@@ -20,6 +20,7 @@ import {
   changeTask,
   importTracker,
   proposedTaskName,
+  readTask,
   readTracker,
   saveContext,
   taskChangeSummary,
@@ -77,6 +78,11 @@ export const MANAGER_TOOLS: Anthropic.Tool[] = [
       },
       required: ["name"],
     },
+  },
+  {
+    name: "read_task",
+    description: "A task in full: its fields, description, every comment and its latest progress. Read it before changing a task or answering about one.",
+    input_schema: { type: "object", properties: { task_id: { type: "string" } }, required: ["task_id"] },
   },
   {
     name: "update_task",
@@ -226,7 +232,7 @@ const SAVE_CONTEXT_TOOL: Anthropic.Tool = {
 };
 
 /** What the manager can do in #general (CHAT.md): make Projects, make and change tasks, and note what was decided. */
-export const CHAT_TOOLS: Anthropic.Tool[] = [...MANAGER_TOOLS.filter((tool) => ["add_project", "add_task", "update_task"].includes(tool.name)), SAVE_CONTEXT_TOOL];
+export const CHAT_TOOLS: Anthropic.Tool[] = [...MANAGER_TOOLS.filter((tool) => ["add_project", "add_task", "read_task", "update_task"].includes(tool.name)), SAVE_CONTEXT_TOOL];
 
 /** What a tool run needs: the space, who asked, and the actions the reply has taken. */
 export interface ToolContext extends ActionContext {
@@ -414,7 +420,8 @@ function taskChangesOf(input: Record<string, unknown>): TaskChanges {
 
 /** What a proposed update_task shows: which task, by its name now, and the changes in words. A wrong id goes back to the model at once. */
 export async function taskChangeFields(tools: ToolContext, space: Space, role: ProjectRole, input: Record<string, unknown>): Promise<StoredAction["fields"]> {
-  return { name: await proposedTaskName(space, tools.askedBy, role, stringField(input, "task_id", true)!), changes: taskChangeSummary(taskChangesOf(input)) };
+  const known = space === tools.space ? tools.context.projects : undefined;
+  return { name: await proposedTaskName(space, tools.askedBy, role, stringField(input, "task_id", true)!, known), changes: taskChangeSummary(taskChangesOf(input)) };
 }
 
 /** Each changing tool, run once the person who asked confirms it; `id` is the one promised when it was proposed. */
@@ -457,6 +464,7 @@ const ACTIONS: Record<string, (tools: ToolContext, input: Record<string, unknown
     const { folderId, folderName, files } = await unzipDocument(tools, { id: stringField(input, "id", true)!, folderId: stringField(input, "folder_id") });
     return `Unzipped ${files} file${files === 1 ? "" : "s"} into the folder "${folderName}" (folder_id ${folderId}).`;
   },
+  read_task: (tools, input) => readTask(tools, stringField(input, "task_id", true)!),
   read_tracker: (tools, input) => readTracker(tools, stringField(input, "project_id")),
   add_tracker_rows: (tools, input) =>
     addTrackerRows(
@@ -497,7 +505,7 @@ export function withDeskTools(tools: Anthropic.Tool[], desk?: DeskRef): Anthropi
  * on the reply for the person who asked to confirm it (AI-MANAGER.md,
  * Confirming changes), in every space.
  */
-const READ_ONLY_TOOLS = new Set(["open_space", "read_document", "search_documents", "read_tracker"]);
+const READ_ONLY_TOOLS = new Set(["open_space", "read_document", "search_documents", "read_tracker", "read_task"]);
 /** Tools that run at once though they write: a gap check's findings aren't a change to the space (DESKS.md). */
 const RUNS_AT_ONCE = new Set([...READ_ONLY_TOOLS, "record_gaps"]);
 

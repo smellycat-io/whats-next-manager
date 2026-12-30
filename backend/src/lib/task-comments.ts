@@ -1,6 +1,7 @@
 import { type TableItem, deleteItem, getItem, updateItem } from "../db/client";
 import { sortKeys } from "../db/keys";
 import { badRequest, forbidden, notFound } from "../http/errors";
+import { asksManager } from "life-dashboard-task-rules";
 import { invokeReplyFunction } from "../manager/reply-function";
 import { type Mentionable, mentionsIn } from "./conversations";
 import { listProjectPeople } from "./members";
@@ -10,7 +11,8 @@ import { addTaskUpdate } from "./tasks";
  * Comments on a task (COLLABORATION.md, Task comments): entries in its progress log of
  * kind "comment", so they go with the task and agents read them too.
  * Anyone who can see the task comments; only its writer edits or deletes
- * one. An @mention, and the assignee, are notified in the background.
+ * one. An @mention, and the assignee, are notified in the background, and
+ * @manager asks the manager (manager/task-comment-answers.ts).
  */
 
 /** The longest comment, in characters. */
@@ -41,10 +43,13 @@ async function mentionable(target: CommentTarget): Promise<Mentionable[]> {
   }));
 }
 
-/** Tells the people a comment is for, where there's a background function to do it. */
+/** Tells the people a comment is for, and asks the manager when it says @manager, where there's a background function to do it. */
 async function notifyLater(item: TableItem): Promise<void> {
   if (!process.env.MANAGER_REPLY_FUNCTION_NAME) return;
   await invokeReplyFunction({ kind: "task_comment_notify", pk: item.pk, sk: item.sk }).catch((error) => console.error("Couldn't ask to notify a comment", error));
+  if (asksManager(item.text as string)) {
+    await invokeReplyFunction({ kind: "task_comment_answer", pk: item.pk, sk: item.sk }).catch((error) => console.error("Couldn't ask the manager about a comment", error));
+  }
 }
 
 export async function addTaskComment(target: CommentTarget, taskId: string, text: unknown): Promise<TableItem> {

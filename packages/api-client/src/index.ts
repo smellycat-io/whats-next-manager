@@ -155,6 +155,15 @@ export class ApiClient {
     return this.request("DELETE", `${tasksPath(sharedProjectId, taskId)}/comments/${encodeURIComponent(commentId)}`);
   }
 
+  /** Do it or Skip on what the manager suggested in its answer to @manager. */
+  decideTaskComment(taskId: string, commentId: string, choice: ManagerChoice, doIt: boolean, sharedProjectId?: string): Promise<TaskUpdate> {
+    return this.request("POST", `${tasksPath(sharedProjectId, taskId)}/comments/${encodeURIComponent(commentId)}/${doIt ? "approve" : "decline"}`, choice);
+  }
+
+  undoTaskCommentAction(taskId: string, commentId: string, index: number, sharedProjectId?: string): Promise<TaskUpdate> {
+    return this.request("POST", `${tasksPath(sharedProjectId, taskId)}/comments/${encodeURIComponent(commentId)}/undo`, { index });
+  }
+
   /** Every task in a shared Project. */
   listProjectTasks(projectId: string): Promise<Task[]> {
     return this.request("GET", tasksPath(projectId));
