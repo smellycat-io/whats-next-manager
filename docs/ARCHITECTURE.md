@@ -272,6 +272,15 @@ appears: *"[Task] is due today — move it above today's other priorities?"*
 - **Dismiss** → a deadline picker opens immediately; the task cannot be
   dismissed without setting a new deadline — no silent snoozing allowed
 
+## Dates
+
+Start dates and deadlines on the web are picked from the app's own
+calendar (`DateField`, month layout in task-rules `date-picker.ts`), not
+the browser's, so they look the same in every browser: today is ringed,
+the date that's set is filled, and a key under the month says which is
+which. Today and Clear buttons sit beside the key. The phone doesn't edit
+these dates in a calendar.
+
 ## To-Dos view switcher
 
 Three interchangeable views over the same underlying task data — since
