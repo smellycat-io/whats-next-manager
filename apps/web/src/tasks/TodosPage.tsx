@@ -24,9 +24,9 @@ import { FilingCheck } from "./FilingCheck";
 import { filterTitle, hashFor, matchesFilter, type TaskFilter } from "./filter";
 import { ArchiveView } from "./ArchiveView";
 import { KanbanBoard } from "./KanbanBoard";
-import { TASK_GROUPINGS, areaParts, deskNamesOf, deskSpacesOfPage, localToday, ownDesks, matchesSearch, matchSummary, searchWords, sortTasks, statusChange, type TaskGrouping, type TaskSort } from "life-dashboard-task-rules";
+import { TASK_GROUPINGS, areaParts, deskNamesOf, deskSpacesOfPage, involvedTasks, localToday, ownDesks, matchesSearch, matchSummary, searchWords, sortTasks, statusChange, type TaskGrouping, type TaskSort, waitingLookup } from "life-dashboard-task-rules";
 import { TaskControls } from "./TaskControls";
-import { TaskList } from "./TaskList";
+import { TaskGroup, TaskList } from "./TaskList";
 import { TaskPanel } from "./TaskPanel";
 import type { TasksState } from "./useTasks";
 import { Heading } from "../layout/Heading";
@@ -179,6 +179,8 @@ export function TodosPage({ tasksState, filter, deskId = null, currentUserId }: 
   );
   const searching = searchWords(query).length > 0;
   const openTasks = sortedTasks.filter((task) => !task.completed);
+  // My tasks lists those you lead; the ones you're only Involved in are their own box below (COLLABORATION.md, Task people).
+  const involved = filter.kind === "mine" ? sortTasks(involvedTasks(tasks, currentUserId).filter((task) => matchesSearch(task, query, directory)), sort, directory) : [];
   const setPriority = (taskId: string, importance: number | null) => void updateTask(taskId, { importance });
   const viewProps = { directory, today: localToday(), selectedTaskId, onSelect: selectTask, onPriority: setPriority };
 
@@ -314,6 +316,11 @@ export function TodosPage({ tasksState, filter, deskId = null, currentUserId }: 
             <ArchiveView {...viewProps} tasks={sortedTasks} onReopen={(taskId) => moveTask(taskId, "To Do")} onDelete={(taskId) => void removeTask(taskId)} onBack={() => setArchiveOpen(false)} />
           ) : (
             <KanbanBoard {...viewProps} tasks={sortedTasks} onMove={moveTask} onOpenArchive={() => setArchiveOpen(true)} />
+          )}
+          {onTasks && !archiveOpen && involved.length > 0 && (
+            <div className="task-list involved-tasks">
+              <TaskGroup {...viewProps} name="Involved" tasks={involved} waitingOn={waitingLookup(allTasks)} onComplete={(taskId) => moveTask(taskId, "Done")} />
+            </div>
           )}
           </>
         )}

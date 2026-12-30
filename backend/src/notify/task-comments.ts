@@ -1,5 +1,5 @@
-import { CHAT_MANAGER_ID } from "life-dashboard-shared-types";
-import { memberName } from "life-dashboard-task-rules";
+import { CHAT_MANAGER_ID, type Task } from "life-dashboard-shared-types";
+import { memberName, taskPeopleIds } from "life-dashboard-task-rules";
 import { getItem } from "../db/client";
 import { sortKeys } from "../db/keys";
 import { listProjectPeople } from "../lib/members";
@@ -26,7 +26,8 @@ export async function notifyTaskComment(pk: string, sk: string): Promise<void> {
   };
   // Only people still on the Project hear about it.
   const onProject = new Set(people.map((person) => person.userId));
-  const told = new Set([...((comment.mentions as string[] | undefined) ?? []), ...(task.assignedToUserId ? [task.assignedToUserId as string] : [])]);
+  // Those mentioned, and the task's Lead and everyone Involved (COLLABORATION.md, Task people).
+  const told = new Set([...((comment.mentions as string[] | undefined) ?? []), ...taskPeopleIds(task as unknown as Task)]);
   told.delete(writer);
   await Promise.all(
     [...told]

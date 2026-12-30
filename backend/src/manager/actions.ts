@@ -7,6 +7,7 @@ import type { StoredAction } from "../lib/chats";
 import { addStoredFile, createDriveItem, deleteDriveItem, driveItem, driveItems, FILE_MAX_BYTES, updateDriveItem } from "../lib/drive";
 import { XLSX_TYPE, ZIP_TYPES, inflateRaw, mimeTypeOf } from "../lib/file-types";
 import { listMembers, listProjectPeople } from "../lib/members";
+import { invitedProjectPeople } from "../lib/task-people";
 import { type Need, type ProjectRole, assertMeets, can, meets, roleIn } from "../lib/project-roles";
 import { projectScope, workspaceScope } from "../lib/scopes";
 import { createSharedProject, deleteSharedProject } from "../lib/shared-projects";
@@ -18,7 +19,7 @@ import { type TaskFields, deleteTask, taskUpdatesPrefix } from "../lib/tasks";
 import { updateTask } from "../lib/task-update";
 import { addTrackerRow, deleteTrackerRow, replaceTracker, trackerRows, updateTrackerRow, visibleTrackerRows } from "../lib/tracker";
 import { fileKey, readFile } from "../storage/files";
-import type { SpaceContext } from "./context";
+import { type SpaceContext, taskPeopleWords } from "./context";
 import { undoArea, undoPersonalProject, undoWorkspace } from "./home";
 import { undoReportAttach } from "./desk";
 
@@ -93,11 +94,17 @@ async function trackerSpace(actions: ActionContext, projectId: string | undefine
 
 // ---- Tasks, notes and Projects ----
 
-/** Someone on a shared Project, by email (any case): their user id, and the name the manager's lines show. */
-async function projectPerson(projectId: string, email: string): Promise<{ userId: string; name: string } | undefined> {
+/**
+ * Someone on a shared Project, by email (any case), or invited to it and
+ * not joined yet (COLLABORATION.md, Task people): their id, the name the
+ * manager's lines show, and their role there.
+ */
+async function projectPerson(projectId: string, email: string): Promise<{ userId: string; name: string; role?: string } | undefined> {
   const lower = email.toLowerCase();
   const person = (await listProjectPeople(projectId)).find((each) => (each.email as string | null)?.toLowerCase() === lower);
-  return person && { userId: person.userId as string, name: (person.displayName as string | null | undefined) || (person.email as string) };
+  if (person) return { userId: person.userId as string, name: (person.displayName as string | null | undefined) || (person.email as string), role: person.role as string };
+  const invited = (await invitedProjectPeople(projectId)).find((each) => each.email === lower);
+  return invited && { userId: invited.userId, name: `${invited.email} (invited)`, role: invited.role };
 }
 
 /**
@@ -180,8 +187,10 @@ export interface TaskChanges {
   deadline?: string | null;
   importance?: number | null;
   status?: TaskStatus;
-  /** Shared spaces only; null unassigns it. */
+  /** The Lead, by email; shared spaces only; null leaves it with no Lead. */
   assigneeEmail?: string | null;
+  /** Everyone else Involved, by email; replaces the list, [] clears it. */
+  involvedEmails?: string[];
   estimatedCost?: number | null;
   actualCost?: number | null;
   costUnknown?: boolean;
@@ -202,7 +211,8 @@ export function taskChangeSummary(changes: TaskChanges, blockers: string[] = cha
     set(changes.deadline) && (changes.deadline ? `due ${changes.deadline}` : "no deadline"),
     set(changes.importance) && (changes.importance ? `priority ${changes.importance}` : "no priority"),
     set(changes.status) && (changes.status === "Done" ? "marked done" : `moved to ${changes.status}`),
-    set(changes.assigneeEmail) && (changes.assigneeEmail ? `assigned to ${changes.assigneeEmail}` : "unassigned"),
+    set(changes.assigneeEmail) && (changes.assigneeEmail ? `Lead ${changes.assigneeEmail}` : "no Lead"),
+    set(changes.involvedEmails) && (changes.involvedEmails?.length ? `involved ${changes.involvedEmails.join(", ")}` : "no one involved"),
     set(changes.estimatedCost) && (changes.estimatedCost === null ? "no estimate" : `estimated $${changes.estimatedCost}`),
     changes.costUnknown === true && "cost unknown",
     set(changes.actualCost) && (changes.actualCost === null ? "no actual cost" : `cost $${changes.actualCost}`),
@@ -296,8 +306,8 @@ const READ_TASK_PROGRESS = 10;
 export async function readTask(actions: ActionContext, taskId: string): Promise<string> {
   const { task, target } = await taskOfSpace(actions.space, actions.askedBy, actions.role, taskId, actions.context.projects);
   const people = actions.context.people;
-  const nameOf = (userId: unknown) =>
-    userId === CHAT_MANAGER_ID ? "Manager" : (people.find((person) => person.userId === userId)?.email ?? (actions.space.ownerId === userId ? "The owner" : "Someone"));
+  const emailOf = (userId: unknown) => people.find((person) => person.userId === userId)?.email ?? undefined;
+  const nameOf = (userId: unknown) => (userId === CHAT_MANAGER_ID ? "Manager" : (emailOf(userId) ?? (actions.space.ownerId === userId ? "The owner" : "Someone")));
   const log = await queryByPk(target.pk, taskUpdatesPrefix(taskId));
   const line = (entry: TableItem) => `- [${String(entry.createdAt).slice(0, 16).replace("T", " ")}] ${entry.kind === "comment" ? nameOf(entry.actorUserId) : entry.kind}: ${entry.text}`;
   const comments = log.filter((entry) => entry.kind === "comment");
@@ -306,7 +316,7 @@ export async function readTask(actions: ActionContext, taskId: string): Promise<
     task.status as string,
     task.deadline && `due ${task.deadline}`,
     task.importance && `priority ${task.importance} of 10`,
-    task.assignedToUserId && `assigned to ${nameOf(task.assignedToUserId)}`,
+    taskPeopleWords(task, emailOf),
     typeof task.estimatedCost === "number" && `estimated $${task.estimatedCost}`,
     task.costUnknown && "cost unknown",
   ].filter(Boolean);
@@ -323,23 +333,29 @@ export async function readTask(actions: ActionContext, taskId: string): Promise<
   ].join("\n");
 }
 
-/** The task's fields as the update would send them: status carries completed, waiting is blockedByTaskIds, and an assignee is found by email. */
+/** The task's fields as the update would send them: status carries completed, waiting is blockedByTaskIds, and the Lead and Involved are found by email. */
 async function taskBodyOf(changes: TaskChanges, target: TaskTarget): Promise<Partial<TaskFields>> {
-  const { assigneeEmail, status, waitsOn, ...rest } = changes;
+  const { assigneeEmail, involvedEmails, status, waitsOn, ...rest } = changes;
   const body: Partial<TaskFields> = Object.fromEntries(Object.entries(rest).filter(([, value]) => value !== undefined));
   if (status) Object.assign(body, { status, completed: status === "Done" });
   if (waitsOn) body.blockedByTaskIds = waitsOn;
-  if (assigneeEmail === undefined) return body;
-  if (!target.sharedProjectId) throw new ToolInputError("Tasks in a personal space have no assignee");
-  const assignee = assigneeEmail ? await projectPerson(target.sharedProjectId, assigneeEmail) : undefined;
-  if (assigneeEmail && !assignee) throw new ToolInputError(`${assigneeEmail} isn't on that Project`);
-  return { ...body, assignedToUserId: assignee?.userId ?? null };
+  if (assigneeEmail === undefined && involvedEmails === undefined) return body;
+  const projectId = target.sharedProjectId;
+  if (!projectId) throw new ToolInputError("Tasks in a personal space have no assignee");
+  const personId = async (email: string) => {
+    const person = await projectPerson(projectId, email);
+    if (!person) throw new ToolInputError(`${email} isn't on that Project`);
+    return person.userId;
+  };
+  if (assigneeEmail !== undefined) body.assignedToUserId = assigneeEmail ? await personId(assigneeEmail) : null;
+  if (involvedEmails !== undefined) body.involvedUserIds = await Promise.all(involvedEmails.map(personId));
+  return body;
 }
 
-/** A task field as it was, for Undo: nothing it waited on is an empty list (the API takes no null there), any other missing field null. */
+/** A task field as it was, for Undo: nothing it waited on, or no one Involved, is an empty list (the API takes no null there), any other missing field null. */
 function fieldBefore(item: TableItem, key: string): unknown {
   if (key === "completed") return item.completed === true;
-  if (key === "blockedByTaskIds") return item.blockedByTaskIds ?? [];
+  if (key === "blockedByTaskIds" || key === "involvedUserIds") return item[key] ?? [];
   return item[key] ?? null;
 }
 

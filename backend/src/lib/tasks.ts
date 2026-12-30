@@ -75,7 +75,10 @@ export interface TaskFields {
   status: TaskStatus;
   completed: boolean;
   subtasks: Subtask[];
+  /** The Lead (COLLABORATION.md, Task people). */
   assignedToUserId: string | null;
+  /** Everyone else Involved, never the Lead. */
+  involvedUserIds: string[];
   source: TaskSource;
   agentState: AgentState;
   /** Why the dispatcher filed it where it did, until the user answers its check. */
@@ -255,6 +258,7 @@ export function toTask(item: TableItem) {
     // doesn't need to change when that lands.
     linkedCalendarEventId: item.linkedCalendarEventId ?? null,
     assignedToUserId: item.assignedToUserId ?? null,
+    involvedUserIds: item.involvedUserIds ?? [],
     source: item.source ?? null,
     createdAt: item.createdAt ?? null,
     updatedAt: item.updatedAt ?? null,

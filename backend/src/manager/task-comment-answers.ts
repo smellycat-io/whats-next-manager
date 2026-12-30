@@ -12,7 +12,7 @@ import { addTaskUpdate, taskUpdatesPrefix } from "../lib/tasks";
 import { notifyTaskComment } from "../notify/task-comments";
 import { undoAction } from "./actions";
 import { type Choice, assertAsker, confirmActions, skipActions } from "./approvals";
-import { spaceContext } from "./context";
+import { spaceContext, taskPeopleWords } from "./context";
 import { NAME_NEW_TASKS } from "./conversation";
 import { converse } from "./converse";
 import { managerSettings } from "./settings";
@@ -43,7 +43,7 @@ const refOf = (space: Space): SpaceRef => ({ kind: space.kind, id: space.id, own
 /** A task and its thread as the model reads it, ending with the question. */
 function threadOf(taskId: string, task: TableItem, comments: TableItem[], question: TableItem, nameOf: (userId: string) => string): string {
   const line = (comment: TableItem) => `[${String(comment.createdAt).slice(0, 16).replace("T", " ")}] ${nameOf(comment.actorUserId as string)}: ${comment.text}`;
-  const facts = [task.status, task.deadline && `due ${task.deadline}`, task.assignedToUserId && `assigned to ${nameOf(task.assignedToUserId as string)}`].filter(Boolean).join(", ");
+  const facts = [task.status, task.deadline && `due ${task.deadline}`, taskPeopleWords(task, nameOf)].filter(Boolean).join(", ");
   return [
     `## The task\n"${task.name}" (id ${taskId}): ${facts}\nDescription: ${(task.description as string | undefined) || "none"}`,
     `## Its comments\n${comments.map(line).join("\n")}`,

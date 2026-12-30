@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Area, Task } from "life-dashboard-shared-types";
 import { TaskDirectory } from "./directory";
-import { ALL_TASKS, MY_TASKS, UNSORTED_TASKS, byMostVisited, filterKey, filterTitle, isAssignedTo, matchesFilter, swipeLists } from "./filters";
+import { ALL_TASKS, MY_TASKS, UNSORTED_TASKS, byMostVisited, filterKey, filterTitle, matchesFilter, swipeLists } from "./filters";
 import { sortTasks } from "./task-views";
 
 const directory = new TaskDirectory({
@@ -40,15 +40,14 @@ describe("My tasks", () => {
     task("nobodys-urgent", { importance: 1 }),
     task("mine-urgent", { assignedToUserId: "me", importance: 2 }),
     task("personal", { projectId: null }),
+    task("involved", { assignedToUserId: "sam", involvedUserIds: ["me"] }),
   ];
   const mine = (userId: string | null) => tasks.filter((each) => matchesFilter(each, MY_TASKS, shared, userId)).map((each) => each.id);
 
-  it("shows only the tasks assigned to the signed-in person", () => {
+  it("shows only the tasks the signed-in person leads, not those they're Involved in", () => {
     expect(mine("me")).toEqual(["mine-low", "mine-urgent"]);
-    expect(mine("sam")).toEqual(["theirs-urgent"]);
+    expect(mine("sam")).toEqual(["theirs-urgent", "involved"]);
     expect(mine(null)).toEqual([]);
-    expect(isAssignedTo(task("x", { assignedToUserId: "me" }), "me")).toBe(true);
-    expect(isAssignedTo(task("x", {}), "me")).toBe(false);
   });
 
   it("keeps the same tasks whatever the sort, priority included", () => {

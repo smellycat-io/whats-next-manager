@@ -93,7 +93,7 @@ export function useTasks(): TasksState {
         api.listWorkspaces(),
       ]);
       const shared = projects.filter((project) => project.shared).map((project) => project.id);
-      const members = await Promise.all(shared.map((id) => api.listMembers({ kind: "project", id })));
+      const members = await Promise.all(shared.map((id) => api.listMembers({ kind: "project", id }, { withInvited: true })));
       sharedProjectIds.current = shared;
       const membersByProject = new Map(shared.map((id, index) => [id, members[index]]));
       setDirectory(new TaskDirectory({ areas, projects, levels, members: membersByProject, workspaces }));

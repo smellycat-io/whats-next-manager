@@ -23,3 +23,4 @@ export * from "./desks";
 export * from "./permissions";
 export * from "./comments";
 export * from "./task-loading";
+export * from "./people";

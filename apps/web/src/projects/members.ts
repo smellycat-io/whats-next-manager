@@ -1,4 +1,4 @@
-import { type ProjectMember, type ProjectRole, can } from "life-dashboard-shared-types";
+import { type ProjectMember, type ProjectRole } from "life-dashboard-shared-types";
 
 export const ROLE_LABELS: Record<ProjectRole | "none", string> = {
   owner: "Owner",
@@ -32,10 +32,6 @@ export function roleChangeSummary(name: string | null, choice: RoleChoice, works
   return `${who} ${becomes} ${what(choice)}`;
 }
 
-/** Who can be given tasks: anyone whose role can work on them. */
-export function canBeAssigned(member: ProjectMember): boolean {
-  return member.role !== "none" && can(member.role, "tasks", "edit");
-}
 
 /** The roles someone can give: Managers never make owners. */
 export function rolesGivenBy(callerRole: ProjectRole | null): ProjectRole[] {

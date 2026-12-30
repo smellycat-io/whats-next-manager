@@ -12,6 +12,7 @@ import {
   timeAgo,
   toggledArea,
   waitingLookup,
+  taskPeople,
 } from "life-dashboard-task-rules";
 import { Badge } from "../Badge";
 import { Button } from "../Button";
@@ -19,6 +20,7 @@ import { useDesksOf } from "../desks/useDesksOf";
 import { Pill } from "../Pill";
 import { StatusMessage } from "../StatusMessage";
 import { AGENT_TONES, colors, radius, spacing } from "../theme";
+import { PersonChips } from "./PersonChips";
 import { useTaskUpdates } from "./useTaskUpdates";
 import { Heading } from "../Heading";
 
@@ -42,6 +44,7 @@ export function TaskScreen({ task, tasks, directory, error, onUpdate, onBack }: 
   const progress = useTaskUpdates(task.id, hasActiveAgent(task), sharedProject?.id);
   const waiting = waitingLookup(tasks)(task);
   const level = directory.priorityName(task);
+  const people = taskPeople(task, directory);
   const readOnly = !directory.canEdit(task);
 
   // Android's back button closes the task rather than the app.
@@ -104,6 +107,12 @@ export function TaskScreen({ task, tasks, directory, error, onUpdate, onBack }: 
               </View>
             </View>
           ))}
+        {people && (
+          <View style={styles.fact}>
+            <Text style={styles.factLabel}>Lead and Involved</Text>
+            <PersonChips people={people} />
+          </View>
+        )}
         {level && <Fact label="Ladder level">{level}</Fact>}
         {task.importance !== null && <Fact label="Priority">P{task.importance}</Fact>}
         {task.startDate && <Fact label="Starts">{task.startDate}</Fact>}

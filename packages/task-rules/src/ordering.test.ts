@@ -34,6 +34,7 @@ function task(id: string, fields: Partial<Task> = {}): Task {
     subtasks: [],
     linkedCalendarEventId: null,
     assignedToUserId: null,
+    involvedUserIds: [],
     source: "web",
     createdAt: null,
     updatedAt: null,
