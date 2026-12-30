@@ -24,10 +24,11 @@ import { FilingCheck } from "./FilingCheck";
 import { filterTitle, hashFor, matchesFilter, type TaskFilter } from "./filter";
 import { ArchiveView } from "./ArchiveView";
 import { KanbanBoard } from "./KanbanBoard";
-import { TASK_GROUPINGS, areaParts, deskNamesOf, deskSpacesOfPage, involvedTasks, localToday, ownDesks, matchesSearch, matchSummary, searchWords, sortTasks, statusChange, type TaskGrouping, type TaskSort, waitingLookup } from "life-dashboard-task-rules";
+import { TASK_GROUPINGS, areaParts, deskNamesOf, deskSpacesOfPage, type DropTarget, filterKey, followsManualOrder, involvedTasks, localToday, ownDesks, matchesSearch, matchSummary, searchWords, placeTask, sortTasks, statusChange, type TaskGrouping, type TaskSort, waitingLookup, withManualOrder } from "life-dashboard-task-rules";
 import { TaskControls } from "./TaskControls";
 import { TaskGroup, TaskList } from "./TaskList";
 import { useHeldOrder } from "./useHeldOrder";
+import { useTaskOrders } from "./useTaskOrders";
 import { TaskPanel } from "./TaskPanel";
 import type { TasksState } from "./useTasks";
 import { Heading } from "../layout/Heading";
@@ -66,6 +67,7 @@ export function TodosPage({ tasksState, filter, deskId = null, currentUserId }: 
   const [settingsOpen, setSettingsOpen] = useState(false);
   // List and Kanban's controls (ARCHITECTURE.md, To-Dos view switcher): Sort by and Group by stay as you move between pages; Show is the page's own.
   const [sort, setSort] = useState<TaskSort>("priority");
+  const taskOrders = useTaskOrders();
   const [grouping, setGrouping] = useState<TaskGrouping>("project");
   const [showKey, setShowKey] = useState("");
   // The search box narrows List and Kanban; like Show, it's the page's own.
@@ -173,11 +175,19 @@ export function TodosPage({ tasksState, filter, deskId = null, currentUserId }: 
   const shownGrouping = groupings.some((option) => option.key === grouping) ? grouping : "project";
   const showOptions = showParts && [{ id: "", label: `All of ${filterTitle(filter, directory)}` }, ...showParts.map(({ key, label }) => ({ id: key, label }))];
   const shownPart = showParts?.find((part) => part.key === showKey);
+  // Your own order for this list beats the default one, except grouped by person or on another sort (ARCHITECTURE.md, Reordering by hand).
+  const listKey = filterKey(filter);
+  const reorderable = followsManualOrder(sort, showing === "list" ? shownGrouping : null);
+  const yourOrder = reorderable ? taskOrders.orders[listKey] : undefined;
+  const inOrder = (list: Task[]) => withManualOrder(sortTasks(list, sort, directory), yourOrder);
   const sortedTasks = useHeldOrder(
-    sortTasks((shownPart ? shownTasks.filter(shownPart.matches) : shownTasks).filter((task) => matchesSearch(task, query, directory)), sort, directory),
+    inOrder((shownPart ? shownTasks.filter(shownPart.matches) : shownTasks).filter((task) => matchesSearch(task, query, directory))),
     selectedTaskId !== null,
-    [page, sort, showKey, query].join("|"),
+    [page, sort, showKey, query, yourOrder?.join(",")].join("|"),
   );
+  // A drag places the task among the whole list, Show and search aside, and every task in it gets a place.
+  const reorder = (taskId: string, target: DropTarget) =>
+    void taskOrders.saveOrder(listKey, placeTask(inOrder(shownTasks).map((task) => task.id), taskId, target));
   const searching = searchWords(query).length > 0;
   const openTasks = sortedTasks.filter((task) => !task.completed);
   // My tasks lists those you lead; the ones you're only Involved in are their own box below (COLLABORATION.md, Task people).
@@ -259,6 +269,7 @@ export function TodosPage({ tasksState, filter, deskId = null, currentUserId }: 
             </button>
           )}
           {error && <p className="status error">{error}</p>}
+          {taskOrders.error && <p className="status error">{taskOrders.error}</p>}
           {onTasks && <FilingCheck tasks={shownTasks} directory={directory} onUpdate={(taskId, fields) => void updateTask(taskId, fields)} />}
           {showing === "dashboard" && space ? (
             <DashboardPage
@@ -312,11 +323,11 @@ export function TodosPage({ tasksState, filter, deskId = null, currentUserId }: 
           ) : loading ? (
             <p className="empty">Loading…</p>
           ) : showing === "list" ? (
-            <TaskList {...viewProps} tasks={openTasks} grouping={shownGrouping} emptyText={searching ? "No open tasks match. Done ones are in Kanban." : undefined} onComplete={(taskId) => moveTask(taskId, "Done")} />
+            <TaskList {...viewProps} tasks={openTasks} grouping={shownGrouping} emptyText={searching ? "No open tasks match. Done ones are in Kanban." : undefined} onComplete={(taskId) => moveTask(taskId, "Done")} onReorder={reorderable ? reorder : undefined} />
           ) : archiveOpen ? (
             <ArchiveView {...viewProps} tasks={sortedTasks} onReopen={(taskId) => moveTask(taskId, "To Do")} onDelete={(taskId) => void removeTask(taskId)} onBack={() => setArchiveOpen(false)} />
           ) : (
-            <KanbanBoard {...viewProps} tasks={sortedTasks} onMove={moveTask} onOpenArchive={() => setArchiveOpen(true)} />
+            <KanbanBoard {...viewProps} tasks={sortedTasks} onMove={moveTask} onReorder={reorderable ? reorder : undefined} onOpenArchive={() => setArchiveOpen(true)} />
           )}
           {onTasks && !archiveOpen && involved.length > 0 && (
             <div className="task-list involved-tasks">

@@ -47,6 +47,8 @@ export const sortKeys = {
   // and sort by time. "TASK_UPDATE#" doesn't begin with "TASK#", so task
   // queries never pick these up.
   taskUpdate: new SortKey("TASK_UPDATE#"),
+  // TASK_ORDER#<list key>: one person's own order for one list. Doesn't begin with "TASK#".
+  taskOrder: new SortKey("TASK_ORDER#"),
   timeEntry: new SortKey("TIME_ENTRY#"),
   // The user's reverse lookup of a Workspace they're on, in their partition.
   workspaceMembership: new SortKey("WORKSPACE_MEMBERSHIP#"),

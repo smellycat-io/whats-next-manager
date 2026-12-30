@@ -1,6 +1,7 @@
-import { useEffect, useState, type DragEvent, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import type { PriorityLevel } from "life-dashboard-shared-types";
-import { filterKey, ladderGroups, spaceItems, type SpaceItem } from "life-dashboard-task-rules";
+import { filterKey, ladderGroups, placeTask, spaceItems, type SpaceItem } from "life-dashboard-task-rules";
+import { useDragReorder } from "../layout/useDragReorder";
 import { api } from "../api";
 import { messageOf } from "../errors";
 import { HOME_HASH } from "../home/HomePage";
@@ -9,7 +10,7 @@ import { Heading } from "../layout/Heading";
 
 export const LADDER_HASH = "#ladder";
 
-const LEVEL_DRAG_TYPE = "application/x-level-index";
+const LEVEL_DRAG_TYPE = "application/x-level-id";
 
 /**
  * The Priority Ladder screen (BUDGETS.md, Dashboards: Edit ladder): rename,
@@ -144,35 +145,18 @@ interface LevelListProps {
 
 /** The levels, each renamed in place and moved with its arrows or by dragging its row. */
 function LevelList({ levels, onMove, onRename }: LevelListProps) {
-  const [dropIndex, setDropIndex] = useState<number | null>(null);
-
-  function allowDrop(event: DragEvent, index: number) {
-    if (!event.dataTransfer.types.includes(LEVEL_DRAG_TYPE)) return;
-    event.preventDefault();
-    setDropIndex(index);
-  }
-
-  function drop(event: DragEvent, index: number) {
-    event.preventDefault();
-    setDropIndex(null);
-    const from = Number(event.dataTransfer.getData(LEVEL_DRAG_TYPE));
-    if (!Number.isNaN(from)) onMove(from, index);
-  }
+  const ids = levels.map((level) => level.id);
+  const drag = useDragReorder({
+    type: LEVEL_DRAG_TYPE,
+    onDrop: (id, target) => onMove(ids.indexOf(id), placeTask(ids, id, target).indexOf(id)),
+  });
 
   return (
     <ol className="ladder-levels">
       {levels.map((level, index) => (
         <li
           key={level.id}
-          className={dropIndex === index ? "drop-target" : undefined}
-          draggable
-          onDragStart={(event) => {
-            event.dataTransfer.setData(LEVEL_DRAG_TYPE, String(index));
-            event.dataTransfer.effectAllowed = "move";
-          }}
-          onDragOver={(event) => allowDrop(event, index)}
-          onDragLeave={() => setDropIndex(null)}
-          onDrop={(event) => drop(event, index)}
+          {...drag.item(level.id, "levels")}
         >
           <span className="drag-handle" aria-hidden="true">
             ⠿

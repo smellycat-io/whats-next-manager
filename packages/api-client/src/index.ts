@@ -55,6 +55,7 @@ import type {
   TaskUpdate,
   Workspace,
   WorkspaceMeetings,
+  TaskOrders,
 } from "life-dashboard-shared-types";
 
 /** A non-2xx response, carrying the backend's `{ message }` when it sent one. */
@@ -257,6 +258,16 @@ export class ApiClient {
 
   // People and invite links work the same on a shared Project and a
   // Workspace, so these take which one as a PeopleScope.
+
+  /** The caller's own order for each list they've reordered (ARCHITECTURE.md, Reordering by hand). */
+  listTaskOrders(): Promise<TaskOrders> {
+    return this.request("GET", "/task-orders");
+  }
+
+  /** Saves the caller's order for one list; only they see it. */
+  saveTaskOrder(listKey: string, taskIds: string[]): Promise<{ listKey: string; taskIds: string[] }> {
+    return this.request("PUT", `/task-orders/${encodeURIComponent(listKey)}`, { taskIds });
+  }
 
   /**
    * On a Project, also lists its Workspace's people (`via: "workspace"`),

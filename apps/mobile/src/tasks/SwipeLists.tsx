@@ -1,9 +1,11 @@
 import { useMemo, useRef, useState } from "react";
 import { FlatList, type NativeScrollEvent, type NativeSyntheticEvent, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
-import type { Task } from "life-dashboard-shared-types";
-import { byMostVisited, filterKey, filterTitle, isSameFilter, matchesFilter, matchesSearch, matchSummary, searchWords, swipeLists, type TaskDirectory, type TaskFilter } from "life-dashboard-task-rules";
+import type { Task, TaskStatus } from "life-dashboard-shared-types";
+import { byMostVisited, type DropTarget, filterKey, filterTitle, isSameFilter, matchesFilter, matchesSearch, matchSummary, placeTask, searchWords, sortForList, swipeLists, type TaskDirectory, type TaskFilter, withManualOrder } from "life-dashboard-task-rules";
 import { colors, spacing } from "../theme";
+import { KanbanBoard } from "./KanbanBoard";
 import { TaskList } from "./TaskList";
+import type { TaskOrdersState } from "./useTaskOrders";
 import type { ListVisits } from "./useListVisits";
 
 // How much of the next list shows at the right edge, hinting there's more to swipe to.
@@ -21,13 +23,19 @@ interface SwipeListsProps {
   startAt?: TaskFilter;
   /** The search box's words; each list shows only its open tasks that match. */
   query: string;
+  /** Each list as a List grouped by project, or as a Kanban board. */
+  view: "list" | "kanban";
+  /** The person's own order for each list, and saving a new one. */
+  taskOrders: TaskOrdersState;
+  /** A Kanban card dropped on another column. */
+  onMove: (task: Task, status: TaskStatus) => void;
 }
 
 /**
  * The to-dos as lists to swipe between, most visited first: tabs on top,
  * dots below them, the next list's name, and its edge peeking in.
  */
-export function SwipeLists({ tasks, directory, onOpen, onComplete, onRefresh, listVisits, startAt, query }: SwipeListsProps) {
+export function SwipeLists({ tasks, directory, onOpen, onComplete, onRefresh, listVisits, startAt, query, view, taskOrders, onMove }: SwipeListsProps) {
   const { width } = useWindowDimensions();
   const pageWidth = width - PEEK;
   const { visits, loaded, recordVisit } = listVisits;
@@ -46,6 +54,12 @@ export function SwipeLists({ tasks, directory, onOpen, onComplete, onRefresh, li
   const searching = searchWords(query).length > 0;
   const shows = (list: TaskFilter) => (task: Task) => matchesFilter(task, list, directory) && matchesSearch(task, query, directory);
   const openIn = (list: TaskFilter) => tasks.filter((task) => !task.completed && shows(list)(task)).length;
+  // A drag places the task among the whole list, search aside, and every task in it gets a place (ARCHITECTURE.md, Reordering by hand).
+  const reorderIn = (list: TaskFilter) => (taskId: string, target: DropTarget) => {
+    const key = filterKey(list);
+    const inList = withManualOrder(sortForList(tasks.filter((task) => matchesFilter(task, list, directory)), directory), taskOrders.orders[key]);
+    void taskOrders.saveOrder(key, placeTask(inList.map((task) => task.id), taskId, target));
+  };
 
   function show(index: number) {
     if (index !== current) recordVisit(filterKey(lists[index]));
@@ -102,7 +116,7 @@ export function SwipeLists({ tasks, directory, onOpen, onComplete, onRefresh, li
 
       <FlatList
         ref={pages}
-        extraData={query}
+        extraData={[query, view, taskOrders.orders]}
         data={lists}
         keyExtractor={filterKey}
         horizontal
@@ -115,15 +129,21 @@ export function SwipeLists({ tasks, directory, onOpen, onComplete, onRefresh, li
         getItemLayout={(_, index) => ({ length: pageWidth, offset: pageWidth * index, index })}
         renderItem={({ item }) => (
           <View style={{ width: pageWidth }}>
-            <TaskList
-              tasks={tasks}
-              show={shows(item)}
-              emptyText={searching ? `No open tasks match “${query.trim()}” here.` : undefined}
-              directory={directory}
-              onOpen={onOpen}
-              onComplete={onComplete}
-              onRefresh={onRefresh}
-            />
+            {view === "kanban" ? (
+              <KanbanBoard tasks={tasks} show={shows(item)} directory={directory} order={taskOrders.orders[filterKey(item)]} onOpen={onOpen} onComplete={onComplete} onMove={onMove} onReorder={reorderIn(item)} />
+            ) : (
+              <TaskList
+                tasks={tasks}
+                show={shows(item)}
+                emptyText={searching ? `No open tasks match “${query.trim()}” here.` : undefined}
+                directory={directory}
+                onOpen={onOpen}
+                onComplete={onComplete}
+                onRefresh={onRefresh}
+                order={taskOrders.orders[filterKey(item)]}
+                onReorder={reorderIn(item)}
+              />
+            )}
           </View>
         )}
       />
