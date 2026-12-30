@@ -48,10 +48,11 @@ describe("matchesFilter", () => {
     expect(filterTitle(acme, directory)).toBe("Acme");
   });
 
-  it("narrows My tasks to tasks in shared Projects", () => {
-    expect(matchesFilter(task({ projectId: "club" }), MY_TASKS, directory)).toBe(true);
-    expect(matchesFilter(task({ projectId: "maf" }), MY_TASKS, directory)).toBe(false);
-    expect(matchesFilter(task({}), MY_TASKS, directory)).toBe(false);
+  it("narrows My tasks to the shared tasks assigned to the signed-in person", () => {
+    expect(matchesFilter(task({ projectId: "club", assignedToUserId: "me" }), MY_TASKS, directory, "me")).toBe(true);
+    expect(matchesFilter(task({ projectId: "club", assignedToUserId: "sam" }), MY_TASKS, directory, "me")).toBe(false);
+    expect(matchesFilter(task({ projectId: "club" }), MY_TASKS, directory, "me")).toBe(false);
+    expect(matchesFilter(task({}), MY_TASKS, directory, "me")).toBe(false);
   });
 
   it("matches an Area's tasks whether tagged directly or through their project", () => {

@@ -2,13 +2,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Area, AreaInput, Project, ProjectInput, Task, TaskInput, Workspace } from "life-dashboard-shared-types";
 import { api } from "../api";
 import { messageOf } from "../errors";
-import { localToday, TaskDirectory } from "life-dashboard-task-rules";
+import { localToday, mergeProjectLoads, projectLoadError, TASKS_REFRESH_SECONDS, TaskDirectory } from "life-dashboard-task-rules";
 import { destinationFields, destinationFor, type Placement } from "./placement";
 import { pageIsVisible } from "../page-visible";
-
-// Agents report progress every few minutes, so this keeps the board
-// current without hammering the API.
-const REFRESH_SECONDS = 30;
 
 /** What the add-task form sends, besides where the task goes. */
 export type NewTask = Pick<
@@ -59,20 +55,25 @@ export function useTasks(): TasksState {
   const [error, setError] = useState<string | null>(null);
   // The shared Projects whose tasks to load, kept for the timed refresh.
   const sharedProjectIds = useRef<string[]>([]);
+  // Their tasks as last loaded, which a Project whose load fails keeps showing.
+  const loadedProjectTasks = useRef<Task[]>([]);
 
   const loadTasks = useCallback(async () => {
     try {
+      const ids = sharedProjectIds.current;
       const [personal, mine, perProject] = await Promise.all([
         api.listTasks(),
         api.listMyTasks(localToday()),
-        Promise.all(sharedProjectIds.current.map((id) => api.listProjectTasks(id))),
+        Promise.allSettled(ids.map((id) => api.listProjectTasks(id))),
       ]);
+      const projects = mergeProjectLoads(ids, perProject, loadedProjectTasks.current);
+      loadedProjectTasks.current = projects.tasks;
       // A shared task's ladder level is the user's own, which only "My tasks" carries.
       const levels = new Map(mine.map((task) => [task.id, task.priorityLevelId]));
       setPersonalTasks(personal);
-      setSharedTasks(perProject.flat().map((task) => ({ ...task, priorityLevelId: levels.get(task.id) ?? null })));
+      setSharedTasks(projects.tasks.map((task) => ({ ...task, priorityLevelId: levels.get(task.id) ?? null })));
       setReachingIds(new Set(levels.keys()));
-      setError(null);
+      setError(projectLoadError(projects.failed));
     } catch (loadError) {
       setError(`Couldn't load tasks: ${messageOf(loadError)}`);
     }
@@ -103,10 +104,18 @@ export function useTasks(): TasksState {
     setLoading(false);
   }, [loadTasks]);
 
+  // Re-read on a timer while the tab is in view, and as soon as it comes back into view, so others' changes show without a reload.
   useEffect(() => {
     void refresh();
-    const timer = window.setInterval(() => pageIsVisible() && void loadTasks(), REFRESH_SECONDS * 1000);
-    return () => window.clearInterval(timer);
+    const timer = window.setInterval(() => pageIsVisible() && void loadTasks(), TASKS_REFRESH_SECONDS * 1000);
+    const onShown = () => pageIsVisible() && void loadTasks();
+    document.addEventListener("visibilitychange", onShown);
+    window.addEventListener("focus", onShown);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", onShown);
+      window.removeEventListener("focus", onShown);
+    };
   }, [refresh, loadTasks]);
 
   const showProject = useCallback((project: Project) => setDirectory((current) => current.withProject(project)), []);

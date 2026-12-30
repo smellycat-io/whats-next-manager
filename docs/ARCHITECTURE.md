@@ -466,8 +466,8 @@ own tokens.
   store build yet. The list is the web app's List view laid out for a phone: open
   tasks grouped by project in the same order (`task-rules`), each with
   its badges and a circle that marks it Done in one tap, pull to
-  reload, and a reload every 30 seconds and on
-  return to the app. A task's screen shows its status as choices, where
+  reload, and a reload every 15 seconds and on
+  return to the app (COLLABORATION.md, Seeing each other's changes). A task's screen shows its status as choices, where
   it's filed, its ladder level, priority, start date, what it waits on,
   deadline, agent state, subtasks (read-only), and the progress log,
   re-read every 10 seconds while an agent is on it. A viewer of a shared

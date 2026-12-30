@@ -125,8 +125,7 @@ is, so it never reaches CloudFront logs. The invite id is a random UUID.
 ## Which shared tasks reach each person
 
 A member's own task views (their personal Daily and To-Dos on the
-full-life plan, and their "My tasks" list on either plan) include a
-shared Project's:
+full-life plan) include a shared Project's:
 
 - tasks assigned to them,
 - open unassigned tasks they made, or their AI manager made for them,
@@ -381,10 +380,19 @@ one module handles them for both scopes.
 - A shared Project's List and Kanban views sort as described in Priority
   in shared Projects. Each task shows its assignee, and an "Assigned to
   me" filter narrows the view.
-- "My tasks" lists the shared tasks that reach the user across all their
-  Projects, sorted the same way. It's the main task view on the free
-  plan; on the full-life plan those tasks also appear in Daily and
-  To-Dos.
+- "My tasks" lists only the shared tasks assigned to the user across all
+  their Projects (`isAssignedTo` in task-rules), whatever the sort. The
+  unassigned tasks that need someone reach Daily and To-Dos, not My
+  tasks. On the phone, the dashboards' "Your tasks" sprint list is the
+  same set plus the person's own personal tasks.
+- **Seeing each other's changes.** Both apps re-read tasks every 15
+  seconds (`TASKS_REFRESH_SECONDS` in task-rules); the web app skips
+  that while its tab is hidden and re-reads as soon as the tab is shown
+  or the window is focused again, and the phone re-reads when it returns
+  to the foreground. Nothing is pushed: a change shows on someone else's
+  screen within one refresh. A shared Project whose tasks fail to load
+  (a busy API) keeps showing what it last loaded, with a message that it
+  will try again, rather than emptying the list.
 - Every project has a Settings panel (see Project settings).
 - The project screen has a People panel: members and their roles, pending
   invites, invite links, and add/invite controls for owners.

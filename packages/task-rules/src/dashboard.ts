@@ -1,7 +1,7 @@
 import { type Area, can, type PlacedBudgetLine, type Project, type ProjectRole, type Task, type TrackerRow, type Workspace } from "life-dashboard-shared-types";
 import { localToday } from "./availability";
 import type { TaskDirectory } from "./directory";
-import { areaParts, byMostVisited, filterKey, matchesFilter, type TaskFilter } from "./filters";
+import { areaParts, byMostVisited, filterKey, isAssignedTo, matchesFilter, type TaskFilter } from "./filters";
 import { tasksToCheck } from "./filing";
 import { sortForList } from "./ordering";
 import { type OpenQuestion, openQuestions } from "./tracker";
@@ -127,7 +127,7 @@ export function tasksInScope(tasks: Task[], scope: DashboardScope, directory: Ta
 
 /** A task is the person's own when it's personal or assigned to them. */
 export function isYours(task: Task, directory: TaskDirectory, userId: string | null): boolean {
-  return directory.sharedProjectOf(task) === undefined || (userId !== null && task.assignedToUserId === userId);
+  return directory.sharedProjectOf(task) === undefined || isAssignedTo(task, userId);
 }
 
 /**

@@ -1,12 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AppState } from "react-native";
 import type { Task, TaskInput } from "life-dashboard-shared-types";
-import { localToday, TaskDirectory } from "life-dashboard-task-rules";
+import { localToday, mergeProjectLoads, projectLoadError, TASKS_REFRESH_SECONDS, TaskDirectory } from "life-dashboard-task-rules";
 import { messageOf } from "../errors";
 import { useServices } from "../services";
-
-// The same pace as the web app's board: agents report every few minutes.
-const REFRESH_SECONDS = 30;
 
 export interface TasksState {
   /** The user's personal tasks plus the shared tasks that reach them, each on their own ladder. */
@@ -33,23 +30,28 @@ export function useTasks(): TasksState {
   const [otherShared, setOtherShared] = useState<Task[]>([]);
   // The shared Projects whose tasks to load, kept for the timed refresh.
   const sharedProjectIds = useRef<string[]>([]);
+  // Their tasks as last loaded, which a Project whose load fails keeps showing.
+  const loadedProjectTasks = useRef<Task[]>([]);
   const [directory, setDirectory] = useState(TaskDirectory.empty);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   const loadTasks = useCallback(async () => {
     try {
+      const ids = sharedProjectIds.current;
       const [personal, shared, perProject] = await Promise.all([
         api.listTasks(),
         api.listMyTasks(localToday()),
-        Promise.all(sharedProjectIds.current.map((id) => api.listProjectTasks(id))),
+        Promise.allSettled(ids.map((id) => api.listProjectTasks(id))),
       ]);
+      const projects = mergeProjectLoads(ids, perProject, loadedProjectTasks.current);
+      loadedProjectTasks.current = projects.tasks;
       setTasks([...personal, ...shared]);
       // The rest of the shared Projects' tasks, which reach the dashboards but not the to-dos.
       const reaching = new Set(shared.map((task) => task.id));
       // Their ladder level is each person's own, and these have none for this user.
-      setOtherShared(perProject.flat().filter((task) => !reaching.has(task.id)).map((task) => ({ ...task, priorityLevelId: null })));
-      setError(null);
+      setOtherShared(projects.tasks.filter((task) => !reaching.has(task.id)).map((task) => ({ ...task, priorityLevelId: null })));
+      setError(projectLoadError(projects.failed));
     } catch (loadError) {
       setError(`Couldn't load tasks: ${messageOf(loadError)}`);
     }
@@ -77,7 +79,8 @@ export function useTasks(): TasksState {
 
   useEffect(() => {
     void refresh();
-    const timer = setInterval(() => void loadTasks(), REFRESH_SECONDS * 1000);
+    // Re-read on a timer, so others' changes show without a reload.
+    const timer = setInterval(() => void loadTasks(), TASKS_REFRESH_SECONDS * 1000);
     // Timers stop while the app is in the background, so catch up on return.
     const subscription = AppState.addEventListener("change", (state) => {
       if (state === "active") void loadTasks();
