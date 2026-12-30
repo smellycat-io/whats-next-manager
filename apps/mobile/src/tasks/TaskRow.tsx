@@ -1,9 +1,11 @@
+import { useContext } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import type { Task } from "life-dashboard-shared-types";
 import { AGENT_STATE_LABELS, deskName, dueLabel, isWaiting, localToday, taskPeople, type TaskDirectory, type Waiting } from "life-dashboard-task-rules";
 import { Badge } from "../Badge";
 import { useDeskNames } from "../desks/useDesksOf";
 import { AGENT_TONES, colors, DUE_TONES, radius, spacing, STATUS_TONES, WAITING_TONE } from "../theme";
+import { OpenedTaskContext } from "./opened-task";
 import { PersonChips } from "./PersonChips";
 
 interface TaskRowProps {
@@ -21,6 +23,8 @@ export function TaskRow({ task, directory, waiting, onOpen, onComplete }: TaskRo
   // Where it's filed, and the desk it's on: "MAF · Trust formation".
   const where = [directory.filedUnder(task), deskName(task, useDeskNames())].filter(Boolean).join(" · ");
   const people = taskPeople(task, directory);
+  // The task you last opened stays marked, so you can carry on from it.
+  const opened = useContext(OpenedTaskContext) === task.id;
   const doneSubtasks = task.subtasks.filter((subtask) => subtask.completed).length;
   const due = task.deadline ? dueLabel(task.deadline, localToday(), task.completed) : null;
 
@@ -28,7 +32,8 @@ export function TaskRow({ task, directory, waiting, onOpen, onComplete }: TaskRo
     <Pressable
       accessibilityRole="button"
       onPress={() => onOpen(task.id)}
-      style={({ pressed }) => [styles.row, isWaiting(waiting) && styles.waiting, pressed && styles.pressed]}
+      accessibilityState={{ selected: opened }}
+      style={({ pressed }) => [styles.row, opened && styles.opened, isWaiting(waiting) && styles.waiting, pressed && styles.pressed]}
     >
       {directory.canEdit(task) && (
         <Pressable
@@ -77,6 +82,7 @@ const styles = StyleSheet.create({
   complete: { width: 22, height: 22, borderRadius: 11, borderWidth: 2, borderColor: colors.muted, marginTop: 1 },
   completePressed: { borderColor: colors.accent, backgroundColor: colors.accent },
   body: { flex: 1, gap: spacing.xs },
+  opened: { backgroundColor: colors.surfaceSunk, borderColor: colors.accent, borderLeftWidth: 3 },
   waiting: { opacity: 0.55 },
   pressed: { backgroundColor: colors.surfaceSunk },
   name: { fontSize: 16, color: colors.text },

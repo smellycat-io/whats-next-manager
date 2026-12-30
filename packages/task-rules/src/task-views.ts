@@ -163,3 +163,17 @@ export function archiveOf(done: Task[], keeps: ArchivePeriod, today: string = lo
     past: older.filter((task) => cutoff !== null && (finishedOn(task) as string) < cutoff),
   };
 }
+
+/**
+ * Keeps rows where they were while someone works through a list task by
+ * task: the tasks in `held` order (ids from when they started), then any
+ * that have appeared since, as `sorted` has them. Tasks no longer shown
+ * drop out. With nothing held, `sorted` as it is.
+ */
+export function heldOrder(sorted: Task[], held: readonly string[] | null): Task[] {
+  if (!held) return sorted;
+  const byId = new Map(sorted.map((task) => [task.id, task]));
+  const kept = held.flatMap((id) => byId.get(id) ?? []);
+  const keptIds = new Set(kept.map((task) => task.id));
+  return [...kept, ...sorted.filter((task) => !keptIds.has(task.id))];
+}
