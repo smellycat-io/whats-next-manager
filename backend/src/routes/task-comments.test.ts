@@ -26,6 +26,8 @@ const answer = (content: unknown[], stop_reason: Anthropic.StopReason = "end_tur
 const says = (text: string) => answer([{ type: "text", text, citations: null }]);
 const calls = (name: string, input: Record<string, unknown>) => answer([{ type: "tool_use", id: `call-${name}`, name, input }], "tool_use");
 const managerComments = () => allItems().filter((item) => item.kind === "comment" && item.actorUserId === "manager");
+/** The manager's answer as the app reads it; it can share a millisecond with the question, so it's found by who wrote it. */
+const managerReply = async () => (await request(app).get(`${shared}/updates`)).body.find((update: { actorUserId: string }) => update.actorUserId === "manager");
 
 beforeEach(() => {
   vi.mocked(pushToPerson).mockClear();
@@ -112,15 +114,14 @@ describe("task comments", () => {
       expect(JSON.stringify(claude.mock.calls[1][0].messages.at(-1))).toContain("Draft is in Documents");
       expect(managerComments()).toEqual([expect.objectContaining({ text: expect.stringContaining("draft is in Documents"), mentions: ["reader"] })]);
       expect(vi.mocked(pushToPerson).mock.calls.map(([userId]) => userId)).toContain("reader");
-      const log = (await request(app).get(`${shared}/updates`)).body;
-      expect(log.at(-1)).toMatchObject({ kind: "comment", actorUserId: "manager", text: expect.any(String) });
+      expect(await managerReply()).toMatchObject({ kind: "comment", text: expect.any(String) });
     });
 
     it("suggests changes that wait for the asker's Do it on its comment, with Undo after", async () => {
       claude.mockResolvedValueOnce(calls("update_task", { task_id: "brief", deadline: "2027-01-10" })).mockResolvedValueOnce(says("I'd move it to January 10."));
       const { id } = (await request(app).post(`${shared}/comments`).send({ text: "@manager push this to Jan 10" })).body;
       await answerTaskComment("PROJECT#maf", `TASK_UPDATE#${id}`);
-      const reply = (await request(app).get(`${shared}/updates`)).body.at(-1);
+      const reply = await managerReply();
       expect(reply.report).toEqual({ askedBy: ME, actions: [expect.objectContaining({ kind: "task_update", status: "proposed", approvable: true, fields: expect.objectContaining({ name: "Send the brief", changes: "due 2027-01-10" }) })] });
       expect(reply.report.actions[0]).not.toHaveProperty("tool");
       expect(allItems().find((item) => item.sk === "TASK#brief")).not.toHaveProperty("deadline");
@@ -140,7 +141,7 @@ describe("task comments", () => {
       claude.mockResolvedValueOnce(calls("update_task", { task_id: "brief", status: "Done" })).mockResolvedValueOnce(says("I'd mark it done."));
       const { id } = (await request(app).post(`${shared}/comments`).send({ text: "@manager is this finished?" })).body;
       await answerTaskComment("PROJECT#maf", `TASK_UPDATE#${id}`);
-      const reply = (await request(app).get(`${shared}/updates`)).body.at(-1);
+      const reply = await managerReply();
       const skipped = await request(app).post(`${shared}/comments/${encodeURIComponent(reply.id)}/decline`).send({ all: true });
       expect(skipped.body.report.actions[0]).toMatchObject({ status: "declined" });
       expect(allItems().find((item) => item.sk === "TASK#brief")).toMatchObject({ status: "To Do" });
