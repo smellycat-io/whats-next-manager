@@ -129,8 +129,8 @@ export function TodosPage({ tasksState, filter, deskId = null, currentUserId }: 
   // other view shows the user's own.
   const shownTasks =
     project?.shared || workspace
-      ? allTasks.filter((task) => matchesFilter(task, filter, directory)).map((task) => ({ ...task, priorityLevelId: null }))
-      : tasks.filter((task) => matchesFilter(task, filter, directory));
+      ? allTasks.filter((task) => matchesFilter(task, filter, directory, currentUserId)).map((task) => ({ ...task, priorityLevelId: null }))
+      : tasks.filter((task) => matchesFilter(task, filter, directory, currentUserId));
   const selectedTask = allTasks.find((task) => task.id === selectedTaskId) ?? null;
   // A Workspace's tasks are added on one of its Projects' pages.
   // On a Workspace page a task goes into one of its Projects, picked in the form.

@@ -3,7 +3,7 @@ import type { TaskDirectory } from "./directory";
 
 /**
  * A list of tasks: everything in the user's own view, the shared tasks
- * that reach them ("My tasks"), the ones still waiting to be sorted, or one
+ * assigned to them ("My tasks"), the ones still waiting to be sorted, or one
  * Area's, project's or Workspace's. The web app picks one from its sidebar;
  * the phone swipes between them.
  */
@@ -28,11 +28,20 @@ export function isSameFilter(a: TaskFilter, b: TaskFilter): boolean {
   return filterKey(a) === filterKey(b);
 }
 
-/** An Area matches the tasks filed under it, directly or through their project. */
-export function matchesFilter(task: Task, filter: TaskFilter, directory: TaskDirectory): boolean {
+/** Whether a task is assigned to this person; a personal task, and an unassigned shared one, are no one's. */
+export function isAssignedTo(task: Task, userId: string | null): boolean {
+  return userId !== null && task.assignedToUserId === userId;
+}
+
+/**
+ * An Area matches the tasks filed under it, directly or through their
+ * project. My tasks matches only the tasks assigned to `userId`, the
+ * signed-in person (COLLABORATION.md); without it nothing matches.
+ */
+export function matchesFilter(task: Task, filter: TaskFilter, directory: TaskDirectory, userId: string | null = null): boolean {
   if (filter.kind === "project") return task.projectId === filter.id;
   if (filter.kind === "area") return directory.effectiveAreaIds(task).includes(filter.id);
-  if (filter.kind === "mine") return directory.sharedProjectOf(task) !== undefined;
+  if (filter.kind === "mine") return isAssignedTo(task, userId);
   if (filter.kind === "workspace") return directory.sharedProjectOf(task)?.workspaceId === filter.id;
   if (filter.kind === "unsorted") return task.status === "Unsorted";
   return true;
