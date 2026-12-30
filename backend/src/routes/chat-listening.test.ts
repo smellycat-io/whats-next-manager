@@ -85,6 +85,8 @@ describe("listening after a lull", () => {
     claude.mockResolvedValueOnce(says("NOTHING"));
     await sweepQuietChannels(later());
     expect((await messages()).map((message: { sentBy: string }) => message.sentBy)).toEqual(["sam"]);
+    // Its instructions ask it to name any task it adds: title, assignee and deadline.
+    expect(JSON.stringify(claude.mock.calls[0][0].system)).toContain("who it's assigned to (or that no one is yet)");
   });
 
   it("reads only the new messages as new, with earlier ones for context", async () => {

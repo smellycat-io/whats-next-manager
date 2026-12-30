@@ -15,6 +15,7 @@ import { undoAction } from "./actions";
 import { type Choice, assertAsker, confirmActions, skipActions } from "./approvals";
 import { spaceContext } from "./context";
 import { managerSettings } from "./settings";
+import { NAME_NEW_TASKS } from "./conversation";
 import { converse } from "./converse";
 import { CHAT_TOOLS, type ToolContext } from "./tools";
 
@@ -46,9 +47,10 @@ Suggest changes only for clear new work or decisions in the messages marked new:
 Nothing you do happens until the person who brought it up confirms it; each tool call is a suggestion for them.
 Never act on the earlier messages, which are only context.
 When you've suggested something, end with one short sentence saying what, like: I'd make **Website redo** with 3 tasks (Pick a theme, Write copy, Launch) and note the March 3 launch date.
+${NAME_NEW_TASKS}
 When nothing needs doing, reply with exactly ${NOTHING}.`;
 
-const ANSWER_INSTRUCTIONS = `You're the AI manager of a Workspace in What's Next, a task app for teams. Someone in the team's chat asked you something with @manager. Answer them in a few plain sentences, using the Workspace's tasks, documents and the chat. You can suggest Projects and tasks and notes of decisions if they ask you to; nothing happens until they confirm it. Don't use markdown headings.`;
+const ANSWER_INSTRUCTIONS = `You're the AI manager of a Workspace in What's Next, a task app for teams. Someone in the team's chat asked you something with @manager. Answer them in a few plain sentences, using the Workspace's tasks, documents and the chat. You can suggest Projects and tasks and notes of decisions if they ask you to; nothing happens until they confirm it. ${NAME_NEW_TASKS} Don't use markdown headings.`;
 
 /** Runs every few minutes: one pass for each conversation that's been quiet since its last new message. */
 export async function sweepQuietChannels(now = new Date()): Promise<void> {
