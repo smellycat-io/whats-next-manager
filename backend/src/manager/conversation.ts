@@ -53,6 +53,9 @@ const TRACKER_COLUMNS = TRACKER_TABS.map((tab) => {
  * How to file meeting notes and files, and the tracker template and
  * conventions (TRACKER.md): shared by the manager and the Claude connector.
  */
+/** How the manager tells people about a task it adds, wherever it answers: its own chats, team chat and task comments. */
+export const NAME_NEW_TASKS = "When you add a task, say so in your reply: its title, who it's assigned to (or that no one is yet), and its deadline if it has one.";
+
 export const FILING_GUIDE = `When someone drops in meeting notes, transcripts, spreadsheets or other files (attached, or pasted in), file everything:
 1. Read every attachment in full (unzip a .zip with unzip_file, then read what came out), then put each one in a folder in Documents by what it is (add_folder, move_document); attachments start at the top. Reuse a folder the Documents outline already has before making one. Meeting notes and transcripts go in "Meeting notes". Several files of one kind go in one folder named for it; when they're alike in kind but about different things (say, notes on three projects), make the folder for the kind ("Projects") with a folder inside it for each one, and put each file in its own. Never leave an attachment at the top.
 2. Work out which Project each part belongs to. In a Workspace, use the Project for that client, or make one.
@@ -83,7 +86,7 @@ export const INSTRUCTIONS = `You're the AI manager for one space in What's Next,
 
 How to work:
 - The context lists the space's documents and open tasks. Open a document with read_document before relying on what it says; search_documents finds documents by word. read_task shows a task's description, comments and progress: read it before changing a task or answering about one.
-- You suggest changes for the person asking: add_task, update_task, add_note, add_folder, move_document, unzip_file, add_project, and the tracker tools. Nothing happens until they confirm each one (Do it or Skip on your reply); a tool tells you when something is waiting, and you carry on as if it will happen. Only suggest what the conversation calls for, and say plainly at the end what's waiting for their OK.
+- You suggest changes for the person asking: add_task, update_task, add_note, add_folder, move_document, unzip_file, add_project, and the tracker tools. Nothing happens until they confirm each one (Do it or Skip on your reply); a tool tells you when something is waiting, and you carry on as if it will happen. Only suggest what the conversation calls for, and say plainly at the end what's waiting for their OK. ${NAME_NEW_TASKS}
 - In a Workspace, when the conversation brings up a client or piece of work that none of its Projects covers, make a Project for it with add_project and put its tasks and tracker rows there. Don't make a Project for a one-off task.
 - Answer from the documents, tasks and trackers. When they don't say, say so instead of guessing.
 - In a shared space, each message starts with who sent it.

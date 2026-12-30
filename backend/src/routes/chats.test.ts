@@ -3,6 +3,8 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import request from "supertest";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { ManagerAction } from "life-dashboard-shared-types";
+import { managerActionLabel } from "life-dashboard-task-rules";
 import { createApp } from "../app";
 import { askClaude } from "../manager/claude";
 import { MANAGER_DAILY_REPLIES } from "../lib/chats";
@@ -223,8 +225,8 @@ describe("a chat with the manager", () => {
   });
 
   it("says why a confirmed change can't be made, and leaves it waiting", async () => {
-    claude.mockResolvedValueOnce(calls("add_task", { name: "Call Sam", assignee_email: "sam@example.com" })).mockResolvedValueOnce(says("I'd add it."));
-    const { chat, messages } = await ask("/areas/health", "Have Sam call");
+    claude.mockResolvedValueOnce(calls("update_task", { task_id: "walk", assignee_email: "sam@example.com" })).mockResolvedValueOnce(says("I'd give it to Sam."));
+    const { chat, messages } = await ask("/areas/health", "Give walking to Sam");
     const refused = await request(app).post(`/areas/health/chats/${chat.id}/messages/${messages[1].id}/approve`).send({ index: 0 }).expect(409);
     expect(refused.body.message).toContain("Tasks in a personal space have no assignee");
     const [, reply] = await messagesOf("/areas/health", chat.id);
@@ -337,10 +339,69 @@ describe("chats on a shared space", () => {
       .mockResolvedValueOnce(calls("add_task", { name: "Send MAF the brief", project_id: "maf", assignee_email: "Sam@example.com" }))
       .mockResolvedValueOnce(says("I'd add it."));
     const { chat, messages } = await ask("/workspaces/pin", "Sam sends the brief");
-    // The one with no Project can't be made; the other is.
-    expect((await confirmAll("/workspaces/pin", chat.id, messages[1].id).expect(409)).body.message).toContain("project_id");
+    // The one with no Project goes back to the model at once; the other is proposed, and made.
+    expect(JSON.stringify(claude.mock.calls[1][0].messages.at(-1))).toContain("project_id says which Project");
+    await confirmAll("/workspaces/pin", chat.id, messages[1].id).expect(200);
     expect(claude.mock.calls[0][0].system).toEqual(expect.arrayContaining([expect.objectContaining({ text: expect.stringContaining("- MAF id: maf") })]));
     expect(allItems().find((item) => item.name === "Send MAF the brief")).toMatchObject({ pk: "PROJECT#maf", assignedToUserId: "sam", createdBy: ME });
+  });
+
+  it("say in the reply which task they'd add, who it's for and when it's due", async () => {
+    putItem({ pk: "WORKSPACE#pin", sk: "MEMBER#sam", type: "MEMBER", role: "member", email: "sam@example.com", displayName: "Sam Lee" });
+    claude
+      .mockResolvedValueOnce(calls("add_task", { name: "Send the brief", project_id: "maf", assignee_email: "sam@example.com", deadline: "2027-01-10" }))
+      .mockResolvedValueOnce(calls("add_task", { name: "Book the hall", project_id: "maf" }))
+      .mockResolvedValueOnce(calls("add_task", { name: "Call Curt", project_id: "maf", assignee_email: "curt@example.com" }))
+      .mockResolvedValueOnce(says("I'd add two tasks."));
+    const { chat, messages } = await ask("/workspaces/pin", "Sam sends the brief by Jan 10; someone books the hall; Curt calls");
+    // Someone not on the Project goes back to the model at once, not onto the reply.
+    expect(JSON.stringify(claude.mock.calls[3][0].messages.at(-1))).toContain("curt@example.com isn't on that Project");
+    const labels = async () => (await messagesOf("/workspaces/pin", chat.id))[1].actions.map((action: ManagerAction) => managerActionLabel(action));
+    expect(await labels()).toEqual(["Add task: Send the brief (due 2027-01-10, for Sam Lee)", "Add task: Book the hall (unassigned)"]);
+    await confirmAll("/workspaces/pin", chat.id, messages[1].id).expect(200);
+    expect(await labels()).toEqual(["Added task: Send the brief (due 2027-01-10, for Sam Lee)", "Added task: Book the hall (unassigned)"]);
+    // Its instructions ask it to say the same in its own words.
+    expect(JSON.stringify(claude.mock.calls[0][0].system)).toContain("who it's assigned to (or that no one is yet)");
+  });
+
+  it("set what a task waits on, found by name, behind Do it, with Undo", async () => {
+    putItem({ pk: "PROJECT#maf", sk: "TASK#brief", type: "TASK", name: "Send the brief", status: "To Do", completed: false });
+    putItem({ pk: "PROJECT#maf", sk: "TASK#deck", type: "TASK", name: "Finish the deck", status: "To Do", completed: false });
+    claude.mockResolvedValueOnce(calls("update_task", { task_id: "brief", waits_on: ["finish the DECK"] })).mockResolvedValueOnce(says("I'd make it wait on the deck."));
+    const { chat, messages } = await ask("/workspaces/pin", "The brief waits on the deck");
+    const [, proposed] = await messagesOf("/workspaces/pin", chat.id);
+    expect(proposed.actions[0]).toMatchObject({ status: "proposed", fields: { name: "Send the brief", changes: 'waits on "Finish the deck"' } });
+    expect(allItems().find((item) => item.sk === "TASK#brief")).not.toHaveProperty("blockedByTaskIds");
+
+    await confirmAll("/workspaces/pin", chat.id, messages[1].id).expect(200);
+    expect(allItems().find((item) => item.sk === "TASK#brief")).toMatchObject({ blockedByTaskIds: ["deck"] });
+    await request(app).post(`/workspaces/pin/chats/${chat.id}/messages/${messages[1].id}/undo`).send({ index: 0 }).expect(200);
+    expect(allItems().find((item) => item.sk === "TASK#brief")).toMatchObject({ blockedByTaskIds: [] });
+
+    // read_task shows it, so the model can keep what's there when it changes the list.
+    putItem({ ...allItems().find((item) => item.sk === "TASK#brief")!, blockedByTaskIds: ["deck"] });
+    claude.mockResolvedValueOnce(calls("read_task", { task_id: "brief" })).mockResolvedValueOnce(says("It waits on the deck."));
+    await ask("/workspaces/pin", "What's the brief waiting on?");
+    expect(JSON.stringify(claude.mock.calls.at(-1)![0].messages.at(-1))).toContain('Waits on: \\"Finish the deck\\" (task_id deck)');
+  });
+
+  it("ask which task is meant when a name matches several, and say when none does", async () => {
+    putItem({ pk: "PROJECT#maf", sk: "TASK#brief", type: "TASK", name: "Send the brief", status: "To Do", completed: false });
+    putItem({ pk: "PROJECT#maf", sk: "TASK#deck1", type: "TASK", name: "Draft the deck", status: "To Do", completed: false });
+    putItem({ pk: "PROJECT#maf", sk: "TASK#deck2", type: "TASK", name: "Polish the deck", status: "To Do", completed: false });
+    putItem({ pk: "PROJECT#maf", sk: "TASK#old", type: "TASK", name: "Old deck", status: "Done", completed: true });
+    claude
+      .mockResolvedValueOnce(calls("update_task", { task_id: "brief", waits_on: ["deck"] }))
+      .mockResolvedValueOnce(calls("update_task", { task_id: "brief", waits_on: ["budget"] }))
+      .mockResolvedValueOnce(says("Which deck: Draft the deck or Polish the deck?"));
+    const { chat } = await ask("/workspaces/pin", "The brief waits on the deck");
+    const several = JSON.stringify(claude.mock.calls[1][0].messages.at(-1));
+    expect(several).toContain('matches several tasks: \\"Draft the deck\\" (task_id deck1), \\"Polish the deck\\" (task_id deck2). Ask the person which one they mean');
+    // A done task isn't offered by name.
+    expect(several).not.toContain("Old deck");
+    expect(JSON.stringify(claude.mock.calls[2][0].messages.at(-1))).toContain('No open task here is called \\"budget\\"');
+    const [, reply] = await messagesOf("/workspaces/pin", chat.id);
+    expect(reply.actions ?? []).toEqual([]);
   });
 
   it("reassign and reprioritize a Workspace Project's task, never one in a personal space", async () => {
@@ -572,7 +633,7 @@ describe("Home's manager", () => {
   });
 
   it("can be told no", async () => {
-    replyWith([{ name: "add_task", input: { space: "workspace:pin", name: "Draft PEN budget" } }]);
+    replyWith([{ name: "add_task", input: { space: "workspace:pin", name: "Draft PEN budget", project_id: "maf" } }]);
     const { chat, messages } = await ask("/homes/me", "PEN budget");
     const declined = (await request(app).post(`/homes/me/chats/${chat.id}/messages/${messages[1].id}/decline`).send({ index: 0 }).expect(200)).body;
     expect(declined.actions[0]).toMatchObject({ status: "declined", approvable: false });

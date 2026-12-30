@@ -94,6 +94,14 @@ One manager per space, used in a chat panel on the space's page.
   A call missing a required field goes back to the model as a tool error
   to fix. A change the app refuses when it's confirmed is named to the
   person and stays waiting.
+- **Says which task it adds.** An `add_task` line in the reply names the
+  task, who it's for (the assignee's name) or that a shared task is
+  unassigned, and its deadline: "Add task: Send the brief (due
+  2027-01-10, for Sam Lee)". The assignee is checked when it's proposed,
+  so an email not on the Project goes back to the model at once; on a
+  Workspace a task with no `project_id` does too. Its instructions, in
+  its own chats, team chat and task comments, ask it to say the same in
+  its words (`NAME_NEW_TASKS`).
 - **Records what it suggests and does** on the reply, as it goes
   (`actions`), so the chat lists every change: **Do it** and **Skip**
   while it waits, **Undo** once it's made. Undo deletes a task, note or
@@ -107,11 +115,18 @@ One manager per space, used in a chat panel on the space's page.
   that's already there, by the id the context lists: everything the task
   panel can (name, description, deadline, importance, status (Done marks
   it done), assignee by email on a shared space, estimated and actual
-  cost or cost unknown, desk, program); null clears a field. It can't
-  delete a task. The proposal names the task as it is now and the change
+  cost or cost unknown, desk, program, and what it waits on); null clears
+  a field. It can't delete a task. `waits_on` (the app's "Waits on",
+  `blockedByTaskIds`) is a list of other tasks where it lives, each by
+  name or id, and replaces the whole list ([] clears it). A name matches
+  an open task's name in any case, or else part of one; no match, or
+  several, goes back to the model with the candidates, so it asks the
+  person which one they mean. The proposal names the tasks it will wait
+  on, and keeps their ids, so Do it sets exactly those. The proposal names the task as it is now and the change
   in words ("Change task: Walk daily (due 2027-02-01, marked done)"); a
   wrong id goes back to the model at once. `read_task` shows a task in
-  full first (fields, description, every comment, latest progress), and
+  full first (fields, description, what it waits on, every comment,
+  latest progress), and
   the manager reads it before changing or answering about a task;
   @manager in a task's comments gets an answer there (COLLABORATION.md,
   Task comments). It runs through the app's own
@@ -433,3 +448,8 @@ Each of these touches IAM or adds resources, so each will come with its
 - Reading PDFs on Ollama (a text extract, or page images for the vision
   model).
 - File-type limits beyond PDFs, images, Word and text.
+- Carrying on after an unzip: `unzip_file` waits for Do it like every
+  change, so the manager can't read what's inside until then, and its
+  reply ends there; confirming doesn't start it again. Either it picks up
+  after Do it, or it reads files inside a zip without unzipping. Not yet
+  decided. (The Claude connector's unzip runs at once and carries on.)

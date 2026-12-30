@@ -19,11 +19,11 @@ import {
   addTrackerRows,
   changeTask,
   importTracker,
-  proposedTaskName,
+  proposedTaskAssignee,
+  proposedTaskChange,
   readTask,
   readTracker,
   saveContext,
-  taskChangeSummary,
   updateTrackerRows,
 } from "./actions";
 import type { StoredAction } from "../lib/chats";
@@ -87,7 +87,7 @@ export const MANAGER_TOOLS: Anthropic.Tool[] = [
   {
     name: "update_task",
     description:
-      "Changes a task that's already there, once the person asking confirms it: rename it, rewrite its description, move its deadline, reprioritize it, move it along or mark it done, reassign it, set its costs, or put it on a desk or in a program. Give its task_id from the open tasks and only what changes; null clears a field. It can't delete tasks.",
+      "Changes a task that's already there, once the person asking confirms it: rename it, rewrite its description, move its deadline, reprioritize it, move it along or mark it done, reassign it, set its costs, put it on a desk or in a program, or set what it waits on. Give its task_id from the open tasks and only what changes; null clears a field. It can't delete tasks.",
     input_schema: {
       type: "object",
       properties: {
@@ -103,6 +103,12 @@ export const MANAGER_TOOLS: Anthropic.Tool[] = [
         cost_unknown: { type: "boolean" },
         desk_id: { type: ["string", "null"], description: "One of the project's or its Workspace's desks." },
         program_id: { type: ["string", "null"], description: "A Programs row on its project's tracker." },
+        waits_on: {
+          type: "array",
+          items: { type: "string" },
+          description:
+            "What it waits on before it can start (the app's \"Waits on\"): other tasks where it lives, each by name or task_id. Replaces the whole list, so include any it already waits on that should stay (read_task shows them); [] clears it. If a name matches several tasks you're told which: ask the person which one they mean.",
+        },
       },
       required: ["task_id"],
     },
@@ -415,13 +421,41 @@ function taskChangesOf(input: Record<string, unknown>): TaskChanges {
     costUnknown: input.cost_unknown as boolean | undefined,
     deskId: clearableText(input, "desk_id"),
     programId: clearableText(input, "program_id"),
+    waitsOn: textList(input, "waits_on"),
   };
 }
 
-/** What a proposed update_task shows: which task, by its name now, and the changes in words. A wrong id goes back to the model at once. */
-export async function taskChangeFields(tools: ToolContext, space: Space, role: ProjectRole, input: Record<string, unknown>): Promise<StoredAction["fields"]> {
+/** An optional list of text, such as the tasks a task waits on. */
+function textList(input: Record<string, unknown>, name: string): string[] | undefined {
+  const value = input[name];
+  if (value === undefined) return undefined;
+  if (!Array.isArray(value) || value.some((each) => typeof each !== "string" || !each.trim())) throw new ToolInputError(`${name} must be a list of task names or ids`);
+  return value as string[];
+}
+
+/**
+ * What a proposal looks up before it's shown, with the call to keep for Do
+ * it: update_task's task by its name now and its changes in words, with
+ * what it waits on found by name (kept as ids); add_task's assignee by
+ * name, or that it's unassigned. A wrong id, email or name goes back to
+ * the model at once. Other tools show the call's own words.
+ */
+async function proposalFields(
+  tools: ToolContext,
+  space: Space,
+  role: ProjectRole,
+  name: string,
+  input: Record<string, unknown>,
+): Promise<{ fields?: StoredAction["fields"]; input: Record<string, unknown> }> {
+  if (name === "add_task") {
+    const plannedIds = tools.actions.flatMap((action) => action.plannedId ?? []);
+    const fields = await proposedTaskAssignee(space, tools.askedBy, { projectId: stringField(input, "project_id"), assigneeEmail: stringField(input, "assignee_email") }, plannedIds);
+    return { fields, input };
+  }
+  if (name !== "update_task") return { input };
   const known = space === tools.space ? tools.context.projects : undefined;
-  return { name: await proposedTaskName(space, tools.askedBy, role, stringField(input, "task_id", true)!, known), changes: taskChangeSummary(taskChangesOf(input)) };
+  const change = await proposedTaskChange(space, tools.askedBy, role, stringField(input, "task_id", true)!, taskChangesOf(input), known);
+  return { fields: { name: change.name, changes: change.summary }, input: change.changes.waitsOn ? { ...input, waits_on: change.changes.waitsOn } : input };
 }
 
 /** Each changing tool, run once the person who asked confirms it; `id` is the one promised when it was proposed. */
@@ -556,8 +590,8 @@ export async function runHomeTool(tools: ToolContext, name: string, given: Recor
   const where = elsewhere ? `${space.kind}:${space.id}` : undefined;
   const whereName = elsewhere ? await nameOf(space) : undefined;
   if (!readOnly && !approved) {
-    const fields = name === "update_task" ? await taskChangeFields(tools, space, role, input) : undefined;
-    return propose(tools, name, input, { where, whereName, ...promisedId(name), fields });
+    const proposal = await proposalFields(tools, space, role, name, input);
+    return propose(tools, name, proposal.input, { where, whereName, ...promisedId(name), fields: proposal.fields });
   }
   const inSpace: ToolContext = { ...tools, space, role, context: elsewhere ? await spaceContext(space, new Date().toISOString().slice(0, 10), [tools.askedBy]) : tools.context, actions: [] };
   if (name === "open_space") return inSpace.context.text;
@@ -593,8 +627,8 @@ export async function runTool(tools: ToolContext, call: Pick<Anthropic.ToolUseBl
     const missing = missingField(tools.space, call.name, input, desk);
     if (missing) return { type: "tool_result", tool_use_id: call.id, content: missing, is_error: true };
     try {
-      const fields = call.name === "update_task" ? await taskChangeFields(tools, tools.space, tools.role, input) : undefined;
-      return { type: "tool_result", tool_use_id: call.id, content: propose(tools, call.name, input, { ...promisedId(call.name), fields }) };
+      const proposal = await proposalFields(tools, tools.space, tools.role, call.name, input);
+      return { type: "tool_result", tool_use_id: call.id, content: propose(tools, call.name, proposal.input, { ...promisedId(call.name), fields: proposal.fields }) };
     } catch (error) {
       if (!(error instanceof ToolInputError)) throw error;
       return { type: "tool_result", tool_use_id: call.id, content: error.message, is_error: true };

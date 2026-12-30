@@ -18,7 +18,8 @@ export function isAnswering(messages: ManagerMessage[]): boolean {
 }
 
 /**
- * What the manager did, in words: "Added task: Call Sam (due 2027-01-05)".
+ * What the manager did, in words: "Added task: Call Sam (due 2027-01-05,
+ * for Sam Lee)"; a shared task no one has says "unassigned".
  * A change still waiting for an OK, or skipped, reads as what it would do:
  * "Add task: Call Sam".
  */
@@ -33,7 +34,7 @@ export function managerActionLabel({ kind, fields, status }: ManagerAction): str
     case "task":
       return `${verb("Added", "Add")} task: ${fields.name}${details([
         fields.deadline && `due ${fields.deadline}`,
-        fields.assigneeEmail && `for ${fields.assigneeEmail}`,
+        (fields.assigneeName || fields.assigneeEmail) ? `for ${fields.assigneeName ?? fields.assigneeEmail}` : fields.unassigned && "unassigned",
         typeof fields.estimatedCost === "number" && `costs $${fields.estimatedCost}`,
         fields.costUnknown && "cost unknown",
       ])}`;
