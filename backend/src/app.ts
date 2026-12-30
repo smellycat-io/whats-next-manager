@@ -8,6 +8,7 @@ import { contractsRouter } from "./routes/contracts";
 import { projectsRouter } from "./routes/projects";
 import { workspacesRouter } from "./routes/workspaces";
 import { tasksRouter } from "./routes/tasks";
+import { taskOrdersRouter } from "./routes/task-orders";
 import { accountRouter } from "./routes/account";
 import { homesRouter } from "./routes/home";
 import { settingsRouter } from "./routes/settings";
@@ -48,6 +49,7 @@ export function createApp(): Express {
   app.use("/invites", invitesRouter);
   app.use("/workspaces", workspacesRouter);
   app.use("/tasks", tasksRouter);
+  app.use("/task-orders", taskOrdersRouter);
   app.use("/private-chats", privateChatsRouter);
   app.use("/push", pushRouter);
   app.use("/clients", clientsRouter);

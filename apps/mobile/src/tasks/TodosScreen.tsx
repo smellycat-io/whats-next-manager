@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { ViewSwitch } from "../ViewSwitch";
 import { ActivityIndicator, StyleSheet, View } from "react-native";
 import { statusChange, type TaskFilter } from "life-dashboard-task-rules";
 import { Button } from "../Button";
@@ -10,6 +11,7 @@ import { FilingCheck } from "./FilingCheck";
 import { SwipeLists } from "./SwipeLists";
 import type { ListVisits } from "./useListVisits";
 import type { TasksState } from "./useTasks";
+import { useTaskOrders } from "./useTaskOrders";
 import { Heading } from "../Heading";
 
 interface TodosScreenProps {
@@ -26,6 +28,8 @@ export function TodosScreen({ tasksState, listVisits, startAt, onOpenTask, onSig
   const { tasks, directory, loading, error, addTask, updateTask, refresh } = tasksState;
   // The search narrows every list to the open tasks that match (task-rules matchesSearch, as on the web).
   const [query, setQuery] = useState("");
+  const [view, setView] = useState<"list" | "kanban">("list");
+  const taskOrders = useTaskOrders();
   return (
     <View style={styles.screen}>
       <View style={styles.header}>
@@ -44,7 +48,11 @@ export function TodosScreen({ tasksState, listVisits, startAt, onOpenTask, onSig
         style={styles.search}
       />
       <FilingCheck tasks={tasks} directory={directory} onUpdate={(task, fields) => void updateTask(task, fields)} />
+      <View style={styles.views}>
+        <ViewSwitch views={[{ view: "list", label: "List" }, { view: "kanban", label: "Kanban" }]} current={view} onChange={setView} />
+      </View>
       {error && <StatusMessage text={error} error />}
+      {taskOrders.error && <StatusMessage text={taskOrders.error} error />}
       {loading || !listVisits.loaded ? (
         <ActivityIndicator color={colors.accent} style={styles.loading} />
       ) : (
@@ -57,6 +65,9 @@ export function TodosScreen({ tasksState, listVisits, startAt, onOpenTask, onSig
           listVisits={listVisits}
           startAt={startAt}
           query={query}
+          view={view}
+          taskOrders={taskOrders}
+          onMove={(task, status) => void updateTask(task, statusChange(status))}
         />
       )}
     </View>
@@ -68,5 +79,6 @@ const styles = StyleSheet.create({
   header: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingHorizontal: spacing.md },
   title: { ...type.title, color: colors.text },
   loading: { marginTop: spacing.xl },
+  views: { paddingHorizontal: spacing.md, paddingTop: spacing.sm, alignItems: "flex-start" },
   search: { marginHorizontal: spacing.md, marginTop: spacing.sm },
 });

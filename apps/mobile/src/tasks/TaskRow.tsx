@@ -5,6 +5,7 @@ import { AGENT_STATE_LABELS, deskName, dueLabel, isWaiting, localToday, taskPeop
 import { Badge } from "../Badge";
 import { useDeskNames } from "../desks/useDesksOf";
 import { AGENT_TONES, colors, DUE_TONES, radius, spacing, STATUS_TONES, WAITING_TONE } from "../theme";
+import type { DragReorder } from "../useDragReorder";
 import { OpenedTaskContext } from "./opened-task";
 import { PersonChips } from "./PersonChips";
 
@@ -15,10 +16,12 @@ interface TaskRowProps {
   waiting: Waiting;
   onOpen: (taskId: string) => void;
   onComplete: (task: Task) => void;
+  /** From useDragReorder, where it can be dragged: long-press picks it up. */
+  drag?: { hook: DragReorder; zone: string };
 }
 
 /** One task in the list, like the web app's card; tapping it opens its details, its circle marks it done. */
-export function TaskRow({ task, directory, waiting, onOpen, onComplete }: TaskRowProps) {
+export function TaskRow({ task, directory, waiting, onOpen, onComplete, drag }: TaskRowProps) {
   const level = directory.priorityName(task);
   // Where it's filed, and the desk it's on: "MAF · Trust formation".
   const where = [directory.filedUnder(task), deskName(task, useDeskNames())].filter(Boolean).join(" · ");
@@ -27,13 +30,19 @@ export function TaskRow({ task, directory, waiting, onOpen, onComplete }: TaskRo
   const opened = useContext(OpenedTaskContext) === task.id;
   const doneSubtasks = task.subtasks.filter((subtask) => subtask.completed).length;
   const due = task.deadline ? dueLabel(task.deadline, localToday(), task.completed) : null;
+  const target = drag?.hook.target(task.id, drag.zone);
+  const lifted = drag?.hook.dragging === task.id;
 
   return (
+    <View ref={target?.ref} collapsable={false} style={[target?.over === "before" && styles.dropBefore, target?.over === "after" && styles.dropAfter]}>
     <Pressable
       accessibilityRole="button"
+      accessibilityHint={drag ? "Long-press and move to reorder" : undefined}
       onPress={() => onOpen(task.id)}
+      onLongPress={drag ? () => drag.hook.start(task.id, drag.zone) : undefined}
+      onPressOut={drag ? () => drag.hook.released() : undefined}
       accessibilityState={{ selected: opened }}
-      style={({ pressed }) => [styles.row, opened && styles.opened, isWaiting(waiting) && styles.waiting, pressed && styles.pressed]}
+      style={({ pressed }) => [styles.row, opened && styles.opened, isWaiting(waiting) && styles.waiting, pressed && styles.pressed, lifted && styles.lifted]}
     >
       {directory.canEdit(task) && (
         <Pressable
@@ -65,6 +74,7 @@ export function TaskRow({ task, directory, waiting, onOpen, onComplete }: TaskRo
         {where ? <Text style={styles.where}>{where}</Text> : null}
       </View>
     </Pressable>
+    </View>
   );
 }
 
@@ -84,6 +94,10 @@ const styles = StyleSheet.create({
   body: { flex: 1, gap: spacing.xs },
   opened: { backgroundColor: colors.surfaceSunk, borderColor: colors.accent, borderLeftWidth: 3 },
   waiting: { opacity: 0.55 },
+  // Picked up to drag, and where it will land: a line above or below a row.
+  lifted: { opacity: 0.4 },
+  dropBefore: { borderTopWidth: 3, borderTopColor: colors.accent },
+  dropAfter: { borderBottomWidth: 3, borderBottomColor: colors.accent },
   pressed: { backgroundColor: colors.surfaceSunk },
   name: { fontSize: 16, color: colors.text },
   badges: { flexDirection: "row", flexWrap: "wrap", gap: spacing.xs },

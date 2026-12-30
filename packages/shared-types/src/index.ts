@@ -80,6 +80,9 @@ export interface Task {
   reportId?: string;
 }
 
+/** A person's own order for each list they've reordered by hand: list key (a filter key) to task ids, top first. */
+export type TaskOrders = Record<string, string[]>;
+
 /** The fields a client may send when creating or updating a task. */
 export type TaskInput = Partial<
   Pick<

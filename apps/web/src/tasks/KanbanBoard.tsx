@@ -1,6 +1,6 @@
-import { useState, type DragEvent } from "react";
 import { TASK_STATUSES, type Task, type TaskStatus } from "life-dashboard-shared-types";
-import { recentlyDone, type TaskDirectory, waitingLookup } from "life-dashboard-task-rules";
+import { type DropTarget, recentlyDone, type TaskDirectory, waitingLookup } from "life-dashboard-task-rules";
+import { useDragReorder } from "../layout/useDragReorder";
 import { TASK_ID_DRAG_TYPE, TaskCard } from "./TaskCard";
 import { Heading } from "../layout/Heading";
 
@@ -12,36 +12,35 @@ interface KanbanBoardProps {
   selectedTaskId: string | null;
   onSelect: (taskId: string) => void;
   onMove: (taskId: string, status: TaskStatus) => void;
+  /** Given, a card dropped next to another takes that place in your own order (and its column's status). */
+  onReorder?: (taskId: string, target: DropTarget) => void;
   onPriority: (taskId: string, importance: number | null) => void;
   onOpenArchive: () => void;
 }
 
 /**
  * One column per status; drag a card to another column to change its
- * status. Done holds what was finished in the last two weeks.
+ * status (its priority stays), or up and down a column to reorder it.
+ * Done holds what was finished in the last two weeks.
  */
-export function KanbanBoard({ tasks, directory, today, selectedTaskId, onSelect, onMove, onPriority, onOpenArchive }: KanbanBoardProps) {
+export function KanbanBoard({ tasks, directory, today, selectedTaskId, onSelect, onMove, onReorder, onPriority, onOpenArchive }: KanbanBoardProps) {
   const waitingOn = waitingLookup(tasks);
-  const [dropTarget, setDropTarget] = useState<TaskStatus | null>(null);
   const done = recentlyDone(
     tasks.filter((task) => task.status === "Done"),
     today,
   );
   const columnOf = (status: TaskStatus) => (status === "Done" ? done.recent : tasks.filter((task) => task.status === status));
 
-  function allowDrop(event: DragEvent, status: TaskStatus) {
-    if (!event.dataTransfer.types.includes(TASK_ID_DRAG_TYPE)) return;
-    event.preventDefault();
-    setDropTarget(status);
-  }
-
-  function drop(event: DragEvent, status: TaskStatus) {
-    event.preventDefault();
-    setDropTarget(null);
-    const taskId = event.dataTransfer.getData(TASK_ID_DRAG_TYPE);
-    const task = tasks.find((candidate) => candidate.id === taskId);
-    if (task && task.status !== status) onMove(taskId, status);
-  }
+  // Dropped on a card, it goes next to it; on a column's empty space, after its last card.
+  const drag = useDragReorder({
+    type: TASK_ID_DRAG_TYPE,
+    onDrop(taskId, target, zone) {
+      const status = zone as TaskStatus;
+      if (tasks.find((task) => task.id === taskId)?.status !== status) onMove(taskId, status);
+      const last = columnOf(status).filter((task) => task.id !== taskId).at(-1);
+      onReorder?.(taskId, target ?? (last ? { after: last.id } : null));
+    },
+  });
 
   return (
     <>
@@ -49,11 +48,9 @@ export function KanbanBoard({ tasks, directory, today, selectedTaskId, onSelect,
         {TASK_STATUSES.map((status) => (
           <section
             key={status}
-            className={`kanban-column${dropTarget === status ? " drop-target" : ""}`}
+            className={`kanban-column${drag.overZone === status ? " drop-target" : ""}`}
             aria-label={status}
-            onDragOver={(event) => allowDrop(event, status)}
-            onDragLeave={() => setDropTarget(null)}
-            onDrop={(event) => drop(event, status)}
+            {...drag.zone(status)}
           >
             <Heading level={2}>
               {status} <span className="count">{columnOf(status).length}</span>
@@ -67,6 +64,7 @@ export function KanbanBoard({ tasks, directory, today, selectedTaskId, onSelect,
                 today={today}
                 waiting={waitingOn(task)}
                 selected={task.id === selectedTaskId}
+                drag={drag.item(task.id, status)}
                 onSelect={onSelect}
                 onPriority={onPriority}
               />
@@ -83,7 +81,7 @@ export function KanbanBoard({ tasks, directory, today, selectedTaskId, onSelect,
           </section>
         ))}
       </div>
-      <p className="hint">Drag a card to change its status.</p>
+      <p className="hint">Drag a card to another column to change its status{onReorder ? ", or up and down to put it in your own order (only you see it)" : ""}.</p>
     </>
   );
 }
