@@ -1,7 +1,7 @@
 import { type ReactNode, useMemo, useState } from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import type { DriveSpace } from "life-dashboard-api-client";
-import { type Desk, can } from "life-dashboard-shared-types";
+import { type Desk, type Epic, can } from "life-dashboard-shared-types";
 import {
   contextOf,
   type DashboardScope,
@@ -46,6 +46,7 @@ import { useTrackers } from "./useTrackers";
 import { Heading } from "../Heading";
 import { DeadlinesView } from "../deadlines/DeadlinesView";
 import { DesksCard } from "../desks/DesksCard";
+import { EpicsCard } from "../epics/EpicsCard";
 import { useDesks } from "../desks/useDesks";
 
 /** Whose dashboard: Home, a Workspace or a Project. */
@@ -68,6 +69,8 @@ interface DashboardScreenProps {
   onBack?: () => void;
   /** Opens one of a Workspace's or Project's desks (DESKS.md). */
   onOpenDesk: (desk: Desk) => void;
+  /** Opens one of a Workspace's epics (EPICS.md). */
+  onOpenEpic: (epic: Epic) => void;
 }
 
 /** The phone's views of a space (BUDGETS.md, Dashboards); List opens To-dos. Kanban, Tracker and the rest join as their screens are built. */
@@ -79,7 +82,7 @@ type DashboardView = "dashboard" | "list" | "deadlines" | "sprints" | "questions
  * two-week sprint (on a Workspace, its current sprint, SPRINTS.md), open questions, the budget preview, and project (or
  * program) cards.
  */
-export function DashboardScreen({ of, tasksState, currentUserId, budgetOn, visits, onOpenTask, onOpenSpace, onOpenBudget, onEditLadder, onOpenList, onBack, onOpenDesk }: DashboardScreenProps) {
+export function DashboardScreen({ of, tasksState, currentUserId, budgetOn, visits, onOpenTask, onOpenSpace, onOpenBudget, onEditLadder, onOpenList, onBack, onOpenDesk, onOpenEpic }: DashboardScreenProps) {
   const { api } = useServices();
   const { allTasks, directory, updateTask, removeTask, refresh } = tasksState;
   const [error, setError] = useState<string | null>(null);
@@ -112,6 +115,13 @@ export function DashboardScreen({ of, tasksState, currentUserId, budgetOn, visit
 
   // A Workspace runs on its sprint calendar (SPRINTS.md); Home and Projects keep the rolling two weeks.
   const workspace = of.kind === "workspace" ? directory.workspace(of.id) : undefined;
+  // A Workspace Project's epics, or the Workspace's own (no project), as on the web (EPICS.md).
+  const ownProject = of.kind === "project" ? directory.project(of.id) : undefined;
+  const epicsHere = ownProject?.shared && ownProject.workspaceId
+    ? { workspaceId: ownProject.workspaceId, place: { kind: "project" as const, id: ownProject.id }, newEpic: { projectId: ownProject.id, deskId: null } }
+    : workspace
+      ? { workspaceId: workspace.id, place: { kind: "workspace" as const }, newEpic: { projectId: null, deskId: null } }
+      : null;
   const groups = questionGroups(scope, tasks, trackers, today, { costs: budgetOn });
   const views: { view: DashboardView; label: string }[] = [
     { view: "dashboard", label: "Dashboard" },
@@ -189,6 +199,7 @@ export function DashboardScreen({ of, tasksState, currentUserId, budgetOn, visit
       ) : (
         budget && <BudgetPreview budget={budget} onOpen={() => onOpenBudget(of.kind === "home" ? null : of)} />
       )}
+      {epicsHere && <EpicsCard {...epicsHere} tasksState={tasksState} currentUserId={currentUserId} onOpen={onOpenEpic} />}
       {of.kind !== "home" && <SpaceDesks space={of} spaceName={spaceName(of, directory)} onOpen={onOpenDesk} />}
       <ProjectCards title={of.kind === "project" ? "Programs" : "Projects"} cards={projectCards(scope, tasks, trackers, directory, today)} today={today} onOpen={onOpenSpace} />
     </ScrollView>

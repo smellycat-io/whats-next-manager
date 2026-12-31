@@ -82,6 +82,7 @@ export function HomePage({ tasksState, currentUserId }: { tasksState: TasksState
           directory={directory}
           onMove={(taskId, status) => void updateTask(taskId, { status, completed: status === "Done" })}
           onUpdate={(taskId, fields) => void updateTask(taskId, fields)}
+          onRefresh={() => void refresh()}
           onClose={() => setSelectedTaskId(null)}
         />
       )}

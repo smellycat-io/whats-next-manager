@@ -9,7 +9,7 @@ import { pageIsVisible } from "../page-visible";
 /** What the add-task form sends, besides where the task goes. */
 export type NewTask = Pick<
   TaskInput,
-  "description" | "deadline" | "startDate" | "blockedByTaskIds" | "importance" | "subtasks" | "assignedToUserId" | "deskId"
+  "description" | "deadline" | "startDate" | "blockedByTaskIds" | "importance" | "subtasks" | "assignedToUserId" | "deskId" | "epicId"
 > & { name: string };
 
 /** Where a new task goes: a personal placement, or a shared Project. */

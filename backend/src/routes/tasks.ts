@@ -1,7 +1,7 @@
 import { Request, Router } from "express";
 import { requireUserId } from "../auth/current-user";
 import { isDelegated } from "../auth/delegation";
-import { usePersonalTasks, useSharedProjectTasks } from "../auth/task-partition";
+import { taskTargetOf, usePersonalTasks, useSharedProjectTasks } from "../auth/task-partition";
 import { TableItem, queryByPk, userPk } from "../db/client";
 import { sortKeys } from "../db/keys";
 import { assertIsoDate, bodyOf } from "../http/request-body";
@@ -9,7 +9,7 @@ import { sharedTasksFor } from "../lib/my-tasks";
 import { hiddenByArchive } from "../lib/areas";
 import { assertValidFilingReason, listFilingLessons } from "../lib/filing-lessons";
 import { TaskFields, deleteTask, toTask, withoutHiddenCosts } from "../lib/tasks";
-import { TaskTarget, createTask } from "../lib/task-create";
+import { createTask } from "../lib/task-create";
 import { updateTask } from "../lib/task-update";
 import { taskQueueRouter } from "./task-queue";
 import { taskUpdatesRouter } from "./task-updates";
@@ -18,10 +18,6 @@ import { askForImportanceGuess } from "../manager/reply-function";
 /** Shows a task as the caller may see it: without costs if their role can't see the budget. */
 const shownTo = (req: Request) => (item: TableItem) => toTask(withoutHiddenCosts(item, req.taskRole));
 
-/** Where the request's tasks live, and who's asking. */
-function taskTargetOf(req: Request): TaskTarget {
-  return { pk: req.taskPk, sharedProjectId: req.sharedProjectId, userId: req.userId, actorUserId: req.actorUserId };
-}
 
 
 interface TaskListFilters {
@@ -99,7 +95,7 @@ taskRoutes.put("/:id", async (req, res) => {
   const body = bodyOf<TaskFields>(req.body);
   assertValidFilingReason(body.filingReason, isDelegated(req));
   // The user's own answers and moves teach the dispatcher, which files only their own tasks.
-  const updated = await updateTask(taskTargetOf(req), req.params.id, body, { teachesFiling: !isDelegated(req) });
+  const updated = await updateTask(taskTargetOf(req), req.params.id, body, { teachesFiling: !isDelegated(req), logsChanges: true });
   res.json(shownTo(req)(updated));
 });
 

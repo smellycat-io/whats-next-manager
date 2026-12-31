@@ -76,6 +76,8 @@ export interface Task {
   programId: string | null;
   /** The desk it's on (DESKS.md): one of its project's, or of that Project's Workspace. */
   deskId: string | null;
+  /** The epic it's part of (EPICS.md): one of its Workspace's, never on a subtask. */
+  epicId: string | null;
   /** The desk report last attached to it (DESKS.md), if any. */
   reportId?: string;
 }
@@ -112,11 +114,12 @@ export type TaskInput = Partial<
     | "costUnknown"
     | "programId"
     | "deskId"
+    | "epicId"
   >
 >;
 
 /** "report": a desk's report attached to the task (DESKS.md), with the report's note. */
-export type TaskUpdateKind = "progress" | "result" | "error" | "report" | "comment";
+export type TaskUpdateKind = "progress" | "result" | "error" | "report" | "comment" | "change";
 
 /** One entry in a task's progress log. */
 export interface TaskUpdate {
@@ -134,6 +137,16 @@ export interface TaskUpdate {
   editedAt?: string;
   /** On the manager's answer to @manager: what it suggests or did, and who decides (AI-MANAGER.md, Confirming changes). */
   report?: { actions: ManagerAction[]; askedBy: string };
+  /** On a "change" entry (EPICS.md): the field someone changed, from and to what, and whether it's been undone. */
+  change?: TaskChange;
+}
+
+/** A change to a task the log keeps with an Undo: so far, which epic it's in. */
+export interface TaskChange {
+  field: "epicId";
+  before: string | null;
+  after: string | null;
+  undone: boolean;
 }
 
 export type AreaKind = "life" | "work" | "project";
@@ -182,9 +195,10 @@ export type ProjectRole = (typeof PROJECT_ROLES)[number];
  * invites. projects: making Projects in a Workspace. manager: asking the
  * AI manager. chat: a Workspace's #general (CHAT.md); viewers read it.
  * settings: renaming, deleting and the manager's model; view is just being
- * on the space. sprints: a Workspace's sprint goals (SPRINTS.md).
+ * on the space. sprints: a Workspace's sprint goals (SPRINTS.md). epics:
+ * a Workspace's epics (EPICS.md); putting a task in one takes the tasks' edit.
  */
-export const SECTIONS = ["tasks", "documents", "programs", "assets", "budget", "people", "projects", "manager", "chat", "settings", "sprints"] as const;
+export const SECTIONS = ["tasks", "documents", "programs", "assets", "budget", "people", "projects", "manager", "chat", "settings", "sprints", "epics"] as const;
 export type Section = (typeof SECTIONS)[number];
 export type AccessLevel = "none" | "view" | "edit";
 
@@ -200,14 +214,15 @@ const row = (tasks: AccessLevel, documents: AccessLevel, tracker: [AccessLevel, 
   chat: "edit" as AccessLevel,
   settings: "view" as AccessLevel,
   sprints: "view" as AccessLevel,
+  epics: "view" as AccessLevel,
   ...rest,
 });
 
 /** What each role can do in each section (PERMISSIONS.md, Roles). */
 export const ROLE_ACCESS: Record<ProjectRole, Record<Section, AccessLevel>> = {
-  owner: row("edit", "edit", ["edit", "edit"], "edit", { people: "edit", projects: "edit", settings: "edit", sprints: "edit" }),
+  owner: row("edit", "edit", ["edit", "edit"], "edit", { people: "edit", projects: "edit", settings: "edit", sprints: "edit", epics: "edit" }),
   // Managers invite people, but never make or change owners.
-  manager: row("edit", "edit", ["edit", "edit"], "none", { people: "edit", projects: "edit", sprints: "edit" }),
+  manager: row("edit", "edit", ["edit", "edit"], "none", { people: "edit", projects: "edit", sprints: "edit", epics: "edit" }),
   staff: row("edit", "edit", ["edit", "edit"], "none", { projects: "edit" }),
   finance: row("view", "view", ["view", "view"], "edit", {}),
   partner: row("edit", "view", ["view", "view"], "none", { manager: "none" }),
@@ -274,6 +289,37 @@ export interface Workspace {
   areaIds: string[];
   /** The Monday its first sprint starts (SPRINTS.md), or null for the shared default. */
   sprintAnchor: string | null;
+}
+
+export const EPIC_STATUSES = ["Open", "Closed"] as const;
+export type EpicStatus = (typeof EPIC_STATUSES)[number];
+
+/** One result that takes several tasks, in a Workspace (EPICS.md). */
+export interface Epic {
+  id: string;
+  workspaceId: string;
+  name: string;
+  /** The result it's after, one short line. */
+  description: string | null;
+  /** The person seeing it through: anyone on the Workspace. */
+  ownerUserId: string;
+  /** The Workspace Project it lives in; null for one across the Workspace. */
+  projectId: string | null;
+  /** The desk it sits under, the Workspace's or its project's. */
+  deskId: string | null;
+  status: EpicStatus;
+  /** Its tasks' order, shared by everyone; a task not in it yet comes last. */
+  taskIds: string[];
+  createdAt: string;
+  closedAt: string | null;
+}
+
+export type EpicInput = Partial<Pick<Epic, "name" | "description" | "ownerUserId" | "projectId" | "deskId" | "status">>;
+
+/** A Workspace's epics, and the shared order of the epics in each place: "project:<id>", "desk:<id>" or "workspace". */
+export interface WorkspaceEpics {
+  epics: Epic[];
+  orders: Record<string, string[]>;
 }
 
 /** One of a Workspace's sprints that has a goal (SPRINTS.md). */

@@ -57,6 +57,9 @@ import type {
   WorkspaceMeetings,
   TaskOrders,
   SprintGoal,
+  Epic,
+  EpicInput,
+  WorkspaceEpics,
 } from "life-dashboard-shared-types";
 
 /** A non-2xx response, carrying the backend's `{ message }` when it sent one. */
@@ -160,6 +163,11 @@ export class ApiClient {
   /** Do it or Skip on what the manager suggested in its answer to @manager. */
   decideTaskComment(taskId: string, commentId: string, choice: ManagerChoice, doIt: boolean, sharedProjectId?: string): Promise<TaskUpdate> {
     return this.request("POST", `${tasksPath(sharedProjectId, taskId)}/comments/${encodeURIComponent(commentId)}/${doIt ? "approve" : "decline"}`, choice);
+  }
+
+  /** Undo on a change the task's log noted, such as its epic (EPICS.md). */
+  undoTaskChange(taskId: string, updateId: string, sharedProjectId?: string): Promise<TaskUpdate> {
+    return this.request("POST", `${tasksPath(sharedProjectId, taskId)}/updates/${encodeURIComponent(updateId)}/undo`);
   }
 
   undoTaskCommentAction(taskId: string, commentId: string, index: number, sharedProjectId?: string): Promise<TaskUpdate> {
@@ -359,6 +367,36 @@ export class ApiClient {
   /** Sets one sprint's goal, by its first day; a blank goal clears it (resolves to null). Owners and Managers only. */
   async saveSprintGoal(workspaceId: string, startDate: string, goal: string): Promise<SprintGoal | null> {
     return (await this.request<SprintGoal | undefined>("PUT", workspacePath(workspaceId, `/sprints/${startDate}`), { goal })) ?? null;
+  }
+
+  /** A Workspace's epics the caller can see, and each place's shared order of them (EPICS.md). */
+  listEpics(workspaceId: string): Promise<WorkspaceEpics> {
+    return this.request("GET", workspacePath(workspaceId, "/epics"));
+  }
+
+  /** Makes an epic; Owners and Managers only. */
+  createEpic(workspaceId: string, fields: EpicInput & Pick<Epic, "name" | "ownerUserId">): Promise<Epic> {
+    return this.request("POST", workspacePath(workspaceId, "/epics"), fields);
+  }
+
+  /** Changes, closes or reopens an epic; null clears its description, Project or desk. */
+  updateEpic(workspaceId: string, epicId: string, fields: EpicInput): Promise<Epic> {
+    return this.request("PATCH", workspacePath(workspaceId, `/epics/${encodeURIComponent(epicId)}`), fields);
+  }
+
+  /** Deletes an epic; its tasks stay in their Projects, in no epic. Resolves to how many. */
+  deleteEpic(workspaceId: string, epicId: string): Promise<{ tasksLeft: number }> {
+    return this.request("DELETE", workspacePath(workspaceId, `/epics/${encodeURIComponent(epicId)}`));
+  }
+
+  /** Saves an epic's tasks in their shared order. */
+  saveEpicTaskOrder(workspaceId: string, epicId: string, taskIds: string[]): Promise<Epic> {
+    return this.request("PUT", workspacePath(workspaceId, `/epics/${encodeURIComponent(epicId)}/order`), { taskIds });
+  }
+
+  /** Saves the shared order of a place's epics: "project:<id>", "desk:<id>" or "workspace". */
+  saveEpicOrder(workspaceId: string, place: string, epicIds: string[]): Promise<{ place: string; epicIds: string[] }> {
+    return this.request("PUT", workspacePath(workspaceId, `/epics/orders/${encodeURIComponent(place)}`), { epicIds });
   }
 
   /** A Workspace's meetings, newest first, and the Google account they're made as. */

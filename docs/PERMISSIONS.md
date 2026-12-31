@@ -49,17 +49,18 @@ or **edit** (add, change, delete) on each:
 | Manager | Asking the space's AI manager |
 | Chat | Posting in a Workspace's `#general` (CHAT.md); everyone on it reads it |
 | Sprint goals | Setting a Workspace's sprint goals (SPRINTS.md); everyone on it sees them |
+| Epics | Making, changing, reordering, closing and deleting a Workspace's epics (EPICS.md); putting a task in one takes Tasks' edit |
 
 ## Roles
 
-| Role | Tasks | Documents | Programs | Assets | Budget | People | Manager | Chat | Sprint goals |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Owner | edit | edit | edit | edit | edit | edit | yes | post | set |
-| Manager | edit | edit | edit | edit | none | invite (not owners) | yes | post | set |
-| Staff | edit | edit | edit | edit | none | view | yes | post | view |
-| Partner | edit | view | view | view | none | view | no | post | view |
-| Finance | view | view | view | view | edit | view | yes | post | view |
-| Viewer | view | view | view | view | none | view | no | read | view |
+| Role | Tasks | Documents | Programs | Assets | Budget | People | Manager | Chat | Sprint goals | Epics |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Owner | edit | edit | edit | edit | edit | edit | yes | post | set | edit |
+| Manager | edit | edit | edit | edit | none | invite (not owners) | yes | post | set | edit |
+| Staff | edit | edit | edit | edit | none | view | yes | post | view | view |
+| Partner | edit | view | view | view | none | view | no | post | view | view |
+| Finance | view | view | view | view | edit | view | yes | post | view | view |
+| Viewer | view | view | view | view | none | view | no | read | view | view |
 
 Only owners rename or delete the space and change its manager model.
 Changing someone's role in People waits for a confirm that says what the

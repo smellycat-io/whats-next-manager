@@ -1,8 +1,9 @@
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { BackHandler, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { TASK_STATUSES, type Task, type TaskInput } from "life-dashboard-shared-types";
 import {
   AGENT_STATE_LABELS,
+  TASK_UPDATE_LABELS,
   areaChoices,
   deskSpacesOfProject,
   hasActiveAgent,
@@ -17,6 +18,9 @@ import {
 import { Badge } from "../Badge";
 import { Button } from "../Button";
 import { useDesksOf } from "../desks/useDesksOf";
+import { EpicField } from "../epics/EpicField";
+import { messageOf } from "../errors";
+import { useServices } from "../services";
 import { Pill } from "../Pill";
 import { StatusMessage } from "../StatusMessage";
 import { AGENT_TONES, colors, radius, spacing } from "../theme";
@@ -32,11 +36,13 @@ interface TaskScreenProps {
   /** The to-dos' last failed load or save. */
   error: string | null;
   onUpdate: (fields: TaskInput) => void;
+  /** Reloads the tasks after a change made here outside onUpdate, such as Undo on a logged change. */
+  onRefresh: () => void;
   onBack: () => void;
 }
 
 /** A task's details, its status to change, and its progress log from the dispatcher and agents. */
-export function TaskScreen({ task, tasks, directory, error, onUpdate, onBack }: TaskScreenProps) {
+export function TaskScreen({ task, tasks, directory, error, onUpdate, onRefresh, onBack }: TaskScreenProps) {
   const sharedProject = directory.sharedProjectOf(task);
   // The desks it can go on: its project's, and a shared project's Workspace's (DESKS.md).
   const desks = useDesksOf(deskSpacesOfProject(task.projectId, directory));
@@ -46,6 +52,29 @@ export function TaskScreen({ task, tasks, directory, error, onUpdate, onBack }: 
   const level = directory.priorityName(task);
   const people = taskPeople(task, directory);
   const readOnly = !directory.canEdit(task);
+  const { api } = useServices();
+  const [undoError, setUndoError] = useState<string | null>(null);
+
+  const logError = progress.error ?? undoError;
+  // A change of its epic adds an entry to its log (EPICS.md), so the log is read again once the task has it.
+  const loggedEpicId = useRef(task.epicId);
+  const reloadLog = progress.reload;
+  useEffect(() => {
+    if (loggedEpicId.current === task.epicId) return;
+    loggedEpicId.current = task.epicId;
+    reloadLog();
+  }, [task.epicId, reloadLog]);
+
+  async function undoChange(updateId: string) {
+    try {
+      await api.undoTaskChange(task.id, updateId, sharedProject?.id);
+      setUndoError(null);
+      progress.reload();
+      onRefresh();
+    } catch (undoFailure) {
+      setUndoError(`Couldn't undo that: ${messageOf(undoFailure)}`);
+    }
+  }
 
   // Android's back button closes the task rather than the app.
   useEffect(() => {
@@ -107,6 +136,7 @@ export function TaskScreen({ task, tasks, directory, error, onUpdate, onBack }: 
               </View>
             </View>
           ))}
+        {sharedProject?.workspaceId && <EpicField task={task} workspaceId={sharedProject.workspaceId} readOnly={readOnly} onChange={(epicId) => onUpdate({ epicId })} />}
         {people && (
           <View style={styles.fact}>
             <Text style={styles.factLabel}>Lead and Involved</Text>
@@ -140,15 +170,19 @@ export function TaskScreen({ task, tasks, directory, error, onUpdate, onBack }: 
       )}
 
       <Text style={styles.heading}>Progress</Text>
-      {progress.error && <StatusMessage text={progress.error} error />}
+      {logError && <StatusMessage text={logError} error />}
       {progress.updates.length === 0 && !progress.error && <Text style={styles.muted}>No progress yet.</Text>}
       {progress.updates.map((update) => (
         <View key={update.id} style={[styles.update, update.kind === "error" && styles.updateError]}>
           <Text style={styles.muted}>
-            {update.kind !== "progress" && <Text style={styles.updateKind}>{update.kind === "result" ? "Result" : "Error"} · </Text>}
+            {update.kind !== "progress" && <Text style={styles.updateKind}>{TASK_UPDATE_LABELS[update.kind]} · </Text>}
             {timeAgo(update.createdAt)}
           </Text>
-          <Text style={styles.updateText}>{update.text}</Text>
+          <Text style={styles.updateText}>
+            {update.text}
+            {update.change?.undone && <Text style={styles.muted}> · Undone</Text>}
+          </Text>
+          {update.change && !update.change.undone && !readOnly && <Button label="Undo" onPress={() => void undoChange(update.id)} quiet />}
         </View>
       ))}
     </ScrollView>

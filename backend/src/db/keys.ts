@@ -42,6 +42,9 @@ export const sortKeys = {
   project: new SortKey("PROJECT#"),
   // The user's reverse lookup of a shared Project they're on, in their partition.
   projectMembership: new SortKey("PROJECT_MEMBERSHIP#"),
+  // EPIC#<id>: one of a Workspace's epics, holding its tasks' shared order; EPIC_ORDER#<place>: the shared order of a place's epics (EPICS.md).
+  epic: new SortKey("EPIC#"),
+  epicOrder: new SortKey("EPIC_ORDER#"),
   // SPRINT#<start date>: one of a Workspace's sprints that has a goal, in its partition (SPRINTS.md).
   sprint: new SortKey("SPRINT#"),
   task: new SortKey("TASK#"),

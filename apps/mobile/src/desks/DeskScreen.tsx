@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
-import type { Desk, DeskGap, DriveItem, Task } from "life-dashboard-shared-types";
+import type { DeskGap, DriveItem, Epic, Task } from "life-dashboard-shared-types";
 import {
   type DeskSpace,
   deskAbout,
@@ -22,12 +22,12 @@ import { Card, TextLink } from "../dashboard/Card";
 import { ManagerPrompt, type StartedChat } from "../dashboard/ManagerPrompt";
 import { messageOf } from "../errors";
 import { Heading } from "../Heading";
-import { Pill } from "../Pill";
 import { useServices } from "../services";
 import { StatusMessage } from "../StatusMessage";
+import { EpicsCard } from "../epics/EpicsCard";
+import { QuickAddTask } from "../tasks/QuickAddTask";
 import { TaskRow } from "../tasks/TaskRow";
 import type { TasksState } from "../tasks/useTasks";
-import { TextField } from "../TextField";
 import { ASSIGNEE_TONE, colors, spacing, type } from "../theme";
 import { useDesks } from "./useDesks";
 
@@ -36,6 +36,9 @@ interface DeskScreenProps {
   deskId: string;
   tasksState: TasksState;
   onOpenTask: (taskId: string) => void;
+  /** Opens one of the desk's epics (EPICS.md). */
+  onOpenEpic: (epic: Epic) => void;
+  currentUserId: string | null;
   onBack: () => void;
 }
 
@@ -45,7 +48,7 @@ interface DeskScreenProps {
  * reports (each opens read-only) and what it covers. Desks are made and
  * changed on the web.
  */
-export function DeskScreen({ space, deskId, tasksState, onOpenTask, onBack }: DeskScreenProps) {
+export function DeskScreen({ space, deskId, tasksState, onOpenTask, onOpenEpic, currentUserId, onBack }: DeskScreenProps) {
   const { allTasks, directory, updateTask, refresh } = tasksState;
   const { desks, documents, error, reload, checkGaps, handleGap, research } = useDesks(space);
   const [started, setStarted] = useState<StartedChat | null>(null);
@@ -55,6 +58,8 @@ export function DeskScreen({ space, deskId, tasksState, onOpenTask, onBack }: De
   const [taskFrom, setTaskFrom] = useState<DeskGap | null>(null);
   const desk = desks?.find((each) => each.id === deskId);
   const { spaceName, workspace } = deskPlace(space, directory);
+  // A desk in a Workspace, or in one of its Projects, shows its epics (EPICS.md).
+  const epicsWorkspaceId = space.kind === "workspace" ? space.id : workspace?.id;
 
   if (openReport) return <ReportScreen space={space} report={openReport} onBack={() => setOpenReport(null)} />;
 
@@ -143,10 +148,12 @@ export function DeskScreen({ space, deskId, tasksState, onOpenTask, onBack }: De
         {tasks.map((task) => (
           <TaskRow key={task.id} task={task} directory={directory} waiting={waitingOn(task)} onOpen={onOpenTask} onComplete={(done) => void updateTask(done, statusChange("Done"))} />
         ))}
-        <AddDeskTask
+        {/* Into its project, or on a Workspace's desk into one of its Projects the person can add tasks to. */}
+        <QuickAddTask
           key={taskFrom?.id ?? "new"}
-          desk={desk}
-          space={space}
+          choices={deskTaskProjects(space, directory)}
+          fields={{ deskId: desk.id }}
+          placeholder="What needs doing for this desk?"
           tasksState={tasksState}
           initialName={taskFrom?.text}
           onAdded={() => {
@@ -155,6 +162,16 @@ export function DeskScreen({ space, deskId, tasksState, onOpenTask, onBack }: De
           }}
         />
       </Card>
+      {epicsWorkspaceId && (
+        <EpicsCard
+          workspaceId={epicsWorkspaceId}
+          place={{ kind: "desk", id: desk.id }}
+          newEpic={{ projectId: space.kind === "project" ? space.id : null, deskId: desk.id }}
+          tasksState={tasksState}
+          currentUserId={currentUserId}
+          onOpen={onOpenEpic}
+        />
+      )}
       <Card title="Reports" sub={`In Documents › Desks › ${desk.name}`}>
         {reports.length === 0 && <Text style={styles.muted}>No reports yet.</Text>}
         {reports.map((report) => (
@@ -224,46 +241,6 @@ function ReportScreen({ space, report, onBack }: { space: DeskSpace; report: Dri
   );
 }
 
-/** Add a task straight onto the desk, into its project or one of a Workspace's; from a gap, with the gap's text. */
-function AddDeskTask({ desk, space, tasksState, initialName, onAdded }: { desk: Desk; space: DeskSpace; tasksState: TasksState; initialName?: string; onAdded: () => void }) {
-  const { api } = useServices();
-  const choices = deskTaskProjects(space, tasksState.directory);
-  const [name, setName] = useState(initialName ?? "");
-  const [projectId, setProjectId] = useState(choices[0]?.id ?? "");
-  const [error, setError] = useState<string | null>(null);
-  if (choices.length === 0) return null;
-
-  async function add() {
-    const project = choices.find((each) => each.id === projectId) ?? choices[0];
-    if (!name.trim()) return;
-    try {
-      const fields = { name: name.trim(), deskId: desk.id, source: "phone" as const };
-      await (project.shared ? api.createTask(fields, project.id) : api.createTask({ ...fields, projectId: project.id }));
-      setName("");
-      setError(null);
-      await tasksState.refresh();
-      onAdded();
-    } catch (addError) {
-      setError(`Couldn't add it: ${messageOf(addError)}`);
-    }
-  }
-
-  return (
-    <View style={styles.add}>
-      <TextField accessibilityLabel="Task name" placeholder="What needs doing for this desk?" value={name} onChangeText={setName} />
-      {choices.length > 1 && (
-        <View style={styles.links}>
-          {choices.map((project) => (
-            <Pill key={project.id} label={project.name} on={project.id === (projectId || choices[0].id)} onPress={() => setProjectId(project.id)} />
-          ))}
-        </View>
-      )}
-      <Button label="Add a task" onPress={() => void add()} disabled={!name.trim()} />
-      {error && <StatusMessage text={error} error />}
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
   content: { padding: spacing.md, gap: spacing.lg, paddingBottom: spacing.xl * 2 },
   header: { paddingHorizontal: spacing.xs, gap: spacing.sm, alignItems: "flex-start" },
@@ -276,5 +253,4 @@ const styles = StyleSheet.create({
   links: { flexDirection: "row", flexWrap: "wrap", gap: spacing.md },
   reportRow: { flexDirection: "row", justifyContent: "space-between", gap: spacing.md, paddingVertical: spacing.xs },
   reportName: { ...type.body, color: colors.accent, textDecorationLine: "underline", flex: 1 },
-  add: { gap: spacing.sm },
 });

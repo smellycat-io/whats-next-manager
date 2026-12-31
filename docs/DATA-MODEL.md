@@ -45,6 +45,14 @@ Shared Projects and Workspaces live in their own `PROJECT#<id>` and
 Project's tasks), with an `INVITEE#<email>` lookup for pending invites.
 Their full schema is in `COLLABORATION.md`.
 
+**Epics** (`EPICS.md`): `EPIC#<id>` items in a Workspace's partition
+(name, description, ownerUserId, projectId, deskId, status, closedAt,
+taskIds: its tasks' shared order) and `EPIC_ORDER#<place>` items (epicIds,
+the shared order of a Project's, desk's or the Workspace's own epics). A
+Workspace Project's task may hold `epicId`. A `TASK_UPDATE` of kind
+`change` keeps a person's change of a task's epic, with `change`
+(field, before, after, undone) for its Undo.
+
 **Sprints** (`SPRINTS.md`): a Workspace's `METADATA` item may hold
 `sprintAnchor` (the Monday its first sprint starts), and each sprint with
 a goal is one `SPRINT#<start date>` item in its partition (goal,

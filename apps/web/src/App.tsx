@@ -22,7 +22,7 @@ import { ConnectPage } from "./connect/ConnectPage";
 import { forgetJoinToken, joinTokenFromHash, pendingJoinToken, rememberJoinToken } from "./projects/join-link";
 import { JoinPage } from "./projects/JoinPage";
 import { filterKey, type TaskFilter } from "life-dashboard-task-rules";
-import { deskFromHash, hashFor } from "./tasks/filter";
+import { deskFromHash, epicFromHash, hashFor } from "./tasks/filter";
 import { TodosPage } from "./tasks/TodosPage";
 import { useTasks } from "./tasks/useTasks";
 import { ChatPage } from "./chat/ChatPage";
@@ -213,7 +213,7 @@ function SignedInApp({ onSignOut, joinToken, onJoinDone }: SignedInAppProps) {
             <AccountPage tab={settingsTab} directory={tasksState.directory} onDeleted={onSignOut} onAreasChanged={tasksState.refresh} />
           </PlainPage>
         ) : (
-          <TodosPage tasksState={tasksState} filter={filter} deskId={deskFromHash(hash)} currentUserId={currentUserId} />
+          <TodosPage tasksState={tasksState} filter={filter} deskId={deskFromHash(hash)} epicId={epicFromHash(hash)} currentUserId={currentUserId} />
         )}
       </AppShell>
     </TeamChatsProvider>

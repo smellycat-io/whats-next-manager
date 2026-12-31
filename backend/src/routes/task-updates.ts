@@ -1,13 +1,16 @@
 import { Request, Router } from "express";
-import { TableItem, queryByPk } from "../db/client";
+import type { TaskChange } from "life-dashboard-shared-types";
+import { taskTargetOf } from "../auth/task-partition";
+import { TableItem, getItem, queryByPk, updateItem } from "../db/client";
 import { sortKeys } from "../db/keys";
-import { badRequest } from "../http/errors";
+import { badRequest, conflict, notFound } from "../http/errors";
 import { assertOneOf, bodyOf } from "../http/request-body";
 import { addTaskComment, deleteTaskComment, editTaskComment } from "../lib/task-comments";
 import { type StoredAction, shownAction } from "../lib/chats";
 import { choiceOf } from "../manager/approvals";
 import { decideCommentReport, undoCommentAction } from "../manager/task-comment-answers";
 import { addTaskUpdate, taskUpdatesPrefix } from "../lib/tasks";
+import { updateTask } from "../lib/task-update";
 
 /**
  * A task's progress log (TASK_UPDATE items) — see AGENT-WORKERS.md — and
@@ -36,6 +39,7 @@ function toTaskUpdate(item: TableItem) {
     ...(Array.isArray(item.mentions) && { mentions: item.mentions }),
     ...(typeof item.editedAt === "string" && { editedAt: item.editedAt }),
     ...(item.report ? { report: shownReport(item.report as { actions: StoredAction[]; askedBy: string }) } : {}),
+    ...(item.change ? { change: item.change as TaskChange } : {}),
   };
 }
 
@@ -72,6 +76,20 @@ taskUpdatesRouter.post("/:id/comments/:commentId/undo", async (req, res) => {
 taskUpdatesRouter.delete("/:id/comments/:commentId", async (req, res) => {
   await deleteTaskComment(commentTarget(req), req.params.id, req.params.commentId);
   res.status(204).send();
+});
+
+// Undo on a change the log noted (EPICS.md, Task log): only while the task still has what the change gave it.
+taskUpdatesRouter.post("/:id/updates/:updateId/undo", async (req, res) => {
+  const { id, updateId } = req.params;
+  const entry = await getItem(req.taskPk, sortKeys.taskUpdate.for(updateId));
+  const change = entry?.change as TaskChange | undefined;
+  if (!entry || entry.taskId !== id || !change) throw notFound("Change");
+  if (change.undone) throw conflict("That's undone already");
+  const task = await getItem(req.taskPk, sortKeys.task.for(id));
+  if (!task) throw notFound("Task");
+  if (((task[change.field] as string | undefined) ?? null) !== change.after) throw conflict("It's changed since; change it by hand instead");
+  await updateTask(taskTargetOf(req), id, { [change.field]: change.before });
+  res.json(toTaskUpdate((await updateItem(entry.pk, entry.sk, { change: { ...change, undone: true } }))!));
 });
 
 taskUpdatesRouter.get("/:id/updates", async (req, res) => {

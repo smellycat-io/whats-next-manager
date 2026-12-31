@@ -92,6 +92,8 @@ export interface TaskFields {
   programId: string | null;
   /** A desk of its project or that Project's Workspace (DESKS.md); null clears. */
   deskId: string | null;
+  /** An open epic of its Project's Workspace (EPICS.md); null clears. */
+  epicId: string | null;
 }
 
 /** Sort-key prefix shared by one task's TASK_UPDATE items, which sort by time. */
@@ -271,6 +273,7 @@ export function toTask(item: TableItem) {
     costUnknown: item.costUnknown === true,
     programId: (item.programId as string | undefined) ?? null,
     deskId: (item.deskId as string | undefined) ?? null,
+    epicId: (item.epicId as string | undefined) ?? null,
     ...(typeof item.reportId === "string" && { reportId: item.reportId }),
     agentClaimedBy: item.agentClaimedBy ?? null,
     agentClaimedAt: item.agentClaimedAt ?? null,

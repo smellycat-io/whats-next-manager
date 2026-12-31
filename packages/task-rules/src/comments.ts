@@ -1,5 +1,8 @@
-import { CHAT_MANAGER_ID, type ProjectMember, type TaskUpdate } from "life-dashboard-shared-types";
+import { CHAT_MANAGER_ID, type ProjectMember, type TaskUpdate, type TaskUpdateKind } from "life-dashboard-shared-types";
 import { memberName } from "./members";
+
+/** What a log entry is, when it isn't plain progress; "Report" is a desk report attached to it (DESKS.md), "Change" a change kept with an Undo (EPICS.md). */
+export const TASK_UPDATE_LABELS: Record<TaskUpdateKind, string> = { progress: "Progress", result: "Result", error: "Error", report: "Report", comment: "Comment", change: "Change" };
 
 /** A task's log in two (COLLABORATION.md, Task comments): people's comments, and progress from agents, the dispatcher and desks. */
 export function splitTaskLog(updates: TaskUpdate[]): { comments: TaskUpdate[]; progress: TaskUpdate[] } {

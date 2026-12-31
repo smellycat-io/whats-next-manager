@@ -6,6 +6,8 @@ import { BudgetView } from "../budget/ComingSoon";
 import { QuestionsPage } from "../dashboard/QuestionsPage";
 import { DeadlinesPage } from "../deadlines/DeadlinesPage";
 import { DeskPage } from "../desks/DeskPage";
+import { EpicPage } from "../epics/EpicPage";
+import { EpicsSection } from "../epics/EpicsSection";
 import { useProgramsOf } from "../budget/useProgramsOf";
 import { DeskNamesContext, useDesksOf } from "../desks/useDesksOf";
 import { DrivePage } from "../drive/DrivePage";
@@ -58,11 +60,13 @@ interface TodosPageProps {
   filter: TaskFilter;
   /** On a desk's page (DESKS.md): the desk, shown in place of the space's views. */
   deskId?: string | null;
+  /** On an epic's page (EPICS.md): the epic, shown in place of its Workspace's views. */
+  epicId?: string | null;
   currentUserId: string | null;
 }
 
 /** The To-Dos tab: add tasks, switch between List and Kanban, open one for its progress. */
-export function TodosPage({ tasksState, filter, deskId = null, currentUserId }: TodosPageProps) {
+export function TodosPage({ tasksState, filter, deskId = null, epicId = null, currentUserId }: TodosPageProps) {
   const { tasks, allTasks, directory, loading, error, addTask, updateTask, removeTask, createProject, showProject, showWorkspace, showArea, refresh } = tasksState;
   const budgetOn = usePreview("budget");
   const [view, setView] = useState<View>("kanban");
@@ -97,6 +101,12 @@ export function TodosPage({ tasksState, filter, deskId = null, currentUserId }: 
   // The project or Workspace being viewed, if the page is narrowed to one.
   const project = filter.kind === "project" ? directory.project(filter.id) : undefined;
   const workspace = filter.kind === "workspace" ? directory.workspace(filter.id) : undefined;
+  // A Workspace Project's epics, or the Workspace's own (no project), above the List (EPICS.md).
+  const epicsHere = project?.shared && project.workspaceId
+    ? { workspaceId: project.workspaceId, place: { kind: "project" as const, id: project.id }, newEpic: { projectId: project.id, deskId: null } }
+    : workspace
+      ? { workspaceId: workspace.id, place: { kind: "workspace" as const }, newEpic: { projectId: null, deskId: null } }
+      : null;
   const area = filter.kind === "area" ? directory.area(filter.id) : undefined;
   // A shared Project's programs (its tracker's Programs rows), for Show (DESKS.md, List and Kanban).
   const programParts = useProgramsOf(project?.shared ? project.id : null).map((row) => ({
@@ -218,6 +228,8 @@ export function TodosPage({ tasksState, filter, deskId = null, currentUserId }: 
               setView("documents");
             }}
           />
+        ) : workspace && epicId ? (
+          <EpicPage key={`epic:${epicId}`} workspaceId={workspace.id} epicId={epicId} tasksState={tasksState} selectedTaskId={selectedTaskId} onOpenTask={selectTask} />
         ) : (
           <>
           <header className="space-header">
@@ -332,7 +344,10 @@ export function TodosPage({ tasksState, filter, deskId = null, currentUserId }: 
           ) : loading ? (
             <p className="empty">Loading…</p>
           ) : showing === "list" ? (
+            <>
+            {epicsHere && <EpicsSection key={`epics:${page}`} {...epicsHere} tasksState={tasksState} />}
             <TaskList {...viewProps} tasks={openTasks} grouping={shownGrouping} emptyText={searching ? "No open tasks match. Done ones are in Kanban." : undefined} onComplete={(taskId) => moveTask(taskId, "Done")} onReorder={reorderable ? reorder : undefined} />
+            </>
           ) : showing === "done" ? (
             <DoneToday {...viewProps} tasks={shownTasks} />
           ) : archiveOpen ? (
@@ -380,6 +395,7 @@ export function TodosPage({ tasksState, filter, deskId = null, currentUserId }: 
           directory={directory}
           onMove={moveTask}
           onUpdate={(taskId, fields) => void updateTask(taskId, fields)}
+          onRefresh={() => void refresh()}
           onClose={() => setSelectedTaskId(null)}
         />
       )}
