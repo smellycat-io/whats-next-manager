@@ -13,8 +13,14 @@ export interface PasswordLinkOutcome {
 export function emailProblem(email: string): string | null {
   const address = email.trim();
   if (!address) return "Enter your email.";
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address)) return "Enter a full email address, like name@example.com.";
-  return null;
+  return looksLikeEmail(address) ? null : "Enter a full email address, like name@example.com.";
+}
+
+/** Something@domain.tld with no spaces; checked by hand, as a regex for it can backtrack on long input. */
+function looksLikeEmail(address: string): boolean {
+  const [local, domain, ...rest] = address.split("@");
+  const dot = domain?.lastIndexOf(".") ?? -1;
+  return rest.length === 0 && local.length > 0 && dot > 0 && dot < domain.length - 1 && !/\s/.test(address);
 }
 
 /**

@@ -6,7 +6,9 @@ const failing = (code: string) => () => Promise.reject(Object.assign(new Error("
 describe("emailProblem", () => {
   it("asks for an email, then a full one", () => {
     expect(emailProblem("  ")).toBe("Enter your email.");
-    expect(emailProblem("sam@")).toBe("Enter a full email address, like name@example.com.");
+    for (const bad of ["sam@", "sam@example", "@example.com", "sam@example.", "sam@@example.com", "sam smith@example.com"]) {
+      expect(emailProblem(bad)).toBe("Enter a full email address, like name@example.com.");
+    }
     expect(emailProblem(" sam@example.com ")).toBeNull();
   });
 });
