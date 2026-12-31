@@ -1,5 +1,5 @@
 import { CHAT_MANAGER_ID, TRACKER_TABS, TRACKER_TEMPLATE, type TaskStatus, type TrackerRowInput, type TrackerTab } from "life-dashboard-shared-types";
-import { columnsOf, readXlsxSheets, trackerRowsFromSheets, zipEntries, ZipError } from "life-dashboard-task-rules";
+import { columnsOf, invitedLabel, readXlsxSheets, trackerRowsFromSheets, zipEntries, ZipError } from "life-dashboard-task-rules";
 import { type TableItem, getItem, projectPk, queryByPk, userPk } from "../db/client";
 import { METADATA_SK, sortKeys } from "../db/keys";
 import { HttpError, badRequest, conflict, forbidden, notFound } from "../http/errors";
@@ -104,7 +104,7 @@ async function projectPerson(projectId: string, email: string): Promise<{ userId
   const person = (await listProjectPeople(projectId)).find((each) => (each.email as string | null)?.toLowerCase() === lower);
   if (person) return { userId: person.userId as string, name: (person.displayName as string | null | undefined) || (person.email as string), role: person.role as string };
   const invited = (await invitedProjectPeople(projectId)).find((each) => each.email === lower);
-  return invited && { userId: invited.userId, name: `${invited.email} (invited)`, role: invited.role };
+  return invited && { userId: invited.userId, name: invitedLabel(lower), role: invited.role };
 }
 
 /**

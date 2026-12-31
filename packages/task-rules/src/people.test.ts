@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { ProjectMember, Task } from "life-dashboard-shared-types";
 import { TaskDirectory } from "./directory";
-import { NO_LEAD, canLead, involvedChoices, involvedTasks, invitedEmail, invitedPersonId, isInvolved, isLead, leadChoices, taskPeople, taskPeopleIds, taskPeopleProblem } from "./people";
+import { NO_LEAD, canLead, involvedChoices, involvedTasks, invitedEmail, invitedPersonId, isInvolved, personLabel, isLead, leadChoices, taskPeople, taskPeopleIds, taskPeopleProblem } from "./people";
 
 const person = (userId: string, role: ProjectMember["role"], fields: Partial<ProjectMember> = {}) =>
   ({ userId, role, email: `${userId}@example.com`, displayName: null, joinedAt: null, via: "project", ...fields }) as ProjectMember;
@@ -48,6 +48,11 @@ describe("a task's Lead and Involved", () => {
     expect(invitedEmail("sam")).toBeNull();
   });
 
+  it("list in the pickers by name, or someone invited by email tagged Invited", () => {
+    expect(personLabel(people[1])).toBe("Sam Lee");
+    expect(personLabel(person("invite:curt@example.com", "staff", { email: "curt@example.com", pending: true }))).toBe("curt@example.com · Invited");
+  });
+
   it("show as chips, the Lead first or a dash for none, an invited person by email; a personal task has none", () => {
     const directory = new TaskDirectory({
       projects: [{ id: "maf", name: "MAF", shared: true, role: "owner" } as never],
@@ -55,7 +60,7 @@ describe("a task's Lead and Involved", () => {
     });
     const chips = taskPeople(task({ assignedToUserId: "invite:curt@example.com", involvedUserIds: ["sam", "gone"] }), directory);
     expect(chips).toEqual([
-      { userId: "invite:curt@example.com", name: "curt@example.com (invited)", initial: "C", lead: true, pending: true },
+      { userId: "invite:curt@example.com", name: "curt@example.com · Invited", initial: "C", lead: true, pending: true },
       { userId: "sam", name: "Sam Lee", initial: "S", lead: false, pending: false },
       { userId: "gone", name: "Someone", initial: "S", lead: false, pending: false },
     ]);

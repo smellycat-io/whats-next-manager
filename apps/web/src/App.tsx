@@ -19,7 +19,7 @@ import { PREVIEWS_HASH, PreviewsPage, PreviewsProvider, usePreview } from "./pre
 import { useSpaceVisits } from "./dashboard/useSpaceVisits";
 import { LADDER_HASH, LadderPage } from "./ladder/LadderPage";
 import { ConnectPage } from "./connect/ConnectPage";
-import { joinTokenFromHash } from "./projects/join-link";
+import { forgetJoinToken, joinTokenFromHash, pendingJoinToken, rememberJoinToken } from "./projects/join-link";
 import { JoinPage } from "./projects/JoinPage";
 import { filterKey, type TaskFilter } from "life-dashboard-task-rules";
 import { deskFromHash, hashFor } from "./tasks/filter";
@@ -43,8 +43,12 @@ export function App() {
   const [verifyLink, setVerifyLink] = useState(() => emailLinkFromHash(window.location.hash, "verify"));
   // The account just verified, to fill in on the sign-in form.
   const [verifiedEmail, setVerifiedEmail] = useState<string | null>(null);
-  // Kept across signing in, so an invite opened while signed out still lands.
-  const [joinToken, setJoinToken] = useState(() => joinTokenFromHash(window.location.hash));
+  // Kept across signing in, and signing up in another tab, so an invite opened while signed out still lands.
+  const [joinToken, setJoinToken] = useState(() => {
+    const opened = joinTokenFromHash(window.location.hash);
+    if (opened) rememberJoinToken(opened);
+    return opened ?? pendingJoinToken();
+  });
   // Likewise a connecting app's request, which waits for sign-in.
   const [connectRequest, setConnectRequest] = useState(() => connectRequestFromHash(window.location.hash));
   const [signingUp, setSigningUp] = useState(false);
@@ -120,7 +124,10 @@ export function App() {
   }
   return (
     <PreviewsProvider>
-      <SignedInApp onSignOut={signOut} joinToken={joinToken} onJoinDone={() => setJoinToken(null)} />
+      <SignedInApp onSignOut={signOut} joinToken={joinToken} onJoinDone={() => {
+          forgetJoinToken();
+          setJoinToken(null);
+        }} />
     </PreviewsProvider>
   );
 }

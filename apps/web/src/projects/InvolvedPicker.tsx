@@ -1,5 +1,5 @@
 import type { ProjectMember } from "life-dashboard-shared-types";
-import { type TaskPerson, memberName } from "life-dashboard-task-rules";
+import { type TaskPerson, personLabel } from "life-dashboard-task-rules";
 import { PersonChips } from "../tasks/PersonChips";
 
 interface InvolvedPickerProps {
@@ -21,7 +21,7 @@ export function InvolvedPicker({ involved, choices, onChange, disabled }: Involv
         <option value="">{choices.length === 0 ? "No one else to add" : "Add someone…"}</option>
         {choices.map((member) => (
           <option key={member.userId} value={member.userId}>
-            {member.pending ? `${member.email} (invited)` : memberName(member)}
+            {personLabel(member)}
           </option>
         ))}
       </select>

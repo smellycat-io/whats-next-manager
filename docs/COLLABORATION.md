@@ -75,8 +75,11 @@ the same `MEMBER` record:
    directly" and email-invite steps). The owner enters an email and a role
    in the panel's Add people. The invite is kept under that email
    (`INVITED_EMAIL#<email>`, plus `EMAIL_INVITE#<email>` in the space's
-   partition for owners to see and withdraw), and the app emails them from
-   invites@whatsnext.locker through SES. Whenever someone signs in with that
+   partition for owners to see and withdraw), and the app tries to email
+   them from invites@whatsnext.locker through SES. Those emails don't go
+   out yet: the whatsnext.locker identity in SES isn't verified (its DKIM
+   records aren't in DNS), and SES refuses the API's send for the
+   invites@ address. Until then, share an invite link. Whenever someone signs in with that
    email, verified by Cognito, the app calls `POST /invites/claim` and they
    join, whether they had an account already or made one later. Nothing to
    click in the email. Invites don't expire; an owner withdraws them. If
@@ -98,7 +101,10 @@ takes an email and password; Cognito then emails a verify-account link
 (ARCHITECTURE.md, Sign-in), which opens the app, confirms the account and
 goes on to sign-in. An invite link opened while signed out keeps its
 token through all of this, so the person joins through
-`/invites/accept` once signed in, like anyone else.
+`/invites/accept` once signed in, like anyone else. The verify link opens
+a new tab, so the web app keeps the token in the browser's local storage
+for a day (the verify link's life) and drops it once the join is done or
+declined (`join-link.ts`).
 
 An invite's token is `<scope>:<scopeId>:<inviteId>` (scope `project` or
 `workspace`), carried in the URL fragment the way the set-password link
@@ -178,8 +184,9 @@ The rules live in task-rules (`people.ts`); the API checks them
   that reaches the Project; leading uses the role they were invited with.
   When they join (claiming their invites after signing in), each task in
   the Projects the invite covered gets their user id in that place. A
-  withdrawn invite takes them off those tasks. The apps show them by
-  email, marked invited.
+  withdrawn invite takes them off those tasks. Everyone on the Project
+  sees them in the Lead and Involved pickers and on task chips by email,
+  tagged Invited (`personLabel`, `invitedLabel` in task-rules).
 - When someone loses access to a Project, the tasks they lead there move
   to the Project's backup person, and they come off Involved everywhere
   there. If there's no backup, or the backup is the one leaving, those
@@ -371,8 +378,10 @@ listed by `GET /projects` says which it is.
   people who aren't on the Project directly, marked `via: "workspace"`
   (everyone else is `via: "project"`); they're managed on the Workspace.
   `?withInvited=1` adds those invited by email who haven't joined
-  (`pending: true`, `userId` `invite:<email>`), for the task pickers; the
-  People panel lists invites on their own.
+  (`pending: true`, `userId` `invite:<email>`), for the task pickers.
+  Anyone on the Project can ask for it, so everyone there sees pending
+  invitees' emails (decided 2026-12-30); the People panel lists invites
+  on their own, for owners and Managers.
   Someone leaving a Workspace drops off its Projects unless they're on
   one directly, and their tasks there go to each Project's backup person.
 - `GET|POST /projects/:id/invites`, `DELETE /projects/:id/invites/:inviteId`
