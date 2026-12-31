@@ -3899,3 +3899,131 @@ button.calendar-day[aria-pressed="true"] .mark-deadline {
 [draggable="true"] {
   cursor: grab;
 }
+
+/* A Workspace's sprint calendar (SPRINTS.md). */
+.sprints {
+  display: grid;
+  gap: var(--space-lg);
+  max-width: 64rem;
+}
+
+.sprint-header {
+  display: grid;
+  gap: var(--space-xs);
+}
+
+.sprint-kicker {
+  margin: 0;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.sprint-dates {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+
+.sprint-goal {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-sm);
+  margin: 0;
+}
+
+.sprint-goal-none {
+  color: var(--muted);
+  font-style: italic;
+}
+
+.sprint-goal-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-sm);
+}
+
+.sprint-goal-form input {
+  flex: 1 1 18rem;
+}
+
+.sprint-count {
+  margin: 0;
+  color: var(--muted);
+}
+
+.sprint-person {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  font-size: 0.9rem;
+}
+
+.sprint-days {
+  display: grid;
+  gap: var(--space-sm);
+}
+
+.sprint-day h2 .badge {
+  margin-left: var(--space-sm);
+}
+
+.sprint-day.today {
+  border-color: var(--accent);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+.sprint-day.overdue h2 {
+  color: var(--error);
+}
+
+/* A day with nothing due is one line, so the sprint reads at a glance. */
+.sprint-day.empty-day h2 {
+  border-bottom: 0;
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.sprint-rows {
+  display: grid;
+  gap: var(--space-sm);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sprint-row {
+  display: grid;
+  gap: var(--space-xs);
+  padding: var(--space-md) var(--space-lg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.sprint-row.current {
+  border-color: var(--accent);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+.sprint-row-when {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-sm);
+}
+
+.sprint-row-name {
+  font-weight: 600;
+}
+
+.sprint-row-dates {
+  color: var(--muted);
+}
+
+.sprint-row-detail {
+  display: grid;
+  gap: var(--space-xs);
+}

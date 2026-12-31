@@ -22,6 +22,7 @@ import { driveRouter } from "./drive";
 import { trackerRouter } from "./tracker";
 import { inviteLinksRouter } from "./invite-links";
 import { meetingsRouter } from "./meetings";
+import { sprintsRouter } from "./sprints";
 import { accessRequestsRouter } from "./access-requests";
 import { membersRouter } from "./members";
 import { workspaceChatRouter } from "./team-chat";
@@ -40,6 +41,7 @@ workspacesRouter.use("/:workspaceId/members", membersRouter(scopeOf));
 workspacesRouter.use("/:workspaceId", accessRequestsRouter(scopeOf));
 workspacesRouter.use("/:workspaceId/invite-links", inviteLinksRouter(scopeOf));
 workspacesRouter.use("/:workspaceId/meetings", meetingsRouter(scopeOf));
+workspacesRouter.use("/:workspaceId/sprints", sprintsRouter(scopeOf));
 /** The Workspace as a space, for someone on it whose role meets `need`. */
 function workspaceSpace(req: Request, need: Need) {
   return spaceAccess(req.userId, "workspace", scopeOf(req).id, need, { shared: !isDelegated(req) });

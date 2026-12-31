@@ -19,7 +19,14 @@ import { filedUnder } from "./areas";
  * filed it under (AREAS.md, Filing).
  */
 export function toWorkspace(workspaceId: string, metadata: TableItem, role: ProjectRole, lookup?: TableItem) {
-  return { id: workspaceId, name: metadata.name, role, priorityLevelId: (lookup?.priorityLevelId as string | undefined) ?? null, areaIds: filedUnder(lookup) };
+  return {
+    id: workspaceId,
+    name: metadata.name,
+    role,
+    priorityLevelId: (lookup?.priorityLevelId as string | undefined) ?? null,
+    areaIds: filedUnder(lookup),
+    sprintAnchor: (metadata.sprintAnchor as string | undefined) ?? null,
+  };
 }
 
 

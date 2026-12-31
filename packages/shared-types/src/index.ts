@@ -182,9 +182,9 @@ export type ProjectRole = (typeof PROJECT_ROLES)[number];
  * invites. projects: making Projects in a Workspace. manager: asking the
  * AI manager. chat: a Workspace's #general (CHAT.md); viewers read it.
  * settings: renaming, deleting and the manager's model; view is just being
- * on the space.
+ * on the space. sprints: a Workspace's sprint goals (SPRINTS.md).
  */
-export const SECTIONS = ["tasks", "documents", "programs", "assets", "budget", "people", "projects", "manager", "chat", "settings"] as const;
+export const SECTIONS = ["tasks", "documents", "programs", "assets", "budget", "people", "projects", "manager", "chat", "settings", "sprints"] as const;
 export type Section = (typeof SECTIONS)[number];
 export type AccessLevel = "none" | "view" | "edit";
 
@@ -199,14 +199,15 @@ const row = (tasks: AccessLevel, documents: AccessLevel, tracker: [AccessLevel, 
   manager: "edit" as AccessLevel,
   chat: "edit" as AccessLevel,
   settings: "view" as AccessLevel,
+  sprints: "view" as AccessLevel,
   ...rest,
 });
 
 /** What each role can do in each section (PERMISSIONS.md, Roles). */
 export const ROLE_ACCESS: Record<ProjectRole, Record<Section, AccessLevel>> = {
-  owner: row("edit", "edit", ["edit", "edit"], "edit", { people: "edit", projects: "edit", settings: "edit" }),
+  owner: row("edit", "edit", ["edit", "edit"], "edit", { people: "edit", projects: "edit", settings: "edit", sprints: "edit" }),
   // Managers invite people, but never make or change owners.
-  manager: row("edit", "edit", ["edit", "edit"], "none", { people: "edit", projects: "edit" }),
+  manager: row("edit", "edit", ["edit", "edit"], "none", { people: "edit", projects: "edit", sprints: "edit" }),
   staff: row("edit", "edit", ["edit", "edit"], "none", { projects: "edit" }),
   finance: row("view", "view", ["view", "view"], "edit", {}),
   partner: row("edit", "view", ["view", "view"], "none", { manager: "none" }),
@@ -271,6 +272,15 @@ export interface Workspace {
   priorityLevelId: string | null;
   /** The Area the caller filed it under: none or one, private to them (AREAS.md, Filing). */
   areaIds: string[];
+  /** The Monday its first sprint starts (SPRINTS.md), or null for the shared default. */
+  sprintAnchor: string | null;
+}
+
+/** One of a Workspace's sprints that has a goal (SPRINTS.md). */
+export interface SprintGoal {
+  /** The sprint's first day. */
+  startDate: string;
+  goal: string;
 }
 
 /** The fields a client sends to create an Area. */

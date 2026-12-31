@@ -6,6 +6,7 @@ import { isLead } from "./people";
 import { tasksToCheck } from "./filing";
 import { sortForList } from "./ordering";
 import { type OpenQuestion, openQuestions } from "./tracker";
+import { daysOfSprint, type Sprint } from "./sprints";
 
 /*
  * The dashboards' cards (BUDGETS.md, Dashboards), the same on web and phone.
@@ -74,6 +75,44 @@ export function sprintTasks(tasks: Task[], directory: TaskDirectory, today: stri
     directory,
     today,
   );
+}
+
+/**
+ * What's in one of a Workspace's sprints (SPRINTS.md): open tasks in To Do
+ * or In Progress, and open tasks due by its last day, overdue ones
+ * included. Priority (P1 to P10) doesn't decide it.
+ */
+export function inSprint(tasks: Task[], sprint: Pick<Sprint, "end">): Task[] {
+  return tasks.filter((task) => !task.completed && (task.status === "To Do" || task.status === "In Progress" || (task.deadline !== null && task.deadline.slice(0, 10) <= sprint.end)));
+}
+
+/** A sprint's tasks laid out for its calendar: overdue first, then each day's, then those with no date. */
+export interface SprintPlan {
+  overdue: Task[];
+  days: { date: string; tasks: Task[] }[];
+  /** "Any day this sprint": in it, with no deadline. */
+  anyDay: Task[];
+}
+
+/** Lays out a sprint's tasks (from `inSprint`) by day, each list in the usual order. A deadline after the sprint doesn't happen here: those tasks are in it by status, so they go under Any day. */
+export function sprintPlan(tasks: Task[], sprint: Pick<Sprint, "start">, directory: TaskDirectory, today: string = localToday()): SprintPlan {
+  const sorted = sortForList(tasks, directory, today);
+  const dayOf = (task: Task) => task.deadline?.slice(0, 10) ?? null;
+  const days = daysOfSprint(sprint);
+  return {
+    overdue: sorted.filter((task) => (dayOf(task) ?? sprint.start) < sprint.start),
+    days: days.map((date) => ({ date, tasks: sorted.filter((task) => dayOf(task) === date) })),
+    anyDay: sorted.filter((task) => {
+      const day = dayOf(task);
+      return day === null || day > (days.at(-1) as string);
+    }),
+  };
+}
+
+/** The people leading a sprint's tasks, for its person filter, by name. */
+export function sprintLeads(tasks: Task[], directory: TaskDirectory): { userId: string; name: string }[] {
+  const ids = [...new Set(tasks.flatMap((task) => (task.assignedToUserId ? [task.assignedToUserId] : [])))];
+  return ids.map((userId) => ({ userId, name: directory.assigneeName(tasks.find((task) => task.assignedToUserId === userId) as Task) ?? "Someone" })).sort((a, b) => a.name.localeCompare(b.name));
 }
 
 export interface SprintWeek {
