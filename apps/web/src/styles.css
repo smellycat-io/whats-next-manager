@@ -2836,9 +2836,6 @@ button.calendar-item:hover {
   cursor: grab;
 }
 
-.ladder-levels li.drop-target {
-  box-shadow: inset 0 2px 0 var(--accent);
-}
 
 .ladder-levels input {
   flex: 1;
@@ -3767,4 +3764,101 @@ button.calendar-day[aria-pressed="true"] .mark-deadline {
   display: flex;
   gap: var(--space-md);
   white-space: nowrap;
+}
+
+/* The app's own date picker (ARCHITECTURE.md, Dates): today ringed, the set date filled. */
+.date-field {
+  position: relative;
+  display: inline-block;
+}
+
+.date-field-button {
+  min-width: 10rem;
+  text-align: left;
+}
+
+.date-picker {
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + var(--space-xs));
+  left: 0;
+  display: grid;
+  gap: var(--space-sm);
+  padding: var(--space-md);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: 0 6px 20px rgb(0 0 0 / 0.12);
+}
+
+.date-picker-month,
+.date-picker-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+}
+
+.date-picker-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 2rem);
+  gap: 2px;
+  text-align: center;
+}
+
+.date-picker-weekday {
+  font-size: 0.7rem;
+  color: var(--muted);
+}
+
+.date-picker-day {
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--text);
+}
+
+.date-picker-day:hover {
+  background: var(--surface-sunk);
+}
+
+.date-picker-day.today,
+.date-picker-key.today {
+  box-shadow: inset 0 0 0 2px var(--accent);
+  font-weight: 700;
+}
+
+.date-picker-day.set,
+.date-picker-key.set {
+  background: var(--accent);
+  color: var(--accent-text);
+}
+
+/* Today and set: filled, with a light inner ring so today still shows. */
+.date-picker-day.today.set {
+  box-shadow: inset 0 0 0 2px var(--accent), inset 0 0 0 4px var(--accent-text);
+}
+
+.date-picker-key {
+  display: inline-block;
+  width: 0.8rem;
+  height: 0.8rem;
+  border-radius: 50%;
+  vertical-align: middle;
+}
+
+/* Drag to reorder (useDragReorder): a line where the row will land. */
+[data-drop="before"] {
+  box-shadow: inset 0 3px 0 var(--accent);
+}
+
+[data-drop="after"] {
+  box-shadow: inset 0 -3px 0 var(--accent);
+}
+
+[draggable="true"] {
+  cursor: grab;
 }

@@ -1,7 +1,8 @@
-import type { DragEvent, ReactNode } from "react";
+import type { ReactNode } from "react";
 import { IMPORTANCE_MAX, IMPORTANCE_MIN, type Task } from "life-dashboard-shared-types";
 import { deadlineChip, isWaiting, taskPeople, taskWhere, type TaskDirectory, type Waiting } from "life-dashboard-task-rules";
 import { PersonChips } from "./PersonChips";
+import type { DragItemProps } from "../layout/useDragReorder";
 import { AgentBadge } from "./AgentBadge";
 import { useDeskNames } from "../desks/useDesksOf";
 
@@ -19,8 +20,10 @@ interface TaskCardProps {
   onSelect: (taskId: string) => void;
   /** Sets its priority from the row (P1 to P10, or none). */
   onPriority: (taskId: string, importance: number | null) => void;
-  /** A List row, or a Kanban card that can be dragged between columns. */
+  /** A List row, or a Kanban card. */
   layout: "row" | "card";
+  /** From useDragReorder, where it can be dragged: to reorder it, or to another Kanban column. */
+  drag?: DragItemProps;
   /** Shows a done circle that marks the task done in one click, when the user can change it. */
   onComplete?: (taskId: string) => void;
   /** A warning under its name, such as the Deadlines view's "Due after this deadline". */
@@ -34,22 +37,16 @@ interface TaskCardProps {
  * name, where it lives, a deadline chip, its people's initials and a
  * priority picker. Clicking the name opens its details.
  */
-export function TaskCard({ task, directory, today, waiting, selected, onSelect, onPriority, layout, onComplete, note, actions }: TaskCardProps) {
+export function TaskCard({ task, directory, today, waiting, selected, onSelect, onPriority, layout, drag, onComplete, note, actions }: TaskCardProps) {
   const deskNames = useDeskNames();
   const canEdit = directory.canEdit(task);
   const chip = deadlineChip(task, today);
   const people = taskPeople(task, directory);
 
-  function startDrag(event: DragEvent) {
-    event.dataTransfer.setData(TASK_ID_DRAG_TYPE, task.id);
-    event.dataTransfer.effectAllowed = "move";
-  }
-
   return (
     <div
       className={`task-item ${layout}${selected ? " selected" : ""}${task.completed ? " completed" : ""}${isWaiting(waiting) ? " waiting" : ""}`}
-      draggable={layout === "card"}
-      onDragStart={layout === "card" ? startDrag : undefined}
+      {...drag}
     >
       {onComplete && !task.completed && canEdit && (
         <button type="button" className="complete-button" aria-label={`Mark "${task.name}" done`} title="Mark done" onClick={() => onComplete(task.id)} />

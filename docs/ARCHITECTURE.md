@@ -272,6 +272,37 @@ appears: *"[Task] is due today — move it above today's other priorities?"*
 - **Dismiss** → a deadline picker opens immediately; the task cannot be
   dismissed without setting a new deadline — no silent snoozing allowed
 
+## Reordering by hand
+
+Rows in a List (within their project box) and cards within a Kanban
+column can be dragged into the person's own order, on web and phone.
+
+- **Each person's own.** An order is the list's task ids, top first,
+  stored as its own item in the person's partition (`TASK_ORDER#<list
+  key>`, the list's filter key, via `GET /task-orders` and `PUT
+  /task-orders/:listKey`), so reordering never changes what a teammate
+  sees. Web and phone share it.
+- **The rule** (task-rules `ordering.ts`, `withManualOrder` and
+  `placeTask`): tasks with a place keep that order among themselves, in
+  the slots they hold in the default order; tasks without one, new ones
+  included, keep their default place. After a drag every task in the list
+  has a place, so the order sticks as dragged.
+- **Where it applies** (`followsManualOrder`): the default sort only.
+  Group by person and the other sorts (Deadline, Newest, Oldest) show
+  their own order, and rows don't drag there.
+- Dragging never changes a task's priority (P1 to P10).
+- One drag hook per app: `useDragReorder` on the web (List rows, Kanban
+  cards, Priority Ladder levels) and on the phone (long-press, then move).
+
+## Dates
+
+Start dates and deadlines on the web are picked from the app's own
+calendar (`DateField`, month layout in task-rules `date-picker.ts`), not
+the browser's, so they look the same in every browser: today is ringed,
+the date that's set is filled, and a key under the month says which is
+which. Today and Clear buttons sit beside the key. The phone doesn't edit
+these dates in a calendar.
+
 ## To-Dos view switcher
 
 Three interchangeable views over the same underlying task data — since
@@ -306,8 +337,12 @@ switching applies uniformly to every list/project, quick or structured:
   later, email) that haven't been sorted into an Area and project yet;
   the dispatcher in `AGENT-WORKERS.md` moves them out. Requires a `status` field on tasks, separate from `completed`
   (moving a card to "Done" sets `completed: true` automatically). Drag
-  between columns. Cards are the List's rows, sorted by the same Sort
-  cards by, with the same Show. Done holds tasks finished in the last
+  between columns; a card dropped in To Do is in To Do, its priority
+  unchanged. Cards are the List's rows, sorted by the same Sort, with the
+  same Show. On the phone, Kanban is a view of To-dos beside List: one
+  column at a time, picked from status chips (so it doesn't fight the
+  swipe between lists); long-press a card to move it within its column or
+  onto another column's chip. Done holds tasks finished in the last
   two weeks (by `completedAt`), with **Archive · N older** under it.
   The archive lists the rest, most recently finished first, each with
   **Reopen**. How long it keeps them is each person's own setting
