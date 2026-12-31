@@ -3,10 +3,14 @@ import { FlatList, type NativeScrollEvent, type NativeSyntheticEvent, Pressable,
 import type { Task, TaskStatus } from "life-dashboard-shared-types";
 import { byMostVisited, type DropTarget, filterKey, filterTitle, isSameFilter, matchesFilter, matchesSearch, matchSummary, placeTask, searchWords, sortForList, swipeLists, type TaskDirectory, type TaskFilter, withManualOrder } from "life-dashboard-task-rules";
 import { colors, spacing } from "../theme";
+import { DoneToday } from "./DoneToday";
 import { KanbanBoard } from "./KanbanBoard";
 import { TaskList } from "./TaskList";
 import type { TaskOrdersState } from "./useTaskOrders";
 import type { ListVisits } from "./useListVisits";
+
+/** How the To-dos show each list. */
+export type TodosView = "list" | "kanban" | "done";
 
 // How much of the next list shows at the right edge, hinting there's more to swipe to.
 const PEEK = 28;
@@ -23,8 +27,8 @@ interface SwipeListsProps {
   startAt?: TaskFilter;
   /** The search box's words; each list shows only its open tasks that match. */
   query: string;
-  /** Each list as a List grouped by project, or as a Kanban board. */
-  view: "list" | "kanban";
+  /** Each list as a List grouped by project, a Kanban board, or what was done today. */
+  view: TodosView;
   /** The person's own order for each list, and saving a new one. */
   taskOrders: TaskOrdersState;
   /** A Kanban card dropped on another column. */
@@ -129,7 +133,9 @@ export function SwipeLists({ tasks, directory, onOpen, onComplete, onRefresh, li
         getItemLayout={(_, index) => ({ length: pageWidth, offset: pageWidth * index, index })}
         renderItem={({ item }) => (
           <View style={{ width: pageWidth }}>
-            {view === "kanban" ? (
+            {view === "done" ? (
+              <DoneToday tasks={tasks} show={(task) => matchesFilter(task, item, directory)} directory={directory} onOpen={onOpen} onRefresh={onRefresh} />
+            ) : view === "kanban" ? (
               <KanbanBoard tasks={tasks} show={shows(item)} directory={directory} order={taskOrders.orders[filterKey(item)]} onOpen={onOpen} onComplete={onComplete} onMove={onMove} onReorder={reorderIn(item)} />
             ) : (
               <TaskList

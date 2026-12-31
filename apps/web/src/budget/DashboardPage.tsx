@@ -17,6 +17,7 @@ import { SpacesMenu } from "../dashboard/SpacesMenu";
 import { DesksCard } from "../desks/DesksCard";
 import { ChatCard } from "../dashboard/ChatCard";
 import { SprintCard } from "../dashboard/SprintCard";
+import { CurrentSprintCard } from "../dashboard/CurrentSprintCard";
 import type { TasksState } from "../tasks/useTasks";
 import { budgetHash } from "./BudgetPage";
 import { BudgetComingSoonCard, GoalsComingSoonCard } from "./ComingSoon";
@@ -32,6 +33,8 @@ interface DashboardPageProps {
   onOpenChats: () => void;
   /** Opens the space's Questions view. */
   onOpenQuestions: () => void;
+  /** Opens a Workspace's sprint calendar (SPRINTS.md). */
+  onOpenSprints?: () => void;
   /** Whether the person may add Projects (on a Workspace) or programs (on a shared Project's tracker) here. */
   canAddProjects?: boolean;
   canAddPrograms?: boolean;
@@ -41,12 +44,12 @@ interface DashboardPageProps {
  * A space's dashboard (BUDGETS.md, Dashboards). Home, a Workspace and a
  * Project have the same cards: the manager prompt, the spaces menu (a
  * Workspace's and Project's Desks in its place, DESKS.md), the
- * two-week sprint, open questions, project (or program) cards, the
+ * two-week sprint (on a Workspace, its current sprint, SPRINTS.md), open questions, project (or program) cards, the
  * calendar, the budget preview and the chat. An Area (AREAS.md,
  * Dashboard) puts what's filed under it at the top, has Goals and habits
  * in place of open questions, and no chat.
  */
-export function DashboardPage({ of, tasksState, currentUserId, canSeeBudget, onOpenTask, onOpenChats, onOpenQuestions, canAddProjects, canAddPrograms }: DashboardPageProps) {
+export function DashboardPage({ of, tasksState, currentUserId, canSeeBudget, onOpenTask, onOpenChats, onOpenQuestions, onOpenSprints, canAddProjects, canAddPrograms }: DashboardPageProps) {
   const { allTasks, directory, updateTask, refresh, createProject, showProject, showWorkspace } = tasksState;
   const today = localToday();
   const space: DriveSpace = of.kind === "home" ? { kind: "home", id: "me" } : of;
@@ -90,13 +93,17 @@ export function DashboardPage({ of, tasksState, currentUserId, canSeeBudget, onO
         {area && cards}
       </div>
       <div className="dashboard-main">
-        <SprintCard
-          lists={sprintLists(tasks, scope, directory, currentUserId, today)}
-          today={today}
-          contextOf={(task) => contextOf(task, scope, directory)}
-          onOpenTask={onOpenTask}
-          onComplete={(taskId) => void updateTask(taskId, statusChange("Done"))}
-        />
+        {workspace && onOpenSprints ? (
+          <CurrentSprintCard workspace={workspace} tasks={tasks} onOpenSprints={onOpenSprints} />
+        ) : (
+          <SprintCard
+            lists={sprintLists(tasks, scope, directory, currentUserId, today)}
+            today={today}
+            contextOf={(task) => contextOf(task, scope, directory)}
+            onOpenTask={onOpenTask}
+            onComplete={(taskId) => void updateTask(taskId, statusChange("Done"))}
+          />
+        )}
         {area ? (
           <GoalsComingSoonCard />
         ) : (

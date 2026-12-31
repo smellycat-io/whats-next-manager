@@ -12,6 +12,7 @@ export const SECTION_LABELS: Record<Section, string> = {
   manager: "AI manager",
   chat: "Chat",
   settings: "Settings",
+  sprints: "Sprint goals",
 };
 
 // Where a section's levels read better than "Can change" and "Can see".
@@ -21,6 +22,7 @@ const LEVEL_WORDS: Partial<Record<Section, Partial<Record<AccessLevel, string>>>
   manager: { edit: "Can ask it", none: "Can't ask it" },
   chat: { edit: "Can post", view: "Can read" },
   settings: { edit: "Can rename and delete it", view: "Can't change them" },
+  sprints: { edit: "Can set them", view: "Can see them" },
 };
 const DEFAULT_WORDS: Record<AccessLevel, string> = { edit: "Can change", view: "Can see", none: "No access" };
 

@@ -56,6 +56,7 @@ import type {
   Workspace,
   WorkspaceMeetings,
   TaskOrders,
+  SprintGoal,
 } from "life-dashboard-shared-types";
 
 /** A non-2xx response, carrying the backend's `{ message }` when it sent one. */
@@ -348,6 +349,16 @@ export class ApiClient {
   /** A Workspace's Projects, by name. */
   listWorkspaceProjects(workspaceId: string): Promise<{ id: string; name: string }[]> {
     return this.request("GET", workspacePath(workspaceId, "/projects"));
+  }
+
+  /** A Workspace's sprint goals for sprints starting from `from` to `to`, both included (SPRINTS.md). */
+  listSprintGoals(workspaceId: string, from: string, to: string): Promise<SprintGoal[]> {
+    return this.request("GET", workspacePath(workspaceId, `/sprints?from=${from}&to=${to}`));
+  }
+
+  /** Sets one sprint's goal, by its first day; a blank goal clears it (resolves to null). Owners and Managers only. */
+  async saveSprintGoal(workspaceId: string, startDate: string, goal: string): Promise<SprintGoal | null> {
+    return (await this.request<SprintGoal | undefined>("PUT", workspacePath(workspaceId, `/sprints/${startDate}`), { goal })) ?? null;
   }
 
   /** A Workspace's meetings, newest first, and the Google account they're made as. */

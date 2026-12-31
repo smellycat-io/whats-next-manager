@@ -22,7 +22,7 @@ const project = (id: string, fields: Partial<Project> = {}): Project => ({
   priorityLevelId: null,
   ...fields,
 });
-const workspace = (id: string, areaIds: string[], role: Workspace["role"] = "owner"): Workspace => ({ id, name: id.toUpperCase(), role, priorityLevelId: null, areaIds });
+const workspace = (id: string, areaIds: string[], role: Workspace["role"] = "owner"): Workspace => ({ id, name: id.toUpperCase(), role, priorityLevelId: null, areaIds, sprintAnchor: null });
 const task = (id: string, fields: Partial<Task> = {}) => ({ id, name: id, projectId: null, areaIds: [], deadline: null, completed: false, status: "To Do", assignedToUserId: null, ...fields }) as Task;
 const row = (id: string, questions: string) => ({ id, tab: "programs", ledBy: null, position: 1, cells: { name: id, questions }, clientAnswer: null, taskId: null, updatedAt: "", updatedBy: "" }) as TrackerRow;
 

@@ -1,4 +1,4 @@
-import { invitedEmail } from "life-dashboard-task-rules";
+import { invitedEmail, invitedLabel } from "life-dashboard-task-rules";
 import { TableItem, getItem, userPk } from "../db/client";
 import { METADATA_SK, sortKeys } from "../db/keys";
 import { hiddenDocuments } from "../lib/desk-access";
@@ -55,7 +55,7 @@ export async function nameOf(space: Space): Promise<string> {
 export function taskPeopleWords(task: TableItem, emailOf: (userId: string) => string | undefined): string | null {
   const named = (userId: string) => {
     const invited = invitedEmail(userId);
-    return invited ? `${invited} (invited)` : (emailOf(userId) ?? "someone");
+    return invited ? invitedLabel(invited) : (emailOf(userId) ?? "someone");
   };
   const involved = (task.involvedUserIds as string[] | undefined) ?? [];
   const parts = [task.assignedToUserId && `Lead ${named(task.assignedToUserId as string)}`, involved.length && `involved ${involved.map(named).join(", ")}`].filter(Boolean);

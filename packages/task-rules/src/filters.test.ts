@@ -6,7 +6,7 @@ import { sortTasks } from "./task-views";
 
 const directory = new TaskDirectory({
   areas: [{ id: "life", name: "Personal" } as Area, { id: "build", name: "Building" } as Area],
-  workspaces: [{ id: "pmi", name: "PMI", role: "owner", priorityLevelId: null, areaIds: [] }],
+  workspaces: [{ id: "pmi", name: "PMI", role: "owner", priorityLevelId: null, areaIds: [], sprintAnchor: null }],
 });
 
 describe("swipeable lists", () => {
@@ -31,7 +31,7 @@ describe("swipeable lists", () => {
 describe("My tasks", () => {
   const shared = new TaskDirectory({
     projects: [{ id: "maf", name: "MAF", shared: true, role: "member", workspaceId: "pmi" } as never],
-    workspaces: [{ id: "pmi", name: "PMI", role: "staff", priorityLevelId: null, areaIds: [] }],
+    workspaces: [{ id: "pmi", name: "PMI", role: "staff", priorityLevelId: null, areaIds: [], sprintAnchor: null }],
   });
   const task = (id: string, fields: Partial<Task>) => ({ id, name: id, status: "To Do", projectId: "maf", areaIds: [], assignedToUserId: null, importance: null, ...fields }) as Task;
   const tasks = [

@@ -303,6 +303,29 @@ the date that's set is filled, and a key under the month says which is
 which. Today and Clear buttons sit beside the key. The phone doesn't edit
 these dates in a calendar.
 
+## Done and Undo
+
+- **Undo.** As soon as a task is marked done (its circle, a card dropped
+  in Done, or the task panel's status), a short message at the foot of
+  the window says "Done: <task>" with **Undo**, on web and phone, for
+  8 seconds or until another task is marked done (`UNDO_DONE_MS`). Undo
+  sends back the status it had and reopens it, which clears
+  `completedAt`; nothing else about it changed, so it's back exactly as
+  it was, priority and place included. It follows the manager's Undo:
+  keep what the task had before the change and send it back through the
+  same update. Each app's one `useTasks` keeps the task as it was
+  (`marksDone`, `undoDone` in task-rules `completion.ts`), and one
+  `UndoMessage` shows it: in the web's app shell and the phone's main
+  screen, so every screen that marks a task done gets it.
+- **Done today.** A view beside List and Kanban (web and phone) lists
+  the page's tasks finished today, most recent first (`doneToday`).
+  "Today" is the device's own day, by `completedAt` only, so a task done
+  long ago and edited today stays out. Your own pages show your own tasks
+  and the shared ones you lead or are Involved in (those reach you done
+  or not); an unassigned shared task leaves your own pages once done, as
+  in Kanban's Done, and shows in its Project's Done today. Every "Done
+  <date>" chip uses the device's day too (`finishedOn`).
+
 ## To-Dos view switcher
 
 Three interchangeable views over the same underlying task data — since
@@ -323,7 +346,8 @@ switching applies uniformly to every list/project, quick or structured:
   where it lives ("MAF · Trust formation · Sam"), a deadline chip on
   every row (red overdue, yellow today, "No deadline"), its people's
   initials (the Lead first, "–" for no Lead) and a priority picker, P1 to
-  P10 or none, which sets `importance`. Done tasks show in Kanban only.
+  P10 or none, which sets `importance`. Done tasks show in Kanban and Done
+  today (see Done and Undo).
 
   **Working through a list.** The open task's row stays marked, and while
   a task is open List and Kanban hold their order (`heldOrder` in

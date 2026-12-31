@@ -67,7 +67,8 @@ personal project's item).
 **Two-week sprint.** Tasks due in the next 14 days, plus overdue ones,
 in the usual order (ARCHITECTURE.md, Sprint deadlines come before
 importance). The sprint is a rolling 14 days from today, not a fixed
-sprint. It has several lists, switched with chips and previous and next
+sprint, on Home, Areas and Projects. A Workspace's dashboard shows its
+current fixed sprint instead (`SPRINTS.md`). It has several lists, switched with chips and previous and next
 arrows: **Your tasks**, **All tasks**, then one per context: each
 Workspace and Area on Home, each Project in a Workspace, each program in
 a Project (by `programId`). Each list splits into this week and next

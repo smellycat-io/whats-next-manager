@@ -111,6 +111,12 @@ it("shows Kanban's Done column the last two weeks, counting the rest", () => {
   expect(older).toBe(1);
 });
 
+it("dates a finished task by this device's day, not UTC's", () => {
+  // Late in the evening here can already be tomorrow in UTC.
+  const lateTonight = new Date(2026, 11, 18, 23, 30).toISOString();
+  expect(deadlineChip(task("x", { completed: true, completedAt: lateTonight }), TODAY).label).toBe("Done Dec 18");
+});
+
 it("finishes by completedAt when it has one", () => {
   const done = task("x", { completed: true, completedAt: "2026-12-12T09:00:00Z", updatedAt: "2026-12-17T09:00:00Z" });
   expect(deadlineChip(done, TODAY).label).toBe("Done Dec 12");

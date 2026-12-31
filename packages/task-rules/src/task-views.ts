@@ -101,9 +101,10 @@ export interface DeadlineChip {
   tone: "overdue" | "today" | "plain";
 }
 
-/** When a done task was finished: `completedAt`, or `updatedAt` for one finished before that was kept. */
+/** The day a done task was finished, on this device's calendar: by `completedAt`, or `updatedAt` for one finished before that was kept. */
 export function finishedOn(task: Task): string | null {
-  return (task.completedAt ?? task.updatedAt)?.slice(0, 10) ?? null;
+  const at = task.completedAt ?? task.updatedAt;
+  return at ? localToday(new Date(at)) : null;
 }
 
 /** The chip every row shows: its deadline, or "No deadline". A done task shows when it was finished. */
