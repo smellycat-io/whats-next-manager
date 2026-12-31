@@ -27,7 +27,7 @@
   },
   "devDependencies": {
     "@types/express": "^5.0.6",
-    "@types/node": "^20.0.0",
+    "@types/node": "^26.6.12",
     "@types/supertest": "^7.2.1",
     "@types/web-push": "^3.6.4",
     "esbuild": "^0.25.0",
