@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import type { TaskUpdate } from "life-dashboard-shared-types";
 import { messageOf } from "../errors";
 import { useServices } from "../services";
@@ -11,6 +11,8 @@ export function useTaskUpdates(taskId: string, agentActive: boolean, sharedProje
   const { api } = useServices();
   const [updates, setUpdates] = useState<TaskUpdate[]>([]);
   const [error, setError] = useState<string | null>(null);
+  // Bumped to read it again, after an Undo or a change of the task's epic.
+  const [reads, setReads] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -31,7 +33,8 @@ export function useTaskUpdates(taskId: string, agentActive: boolean, sharedProje
       cancelled = true;
       clearInterval(timer);
     };
-  }, [api, taskId, agentActive, sharedProjectId]);
+  }, [api, taskId, agentActive, sharedProjectId, reads]);
 
-  return { updates, error };
+  const reload = useCallback(() => setReads((count) => count + 1), []);
+  return { updates, error, reload };
 }

@@ -385,6 +385,14 @@ describe("chats on a shared space", () => {
     expect(JSON.stringify(claude.mock.calls.at(-1)![0].messages.at(-1))).toContain('Waits on: \\"Finish the deck\\" (task_id deck)');
   });
 
+  it("read which epic a task is in, by name", async () => {
+    putItem({ pk: "WORKSPACE#pin", sk: "EPIC#trust", type: "EPIC", name: "Form the MAF trust", ownerUserId: "sam", status: "Open", taskIds: ["brief"] });
+    putItem({ pk: "PROJECT#maf", sk: "TASK#brief", type: "TASK", name: "Send the brief", status: "To Do", completed: false, projectId: "maf", epicId: "trust" });
+    claude.mockResolvedValueOnce(calls("read_task", { task_id: "brief" })).mockResolvedValueOnce(says("It's part of forming the trust."));
+    await ask("/workspaces/pin", "What's the brief part of?");
+    expect(JSON.stringify(claude.mock.calls.at(-1)![0].messages.at(-1))).toContain('Epic: \\"Form the MAF trust\\"');
+  });
+
   it("set a task's Lead and who's Involved, someone invited included, behind Do it, with Undo", async () => {
     putItem({ pk: "PROJECT#maf", sk: "TASK#brief", type: "TASK", name: "Send the brief", status: "To Do", completed: false, projectId: "maf" });
     putItem({ pk: "WORKSPACE#pin", sk: "EMAIL_INVITE#curt@example.com", type: "EMAIL_INVITE", email: "curt@example.com", role: "staff" });

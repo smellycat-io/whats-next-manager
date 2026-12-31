@@ -14,6 +14,7 @@ import { createSharedProject, deleteSharedProject } from "../lib/shared-projects
 import { roleInSpace, spaceAccess } from "../lib/space-access";
 import { type Space, type SpaceKind, spaceFrom } from "../lib/spaces";
 import { spaceTasks, workspaceProjects } from "../lib/space-tasks";
+import { getEpic, workspaceOfProject } from "../lib/epics";
 import { TaskTarget, createTask } from "../lib/task-create";
 import { type TaskFields, deleteTask, taskUpdatesPrefix } from "../lib/tasks";
 import { updateTask } from "../lib/task-update";
@@ -320,17 +321,25 @@ export async function readTask(actions: ActionContext, taskId: string): Promise<
     typeof task.estimatedCost === "number" && `estimated $${task.estimatedCost}`,
     task.costUnknown && "cost unknown",
   ].filter(Boolean);
+  const epic = await epicOfTask(target, task);
   const blockerIds = (task.blockedByTaskIds as string[] | undefined) ?? [];
   const blockers = blockerIds.length ? (await queryByPk(target.pk, sortKeys.task.prefix)).filter((item) => blockerIds.includes(sortKeys.task.idOf(item))) : [];
   return [
     `Task "${task.name}" (id ${taskId}): ${facts.join(", ")}`,
     `Description: ${(task.description as string | undefined) || "none"}`,
+    ...(epic ? [`Epic: "${epic}"`] : []),
     `Waits on: ${blockers.length ? blockers.map((item) => `"${item.name}" (task_id ${sortKeys.task.idOf(item)})`).join(", ") : "nothing"}`,
     `## Comments (${comments.length})`,
     ...(comments.length ? comments.map(line) : ["None."]),
     `## Progress (latest ${progress.length})`,
     ...(progress.length ? progress.map(line) : ["None."]),
   ].join("\n");
+}
+
+/** The name of the epic a Workspace Project's task is in (EPICS.md), if any. */
+async function epicOfTask(target: TaskTarget, task: TableItem): Promise<string | null> {
+  const workspaceId = task.epicId && target.sharedProjectId ? await workspaceOfProject(target.sharedProjectId) : null;
+  return workspaceId ? (((await getEpic(workspaceId, task.epicId as string))?.name as string | undefined) ?? null) : null;
 }
 
 /** The task's fields as the update would send them: status carries completed, waiting is blockedByTaskIds, and the Lead and Involved are found by email. */

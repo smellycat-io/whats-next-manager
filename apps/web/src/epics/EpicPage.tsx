@@ -1,0 +1,140 @@
+import { useState } from "react";
+import { can } from "life-dashboard-shared-types";
+import { deskTaskProjects, epicSummary, epicTasks, localToday, memberName, placeTask, statusChange, waitingLookup } from "life-dashboard-task-rules";
+import { shortDate } from "../dates";
+import { useDragReorder } from "../layout/useDragReorder";
+import { ConfirmButton } from "../projects/ConfirmButton";
+import { hashFor } from "../tasks/filter";
+import { QuickAddTask } from "../tasks/QuickAddTask";
+import { TASK_ID_DRAG_TYPE } from "../tasks/TaskCard";
+import { TaskGroup } from "../tasks/TaskList";
+import type { TasksState } from "../tasks/useTasks";
+import { EpicForm } from "./EpicForm";
+import { EpicHeader } from "./EpicHeader";
+import { useEpics } from "./useEpics";
+import { useWorkspacePeople } from "./useWorkspacePeople";
+
+interface EpicPageProps {
+  workspaceId: string;
+  epicId: string;
+  tasksState: TasksState;
+  selectedTaskId: string | null;
+  onOpenTask: (taskId: string) => void;
+}
+
+const counted = (count: number) => `${count} task${count === 1 ? "" : "s"}`;
+
+/**
+ * An epic's page (EPICS.md): where it stands, its tasks in the order
+ * everyone shares, Add a task straight into it, and Close epic, which it
+ * suggests once every task is done. A closed epic stays here to read.
+ */
+export function EpicPage({ workspaceId, epicId, tasksState, selectedTaskId, onOpenTask }: EpicPageProps) {
+  const { allTasks, directory, updateTask, refresh } = tasksState;
+  const { epics, error, update, remove, saveTaskOrder } = useEpics(workspaceId);
+  const people = useWorkspacePeople(workspaceId);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const epic = epics?.find((each) => each.id === epicId);
+  const workspace = directory.workspace(workspaceId);
+  const canEdit = workspace !== undefined && can(workspace.role, "epics", "edit");
+  const tasks = epic ? epicTasks(epic, allTasks) : [];
+  const reorderable = canEdit && epic?.status === "Open";
+  const drag = useDragReorder({
+    type: TASK_ID_DRAG_TYPE,
+    disabled: !reorderable,
+    onDrop: (taskId, target) => void saveTaskOrder(epicId, placeTask(tasks.map((task) => task.id), taskId, target)),
+  });
+  const back = hashFor({ kind: "workspace", id: workspaceId });
+
+  if (epics === null) return <p className="empty">{error ?? "Loading…"}</p>;
+  if (!epic) {
+    return (
+      <p className="empty">
+        This epic isn't here any more. <a href={back}>Back to {workspace?.name ?? "the Workspace"}</a>
+      </p>
+    );
+  }
+
+  const today = localToday();
+  const summary = epicSummary(epic, tasks, allTasks, directory, today);
+  const project = epic.projectId ? directory.project(epic.projectId) : undefined;
+  const owner = people.find((person) => person.userId === epic.ownerUserId);
+  const open = epic.status === "Open";
+  // Into its Project, or for one across the Workspace, any of its Projects the person can add tasks to.
+  const choices = deskTaskProjects({ kind: "workspace", id: workspaceId }, directory).filter((each) => !epic.projectId || each.id === epic.projectId);
+
+  return (
+    <div className="epic-page">
+      <p className="breadcrumb">
+        <a href={back}>{workspace?.name ?? "Workspace"}</a> / {project && <a href={hashFor({ kind: "project", id: project.id })}>{project.name}</a>}
+        {project && " / "}Epic
+      </p>
+      <EpicHeader epic={epic} summary={summary} ownerName={owner ? memberName(owner) : "Someone"} projectName={project?.name ?? null} onOpenTask={onOpenTask}>
+        {!open && epic.closedAt && <p className="hint">Closed {shortDate(epic.closedAt)}. It stays here to read.</p>}
+        {summary.canClose && <p className="epic-suggest">Every task is done.{canEdit ? " Close the epic?" : " An Owner or Manager can close it."}</p>}
+        {canEdit && (
+          <div className="epic-actions">
+            {open ? (
+              <button type="button" className={summary.canClose ? "primary" : "outline-button"} onClick={() => void update(epic.id, { status: "Closed" })}>
+                Close epic
+              </button>
+            ) : (
+              <button type="button" className="outline-button" onClick={() => void update(epic.id, { status: "Open" })}>
+                Reopen
+              </button>
+            )}
+            <button type="button" className="link-button" aria-expanded={settingsOpen} onClick={() => setSettingsOpen((shown) => !shown)}>
+              Epic settings
+            </button>
+          </div>
+        )}
+      </EpicHeader>
+      {error && <p className="status error">{error}</p>}
+      {settingsOpen && (
+        <section className="dash-card" aria-label="Epic settings">
+          <EpicForm
+            workspaceId={workspaceId}
+            directory={directory}
+            initial={epic}
+            submitLabel="Save"
+            onSave={async (fields) => {
+              const saved = await update(epic.id, fields);
+              if (saved) setSettingsOpen(false);
+              return saved;
+            }}
+            onCancel={() => setSettingsOpen(false)}
+          />
+          <ConfirmButton
+            confirmLabel={tasks.length ? `Delete it; ${counted(tasks.length)} stay in their project with no epic` : "Delete the epic"}
+            onConfirm={() =>
+              void remove(epic.id).then((done) => {
+                if (!done) return;
+                void refresh();
+                window.location.hash = project ? hashFor({ kind: "project", id: project.id }) : back;
+              })
+            }
+          >
+            Delete epic
+          </ConfirmButton>
+        </section>
+      )}
+      <div className="task-list" {...drag.zone("epic")}>
+        <TaskGroup
+          name="Tasks"
+          tasks={tasks}
+          waitingOn={waitingLookup(allTasks, today)}
+          directory={directory}
+          today={today}
+          selectedTaskId={selectedTaskId}
+          onSelect={onOpenTask}
+          onComplete={(taskId) => void updateTask(taskId, statusChange("Done"))}
+          onPriority={(taskId, importance) => void updateTask(taskId, { importance })}
+          drag={reorderable ? { hook: drag, zone: "epic" } : undefined}
+        />
+        {tasks.length === 0 && <p className="empty">No tasks yet. Add one here, or pick this epic in a task's details.</p>}
+        {reorderable && tasks.length > 1 && <p className="hint">Drag a task to change the epic's order; everyone sees the same order.</p>}
+      </div>
+      {open && <QuickAddTask choices={choices} fields={{ epicId: epic.id }} placeholder="What's a step toward this?" tasksState={tasksState} />}
+    </div>
+  );
+}

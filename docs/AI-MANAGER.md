@@ -127,8 +127,8 @@ One manager per space, used in a chat panel on the space's page.
   on, and keeps their ids, so Do it sets exactly those. The proposal names the task as it is now and the change
   in words ("Change task: Walk daily (due 2027-02-01, marked done)"); a
   wrong id goes back to the model at once. `read_task` shows a task in
-  full first (fields, description, what it waits on, every comment,
-  latest progress), and
+  full first (fields, description, its epic's name (EPICS.md), what it
+  waits on, every comment, latest progress), and
   the manager reads it before changing or answering about a task;
   @manager in a task's comments gets an answer there (COLLABORATION.md,
   Task comments). It runs through the app's own

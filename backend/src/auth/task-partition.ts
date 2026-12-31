@@ -1,6 +1,7 @@
 import { NextFunction, Request, Response } from "express";
 import { projectPk, userPk } from "../db/client";
 import { type ProjectRole, assertMeets } from "../lib/project-roles";
+import type { TaskTarget } from "../lib/task-create";
 import { COST_FIELDS } from "../lib/tasks";
 import { requireProjectRole } from "./project-access";
 
@@ -17,6 +18,11 @@ declare module "express-serve-static-core" {
     /** The caller's role over these tasks: owner of their own, or their role on the shared Project. */
     taskRole: ProjectRole;
   }
+}
+
+/** Where the request's tasks live, and who's asking. */
+export function taskTargetOf(req: Request): TaskTarget {
+  return { pk: req.taskPk, sharedProjectId: req.sharedProjectId, userId: req.userId, actorUserId: req.actorUserId };
 }
 
 /** For /tasks: the tasks are the user's own. Runs after requireUserId. */

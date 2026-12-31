@@ -3711,11 +3711,13 @@ button.calendar-day[aria-pressed="true"] .mark-deadline {
   background: var(--surface-sunk);
   font-size: 13px;
 }
-.desk-form {
+.desk-form,
+.epic-form {
   display: grid;
   gap: var(--space-sm);
 }
-.desk-form label {
+.desk-form label,
+.epic-form label {
   display: grid;
   gap: var(--space-xs);
 }
@@ -3758,12 +3760,12 @@ button.calendar-day[aria-pressed="true"] .mark-deadline {
 .past-chats .link-button {
   text-align: left;
 }
-.desk-add-task {
+.quick-add-task {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-sm);
 }
-.desk-add-task input {
+.quick-add-task input {
   flex: 1 1 14rem;
 }
 .desk-form-actions {
@@ -4026,4 +4028,96 @@ button.calendar-day[aria-pressed="true"] .mark-deadline {
 .sprint-row-detail {
   display: grid;
   gap: var(--space-xs);
+}
+
+/* Epics (EPICS.md): the epic page and the Epics section on Project, desk and Workspace pages. */
+.epic-page {
+  display: grid;
+  gap: var(--space-lg);
+  max-width: 64rem;
+}
+
+.epic-header {
+  display: grid;
+  gap: var(--space-sm);
+}
+
+.epic-meta,
+.epic-result,
+.epic-next,
+.epic-waiting,
+.epic-suggest {
+  margin: 0;
+}
+
+.epic-meta {
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.epic-result {
+  font-size: 1.05rem;
+}
+
+.epic-waiting {
+  color: var(--muted);
+}
+
+.epic-suggest {
+  font-weight: 600;
+}
+
+.epic-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-sm);
+}
+
+.epic-rows {
+  display: grid;
+  gap: var(--space-sm);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.epic-row {
+  display: grid;
+  gap: var(--space-xs);
+  padding: var(--space-sm) var(--space-md);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.epic-row[draggable="true"] {
+  cursor: grab;
+}
+
+.epic-row-when {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-sm);
+}
+
+.epic-row-name {
+  font-weight: 600;
+}
+
+.epic-row .epic-next,
+.epic-row .epic-waiting {
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.epics-closed summary {
+  cursor: pointer;
+  color: var(--muted);
+}
+
+.epics-closed .epic-rows {
+  margin-top: var(--space-sm);
 }

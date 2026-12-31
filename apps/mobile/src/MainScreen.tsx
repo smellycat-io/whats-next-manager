@@ -1,6 +1,6 @@
 import { type ReactNode, useEffect, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
-import type { Desk } from "life-dashboard-shared-types";
+import type { Desk, Epic } from "life-dashboard-shared-types";
 import { type DeskSpace, deskNamesOf, filterKey, type SpaceItem, type TaskFilter } from "life-dashboard-task-rules";
 import { useServices } from "./services";
 import { chatSummary, useWorkspaceChats } from "life-dashboard-team-chat";
@@ -12,6 +12,7 @@ import { BudgetScreen, type BudgetScope } from "./budget/BudgetScreen";
 import { usePreviews } from "./usePreviews";
 import { type DashboardOf, DashboardScreen } from "./dashboard/DashboardScreen";
 import { DeskScreen } from "./desks/DeskScreen";
+import { EpicScreen } from "./epics/EpicScreen";
 import { DeskNamesContext, useDesksOf } from "./desks/useDesksOf";
 import { LadderScreen } from "./ladder/LadderScreen";
 import { TaskScreen } from "./tasks/TaskScreen";
@@ -51,6 +52,8 @@ export function MainScreen({ onSignOut }: { onSignOut: () => void }) {
   const [editingLadder, setEditingLadder] = useState(false);
   // A desk opened from a dashboard shows over Home; a task opened from it shows over the desk.
   const [openDesk, setOpenDesk] = useState<{ space: Desk["space"]; deskId: string } | null>(null);
+  // An epic opened from a dashboard or desk shows over it (EPICS.md).
+  const [openEpic, setOpenEpic] = useState<Pick<Epic, "workspaceId" | "id"> | null>(null);
   const { allTasks, directory, error, updateTask } = tasksState;
   const { api } = useServices();
   const workspaces = directory.workspacesByName();
@@ -87,15 +90,19 @@ export function MainScreen({ onSignOut }: { onSignOut: () => void }) {
         <View style={styles.screen} accessibilityElementsHidden={Boolean(openTask)} importantForAccessibility={openTask ? "no-hide-descendants" : "auto"}>
           {editingLadder ? (
             <LadderScreen tasksState={tasksState} onBack={() => setEditingLadder(false)} />
+          ) : openEpic && tab === "home" ? (
+            withDeskNames(<EpicScreen key={openEpic.id} workspaceId={openEpic.workspaceId} epicId={openEpic.id} tasksState={tasksState} onOpenTask={openTaskScreen} onBack={() => setOpenEpic(null)} />)
           ) : openDesk && tab === "home" ? (
-            withDeskNames(<DeskScreen key={openDesk.deskId} space={openDesk.space} deskId={openDesk.deskId} tasksState={tasksState} onOpenTask={openTaskScreen} onBack={() => setOpenDesk(null)} />)
+            withDeskNames(
+              <DeskScreen key={openDesk.deskId} space={openDesk.space} deskId={openDesk.deskId} tasksState={tasksState} currentUserId={currentUserId} onOpenTask={openTaskScreen} onOpenEpic={setOpenEpic} onBack={() => setOpenDesk(null)} />,
+            )
           ) : (
             tabs()
           )}
         </View>
         {openTask && (
           <View style={styles.overlay}>
-            <TaskScreen task={openTask} tasks={allTasks} directory={directory} error={error} onUpdate={(fields) => void updateTask(openTask, fields)} onBack={() => setOpenTaskId(null)} />
+            <TaskScreen task={openTask} tasks={allTasks} directory={directory} error={error} onUpdate={(fields) => void updateTask(openTask, fields)} onRefresh={() => void tasksState.refresh()} onBack={() => setOpenTaskId(null)} />
           </View>
         )}
         <UndoMessage task={tasksState.justDone} onUndo={tasksState.undoJustDone} />
@@ -130,6 +137,7 @@ export function MainScreen({ onSignOut }: { onSignOut: () => void }) {
               }}
               onBack={dashboard.kind === "home" ? undefined : () => setDashboard({ kind: "home" })}
               onOpenDesk={(desk) => setOpenDesk({ space: desk.space, deskId: desk.id })}
+              onOpenEpic={setOpenEpic}
             />
           )}
           {tab === "todos" && <TodosScreen key={todosStart ? filterKey(todosStart) : "todos"} tasksState={tasksState} listVisits={listVisits} startAt={todosStart} onOpenTask={openTaskScreen} onSignOut={onSignOut} />}

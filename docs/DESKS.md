@@ -86,7 +86,8 @@ the same order.
    task** (for a missing task).
 4. **Tasks:** the desk's open tasks, each with its date and a word on
    its state ("Report attached", "Waiting on research"), plus **Add a
-   task**.
+   task**. Then, on a desk in a Workspace or one of its Projects, the
+   desk's **Epics** (EPICS.md), in the desk's own shared order.
 5. **Reports:** every report, newest first, linking to **All in
    Documents**.
 6. **What this desk covers:** its text, with **Edit**. "The manager uses
