@@ -217,6 +217,45 @@ button.quiet:hover {
   color: var(--muted);
 }
 
+/* Forgot password: a plain page, not the sign-in card, so it doesn't read as signing in. */
+
+.forgot-password {
+  min-height: 100vh;
+  padding: 12vh var(--space-xl) var(--space-xl);
+}
+
+.forgot-password form {
+  width: min(26rem, 100%);
+  margin: 0 auto;
+  display: grid;
+  gap: var(--space-lg);
+}
+
+.forgot-password h1 {
+  margin: 0;
+  font-size: 1.5rem;
+}
+
+.forgot-password p {
+  margin: 0;
+}
+
+.forgot-password label {
+  display: grid;
+  gap: var(--space-xs);
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+
+.forgot-password button[type="submit"] {
+  justify-self: start;
+}
+
+.sign-in .forgot-link {
+  margin-top: calc(-1 * var(--space-sm));
+  font-size: 0.85rem;
+}
+
 .link-button {
   background: none;
   border: 0;
