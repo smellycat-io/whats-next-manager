@@ -1,5 +1,5 @@
 import type { ProjectMember } from "life-dashboard-shared-types";
-import { memberName } from "life-dashboard-task-rules";
+import { personLabel } from "life-dashboard-task-rules";
 
 interface AssigneePickerProps {
   /** What the choice is for, e.g. "Lead". */
@@ -18,7 +18,7 @@ export function AssigneePicker({ label, choices, value, onChange, disabled }: As
       <option value="">No one</option>
       {choices.map((member) => (
         <option key={member.userId} value={member.userId}>
-          {member.pending ? `${member.email} (invited)` : memberName(member)}
+          {personLabel(member)}
         </option>
       ))}
     </select>

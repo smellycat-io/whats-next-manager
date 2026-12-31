@@ -16,6 +16,16 @@ export function invitedPersonId(email: string): string {
   return `${INVITED}${email.toLowerCase()}`;
 }
 
+/** How everyone sees someone invited who hasn't joined yet, in pickers and chips: their email, tagged Invited. */
+export function invitedLabel(email: string): string {
+  return `${email} · Invited`;
+}
+
+/** A Project's person as the pickers list them: by name, or someone invited by their email, tagged Invited. */
+export function personLabel(person: ProjectMember): string {
+  return person.pending && person.email ? invitedLabel(person.email) : memberName(person);
+}
+
 /** The email of someone invited who hasn't joined yet, or null for anyone else. */
 export function invitedEmail(personId: string): string | null {
   return personId.startsWith(INVITED) ? personId.slice(INVITED.length) : null;
@@ -80,7 +90,7 @@ export interface TaskPerson {
 function personOf(userId: string, people: ProjectMember[], lead: boolean): TaskPerson {
   const email = invitedEmail(userId);
   const member = people.find((person) => person.userId === userId);
-  const name = email ? `${email} (invited)` : member ? memberName(member) : "Someone";
+  const name = email ? invitedLabel(email) : member ? memberName(member) : "Someone";
   return { userId, name, initial: name.charAt(0).toUpperCase(), lead, pending: email !== null };
 }
 
