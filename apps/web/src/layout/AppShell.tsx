@@ -14,6 +14,7 @@ import { chatHash, chatTargetFromHash } from "../chat/chat-hash";
 import { type WorkspaceChats, chatSummary } from "life-dashboard-team-chat";
 import { useTeamChats } from "../chat/TeamChatsContext";
 import { Heading } from "./Heading";
+import { UndoMessage } from "./UndoMessage";
 
 interface AppShellProps {
   tasksState: TasksState;
@@ -196,6 +197,7 @@ export function AppShell({ tasksState, filter, onSignOut, children }: AppShellPr
         </button>
       </nav>
       <main className="content">{children}</main>
+      <UndoMessage task={tasksState.justDone} onUndo={tasksState.undoJustDone} />
     </div>
   );
 }

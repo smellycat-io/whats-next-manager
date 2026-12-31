@@ -7,6 +7,7 @@ export * from "./due";
 export * from "./filing";
 export * from "./filters";
 export * from "./members";
+export * from "./completion";
 export * from "./ordering";
 export * from "./task-views";
 export * from "./time";

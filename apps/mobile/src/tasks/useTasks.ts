@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AppState } from "react-native";
 import type { Task, TaskInput } from "life-dashboard-shared-types";
-import { localToday, mergeProjectLoads, projectLoadError, TASKS_REFRESH_SECONDS, TaskDirectory } from "life-dashboard-task-rules";
+import { localToday, marksDone, mergeProjectLoads, projectLoadError, TASKS_REFRESH_SECONDS, TaskDirectory, UNDO_DONE_MS, undoDone } from "life-dashboard-task-rules";
 import { messageOf } from "../errors";
 import { useServices } from "../services";
 
@@ -17,6 +17,10 @@ export interface TasksState {
   /** Adds a task to Unsorted, for the dispatcher to file; resolves to whether it saved. */
   addTask: (name: string) => Promise<boolean>;
   updateTask: (task: Task, fields: TaskInput) => Promise<void>;
+  /** The task just marked done, as it was before, while Undo is offered (ARCHITECTURE.md, Done and Undo). */
+  justDone: Task | null;
+  /** Puts the task just marked done back as it was. */
+  undoJustDone: () => void;
   /** Deletes a task for good. */
   removeTask: (task: Task) => Promise<void>;
   /** Reloads Areas, projects and tasks. */
@@ -35,6 +39,7 @@ export function useTasks(): TasksState {
   const [directory, setDirectory] = useState(TaskDirectory.empty);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [justDone, setJustDone] = useState<Task | null>(null);
 
   const loadTasks = useCallback(async () => {
     try {
@@ -109,6 +114,8 @@ export function useTasks(): TasksState {
   const updateTask = useCallback(
     async (task: Task, fields: TaskInput) => {
       const sharedProjectId = directory.sharedProjectOf(task)?.id;
+      // Marked done from anywhere, it's offered back with Undo.
+      if (marksDone(task, fields)) setJustDone(task);
       // Shown right away; a failed save puts the server's copy back.
       setTasks((current) => current.map((each) => (each.id === task.id ? { ...each, ...fields } : each)));
       try {
@@ -125,6 +132,19 @@ export function useTasks(): TasksState {
     },
     [api, directory, loadTasks],
   );
+
+  // The offer lasts a few seconds, or until another task is marked done.
+  useEffect(() => {
+    if (!justDone) return;
+    const timer = setTimeout(() => setJustDone(null), UNDO_DONE_MS);
+    return () => clearTimeout(timer);
+  }, [justDone]);
+
+  const undoJustDone = useCallback(() => {
+    if (!justDone) return;
+    setJustDone(null);
+    void updateTask(justDone, undoDone(justDone));
+  }, [justDone, updateTask]);
 
   const removeTask = useCallback(
     async (task: Task) => {
@@ -143,5 +163,5 @@ export function useTasks(): TasksState {
 
   const allTasks = useMemo(() => [...tasks, ...otherShared], [tasks, otherShared]);
 
-  return { tasks, allTasks, directory, loading, error, addTask, updateTask, removeTask, refresh };
+  return { tasks, allTasks, directory, loading, error, addTask, updateTask, justDone, undoJustDone, removeTask, refresh };
 }
