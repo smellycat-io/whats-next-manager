@@ -53,8 +53,15 @@ rule's name.
 ## Two-step sign-in
 
 Anyone can turn on codes from an authenticator app under Account
-(Cognito TOTP; no SMS). Sign-in and password links answer the same
-whether or not an account exists, so nobody can find out who has one.
+(Cognito TOTP; no SMS).
+
+Whether an email has an account: the phone's Cognito client hides it
+(PreventUserExistenceErrors), so its sign-in and Forgot password answer
+the same either way ("If … has an account, we sent it a link"). The
+web's client doesn't hide it: sign-in and Forgot password say when no
+account uses the email ("No account uses that email."). Cognito's own
+per-account limits on password-link requests apply; there is no
+per-address or per-IP limit of our own.
 
 ## Your data
 

@@ -549,7 +549,8 @@ own tokens.
 - **Tasks shown:** the user's personal tasks plus the shared tasks that
   reach them (`GET /tasks/mine`), like the web app's "All to-dos".
 - **Sign-in** is the app's own email/password form using SRP against
-  the mobile app client, with "Forgot your password? Email me a link".
+  the mobile app client. "Forgot password?" opens its own Forgot password
+  screen (see the web's Set a password below).
   Creating and verifying an account happens in the web app, since the
   emailed links open it.
 - **Token storage: AsyncStorage**, under an `auth:` prefix, so a
@@ -652,7 +653,10 @@ worth its own UI, given how much this app is expected to keep growing.
   links into the web app; the email and code ride in the fragment, so
   they never reach CloudFront. Every other Cognito email keeps its
   default text.
-  - **Set a password:** "Forgot your password? Email me a link" starts
+  - **Set a password:** "Forgot password?" under the password field
+    opens a separate Forgot password screen (email, filled in from
+    sign-in, and "Send reset link", then "Send again" after a short wait;
+    shared logic in `packages/auth/src/password-link.ts`). It starts
     Cognito's forgot-password flow, whose email becomes a link to
     `<web app>/#set-password?email=…&code=…`. That screen sets the
     password and signs straight in. The link works for one hour; an
@@ -732,8 +736,8 @@ worth its own UI, given how much this app is expected to keep growing.
   without `--message-action SUPPRESS`, or with `RESEND`): Cognito won't
   send a set-password link to such an account, and the app has no
   temporary-password screen. The second step also fixes an account left
-  in that state. The person can instead use "Forgot your password? Email
-  me a link" on the sign-in form after the first two steps.
+  in that state. The person can instead use "Forgot password?" on the
+  sign-in form after the first two steps.
   Otherwise, people make their own accounts (COLLABORATION.md, Signing
   up).
 - **S3** — a private files bucket for Drive uploads, which browsers reach only
