@@ -8,7 +8,7 @@ import { TextField } from "../TextField";
 import { colors, spacing, type } from "../theme";
 import { AddTaskBar } from "./AddTaskBar";
 import { FilingCheck } from "./FilingCheck";
-import { SwipeLists } from "./SwipeLists";
+import { SwipeLists, type TodosView } from "./SwipeLists";
 import type { ListVisits } from "./useListVisits";
 import type { TasksState } from "./useTasks";
 import { useTaskOrders } from "./useTaskOrders";
@@ -23,12 +23,18 @@ interface TodosScreenProps {
   onSignOut: () => void;
 }
 
+const TODOS_VIEWS: { view: TodosView; label: string }[] = [
+  { view: "list", label: "List" },
+  { view: "kanban", label: "Kanban" },
+  { view: "done", label: "Done today" },
+];
+
 /** The to-dos, as lists to swipe between. */
 export function TodosScreen({ tasksState, listVisits, startAt, onOpenTask, onSignOut }: TodosScreenProps) {
   const { tasks, directory, loading, error, addTask, updateTask, refresh } = tasksState;
   // The search narrows every list to the open tasks that match (task-rules matchesSearch, as on the web).
   const [query, setQuery] = useState("");
-  const [view, setView] = useState<"list" | "kanban">("list");
+  const [view, setView] = useState<TodosView>("list");
   const taskOrders = useTaskOrders();
   return (
     <View style={styles.screen}>
@@ -49,7 +55,7 @@ export function TodosScreen({ tasksState, listVisits, startAt, onOpenTask, onSig
       />
       <FilingCheck tasks={tasks} directory={directory} onUpdate={(task, fields) => void updateTask(task, fields)} />
       <View style={styles.views}>
-        <ViewSwitch views={[{ view: "list", label: "List" }, { view: "kanban", label: "Kanban" }]} current={view} onChange={setView} />
+        <ViewSwitch views={TODOS_VIEWS} current={view} onChange={setView} />
       </View>
       {error && <StatusMessage text={error} error />}
       {taskOrders.error && <StatusMessage text={taskOrders.error} error />}

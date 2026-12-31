@@ -15,7 +15,8 @@ interface TaskRowProps {
   /** What it waits on before it can start; shown, and the row dimmed, until then. */
   waiting: Waiting;
   onOpen: (taskId: string) => void;
-  onComplete: (task: Task) => void;
+  /** Given, an open row's circle marks it done. */
+  onComplete?: (task: Task) => void;
   /** From useDragReorder, where it can be dragged: long-press picks it up. */
   drag?: { hook: DragReorder; zone: string };
 }
@@ -44,7 +45,7 @@ export function TaskRow({ task, directory, waiting, onOpen, onComplete, drag }: 
       accessibilityState={{ selected: opened }}
       style={({ pressed }) => [styles.row, opened && styles.opened, isWaiting(waiting) && styles.waiting, pressed && styles.pressed, lifted && styles.lifted]}
     >
-      {directory.canEdit(task) && (
+      {onComplete && directory.canEdit(task) && !task.completed && (
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={`Mark "${task.name}" done`}

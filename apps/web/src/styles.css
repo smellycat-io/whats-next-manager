@@ -438,6 +438,43 @@ button.nav-add {
   min-width: 0;
 }
 
+/* Undo after marking a task done (ARCHITECTURE.md, Done and Undo): one
+   message at the foot of the window, wherever it was marked done. */
+.undo-message-region {
+  position: fixed;
+  left: 50%;
+  bottom: var(--space-xl);
+  transform: translateX(-50%);
+  z-index: 30;
+  max-width: calc(100vw - 2 * var(--space-lg));
+}
+
+.undo-message {
+  display: flex;
+  align-items: center;
+  gap: var(--space-lg);
+  padding: var(--space-md) var(--space-lg);
+  border-radius: var(--radius-pill);
+  background: var(--brand);
+  color: var(--brand-text);
+  box-shadow: 0 0 0 1px var(--border);
+}
+
+.undo-message-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.undo-message-button {
+  background: none;
+  border: 0;
+  padding: 0;
+  color: var(--signal);
+  font-weight: 600;
+  cursor: pointer;
+}
+
 /* To-Dos */
 
 .todos {

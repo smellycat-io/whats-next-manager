@@ -23,6 +23,7 @@ import { AddTaskForm } from "./AddTaskForm";
 import { FilingCheck } from "./FilingCheck";
 import { filterTitle, hashFor, matchesFilter, type TaskFilter } from "./filter";
 import { ArchiveView } from "./ArchiveView";
+import { DoneToday } from "./DoneToday";
 import { KanbanBoard } from "./KanbanBoard";
 import { TASK_GROUPINGS, areaParts, deskNamesOf, deskSpacesOfPage, type DropTarget, filterKey, followsManualOrder, involvedTasks, localToday, ownDesks, matchesSearch, matchSummary, searchWords, placeTask, sortTasks, statusChange, type TaskGrouping, type TaskSort, waitingLookup, withManualOrder } from "life-dashboard-task-rules";
 import { TaskControls } from "./TaskControls";
@@ -33,12 +34,13 @@ import { TaskPanel } from "./TaskPanel";
 import type { TasksState } from "./useTasks";
 import { Heading } from "../layout/Heading";
 
-type View = "dashboard" | "list" | "kanban" | "deadlines" | "tracker" | "questions" | "chat" | "budget" | "documents" | "manager";
+type View = "dashboard" | "list" | "kanban" | "done" | "deadlines" | "tracker" | "questions" | "chat" | "budget" | "documents" | "manager";
 
 const VIEW_LABELS: Record<View, string> = {
   dashboard: "Dashboard",
   list: "List",
   kanban: "Kanban",
+  done: "Done today",
   deadlines: "Deadlines",
   tracker: "Tracker",
   questions: "Questions",
@@ -112,6 +114,7 @@ export function TodosPage({ tasksState, filter, deskId = null, currentUserId }: 
       ["dashboard", space !== null],
       ["list", true],
       ["kanban", true],
+      ["done", true],
       ["deadlines", space !== null],
       ["tracker", hasTracker && space !== null],
       ["questions", Boolean(workspace || project || area)],
@@ -324,6 +327,8 @@ export function TodosPage({ tasksState, filter, deskId = null, currentUserId }: 
             <p className="empty">Loading…</p>
           ) : showing === "list" ? (
             <TaskList {...viewProps} tasks={openTasks} grouping={shownGrouping} emptyText={searching ? "No open tasks match. Done ones are in Kanban." : undefined} onComplete={(taskId) => moveTask(taskId, "Done")} onReorder={reorderable ? reorder : undefined} />
+          ) : showing === "done" ? (
+            <DoneToday {...viewProps} tasks={shownTasks} />
           ) : archiveOpen ? (
             <ArchiveView {...viewProps} tasks={sortedTasks} onReopen={(taskId) => moveTask(taskId, "To Do")} onDelete={(taskId) => void removeTask(taskId)} onBack={() => setArchiveOpen(false)} />
           ) : (

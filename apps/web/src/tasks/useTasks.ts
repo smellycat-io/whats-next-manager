@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Area, AreaInput, Project, ProjectInput, Task, TaskInput, Workspace } from "life-dashboard-shared-types";
 import { api } from "../api";
 import { messageOf } from "../errors";
-import { localToday, mergeProjectLoads, projectLoadError, TASKS_REFRESH_SECONDS, TaskDirectory } from "life-dashboard-task-rules";
+import { localToday, marksDone, mergeProjectLoads, projectLoadError, TASKS_REFRESH_SECONDS, TaskDirectory, UNDO_DONE_MS, undoDone } from "life-dashboard-task-rules";
 import { destinationFields, destinationFor, type Placement } from "./placement";
 import { pageIsVisible } from "../page-visible";
 
@@ -29,6 +29,10 @@ export interface TasksState {
   error: string | null;
   addTask: (task: NewTask, destination: NewTaskDestination) => Promise<boolean>;
   updateTask: (id: string, fields: TaskInput) => Promise<void>;
+  /** The task just marked done, as it was before, while Undo is offered (ARCHITECTURE.md, Done and Undo). */
+  justDone: Task | null;
+  /** Puts the task just marked done back as it was. */
+  undoJustDone: () => void;
   /** Deletes a task, such as one no one has touched in weeks (BUDGETS.md, Open questions). */
   removeTask: (id: string) => Promise<void>;
   /** Resolve to what was created, or null when saving failed (shown as `error`). */
@@ -53,6 +57,7 @@ export function useTasks(): TasksState {
   const [directory, setDirectory] = useState(TaskDirectory.empty);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [justDone, setJustDone] = useState<Task | null>(null);
   // The shared Projects whose tasks to load, kept for the timed refresh.
   const sharedProjectIds = useRef<string[]>([]);
   // Their tasks as last loaded, which a Project whose load fails keeps showing.
@@ -222,6 +227,9 @@ export function useTasks(): TasksState {
     async (id: string, fields: TaskInput) => {
       const patch = (task: Task) => (task.id === id ? { ...task, ...fields } : task);
       const shared = sharedTasks.find((task) => task.id === id);
+      // Marked done from anywhere, it's offered back with Undo.
+      const before = shared ?? personalTasks.find((task) => task.id === id);
+      if (before && marksDone(before, fields)) setJustDone(before);
       // Shown right away; a failed save puts the server's copy back.
       setPersonalTasks((current) => current.map(patch));
       setSharedTasks((current) => current.map(patch));
@@ -240,8 +248,21 @@ export function useTasks(): TasksState {
         await loadTasks();
       }
     },
-    [sharedTasks, loadTasks],
+    [personalTasks, sharedTasks, loadTasks],
   );
+
+  // The offer lasts a few seconds, or until another task is marked done.
+  useEffect(() => {
+    if (!justDone) return;
+    const timer = window.setTimeout(() => setJustDone(null), UNDO_DONE_MS);
+    return () => window.clearTimeout(timer);
+  }, [justDone]);
+
+  const undoJustDone = useCallback(() => {
+    if (!justDone) return;
+    setJustDone(null);
+    void updateTask(justDone.id, undoDone(justDone));
+  }, [justDone, updateTask]);
 
   const removeTask = useCallback(
     async (id: string) => {
@@ -272,6 +293,8 @@ export function useTasks(): TasksState {
     error,
     addTask,
     updateTask,
+    justDone,
+    undoJustDone,
     removeTask,
     createArea,
     createProject,

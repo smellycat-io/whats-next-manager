@@ -17,6 +17,7 @@ import { LadderScreen } from "./ladder/LadderScreen";
 import { TaskScreen } from "./tasks/TaskScreen";
 import { OpenedTaskContext } from "./tasks/opened-task";
 import { TodosScreen } from "./tasks/TodosScreen";
+import { UndoMessage } from "./UndoMessage";
 import { useListVisits } from "./tasks/useListVisits";
 import { useTasks } from "./tasks/useTasks";
 import { colors, radiusPill, spacing, type } from "./theme";
@@ -97,6 +98,7 @@ export function MainScreen({ onSignOut }: { onSignOut: () => void }) {
             <TaskScreen task={openTask} tasks={allTasks} directory={directory} error={error} onUpdate={(fields) => void updateTask(openTask, fields)} onBack={() => setOpenTaskId(null)} />
           </View>
         )}
+        <UndoMessage task={tasksState.justDone} onUndo={tasksState.undoJustDone} />
       </View>
     </OpenedTaskContext.Provider>
   );

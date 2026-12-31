@@ -10,7 +10,8 @@ interface TaskRowsProps {
   today: string;
   selectedTaskId: string | null;
   onSelect: (taskId: string) => void;
-  onComplete: (taskId: string) => void;
+  /** Given, open rows have a Mark done button. */
+  onComplete?: (taskId: string) => void;
   onPriority: (taskId: string, importance: number | null) => void;
 }
 
@@ -46,7 +47,7 @@ interface TaskListProps extends TaskRowsProps {
   onReorder?: (taskId: string, target: DropTarget) => void;
 }
 
-/** Open tasks in their groups, each a box with its count (ARCHITECTURE.md, To-Dos view switcher). Done tasks show in Kanban. */
+/** Open tasks in their groups, each a box with its count (ARCHITECTURE.md, To-Dos view switcher). Done tasks show in Kanban and Done today. */
 export function TaskList({ tasks, grouping, emptyText = "Nothing open. Add a task above.", onReorder, ...rows }: TaskListProps) {
   const groups = groupTasks(tasks, grouping, rows.directory, useDeskNames());
   // A row moves within its own box: dropping it in another project's wouldn't move it there.
