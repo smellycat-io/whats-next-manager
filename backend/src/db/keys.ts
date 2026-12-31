@@ -42,6 +42,8 @@ export const sortKeys = {
   project: new SortKey("PROJECT#"),
   // The user's reverse lookup of a shared Project they're on, in their partition.
   projectMembership: new SortKey("PROJECT_MEMBERSHIP#"),
+  // SPRINT#<start date>: one of a Workspace's sprints that has a goal, in its partition (SPRINTS.md).
+  sprint: new SortKey("SPRINT#"),
   task: new SortKey("TASK#"),
   // TASK_UPDATE#<taskId>#<timestamp>, so one task's updates share a prefix
   // and sort by time. "TASK_UPDATE#" doesn't begin with "TASK#", so task

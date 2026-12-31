@@ -38,6 +38,8 @@ import { ProjectCards } from "./ProjectCards";
 import { QuestionsCard, QuestionsPreview } from "./QuestionsCard";
 import { SpacesMenu } from "./SpacesMenu";
 import { SprintCard } from "./SprintCard";
+import { CurrentSprintCard } from "./CurrentSprintCard";
+import { SprintsView } from "../sprints/SprintsView";
 import { useBudget } from "./useBudget";
 import { useCalendarDeadlines } from "./useCalendarDeadlines";
 import { useTrackers } from "./useTrackers";
@@ -69,12 +71,12 @@ interface DashboardScreenProps {
 }
 
 /** The phone's views of a space (BUDGETS.md, Dashboards); List opens To-dos. Kanban, Tracker and the rest join as their screens are built. */
-type DashboardView = "dashboard" | "list" | "deadlines" | "questions";
+type DashboardView = "dashboard" | "list" | "deadlines" | "sprints" | "questions";
 
 /**
  * A dashboard as one scrolling screen, in the wireframe's order (BUDGETS.md,
  * Dashboards): the manager prompt, the spaces menu, the calendar, the
- * two-week sprint, open questions, the budget preview, and project (or
+ * two-week sprint (on a Workspace, its current sprint, SPRINTS.md), open questions, the budget preview, and project (or
  * program) cards.
  */
 export function DashboardScreen({ of, tasksState, currentUserId, budgetOn, visits, onOpenTask, onOpenSpace, onOpenBudget, onEditLadder, onOpenList, onBack, onOpenDesk }: DashboardScreenProps) {
@@ -108,10 +110,13 @@ export function DashboardScreen({ of, tasksState, currentUserId, budgetOn, visit
     }
   }
 
+  // A Workspace runs on its sprint calendar (SPRINTS.md); Home and Projects keep the rolling two weeks.
+  const workspace = of.kind === "workspace" ? directory.workspace(of.id) : undefined;
   const groups = questionGroups(scope, tasks, trackers, today, { costs: budgetOn });
   const views: { view: DashboardView; label: string }[] = [
     { view: "dashboard", label: "Dashboard" },
     ...(of.kind === "home" ? [] : [{ view: "list" as const, label: "List" }, { view: "deadlines" as const, label: "Deadlines" }]),
+    ...(workspace ? [{ view: "sprints" as const, label: "Sprints" }] : []),
     { view: "questions", label: "Questions" },
   ];
   const header = (
@@ -130,6 +135,15 @@ export function DashboardScreen({ of, tasksState, currentUserId, budgetOn, visit
       <ScrollView contentContainerStyle={styles.content}>
         {header}
         <DeadlinesView of={of} tasksState={tasksState} onOpenTask={onOpenTask} />
+      </ScrollView>
+    );
+  }
+
+  if (view === "sprints" && workspace) {
+    return (
+      <ScrollView contentContainerStyle={styles.content}>
+        {header}
+        <SprintsView workspace={workspace} tasksState={tasksState} onOpenTask={onOpenTask} />
       </ScrollView>
     );
   }
@@ -158,13 +172,17 @@ export function DashboardScreen({ of, tasksState, currentUserId, budgetOn, visit
       <ManagerPrompt space={space} kind={of.kind} onChanged={() => void refresh()} />
       {of.kind === "home" && <SpacesMenu items={spaceItems(allTasks, directory)} directory={directory} visits={visits} onOpen={onOpenSpace} onEditLadder={onEditLadder} />}
       <CalendarCard tasks={tasks} deadlines={deadlines} today={today} onOpenTask={onOpenTask} />
-      <SprintCard
-        lists={sprintLists(tasks, scope, directory, currentUserId, today)}
-        today={today}
-        contextOf={(task) => contextOf(task, scope, directory)}
-        onOpenTask={onOpenTask}
-        onComplete={(task) => void updateTask(task, statusChange("Done"))}
-      />
+      {workspace ? (
+        <CurrentSprintCard workspace={workspace} tasks={tasks} onOpenSprints={() => setView("sprints")} />
+      ) : (
+        <SprintCard
+          lists={sprintLists(tasks, scope, directory, currentUserId, today)}
+          today={today}
+          contextOf={(task) => contextOf(task, scope, directory)}
+          onOpenTask={onOpenTask}
+          onComplete={(task) => void updateTask(task, statusChange("Done"))}
+        />
+      )}
       <QuestionsPreview groups={groups} directory={directory} onOpen={() => setView("questions")} />
       {!budgetOn ? (
         <BudgetComingSoonCard onOpen={() => onOpenBudget(null)} />

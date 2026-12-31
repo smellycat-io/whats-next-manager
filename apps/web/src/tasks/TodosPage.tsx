@@ -24,6 +24,7 @@ import { FilingCheck } from "./FilingCheck";
 import { filterTitle, hashFor, matchesFilter, type TaskFilter } from "./filter";
 import { ArchiveView } from "./ArchiveView";
 import { DoneToday } from "./DoneToday";
+import { SprintsPage } from "../sprints/SprintsPage";
 import { KanbanBoard } from "./KanbanBoard";
 import { TASK_GROUPINGS, areaParts, deskNamesOf, deskSpacesOfPage, type DropTarget, filterKey, followsManualOrder, involvedTasks, localToday, ownDesks, matchesSearch, matchSummary, searchWords, placeTask, sortTasks, statusChange, type TaskGrouping, type TaskSort, waitingLookup, withManualOrder } from "life-dashboard-task-rules";
 import { TaskControls } from "./TaskControls";
@@ -34,13 +35,14 @@ import { TaskPanel } from "./TaskPanel";
 import type { TasksState } from "./useTasks";
 import { Heading } from "../layout/Heading";
 
-type View = "dashboard" | "list" | "kanban" | "done" | "deadlines" | "tracker" | "questions" | "chat" | "budget" | "documents" | "manager";
+type View = "dashboard" | "list" | "kanban" | "done" | "sprints" | "deadlines" | "tracker" | "questions" | "chat" | "budget" | "documents" | "manager";
 
 const VIEW_LABELS: Record<View, string> = {
   dashboard: "Dashboard",
   list: "List",
   kanban: "Kanban",
   done: "Done today",
+  sprints: "Sprints",
   deadlines: "Deadlines",
   tracker: "Tracker",
   questions: "Questions",
@@ -115,6 +117,7 @@ export function TodosPage({ tasksState, filter, deskId = null, currentUserId }: 
       ["list", true],
       ["kanban", true],
       ["done", true],
+      ["sprints", workspace !== undefined],
       ["deadlines", space !== null],
       ["tracker", hasTracker && space !== null],
       ["questions", Boolean(workspace || project || area)],
@@ -284,9 +287,12 @@ export function TodosPage({ tasksState, filter, deskId = null, currentUserId }: 
               onOpenTask={selectTask}
               onOpenChats={() => setView("manager")}
               onOpenQuestions={() => setView("questions")}
+              onOpenSprints={() => setView("sprints")}
               canAddProjects={may("projects", "edit")}
               canAddPrograms={Boolean(project?.shared) && may("programs", "edit")}
             />
+          ) : showing === "sprints" && workspace ? (
+            <SprintsPage key={`sprints:${page}`} workspace={workspace} tasksState={tasksState} selectedTaskId={selectedTaskId} onOpenTask={selectTask} />
           ) : showing === "deadlines" && space && space.kind !== "home" ? (
             <DeadlinesPage key={`deadlines:${page}`} page={{ kind: space.kind, id: space.id }} tasksState={tasksState} onOpenTask={selectTask} />
           ) : showing === "questions" && space && space.kind !== "home" ? (

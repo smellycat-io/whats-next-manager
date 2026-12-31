@@ -237,7 +237,7 @@ describe("Workspace invite links", () => {
     expect(preview.body).toEqual({ kind: "workspace", name: "PIN", role: "staff", currentRole: null });
 
     const accepted = await request(app).post("/invites/accept").set(as(OUTSIDER)).send({ token: link.body.token });
-    expect(accepted.body).toEqual({ kind: "workspace", workspace: { id: WS, name: "PIN", role: "staff", priorityLevelId: null, areaIds: [] } });
+    expect(accepted.body).toEqual({ kind: "workspace", workspace: { id: WS, name: "PIN", role: "staff", priorityLevelId: null, areaIds: [], sprintAnchor: null } });
     expect((await request(app).get("/projects").set(as(OUTSIDER))).body.map((p: { id: string }) => p.id)).toEqual([PROJECT]);
   });
 

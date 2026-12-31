@@ -45,6 +45,11 @@ Shared Projects and Workspaces live in their own `PROJECT#<id>` and
 Project's tasks), with an `INVITEE#<email>` lookup for pending invites.
 Their full schema is in `COLLABORATION.md`.
 
+**Sprints** (`SPRINTS.md`): a Workspace's `METADATA` item may hold
+`sprintAnchor` (the Monday its first sprint starts), and each sprint with
+a goal is one `SPRINT#<start date>` item in its partition (goal,
+updatedBy, updatedAt).
+
 **Deadlines** (`DEADLINES.md`) live with their space, like its tracker
 and budget: `DEADLINE#<id>` and `DEADLINE_LINK#<deadlineId>#<taskId>` in a
 shared Project's or Workspace's partition, or `DEADLINE#<kind>:<spaceId>#<id>`

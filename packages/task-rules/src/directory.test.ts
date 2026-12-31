@@ -83,7 +83,7 @@ describe("TaskDirectory.filedUnder", () => {
 describe("filing under Areas (AREAS.md, Filing)", () => {
   const area = (id: string) => ({ id, name: id, kind: "life", defaultPriorityLevelId: null }) as unknown as Area;
   const space = (id: string, fields: Partial<Project>): Project => ({ ...project(id, false), name: id, ...fields });
-  const workspace = (id: string, areaIds: string[]): Workspace => ({ id, name: id, role: "owner", priorityLevelId: null, areaIds });
+  const workspace = (id: string, areaIds: string[]): Workspace => ({ id, name: id, role: "owner", priorityLevelId: null, areaIds, sprintAnchor: null });
   const filing = new TaskDirectory({
     areas: [area("legal"), area("health")],
     workspaces: [workspace("pmi", ["legal"]), workspace("pen", [])],
