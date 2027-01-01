@@ -445,11 +445,10 @@ Go through each Workspace Project's open tasks with the first rule that fits:
 3. **To Do with no deadline**: this sprint.
 4. **Everything else**: the Backlog. An Unsorted task stays Unsorted.
 
-Run it without
-waiting for Elise. People will fix what's off when they plan. Keep each
-task's deadline, Lead, epic and priority, and report the counts for each
-Project afterward. Keep this code in one place, marked
-temporary, and delete it once the data has moved.
+Each task kept its deadline, Lead, epic and priority. People will fix
+what's off when they plan. **This has run** on stage and prod, on
+2026-12-31, and its one-time code is deleted. Tasks made since get a place
+as they're saved.
 
 ## Places with no fixed sprint
 

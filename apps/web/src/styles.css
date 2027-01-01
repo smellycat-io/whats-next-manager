@@ -4083,6 +4083,17 @@ button.calendar-day[aria-pressed="true"] .mark-deadline {
 
 .epic-result {
   font-size: 1.05rem;
+  /* One turned from a task keeps its description's line breaks. */
+  white-space: pre-line;
+}
+
+.turn-into-epic {
+  margin-top: var(--space-md);
+}
+
+.kept-with-task ul {
+  margin: var(--space-xs) 0 0;
+  padding-left: var(--space-xl);
 }
 
 .epic-waiting {

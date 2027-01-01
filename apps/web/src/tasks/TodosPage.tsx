@@ -436,6 +436,7 @@ export function TodosPage({ tasksState, filter, deskId = null, epicId = null, cu
           onMove={moveTask}
           onUpdate={updateTask}
           onRefresh={() => void refresh()}
+          offerUndo={tasksState.offerUndo}
           onClose={() => setSelectedTaskId(null)}
         />
       )}

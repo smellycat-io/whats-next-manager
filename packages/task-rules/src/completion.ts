@@ -27,7 +27,8 @@ export interface UndoOffer {
   /** "Done", "Added to the sprint". */
   text: string;
   task: Task;
-  undo: TaskInput;
+  /** What to save on the task to take it back, or a step of its own, such as undoing a task turned into an epic. */
+  undo: TaskInput | (() => Promise<unknown>);
 }
 
 const MOVED_TO: Record<string, string> = {

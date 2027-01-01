@@ -1,9 +1,11 @@
+import type { EpicRef } from "life-dashboard-shared-types";
 import { type ProjectRole, can } from "./project-roles";
 import { randomUUID } from "crypto";
 import { TableItem, deleteItem, getItem, putItem, queryByPk, updateItem } from "../db/client";
 import { sortKeys } from "../db/keys";
 import { badRequest, notFound } from "../http/errors";
 import { assertIntegerInRange, assertIsoDate, assertOneOf, idListOf } from "../http/request-body";
+import { queryTasks } from "./task-items";
 
 /**
  * `Unsorted` holds tasks that haven't been sorted into an Area or project
@@ -174,7 +176,7 @@ export async function validBlockers(pk: string, taskId: string | null, value: un
   if (ids.length === 0) return ids;
   if (taskId && ids.includes(taskId)) throw badRequest("A task can't be blocked by itself");
 
-  const items = await queryByPk(pk, sortKeys.task.prefix);
+  const items = await queryTasks(pk);
   const blockersOf = new Map(items.map((item) => [sortKeys.task.idOf(item), blockerIdsOf(item)]));
   const unknown = ids.find((id) => !blockersOf.has(id));
   if (unknown) throw badRequest(`blockedByTaskIds has no task ${unknown}`);
@@ -248,6 +250,7 @@ export function toTask(item: TableItem) {
     deadline: item.deadline ?? null,
     startDate: item.startDate ?? null,
     blockedByTaskIds: blockerIdsOf(item),
+    waitsOnEpics: (item.waitsOnEpics as EpicRef[] | undefined) ?? [],
     priorityLevelId: item.priorityLevelId ?? null,
     importance: item.importance ?? null,
     areaIds: (item.areaIds as string[] | undefined) ?? [],

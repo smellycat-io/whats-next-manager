@@ -178,7 +178,7 @@ describe("changing, ordering, closing and deleting epics", () => {
     await request(app).put("/projects/maf/tasks/maf-1").send({ epicId: epic.id }).expect(200);
     await request(app).put("/projects/maf/tasks/maf-2").send({ epicId: epic.id }).expect(200);
     await request(app).delete(`/workspaces/pmi/epics/${epic.id}`).set(as("sam")).expect(403);
-    expect((await request(app).delete(`/workspaces/pmi/epics/${epic.id}`).set(as("boss"))).body).toEqual({ tasksLeft: 2 });
+    expect((await request(app).delete(`/workspaces/pmi/epics/${epic.id}`).set(as("boss"))).body).toEqual({ tasksLeft: 2, taskDeleted: false });
     expect(allItems().some((item) => item.type === "EPIC")).toBe(false);
     expect([taskItem("maf-1"), taskItem("maf-2")].map((task) => [task.name, task.epicId])).toEqual([
       ["maf one", undefined],

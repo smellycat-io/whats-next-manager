@@ -19,6 +19,8 @@ const epic = (id: string, fields: Partial<Epic> = {}): Epic => ({
   taskIds: [],
   createdAt: "2026-12-01T00:00:00Z",
   closedAt: null,
+  fromTaskId: null,
+  blockedByTaskIds: [],
   ...fields,
 });
 const task = (id: string, fields: Partial<Task> = {}) =>
@@ -62,10 +64,19 @@ describe("where an epic stands", () => {
 
   it("says who the first held-up task is waiting on, and for what", () => {
     const { waiting } = epicSummary(trust, epicTasks(trust, tasks), tasks, directory);
-    expect(waiting?.task.id).toBe("documents");
+    expect(waiting?.task?.id).toBe("documents");
     expect(waitingLabel(waiting!)).toBe("Waiting on Sam for Legal review");
     const unled = tasks.map((each) => (each.id === "review" ? { ...each, assignedToUserId: null } : each));
     expect(waitingLabel(epicSummary(trust, epicTasks(trust, unled), unled, directory).waiting!)).toBe("Waiting on Legal review");
+  });
+
+  it("names what the task it was turned from waited on first, until that's done", () => {
+    const fromTask = { ...trust, fromTaskId: "old", blockedByTaskIds: ["review"] };
+    const { waiting } = epicSummary(fromTask, epicTasks(fromTask, tasks), tasks, directory);
+    expect(waiting?.task).toBeNull();
+    expect(waitingLabel(waiting!)).toBe("Waiting on Sam for Legal review");
+    const reviewed = tasks.map((each) => (each.id === "review" ? { ...each, completed: true } : each));
+    expect(epicSummary(fromTask, epicTasks(fromTask, reviewed), reviewed, directory).waiting?.blocker.id).not.toBe("review");
   });
 
   it("has no next step or waiting line once a blocker is done and everything else is", () => {

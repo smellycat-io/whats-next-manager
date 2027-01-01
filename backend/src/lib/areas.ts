@@ -2,6 +2,7 @@ import { TableItem, getItem, queryByPk, userPk } from "../db/client";
 import { sortKeys } from "../db/keys";
 import { badRequest } from "../http/errors";
 import { idListOf } from "../http/request-body";
+import { queryTasks } from "./task-items";
 
 /**
  * Area kinds decide billing (see CLIENTS-INVOICING.md): Work Areas are
@@ -84,7 +85,7 @@ export async function assertCanBecomeWorkArea(userId: string, areaId: string): P
   const [areas, projects, tasks] = await Promise.all([
     activeAreas(userId),
     queryByPk(pk, sortKeys.project.prefix),
-    queryByPk(pk, sortKeys.task.prefix),
+    queryTasks(pk),
   ]);
 
   const workAreaIds = new Set(

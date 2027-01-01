@@ -5,6 +5,7 @@
 export * from "./useDeadlines";
 export * from "./useDesksOf";
 export * from "./useEpics";
+export * from "./useEpicComments";
 export * from "./usePlaceOrders";
 export * from "./useSprintGoals";
 export * from "./useSprintPlaces";

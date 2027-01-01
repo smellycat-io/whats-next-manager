@@ -1,14 +1,16 @@
 import { useState } from "react";
 import { can } from "life-dashboard-shared-types";
-import { deskTaskProjects, epicSummary, epicTasks, localToday, memberName, placeTask, statusChange, waitingLookup } from "life-dashboard-task-rules";
-import { useEpics, useWorkspacePeople } from "life-dashboard-app-hooks";
+import { commentAuthor, deskTaskProjects, epicSummary, epicTasks, localToday, memberName, placeTask, statusChange, waitingLookup } from "life-dashboard-task-rules";
+import { useEpicComments, useEpics, useWorkspacePeople } from "life-dashboard-app-hooks";
 import { api } from "../api";
+import { useCurrentUserId } from "../auth/useCurrentUserId";
 import { shortDate } from "../dates";
 import { useDragReorder } from "../layout/useDragReorder";
 import { ConfirmButton } from "../projects/ConfirmButton";
 import { hashFor } from "../tasks/filter";
 import { QuickAddTask } from "../tasks/QuickAddTask";
 import { TASK_ID_DRAG_TYPE } from "../tasks/TaskCard";
+import { TaskComments } from "../tasks/TaskComments";
 import { TaskGroup } from "../tasks/TaskList";
 import type { TasksState } from "../tasks/useTasks";
 import { EpicForm } from "./EpicForm";
@@ -27,14 +29,17 @@ const counted = (count: number) => `${count} task${count === 1 ? "" : "s"}`;
 /**
  * An epic's page (EPICS.md): where it stands, its tasks in the order
  * everyone shares, Add a task straight into it, and Close epic, which it
- * suggests once every task is done. A closed epic stays here to read.
+ * suggests once every task is done. A closed epic stays here to read. One
+ * turned from a task has that task's comments, and Make it a task again.
  */
 export function EpicPage({ workspaceId, epicId, tasksState, selectedTaskId, onOpenTask }: EpicPageProps) {
   const { allTasks, directory, updateTask, refresh } = tasksState;
-  const { epics, error, update, remove, saveTaskOrder } = useEpics(api, workspaceId);
+  const { epics, error, update, remove, saveTaskOrder, backToTask } = useEpics(api, workspaceId);
   const people = useWorkspacePeople(api, workspaceId);
+  const currentUserId = useCurrentUserId();
   const [settingsOpen, setSettingsOpen] = useState(false);
   const epic = epics?.find((each) => each.id === epicId);
+  const comments = useEpicComments(api, epic ?? null);
   const workspace = directory.workspace(workspaceId);
   const canEdit = workspace !== undefined && can(workspace.role, "epics", "edit");
   const tasks = epic ? epicTasks(epic, allTasks) : [];
@@ -61,6 +66,19 @@ export function EpicPage({ workspaceId, epicId, tasksState, selectedTaskId, onOp
   const owner = people.find((person) => person.userId === epic.ownerUserId);
   const open = epic.status === "Open";
   // Into its Project, or for one across the Workspace, any of its Projects the person can add tasks to.
+  const fromTask = epic.fromTaskId !== null;
+  async function makeTaskAgain() {
+    const task = await backToTask(epic!.id, "again");
+    if (!task) return;
+    await refresh();
+    window.location.hash = project ? hashFor({ kind: "project", id: project.id }) : back;
+    onOpenTask(task.id);
+  }
+  const makeTaskButton = (
+    <button type="button" className="outline-button" onClick={() => void makeTaskAgain()}>
+      Make it a task again
+    </button>
+  );
   const choices = deskTaskProjects({ kind: "workspace", id: workspaceId }, directory).filter((each) => !epic.projectId || each.id === epic.projectId);
 
   return (
@@ -83,6 +101,7 @@ export function EpicPage({ workspaceId, epicId, tasksState, selectedTaskId, onOp
                 Reopen
               </button>
             )}
+            {fromTask && makeTaskButton}
             <button type="button" className="link-button" aria-expanded={settingsOpen} onClick={() => setSettingsOpen((shown) => !shown)}>
               Epic settings
             </button>
@@ -96,6 +115,7 @@ export function EpicPage({ workspaceId, epicId, tasksState, selectedTaskId, onOp
             workspaceId={workspaceId}
             directory={directory}
             initial={epic}
+            fixedPlace={fromTask ? "project" : undefined}
             submitLabel="Save"
             onSave={async (fields) => {
               const saved = await update(epic.id, fields);
@@ -104,8 +124,9 @@ export function EpicPage({ workspaceId, epicId, tasksState, selectedTaskId, onOp
             }}
             onCancel={() => setSettingsOpen(false)}
           />
+          {fromTask && <p className="hint">This epic came from a task. Deleting it deletes that task and its comments too. To keep them, make it a task again instead. {makeTaskButton}</p>}
           <ConfirmButton
-            confirmLabel={tasks.length ? `Delete it; ${counted(tasks.length)} stay in their project with no epic` : "Delete the epic"}
+            confirmLabel={[tasks.length ? `Delete it; ${counted(tasks.length)} stay in their project with no epic` : "Delete the epic", fromTask && "the task it came from and its comments go too"].filter(Boolean).join(". ")}
             onConfirm={() =>
               void remove(epic.id).then((done) => {
                 if (!done) return;
@@ -135,6 +156,17 @@ export function EpicPage({ workspaceId, epicId, tasksState, selectedTaskId, onOp
         {reorderable && tasks.length > 1 && <p className="hint">Drag a task to change the epic's order; everyone sees the same order.</p>}
       </div>
       {open && <QuickAddTask choices={choices} fields={{ epicId: epic.id }} placeholder="What's a step toward this?" tasksState={tasksState} />}
+      {comments && (
+        <TaskComments
+          calls={comments}
+          comments={comments.comments}
+          currentUserId={currentUserId}
+          authorOf={(actorUserId) => commentAuthor(actorUserId, currentUserId, people)}
+          onChanged={comments.reload}
+          canMention
+        />
+      )}
+      {comments?.error && <p className="status error">{comments.error}</p>}
     </div>
   );
 }

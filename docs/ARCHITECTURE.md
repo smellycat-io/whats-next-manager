@@ -317,8 +317,8 @@ connector, gets the UTC day.
 ## Done and Undo
 
 - **Undo.** As soon as a task is marked done (its circle, a card dropped
-  in Done, or the task panel's status), or an open question is answered
-  (`LIST.md`), a short message at the foot of the window says what
+  in Done, or the task panel's status), an open question is answered
+  (`LIST.md`), or a task is turned into an epic (`EPICS.md`), a short message at the foot of the window says what
   happened ("Done: <task>", "Added to the sprint: <task>") with **Undo**,
   on web and phone, for 8 seconds or until another change replaces it
   (`UNDO_DONE_MS`). Undo sends back what the change took away: the status

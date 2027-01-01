@@ -4,9 +4,12 @@ import type { Task } from "life-dashboard-shared-types";
 export interface Waiting {
   /** Its start date, while that's still ahead. */
   startsOn: string | null;
-  /** Blockers not done yet. A blocker deleted since no longer holds it up. */
-  blockers: Task[];
+  /** Blockers not done yet: tasks, then open epics. A blocker deleted since no longer holds it up. */
+  blockers: Blocker[];
 }
+
+/** Something a task waits on: another task, or an epic a task it waited on became (EPICS.md, From a task), which has no Lead. */
+export type Blocker = Pick<Task, "id" | "name" | "assignedToUserId">;
 
 /** Today in the user's own time zone, as `YYYY-MM-DD`. */
 export function localToday(now = new Date()): string {
@@ -24,10 +27,13 @@ export function waitingLookup(tasks: Task[], today = localToday()): (task: Task)
     if (task.completed) return NOT_WAITING;
     return {
       startsOn: task.startDate && task.startDate > today ? task.startDate : null,
-      blockers: task.blockedByTaskIds.flatMap((id) => {
-        const blocker = byId.get(id);
-        return blocker && !blocker.completed ? [blocker] : [];
-      }),
+      blockers: [
+        ...task.blockedByTaskIds.flatMap((id): Blocker[] => {
+          const blocker = byId.get(id);
+          return blocker && !blocker.completed ? [blocker] : [];
+        }),
+        ...(task.waitsOnEpics ?? []).map((epic): Blocker => ({ ...epic, assignedToUserId: null })),
+      ],
     };
   };
 }
