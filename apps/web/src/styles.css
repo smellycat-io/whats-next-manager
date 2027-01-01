@@ -588,8 +588,10 @@ button.nav-add {
 
 .view-switch {
   display: flex;
+  flex-shrink: 0;
   gap: 2px;
   justify-self: start;
+  align-self: flex-start;
   max-width: 100%;
   padding: 4px;
   border-radius: var(--radius-pill);
@@ -4370,4 +4372,37 @@ button.calendar-day[aria-pressed="true"] .mark-deadline {
   display: inline-flex;
   align-items: center;
   gap: var(--space-xs);
+}
+
+/* A List's Epics side (LIST.md, The Epics side). */
+.epic-row-bar {
+  width: 100%;
+  height: 6px;
+  accent-color: var(--accent);
+}
+.epic-row-tasks summary {
+  cursor: pointer;
+  color: var(--muted);
+  font-size: 13px;
+}
+.epic-row-tasks ul {
+  display: grid;
+  gap: var(--space-xs);
+  margin: var(--space-xs) 0 0;
+  padding-left: var(--space-lg);
+}
+.epic-row-tasks .done {
+  text-decoration: line-through;
+  color: var(--muted);
+}
+.epics-sort {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+  font-size: 13px;
+  color: var(--muted);
+}
+.epics-not-in-one {
+  margin: var(--space-md) 0 0;
+  color: var(--muted);
 }

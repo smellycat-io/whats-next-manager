@@ -25,7 +25,8 @@ export type TaskGrouping = (typeof TASK_GROUPINGS)[number]["key"];
 
 /** A Workspace Project's List also groups by sprint, its default (LIST.md, The page, top to bottom). */
 export const SPRINT_GROUPING = { key: "sprint", label: "Sprint" } as const;
-export type ListGrouping = TaskGrouping | typeof SPRINT_GROUPING.key;
+/** A Workspace Project's List also groups by epic (`EPIC_GROUPING`, LIST.md). */
+export type ListGrouping = TaskGrouping | typeof SPRINT_GROUPING.key | "epic";
 export type ListGroupingOption = { key: ListGrouping; label: string };
 
 const NONE_LAST = Number.MAX_SAFE_INTEGER;

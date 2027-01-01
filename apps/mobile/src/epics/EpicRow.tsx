@@ -2,17 +2,27 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import type { Epic } from "life-dashboard-shared-types";
 import { type EpicSummary, progressLabel } from "life-dashboard-task-rules";
 import { colors, radius, spacing, type } from "../theme";
-import { EpicNextLines } from "./EpicHeader";
+import { EpicNextLines, ProgressBar } from "./EpicHeader";
+
+interface EpicRowProps {
+  epic: Epic;
+  summary: EpicSummary;
+  onOpen: (epic: Epic) => void;
+  /** On a List's Epics side (LIST.md, The Epics side): its owner, with a bar. */
+  ownerName?: string;
+}
 
 /** One epic in a list, as on the web (EPICS.md): its name, "2 of 6 done", and the next step or what's waiting; it opens the epic. */
-export function EpicRow({ epic, summary, onOpen }: { epic: Epic; summary: EpicSummary; onOpen: (epic: Epic) => void }) {
+export function EpicRow({ epic, summary, onOpen, ownerName }: EpicRowProps) {
   return (
     <Pressable accessibilityRole="button" onPress={() => onOpen(epic)} style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
       <View style={styles.top}>
         <Text style={styles.name}>{epic.name}</Text>
         <Text style={styles.count}>{progressLabel(summary.progress)}</Text>
       </View>
+      {ownerName !== undefined && <ProgressBar summary={summary} />}
       <EpicNextLines summary={summary} />
+      {ownerName !== undefined && <Text style={styles.count}>Owner: {ownerName}</Text>}
     </Pressable>
   );
 }

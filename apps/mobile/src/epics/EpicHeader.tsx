@@ -24,9 +24,18 @@ interface EpicHeaderProps {
   children?: ReactNode;
 }
 
+/** "2 of 6 done" as a bar, in an epic's header and its row on a List's Epics side. */
+export function ProgressBar({ summary }: { summary: EpicSummary }) {
+  const { done, total } = summary.progress;
+  return (
+    <View style={styles.bar} accessibilityLabel={progressLabel(summary.progress)}>
+      <View style={[styles.fill, { width: `${total ? (done / total) * 100 : 0}%` }]} />
+    </View>
+  );
+}
+
 /** An epic's screen header, as on the web (EPICS.md): its name, owner, Project and result, "2 of 6 done" with a bar, and what's next or waiting. */
 export function EpicHeader({ epic, summary, ownerName, projectName, children }: EpicHeaderProps) {
-  const { done, total } = summary.progress;
   return (
     <View style={styles.header}>
       <Text style={styles.kicker}>{epic.status === "Closed" ? "Closed epic" : "Epic"}</Text>
@@ -38,9 +47,7 @@ export function EpicHeader({ epic, summary, ownerName, projectName, children }: 
       </Text>
       {epic.description && <Text style={styles.line}>{epic.description}</Text>}
       <Text style={styles.line}>{progressLabel(summary.progress)}</Text>
-      <View style={styles.bar} accessibilityLabel={progressLabel(summary.progress)}>
-        <View style={[styles.fill, { width: `${total ? (done / total) * 100 : 0}%` }]} />
-      </View>
+      <ProgressBar summary={summary} />
       <EpicNextLines summary={summary} />
       {children}
     </View>
