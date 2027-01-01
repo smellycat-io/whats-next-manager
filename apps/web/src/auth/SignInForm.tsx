@@ -1,7 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { authSession } from "../api";
-import { isUnconfirmed } from "life-dashboard-auth";
-import { messageOf } from "life-dashboard-api-client";
+import { AUTHENTICATOR_CODE_ERRORS, authErrorText, isUnconfirmed } from "life-dashboard-auth";
 import { Heading } from "../layout/Heading";
 
 interface SignInFormProps {
@@ -44,7 +43,7 @@ export function SignInForm({ onSignedIn, onSignUp, onForgotPassword, invited, in
       onSignedIn();
     } catch (signInError) {
       setUnverified(isUnconfirmed(signInError));
-      setError(isUnconfirmed(signInError) ? "Verify your account first, with the link we emailed you." : messageOf(signInError));
+      setError(authErrorText(signInError, needsCode ? AUTHENTICATOR_CODE_ERRORS : {}));
       setSigningIn(false);
     }
   }
@@ -57,7 +56,7 @@ export function SignInForm({ onSignedIn, onSignUp, onForgotPassword, invited, in
       await authSession.resendSignUpCode(address);
       setNotice(`Check ${address} for a link to verify your account.`);
     } catch (sendError) {
-      setError(messageOf(sendError));
+      setError(authErrorText(sendError));
     }
   }
 

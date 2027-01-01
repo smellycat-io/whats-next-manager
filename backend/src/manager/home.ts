@@ -10,7 +10,7 @@ import { createWorkspace, deleteWorkspace, listWorkspaces } from "../lib/workspa
 import type { Account } from "../auth/account";
 import { conflict } from "../http/errors";
 import type { StoredAction } from "../lib/chats";
-import { type ActionContext, ToolInputError, addProject, asToolInput, record } from "./actions";
+import { type ActionContext, ToolInputError, addProject, asToolInput, record, stringField } from "./actions";
 import { AREA_INSTRUCTIONS, areaReach } from "./area";
 import { type SpaceContext, spaceContext } from "./context";
 
@@ -109,22 +109,12 @@ export function reachingTools(kind: "home" | "area", spaceTools: Anthropic.Tool[
   return [...own, ...inSpace];
 }
 
-function text(input: Record<string, unknown>, name: string, required = false): string | undefined {
-  const value = input[name];
-  if (value === undefined || value === null || value === "") {
-    if (required) throw new ToolInputError(`${name} is required`);
-    return undefined;
-  }
-  if (typeof value !== "string") throw new ToolInputError(`${name} must be text`);
-  return value.trim();
-}
-
 /**
  * The space a Home or Area tool names. An Area's tools work in the Area
  * when none is named, and reach only what's filed under it (`areaReach`).
  */
 export async function namedSpace(home: Space, input: Record<string, unknown>): Promise<SpaceAccess> {
-  const named = text(input, "space", home.kind === "home") ?? `area:${home.id}`;
+  const named = stringField(input, "space", home.kind === "home") ?? `area:${home.id}`;
   if (named === "home" && home.kind === "home") return { space: home, role: "owner" };
   const match = /^(area|project|workspace):(.+)$/.exec(named);
   if (!match) throw new ToolInputError(home.kind === "home" ? 'space must be "home", "area:<id>", "project:<id>" or "workspace:<id>"' : 'space must be "area:<id>", "project:<id>" or "workspace:<id>"');
@@ -139,10 +129,10 @@ export async function namedSpace(home: Space, input: Record<string, unknown>): P
 
 export async function addArea(actions: ActionContext, input: Record<string, unknown>, id: string): Promise<string> {
   const userId = actions.space.ownerId as string;
-  const name = text(input, "name", true)!;
-  const kind = (text(input, "kind") ?? "life") as AreaKind;
+  const name = stringField(input, "name", true)!;
+  const kind = (stringField(input, "kind") ?? "life") as AreaKind;
   if (!AREA_KINDS.includes(kind)) throw new ToolInputError(`kind must be one of ${AREA_KINDS.join(", ")}`);
-  const levelId = text(input, "priority_level_id", true)!;
+  const levelId = stringField(input, "priority_level_id", true)!;
   if (!(await getItem(userPk(userId), sortKeys.priorityLevel.for(levelId)))) throw new ToolInputError("priority_level_id must be one of the context's priority levels");
   const areas = await queryByPk(userPk(userId), sortKeys.area.prefix);
   if (areas.some((area) => (area.name as string).toLowerCase() === name.toLowerCase())) throw new ToolInputError(`There's already an Area called ${name}`);
@@ -154,8 +144,8 @@ export async function addArea(actions: ActionContext, input: Record<string, unkn
 
 export async function addPersonalProject(actions: ActionContext, input: Record<string, unknown>, id: string): Promise<string> {
   const userId = actions.space.ownerId as string;
-  const name = text(input, "name", true)!;
-  const areaId = text(input, "area_id");
+  const name = stringField(input, "name", true)!;
+  const areaId = stringField(input, "area_id");
   if (areaId && !(await getItem(userPk(userId), sortKeys.area.for(areaId)))) throw new ToolInputError("area_id must be one of the person's Areas");
   if (areaId) await asToolInput(() => assertAtMostOneWorkArea(userId, [areaId]));
   const projects = await queryByPk(userPk(userId), sortKeys.project.prefix);
@@ -167,9 +157,9 @@ export async function addPersonalProject(actions: ActionContext, input: Record<s
 
 /** A Project in one of the person's Workspaces, made as the Workspace's own manager would. */
 export async function addWorkspaceProject(actions: ActionContext, input: Record<string, unknown>, id: string): Promise<string> {
-  const { space: workspace, role } = await namedSpace(actions.space, { space: `workspace:${text(input, "workspace_id", true)}` });
+  const { space: workspace, role } = await namedSpace(actions.space, { space: `workspace:${stringField(input, "workspace_id", true)}` });
   const inWorkspace: ActionContext = { ...actions, space: workspace, role, context: await spaceContext(workspace, today(), [actions.askedBy]), actions: [] };
-  const name = text(input, "name", true)!;
+  const name = stringField(input, "name", true)!;
   await addProject(inWorkspace, name, id);
   actions.actions.push(...inWorkspace.actions.map((action) => ({ ...action, where: `workspace:${workspace.id}`, whereName: inWorkspace.context.name })));
   return `Made the Project "${name}" in that Workspace (project:${id}).`;
@@ -189,7 +179,7 @@ export async function rememberAccount(userId: string, account: Account): Promise
 
 export async function addWorkspace(actions: ActionContext, input: Record<string, unknown>, id: string): Promise<string> {
   const userId = actions.space.ownerId as string;
-  const name = text(input, "name", true)!;
+  const name = stringField(input, "name", true)!;
   if ((await listWorkspaces(userId)).some((workspace) => String(workspace.name).toLowerCase() === name.toLowerCase())) throw new ToolInputError(`There's already a Workspace called ${name}`);
   const settings = await getItem(userPk(userId), SETTINGS_SK);
   const email = settings?.accountEmail as string | undefined;

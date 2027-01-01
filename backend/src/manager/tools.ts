@@ -8,24 +8,7 @@ import { driveItems, toDriveItem } from "../lib/drive";
 import { IMAGE_TYPES, TEXT_TYPE, WORD_TYPE, XLSX_TYPE, ZIP_TYPES, inflateRaw } from "../lib/file-types";
 import type { Space } from "../lib/spaces";
 import { fileKey, readFile } from "../storage/files";
-import {
-  type ActionContext,
-  type NewRow,
-  type TaskChanges,
-  ToolInputError,
-  addFolder, addNote, moveDocument, unzipDocument,
-  addProject,
-  addTask,
-  addTrackerRows,
-  changeTask,
-  importTracker,
-  proposedTaskAssignee,
-  proposedTaskChange,
-  readTask,
-  readTracker,
-  saveContext,
-  updateTrackerRows,
-} from "./actions";
+import { type ActionContext, addFolder, addNote, addProject, addTask, addTrackerRows, changeTask, importTracker, moveDocument, type NewRow, proposedTaskAssignee, proposedTaskChange, readTask, readTracker, saveContext, stringField, type TaskChanges, ToolInputError, unzipDocument, updateTrackerRows } from "./actions";
 import type { StoredAction } from "../lib/chats";
 import type { ProjectRole } from "../lib/project-roles";
 import { nameOf, seesDocument, spaceContext } from "./context";
@@ -252,16 +235,6 @@ export interface ToolContext extends ActionContext {
 }
 
 type ToolContent = Anthropic.ToolResultBlockParam["content"];
-
-function stringField(input: Record<string, unknown>, name: string, required = false): string | undefined {
-  const value = input[name];
-  if (value === undefined || value === null || value === "") {
-    if (required) throw new ToolInputError(`${name} is required`);
-    return undefined;
-  }
-  if (typeof value !== "string") throw new ToolInputError(`${name} must be text`);
-  return value.trim();
-}
 
 /** A Word file's text. */
 async function wordText(bytes: Uint8Array): Promise<string> {

@@ -5,7 +5,7 @@ import { requireRole } from "../auth/project-access";
 import { type TableItem, deleteItem, getItem, putItem, queryByPk, updateItem } from "../db/client";
 import { sortKeys } from "../db/keys";
 import { badRequest, notFound } from "../http/errors";
-import { assertOneOf, bodyOf } from "../http/request-body";
+import { assertOneOf, bodyOf, idListOf, MAX_ORDERED_IDS } from "../http/request-body";
 import { changeEpicOrder, getEpic, tasksOfEpic, toEpic } from "../lib/epics";
 import { listMembers } from "../lib/members";
 import type { Scope } from "../lib/scopes";
@@ -14,14 +14,8 @@ import { listWorkspaceProjects } from "../lib/workspaces";
 
 const NAME_MAX = 120;
 const DESCRIPTION_MAX = 300;
-/** No place or epic holds more than this; keeps an order well inside one item. */
-const MAX_ORDERED = 2000;
-
 /** Checks a list of ids for an order. */
-function orderOf(value: unknown, field: string): string[] {
-  if (!Array.isArray(value) || value.some((id) => typeof id !== "string") || value.length > MAX_ORDERED) throw badRequest(`${field} must be a list of ids`);
-  return [...new Set(value as string[])];
-}
+const orderOf = (value: unknown, field: string) => idListOf(value, `${field} must be a list of ids`, { max: MAX_ORDERED_IDS });
 
 /** One trimmed line, or null for none. */
 function oneLine(value: unknown, field: string, max: number): string | null {

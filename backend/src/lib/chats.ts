@@ -9,6 +9,7 @@ import type { ManagerAction, ManagerAttachment } from "life-dashboard-shared-typ
 import { seenDesk, seesDesk } from "./desk-access";
 import { driveItems } from "./drive";
 import type { Space } from "./spaces";
+import { idListOf } from "../http/request-body";
 
 /**
  * Conversations with a space's AI manager (AI-MANAGER.md, Chats). A chat
@@ -166,9 +167,9 @@ async function putMessage(space: Space, chatId: string, at: number, fields: Reco
 /** The attached documents, which must be in the space's Documents. */
 async function attachmentsFrom(space: Space, value: unknown): Promise<ManagerAttachment[]> {
   if (value === undefined) return [];
-  if (!Array.isArray(value) || value.some((id) => typeof id !== "string") || value.length > MAX_ATTACHMENTS) throw badRequest(`attachmentIds must be a list of up to ${MAX_ATTACHMENTS} document ids`);
+  const ids = idListOf(value, `attachmentIds must be a list of up to ${MAX_ATTACHMENTS} document ids`, { max: MAX_ATTACHMENTS });
   const items = new Map((await driveItems(space.drive)).map((item) => [space.drive.items.idOf(item), item]));
-  return (value as string[]).map((id) => {
+  return ids.map((id) => {
     const item = items.get(id);
     if (!item || item.kind === "folder") throw badRequest("Attach notes and files from this space's Documents");
     return { id, name: item.name as string };

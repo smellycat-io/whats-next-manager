@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { messageOf } from "life-dashboard-api-client";
+import { authErrorText } from "life-dashboard-auth";
 import { authSession } from "../api";
 import { Heading } from "../layout/Heading";
 
@@ -29,7 +29,7 @@ export function SignUpForm({ invited, onCancel }: SignUpFormProps) {
     try {
       await action();
     } catch (actionError) {
-      setError(messageOf(actionError));
+      setError(authErrorText(actionError, { InvalidParameterException: "Enter a full email address, like name@example.com." }));
     } finally {
       setBusy(false);
     }

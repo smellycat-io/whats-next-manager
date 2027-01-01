@@ -7,6 +7,7 @@ import { type Conversation, forgetRead, unreadFor } from "./conversations";
 import { forgetNotifyLevel, notifyLevel } from "./chat-notify-levels";
 import { directRole } from "./project-roles";
 import { workspaceScope } from "./scopes";
+import { idListOf } from "../http/request-body";
 
 /**
  * Private chats between people on a Workspace (CHAT.md). Each has its own
@@ -70,8 +71,7 @@ async function link(chatId: string, workspaceId: string, userId: string): Promis
 
 /** Starts a chat with others on the Workspace; with one other person, opens your existing direct message if there is one. */
 export async function startPrivateChat(workspaceId: string, userId: string, rawUserIds: unknown): Promise<PrivateChat> {
-  if (!Array.isArray(rawUserIds) || rawUserIds.some((id) => typeof id !== "string")) throw badRequest("userIds must be a list of user ids");
-  const others = [...new Set(rawUserIds as string[])].filter((id) => id !== userId);
+  const others = idListOf(rawUserIds, "userIds must be a list of user ids").filter((id) => id !== userId);
   if (others.length === 0) throw badRequest("Choose someone to chat with");
   await assertOnWorkspace(workspaceId, others);
   const memberIds = [userId, ...others];

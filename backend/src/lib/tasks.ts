@@ -3,7 +3,7 @@ import { randomUUID } from "crypto";
 import { TableItem, deleteItem, getItem, putItem, queryByPk, updateItem } from "../db/client";
 import { sortKeys } from "../db/keys";
 import { badRequest, notFound } from "../http/errors";
-import { assertIntegerInRange, assertIsoDate, assertOneOf } from "../http/request-body";
+import { assertIntegerInRange, assertIsoDate, assertOneOf, idListOf } from "../http/request-body";
 
 /**
  * `Unsorted` holds tasks that haven't been sorted into an Area or project
@@ -168,10 +168,7 @@ export function normalizeSubtasks(value: unknown): Subtask[] {
  * `taskId` is null for a new task, which nothing can wait on yet.
  */
 export async function validBlockers(pk: string, taskId: string | null, value: unknown): Promise<string[]> {
-  if (!Array.isArray(value) || value.some((id) => typeof id !== "string")) {
-    throw badRequest("blockedByTaskIds must be a list of task ids");
-  }
-  const ids = [...new Set(value as string[])];
+  const ids = idListOf(value, "blockedByTaskIds must be a list of task ids");
   if (ids.length === 0) return ids;
   if (taskId && ids.includes(taskId)) throw badRequest("A task can't be blocked by itself");
 
