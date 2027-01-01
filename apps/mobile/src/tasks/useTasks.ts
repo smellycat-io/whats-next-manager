@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AppState } from "react-native";
 import type { Task, TaskInput } from "life-dashboard-shared-types";
 import { localToday, marksDone, mergeProjectLoads, projectLoadError, TASKS_REFRESH_SECONDS, TaskDirectory, UNDO_DONE_MS, undoDone } from "life-dashboard-task-rules";
-import { messageOf } from "../errors";
+import { messageOf } from "life-dashboard-api-client";
 import { useServices } from "../services";
 
 export interface TasksState {

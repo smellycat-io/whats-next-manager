@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import type { Desk, DriveItem } from "life-dashboard-shared-types";
 import type { DeskSpace } from "life-dashboard-task-rules";
-import { messageOf } from "../errors";
+import { messageOf } from "life-dashboard-api-client";
 import { useServices } from "../services";
 
 /**

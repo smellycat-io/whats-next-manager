@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import type { PriorityLevel } from "life-dashboard-shared-types";
+import { messageOf } from "life-dashboard-api-client";
 import { Button } from "../Button";
 import { Card } from "../dashboard/Card";
-import { messageOf } from "../errors";
 import { Pill } from "../Pill";
 import { useServices } from "../services";
 import { StatusMessage } from "../StatusMessage";

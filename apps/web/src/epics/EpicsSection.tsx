@@ -1,13 +1,14 @@
 import { useState } from "react";
 import { can } from "life-dashboard-shared-types";
 import { type EpicPlace, epicPlaceKey, epicSummary, epicTasks, epicsIn, inSharedOrder, placeTask } from "life-dashboard-task-rules";
+import { useEpics } from "life-dashboard-app-hooks";
+import { api } from "../api";
 import { Heading } from "../layout/Heading";
 import { useDragReorder } from "../layout/useDragReorder";
 import { useCurrentUserId } from "../auth/useCurrentUserId";
 import type { TasksState } from "../tasks/useTasks";
 import { EpicForm } from "./EpicForm";
 import { EpicRow } from "./EpicRow";
-import { useEpics } from "./useEpics";
 
 const EPIC_ID_DRAG_TYPE = "application/x-epic-id";
 
@@ -26,7 +27,7 @@ interface EpicsSectionProps {
  */
 export function EpicsSection({ workspaceId, place, newEpic, tasksState }: EpicsSectionProps) {
   const { allTasks, directory } = tasksState;
-  const { epics, orders, error, create, saveOrder } = useEpics(workspaceId);
+  const { epics, orders, error, create, saveOrder } = useEpics(api, workspaceId);
   const currentUserId = useCurrentUserId();
   const [adding, setAdding] = useState(false);
   const role = directory.workspace(workspaceId)?.role;

@@ -3,7 +3,7 @@ import { Alert, StyleSheet, Text, View } from "react-native";
 import type { Deadline, DeadlineInput } from "life-dashboard-shared-types";
 import { clearDate, weekdayDate } from "life-dashboard-task-rules";
 import { Button } from "../Button";
-import { TextLink } from "../dashboard/Card";
+import { TextLink } from "../TextLink";
 import { TextField } from "../TextField";
 import { colors, spacing } from "../theme";
 

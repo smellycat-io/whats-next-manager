@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { messageOf } from "../errors";
+import { messageOf } from "life-dashboard-api-client";
 import { Heading } from "../layout/Heading";
 
 interface SetPasswordFormProps {

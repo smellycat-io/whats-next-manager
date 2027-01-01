@@ -1,9 +1,9 @@
 import type { Task } from "life-dashboard-shared-types";
 import { type DropTarget, groupTasks, type TaskDirectory, type TaskGrouping, type Waiting, waitingLookup } from "life-dashboard-task-rules";
+import { useDeskNames } from "life-dashboard-app-hooks";
 import { useDragReorder } from "../layout/useDragReorder";
 import { TASK_ID_DRAG_TYPE, TaskCard } from "./TaskCard";
 import { Heading } from "../layout/Heading";
-import { useDeskNames } from "../desks/useDesksOf";
 
 interface TaskRowsProps {
   directory: TaskDirectory;

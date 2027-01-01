@@ -1,8 +1,7 @@
 import { useEffect, useState } from "react";
-import type { DriveSpace } from "life-dashboard-api-client";
+import { type DriveSpace, messageOf } from "life-dashboard-api-client";
 import type { ManagerChat, ManagerEngine, ManagerJobs, ManagerMessage, ManagerQuestion, ManagerSettings } from "life-dashboard-shared-types";
 import { api } from "../api";
-import { messageOf } from "../errors";
 import { ChatView } from "./ChatView";
 import { Composer } from "./Composer";
 

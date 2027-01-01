@@ -1,9 +1,8 @@
 import { useRef, useState, type DragEvent, type FormEvent } from "react";
-import type { DriveSpace } from "life-dashboard-api-client";
+import { type DriveSpace, messageOf } from "life-dashboard-api-client";
 import type { ManagerQuestion } from "life-dashboard-shared-types";
 import { api } from "../api";
 import { storeFile } from "../drive/store-file";
-import { messageOf } from "../errors";
 
 /** Longer than a question can be: a paste this long is saved as a note and attached. */
 const PASTE_AS_NOTE_CHARS = 20_000;

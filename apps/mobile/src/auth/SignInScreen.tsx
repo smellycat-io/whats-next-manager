@@ -1,9 +1,9 @@
 import { useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { isUnconfirmed } from "life-dashboard-auth";
+import { messageOf } from "life-dashboard-api-client";
 import { Button } from "../Button";
-import { TextLink } from "../dashboard/Card";
-import { messageOf } from "../errors";
+import { TextLink } from "../TextLink";
 import { useServices } from "../services";
 import { StatusMessage } from "../StatusMessage";
 import { TextField } from "../TextField";

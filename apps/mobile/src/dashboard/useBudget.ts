@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
-import type { DriveSpace } from "life-dashboard-api-client";
+import { type DriveSpace, messageOf } from "life-dashboard-api-client";
 import type { Budget } from "life-dashboard-shared-types";
-import { messageOf } from "../errors";
 import { useServices } from "../services";
 
 /** A space's budget (Home's is everything the person can see), or nothing while it loads or when `canSee` is false. */

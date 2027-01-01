@@ -3,11 +3,11 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import type { ProjectMember, Workspace } from "life-dashboard-shared-types";
 import type { WorkspaceChats } from "life-dashboard-team-chat";
 import { badgeCount, badgeText, memberName, privateChatName } from "life-dashboard-task-rules";
+import { messageOf } from "life-dashboard-api-client";
 import { Button } from "../Button";
 import { Heading } from "../Heading";
 import { StatusMessage } from "../StatusMessage";
 import { useServices } from "../services";
-import { messageOf } from "../errors";
 import { colors, radius, radiusPill, spacing, type } from "../theme";
 import { ConversationScreen } from "./ConversationScreen";
 

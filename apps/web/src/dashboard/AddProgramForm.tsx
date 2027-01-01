@@ -1,7 +1,6 @@
 import { useState, type FormEvent } from "react";
-import type { DriveSpace } from "life-dashboard-api-client";
+import { type DriveSpace, messageOf } from "life-dashboard-api-client";
 import { api } from "../api";
-import { messageOf } from "../errors";
 
 /** A Project dashboard's Add program (in its Programs header): a new Programs row on its tracker (TRACKER.md). */
 export function AddProgramForm({ space, onAdded, onClose }: { space: DriveSpace; onAdded: () => Promise<void>; onClose: () => void }) {

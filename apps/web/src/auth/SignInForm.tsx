@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { authSession } from "../api";
-import { messageOf } from "../errors";
 import { isUnconfirmed } from "life-dashboard-auth";
+import { messageOf } from "life-dashboard-api-client";
 import { Heading } from "../layout/Heading";
 
 interface SignInFormProps {

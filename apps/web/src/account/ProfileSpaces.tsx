@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
 import type { JoinTarget, MyWorkspaceAccess, ProjectRole } from "life-dashboard-shared-types";
 import { deskSpacesOfPage, joinTargetLabel, roleAllows, type TaskDirectory } from "life-dashboard-task-rules";
+import { messageOf } from "life-dashboard-api-client";
+import { useDesksOf } from "life-dashboard-app-hooks";
 import { api } from "../api";
-import { useDesksOf } from "../desks/useDesksOf";
-import { messageOf } from "../errors";
 import { Heading } from "../layout/Heading";
 import { ROLE_HINTS, ROLE_LABELS } from "../projects/members";
 
@@ -39,7 +39,7 @@ function WorkspaceAccess({ workspaceId, name, directory }: { workspaceId: string
   const [access, setAccess] = useState<MyWorkspaceAccess | null>(null);
   const [error, setError] = useState<string | null>(null);
   // The desks they see are the ones they're on.
-  const desks = useDesksOf(deskSpacesOfPage({ kind: "workspace", id: workspaceId }, directory));
+  const desks = useDesksOf(api, deskSpacesOfPage({ kind: "workspace", id: workspaceId }, directory));
 
   useEffect(() => {
     let current = true;

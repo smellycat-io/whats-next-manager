@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { can } from "life-dashboard-shared-types";
 import { deskTaskProjects, epicSummary, epicTasks, localToday, memberName, placeTask, statusChange, waitingLookup } from "life-dashboard-task-rules";
+import { useEpics, useWorkspacePeople } from "life-dashboard-app-hooks";
+import { api } from "../api";
 import { shortDate } from "../dates";
 import { useDragReorder } from "../layout/useDragReorder";
 import { ConfirmButton } from "../projects/ConfirmButton";
@@ -11,8 +13,6 @@ import { TaskGroup } from "../tasks/TaskList";
 import type { TasksState } from "../tasks/useTasks";
 import { EpicForm } from "./EpicForm";
 import { EpicHeader } from "./EpicHeader";
-import { useEpics } from "./useEpics";
-import { useWorkspacePeople } from "./useWorkspacePeople";
 
 interface EpicPageProps {
   workspaceId: string;
@@ -31,8 +31,8 @@ const counted = (count: number) => `${count} task${count === 1 ? "" : "s"}`;
  */
 export function EpicPage({ workspaceId, epicId, tasksState, selectedTaskId, onOpenTask }: EpicPageProps) {
   const { allTasks, directory, updateTask, refresh } = tasksState;
-  const { epics, error, update, remove, saveTaskOrder } = useEpics(workspaceId);
-  const people = useWorkspacePeople(workspaceId);
+  const { epics, error, update, remove, saveTaskOrder } = useEpics(api, workspaceId);
+  const people = useWorkspacePeople(api, workspaceId);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const epic = epics?.find((each) => each.id === epicId);
   const workspace = directory.workspace(workspaceId);

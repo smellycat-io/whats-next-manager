@@ -1,10 +1,9 @@
 import { useEffect, useState } from "react";
 import type { ProjectMember } from "life-dashboard-shared-types";
-import { useServices } from "../services";
+import type { ApiClient } from "life-dashboard-api-client";
 
 /** A Workspace's people, for an epic's owner (EPICS.md). */
-export function useWorkspacePeople(workspaceId: string): ProjectMember[] {
-  const { api } = useServices();
+export function useWorkspacePeople(api: ApiClient, workspaceId: string): ProjectMember[] {
   const [people, setPeople] = useState<ProjectMember[]>([]);
   useEffect(() => {
     let current = true;

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import type { Meeting } from "life-dashboard-shared-types";
+import { messageOf } from "life-dashboard-api-client";
 import { api } from "../api";
-import { messageOf } from "../errors";
 
 interface StartMeetingButtonProps {
   workspaceId: string;

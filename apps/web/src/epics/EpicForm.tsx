@@ -1,8 +1,8 @@
 import { useState, type FormEvent } from "react";
 import type { Epic, EpicInput } from "life-dashboard-shared-types";
 import { deskSpacesOfProject, memberName, type TaskDirectory } from "life-dashboard-task-rules";
-import { useDesksOf } from "../desks/useDesksOf";
-import { useWorkspacePeople } from "./useWorkspacePeople";
+import { useDesksOf, useWorkspacePeople } from "life-dashboard-app-hooks";
+import { api } from "../api";
 
 type EpicFields = EpicInput & Pick<Epic, "name" | "ownerUserId">;
 
@@ -25,10 +25,10 @@ export function EpicForm({ workspaceId, directory, initial, submitLabel, onSave,
   const [projectId, setProjectId] = useState(initial.projectId ?? "");
   const [deskId, setDeskId] = useState(initial.deskId ?? "");
   const [saving, setSaving] = useState(false);
-  const people = useWorkspacePeople(workspaceId);
+  const people = useWorkspacePeople(api, workspaceId);
   const projects = directory.projectsInWorkspace(workspaceId);
   // The Workspace's desks, and its Project's when it has one.
-  const desks = useDesksOf(projectId ? deskSpacesOfProject(projectId, directory) : [{ kind: "workspace", id: workspaceId }]);
+  const desks = useDesksOf(api, projectId ? deskSpacesOfProject(projectId, directory) : [{ kind: "workspace", id: workspaceId }]);
 
   async function submit(event: FormEvent) {
     event.preventDefault();

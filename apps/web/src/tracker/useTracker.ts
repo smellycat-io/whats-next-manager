@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
-import type { DriveSpace } from "life-dashboard-api-client";
+import { type DriveSpace, messageOf } from "life-dashboard-api-client";
 import type { TrackerRow, TrackerRowInput } from "life-dashboard-shared-types";
 import { api } from "../api";
-import { messageOf } from "../errors";
 
 /** A space's tracker rows and the changes to them. */
 export function useTracker(space: DriveSpace) {
@@ -51,5 +50,3 @@ export function useTracker(space: DriveSpace) {
     reportError: setError,
   };
 }
-
-export type TrackerState = ReturnType<typeof useTracker>;

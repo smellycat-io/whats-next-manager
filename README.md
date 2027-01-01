@@ -49,8 +49,9 @@ one specific life, on purpose.
 - **Mobile client:** Expo (React Native + TypeScript) — `apps/mobile`
 - **Web client:** Vite + React SPA, hosted on S3 + CloudFront — `apps/web`
 - **Shared code:** `packages/shared-types`, `packages/api-client`,
-  `packages/auth` and `packages/task-rules` — used by both apps, npm
-  workspaces monorepo (no UI code shared between them; see
+  `packages/auth`, `packages/task-rules`, and the React data hooks in
+  `packages/app-hooks` and `packages/team-chat` — used by both apps, npm
+  workspaces monorepo (no UI components shared between them; see
   `ARCHITECTURE.md`)
 - **Backend:** API Gateway + Lambda (Express via `serverless-http`), CORS
   enabled for the web client

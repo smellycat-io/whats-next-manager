@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import type { DriveSpace } from "life-dashboard-api-client";
+import { type DriveSpace, messageOf } from "life-dashboard-api-client";
 import {
   type DashboardScope,
   type DashboardTracker,
@@ -14,11 +14,10 @@ import {
   withAnswer,
 } from "life-dashboard-task-rules";
 import type { Task } from "life-dashboard-shared-types";
+import { useTrackers } from "life-dashboard-app-hooks";
 import { api } from "../api";
-import { messageOf } from "../errors";
 import { usePreview } from "../previews/Previews";
 import type { TasksState } from "../tasks/useTasks";
-import { useTrackers } from "./useTrackers";
 
 /** A space with the full dashboard and a Questions view: Home, an Area, a Workspace or a Project. */
 export type CardsOf = { kind: "home" } | { kind: "area" | "workspace" | "project"; id: string };
@@ -48,7 +47,7 @@ export function useSpaceQuestions(of: CardsOf, tasksState: TasksState): SpaceQue
   const ofId = of.kind === "home" ? "" : of.id;
 
   const spaces = useMemo(() => trackerSpaces(of, directory), [of.kind, ofId, directory]);
-  const { trackers, reload } = useTrackers(spaces);
+  const { trackers, reload } = useTrackers(api, spaces);
   const programs = useMemo(() => programsOf(trackerOf(trackers, of.kind === "project" ? of.id : undefined)), [trackers, of.kind, ofId]);
   const scope: DashboardScope = of.kind === "project" ? { kind: "project", id: of.id, programs } : of.kind === "home" ? of : { kind: of.kind, id: of.id };
   const tasks = tasksInScope(allTasks, scope, directory);

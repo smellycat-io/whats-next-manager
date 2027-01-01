@@ -2,6 +2,7 @@ import { type ReactNode, useEffect, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import type { Desk, Epic } from "life-dashboard-shared-types";
 import { type DeskSpace, deskNamesOf, filterKey, type SpaceItem, type TaskFilter } from "life-dashboard-task-rules";
+import { DeskNamesContext, useDesksOf } from "life-dashboard-app-hooks";
 import { useServices } from "./services";
 import { chatSummary, useWorkspaceChats } from "life-dashboard-team-chat";
 import { badgeText } from "life-dashboard-task-rules";
@@ -13,7 +14,6 @@ import { usePreviews } from "./usePreviews";
 import { type DashboardOf, DashboardScreen } from "./dashboard/DashboardScreen";
 import { DeskScreen } from "./desks/DeskScreen";
 import { EpicScreen } from "./epics/EpicScreen";
-import { DeskNamesContext, useDesksOf } from "./desks/useDesksOf";
 import { LadderScreen } from "./ladder/LadderScreen";
 import { TaskScreen } from "./tasks/TaskScreen";
 import { OpenedTaskContext } from "./tasks/opened-task";
@@ -63,7 +63,7 @@ export function MainScreen({ onSignOut }: { onSignOut: () => void }) {
   const openTask = allTasks.find((task) => task.id === openTaskId);
   // Every desk's name, for task rows' "where" line: the Workspaces' and projects' desks.
   const deskSpaces: DeskSpace[] = [...workspaces.map(({ id }) => ({ kind: "workspace" as const, id })), ...directory.projectsByName().map(({ id }) => ({ kind: "project" as const, id }))];
-  const deskNames = deskNamesOf(useDesksOf(deskSpaces));
+  const deskNames = deskNamesOf(useDesksOf(api, deskSpaces));
   const withDeskNames = (screen: ReactNode) => <DeskNamesContext.Provider value={deskNames}>{screen}</DeskNamesContext.Provider>;
 
   function openTaskScreen(taskId: string) {

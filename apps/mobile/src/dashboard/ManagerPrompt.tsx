@@ -1,9 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
-import type { DriveSpace } from "life-dashboard-api-client";
+import { type DriveSpace, messageOf } from "life-dashboard-api-client";
 import type { ManagerChat, ManagerChoice, ManagerMessage } from "life-dashboard-shared-types";
 import { DESK_SUGGESTIONS, MANAGER_SUGGESTIONS, isAnswering, shortDate } from "life-dashboard-task-rules";
-import { messageOf } from "../errors";
 import { ManagerActions } from "../ManagerActions";
 import { Pill } from "../Pill";
 import { useServices } from "../services";

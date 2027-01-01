@@ -2,6 +2,7 @@ import { type ReactNode, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { type Task, type Workspace, can } from "life-dashboard-shared-types";
 import { currentSprint, inSprint, isLead, localToday, matchesFilter, quarterAt, sprintAnchorOf, sprintLeads, sprintPeriodOn, sprintPlan, statusChange, waitingLookup, weekdayDate } from "life-dashboard-task-rules";
+import { useSprintGoals } from "life-dashboard-app-hooks";
 import { Badge } from "../Badge";
 import { Card } from "../dashboard/Card";
 import { StatusMessage } from "../StatusMessage";
@@ -11,7 +12,7 @@ import { colors, radius, spacing, type } from "../theme";
 import { ViewSwitch } from "../ViewSwitch";
 import { SprintHeader } from "./SprintHeader";
 import { SprintRow } from "./SprintRow";
-import { useSprintGoals } from "./useSprintGoals";
+import { useServices } from "../services";
 
 type Tab = "sprint" | "quarter";
 const TABS: { view: Tab; label: string }[] = [
@@ -31,6 +32,7 @@ interface SprintsViewProps {
  * quarter, its six sprints and planning week with their goals.
  */
 export function SprintsView({ workspace, tasksState, onOpenTask }: SprintsViewProps) {
+  const { api } = useServices();
   const { allTasks, directory, updateTask } = tasksState;
   const [tab, setTab] = useState<Tab>("sprint");
   const [lead, setLead] = useState<string | null>(null);
@@ -38,7 +40,7 @@ export function SprintsView({ workspace, tasksState, onOpenTask }: SprintsViewPr
   const anchor = sprintAnchorOf(workspace);
   const { sprint, planning } = currentSprint(anchor, today);
   const quarter = quarterAt(anchor, sprint.quarter.index);
-  const { goals, error, save } = useSprintGoals(workspace.id, quarter.start, quarter.end);
+  const { goals, error, save } = useSprintGoals(api, workspace.id, quarter.start, quarter.end);
   const saveGoal = can(workspace.role, "sprints", "edit") ? (startDate: string) => (goal: string) => save(startDate, goal) : undefined;
 
   const inThisSprint = inSprint(

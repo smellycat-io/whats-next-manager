@@ -1,10 +1,10 @@
 import type { ReactNode } from "react";
 import { IMPORTANCE_MAX, IMPORTANCE_MIN, type Task } from "life-dashboard-shared-types";
 import { deadlineChip, isWaiting, taskPeople, taskWhere, type TaskDirectory, type Waiting } from "life-dashboard-task-rules";
+import { useDeskNames } from "life-dashboard-app-hooks";
 import { PersonChips } from "./PersonChips";
 import type { DragItemProps } from "../layout/useDragReorder";
 import { AgentBadge } from "./AgentBadge";
-import { useDeskNames } from "../desks/useDesksOf";
 
 export const TASK_ID_DRAG_TYPE = "application/x-task-id";
 

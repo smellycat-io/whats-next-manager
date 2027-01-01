@@ -6,13 +6,14 @@ import {
   type TaskUpdate,
 } from "life-dashboard-shared-types";
 import { useEffect, useState } from "react";
+import { messageOf } from "life-dashboard-api-client";
+import { useDesksOf, useTaskUpdates } from "life-dashboard-app-hooks";
 import { MoneyField } from "../budget/MoneyField";
 import { usePreview } from "../previews/Previews";
 import { useProgramsOf } from "../budget/useProgramsOf";
-import { useDesksOf } from "../desks/useDesksOf";
 import { EpicField } from "../epics/EpicField";
 import { api } from "../api";
-import { messageOf } from "../errors";
+import { pageIsVisible } from "../page-visible";
 import { AssigneePicker } from "../projects/AssigneePicker";
 import { InvolvedPicker } from "../projects/InvolvedPicker";
 import { AgentBadge } from "./AgentBadge";
@@ -38,7 +39,6 @@ import { SubtaskEditor } from "./SubtaskEditor";
 import { TaskComments } from "./TaskComments";
 import { useCurrentUserId } from "../auth/useCurrentUserId";
 import { TaskTextField } from "./TaskTextField";
-import { useTaskUpdates } from "./useTaskUpdates";
 import { Heading } from "../layout/Heading";
 
 interface TaskPanelProps {
@@ -71,9 +71,11 @@ export function TaskPanel({
   const [askedManagerAt, setAskedManagerAt] = useState<number | null>(null);
   const [log, setLog] = useState<TaskUpdate[]>([]);
   const { updates, error, reload } = useTaskUpdates(
+    api,
     task.id,
     hasActiveAgent(task) || awaitingManager(askedManagerAt, log),
     sharedProject?.id,
+    pageIsVisible,
   );
   useEffect(() => setLog(updates), [updates]);
   const { comments, progress } = splitTaskLog(updates);
@@ -85,7 +87,7 @@ export function TaskPanel({
   // A personal task can be in more Areas than its project's (AREAS.md, Tasks).
   const areas = areaChoices(task, directory);
   // The desks it can go on: its project's, and a shared project's Workspace's (DESKS.md).
-  const desks = useDesksOf(deskSpacesOfProject(task.projectId, directory));
+  const desks = useDesksOf(api, deskSpacesOfProject(task.projectId, directory));
   const [undoError, setUndoError] = useState<string | null>(null);
 
   async function undoChange(updateId: string) {

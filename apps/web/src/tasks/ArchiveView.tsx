@@ -1,11 +1,11 @@
 import { useEffect, useState } from "react";
 import { DEFAULT_ARCHIVE_PERIOD, type ArchivePeriod, type Task } from "life-dashboard-shared-types";
 import { ARCHIVE_PERIOD_LABELS, archiveOf, deadlineChip, taskWhere, type TaskDirectory } from "life-dashboard-task-rules";
+import { useDeskNames } from "life-dashboard-app-hooks";
 import { api } from "../api";
 import { settingsHash } from "../account/settings-tabs";
 import { ConfirmButton } from "../projects/ConfirmButton";
 import { Heading } from "../layout/Heading";
-import { useDeskNames } from "../desks/useDesksOf";
 
 interface ArchiveViewProps {
   /** The page's tasks, already narrowed; only done ones are used. */

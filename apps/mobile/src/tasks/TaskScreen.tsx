@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { BackHandler, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { TASK_STATUSES, type Task, type TaskInput } from "life-dashboard-shared-types";
+import { messageOf } from "life-dashboard-api-client";
 import {
   AGENT_STATE_LABELS,
   TASK_UPDATE_LABELS,
@@ -15,17 +16,15 @@ import {
   waitingLookup,
   taskPeople,
 } from "life-dashboard-task-rules";
+import { useDesksOf, useTaskUpdates } from "life-dashboard-app-hooks";
 import { Badge } from "../Badge";
 import { Button } from "../Button";
-import { useDesksOf } from "../desks/useDesksOf";
 import { EpicField } from "../epics/EpicField";
-import { messageOf } from "../errors";
 import { useServices } from "../services";
 import { Pill } from "../Pill";
 import { StatusMessage } from "../StatusMessage";
 import { AGENT_TONES, colors, radius, spacing } from "../theme";
 import { PersonChips } from "./PersonChips";
-import { useTaskUpdates } from "./useTaskUpdates";
 import { Heading } from "../Heading";
 
 interface TaskScreenProps {
@@ -44,16 +43,16 @@ interface TaskScreenProps {
 
 /** A task's details, its status to change, and its progress log from the dispatcher and agents. */
 export function TaskScreen({ task, tasks, directory, error, onUpdate, onRefresh, onBack }: TaskScreenProps) {
+  const { api } = useServices();
   const sharedProject = directory.sharedProjectOf(task);
   // The desks it can go on: its project's, and a shared project's Workspace's (DESKS.md).
-  const desks = useDesksOf(deskSpacesOfProject(task.projectId, directory));
+  const desks = useDesksOf(api, deskSpacesOfProject(task.projectId, directory));
   const areas = areaChoices(task, directory);
-  const progress = useTaskUpdates(task.id, hasActiveAgent(task), sharedProject?.id);
+  const progress = useTaskUpdates(api, task.id, hasActiveAgent(task), sharedProject?.id);
   const waiting = waitingLookup(tasks)(task);
   const level = directory.priorityName(task);
   const people = taskPeople(task, directory);
   const readOnly = !directory.canEdit(task);
-  const { api } = useServices();
   const [undoError, setUndoError] = useState<string | null>(null);
 
   const logError = progress.error ?? undoError;

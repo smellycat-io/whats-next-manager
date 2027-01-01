@@ -1,8 +1,8 @@
 import { useState, type FormEvent, type KeyboardEvent } from "react";
 import type { TaskUpdate } from "life-dashboard-shared-types";
 import { asksManager, timeAgo } from "life-dashboard-task-rules";
+import { messageOf } from "life-dashboard-api-client";
 import { api } from "../api";
-import { messageOf } from "../errors";
 import { Heading } from "../layout/Heading";
 import { ManagerActions } from "../manager/ManagerActions";
 import { ConfirmButton } from "../projects/ConfirmButton";
