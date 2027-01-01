@@ -144,3 +144,59 @@ describe("telling people about a move (LIST.md, What tells the team)", () => {
     expect(pushes()[0]).toMatchObject({ title: "Elise brought a into the sprint", body: "Added to the sprint" });
   });
 });
+
+describe("a card dropped on a Kanban column (LIST.md, Kanban)", () => {
+  beforeEach(() => resetTable([...allItems(), task("new", { status: "Unsorted", place: "backlog" }), task("held", { status: "Backlog", place: "sprint-backlog:2026-12-28" })]));
+
+  it("saves the status and the spot in one go: Unsorted to To Do lands in this sprint", async () => {
+    const moved = await move("new", { place: SPRINT_1, status: "To Do", spot: { before: "a" } }).expect(200);
+    expect(moved.body.task).toMatchObject({ place: SPRINT_1, status: "To Do" });
+    expect(stored("new")).toMatchObject({ place: SPRINT_1, status: "To Do" });
+    expect(await orderOf(SPRINT_1)).toEqual(["new", "a", "bb", "ccc", "due"]);
+  });
+
+  it("brings a task from the sprint's backlog straight into a column", async () => {
+    await move("held", { place: SPRINT_1, status: "In Progress" }).expect(200);
+    expect(stored("held")).toMatchObject({ place: SPRINT_1, status: "In Progress" });
+  });
+
+  it("takes no Done, or a status with an Undo", async () => {
+    await move("new", { place: SPRINT_1, status: "Done" }).expect(400);
+    await move("new", { place: SPRINT_1, status: "To Do", undoStatus: "Unsorted" }).expect(400);
+  });
+});
+
+describe("a status changed in a planned sprint (LIST.md, Once a sprint is planned)", () => {
+  const PLANNED = { pk: "PROJECT#maf", sk: "SPRINT#2026-12-28", type: "SPRINT", planned: true };
+  beforeEach(() => resetTable([...allItems(), PLANNED, task("sams", { status: "Backlog", place: "backlog", assignedToUserId: "sam" })]));
+  const setStatus = (id: string, status: string) => request(app).put(`${MAF}/tasks/${id}?today=2027-01-05`).set(as(ME)).send({ status });
+
+  it("puts someone else's task in the sprint's open questions, and the team hears", async () => {
+    const changed = await setStatus("sams", "To Do").expect(200);
+    expect(changed.body).toMatchObject({ place: "questions:2026-12-28", status: "Backlog", assignedToUserId: "sam" });
+    expect(notices()).toEqual([expect.objectContaining({ kind: "task_move_notify", taskId: "sams", broughtIn: true, deadline: null })]);
+  });
+
+  it("makes a task with no Lead the changer's own, and Undo takes it all back", async () => {
+    const changed = await setStatus("later", "In Progress").expect(200);
+    expect(changed.body).toMatchObject({ place: SPRINT_1, status: "In Progress", assignedToUserId: ME });
+    await request(app).put(`${MAF}/tasks/later?today=2027-01-05`).send({ place: "backlog", status: "Backlog", assignedToUserId: null }).expect(200);
+    expect(stored("later")).toMatchObject({ place: "backlog", status: "Backlog" });
+    expect(stored("later").assignedToUserId ?? null).toBeNull();
+    expect(notices()).toHaveLength(1);
+  });
+
+  it("takes off the Lead a move gave, on the move's Undo", async () => {
+    await move("later", { place: SPRINT_1 }).expect(200);
+    expect(stored("later").assignedToUserId).toBe(ME);
+    await move("later", { place: "backlog", undoStatus: "Backlog", undoLead: true }).expect(200);
+    expect(stored("later")).toMatchObject({ place: "backlog", status: "Backlog" });
+    expect(stored("later").assignedToUserId ?? null).toBeNull();
+  });
+
+  it("leaves a status change within the sprint alone", async () => {
+    await setStatus("ccc", "To Do").expect(200);
+    expect(stored("ccc")).toMatchObject({ place: SPRINT_1, status: "To Do", assignedToUserId: "sam" });
+    expect(notices()).toEqual([]);
+  });
+});

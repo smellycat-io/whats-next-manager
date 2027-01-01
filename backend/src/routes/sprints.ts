@@ -60,6 +60,7 @@ function toProjectSprint(startDate: string, item: TableItem | undefined): Projec
     planned: item?.planned === true,
     plannedBy: (item?.plannedBy as string | undefined) ?? null,
     plannedAt: (item?.plannedAt as string | undefined) ?? null,
+    plannedOn: (item?.plannedOn as string | undefined) ?? null,
     teamApproved: item?.teamApproved === true,
   };
 }
@@ -112,18 +113,19 @@ projectSprintsRouter.put("/:startDate", async (req, res) => {
   res.json(toProjectSprint(startDate, saved));
 });
 
-// { planned: true, teamApproved: true } finishes planning the sprint (SPRINT-PLANNING.md, Finishing planning) and tells
+// { planned: true, teamApproved: true, plannedOn } finishes planning the sprint (SPRINT-PLANNING.md, Finishing planning) and tells
 // the team; { planned: false } is its Undo, which tells no one. Only a sprint that can be planned today.
 projectSprintsRouter.put("/:startDate/planning", async (req, res) => {
   const scope = projectOf(req);
   await requireRole(req, scope, "tasks:edit");
   const { startDate } = req.params;
-  const { planned, teamApproved } = bodyOf<{ planned?: unknown; teamApproved?: unknown }>(req.body);
+  const { planned, teamApproved, plannedOn } = bodyOf<{ planned?: unknown; teamApproved?: unknown; plannedOn?: unknown }>(req.body);
   if (typeof planned !== "boolean") throw badRequest("planned must be true or false");
   const key = { pk: projectPk(scope.id), sk: sortKeys.sprint.for(startDate) };
   const current = await getItem(key.pk, key.sk);
   if (planned) {
     if (teamApproved !== true) throw badRequest("Check Team approved to finish planning");
+    assertPlannedOn(plannedOn);
     const days = await workspaceCalendarOf(scope.id);
     if (current?.planned !== true && !plannableSprints(days).includes(startDate)) throw badRequest("Only this sprint, or the next one in this sprint's last week, can be planned");
   } else if (current?.planned !== true) {
@@ -131,8 +133,8 @@ projectSprintsRouter.put("/:startDate/planning", async (req, res) => {
   }
   const now = new Date().toISOString();
   const updates = planned
-    ? { planned: true, plannedBy: req.userId, plannedAt: now, teamApproved: true, updatedBy: req.userId, updatedAt: now }
-    : { planned: null, plannedBy: null, plannedAt: null, teamApproved: null, updatedBy: req.userId, updatedAt: now };
+    ? { planned: true, plannedBy: req.userId, plannedAt: now, plannedOn, teamApproved: true, updatedBy: req.userId, updatedAt: now }
+    : { planned: null, plannedBy: null, plannedAt: null, plannedOn: null, teamApproved: null, updatedBy: req.userId, updatedAt: now };
   let saved: TableItem | undefined;
   if (!planned && !current?.goal) {
     await deleteItem(key.pk, key.sk);
@@ -148,3 +150,11 @@ projectSprintsRouter.put("/:startDate/planning", async (req, res) => {
   res.json(toProjectSprint(startDate, saved));
 });
 
+const DAY_MS = 86_400_000;
+
+/** The planner's own day: a date no more than a day from today in UTC, as any time zone's is. */
+function assertPlannedOn(plannedOn: unknown): asserts plannedOn is string {
+  if (typeof plannedOn !== "string") throw badRequest("plannedOn must be the planner's day, YYYY-MM-DD");
+  assertIsoDate(plannedOn, "plannedOn");
+  if (Math.abs(Date.parse(`${plannedOn}T12:00:00Z`) - Date.now()) > 1.5 * DAY_MS) throw badRequest("plannedOn must be today, on the planner's calendar");
+}

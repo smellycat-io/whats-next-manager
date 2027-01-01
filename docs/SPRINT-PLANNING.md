@@ -37,11 +37,13 @@ this file disagree, this file wins.
 2. **Sprint goal**, beside the Workspace's quarterly goals. Each goal shows
    the Project's epics that support it.
 3. **Pick tasks** from the sprint's backlog, then the quarter's, and set who
-   leads each one. Each task has a **Reviewed** mark, so the team
+   leads each one. A task already in the sprint can be **taken out**, which
+   puts it in the sprint's backlog. Each task has a **Reviewed** mark, so the team
    can see what it has already gone through. The step counts how
    many are reviewed, changing a task marks it reviewed, anyone can switch
    it off, finishing is allowed with some not reviewed, and the marks start
-   over each sprint.
+   over each sprint. Taking a task out keeps its deadline and marks it
+   reviewed.
 4. **Finish**: see Finishing planning below.
 
 The steps can be done in any order, and anything undecided stays where it
@@ -84,14 +86,18 @@ New. The names are suggestions.
   refresh.
 
 Built as: the Project's `SPRINT#<start date>` item (planned, plannedBy,
-plannedAt, teamApproved), set by `PUT /projects/:id/sprints/:start/planning`
-`{ planned: true, teamApproved: true }` for this sprint, or the next one in
+plannedAt, plannedOn, teamApproved), set by `PUT /projects/:id/sprints/:start/planning`
+`{ planned: true, teamApproved: true, plannedOn }` for this sprint, or the next one in
 this sprint's last seven days; `{ planned: false }` is the Undo, which tells no one.
-A sprint whose plannedAt is before its first day was planned early, so what
+A sprint whose plannedOn is before its first day was planned early (one planned
+before plannedOn was kept goes by plannedAt's UTC day), so what
 rolls over into it reads as its open questions. The task's `reviewedFor`
 holds the sprint it was last reviewed for, set through the task's PUT.
 Roll over moves tasks with the List's move, a task past its deadline
 getting the sprint's last day (told to its Lead and Involved people).
+
+Whether a sprint was planned early goes by the local day of the person who
+finished planning it, never the UTC day.
 
 ## What tells the team
 

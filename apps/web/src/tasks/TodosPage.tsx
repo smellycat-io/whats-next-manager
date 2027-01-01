@@ -455,7 +455,7 @@ export function TodosPage({ tasksState, filter, deskId = null, epicId = null, cu
               onMove={moveTask}
               onReorder={canEditHere ? places.reorderCard : undefined}
               onOpenArchive={() => setArchiveOpen(true)}
-              sprint={{ doneSince: places.shown.thisSprint.sprint.start, footer: <SprintFooter {...sprintListProps} /> }}
+              sprint={{ doneSince: places.shown.thisSprint.sprint.start, footer: <SprintFooter {...sprintListProps} />, onDropCard: places.dropCard }}
             />
           ) : (
             <KanbanBoard {...viewProps} tasks={sortedTasks} onMove={moveTask} onReorder={reorderable ? reorder : undefined} onOpenArchive={() => setArchiveOpen(true)} />

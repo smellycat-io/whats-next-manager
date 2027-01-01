@@ -14,6 +14,10 @@ before it is merged to `stage`.
 | 5 | `feature/list-tasks-and-epics-toggle` | Epics on the List | `LIST.md` |
 | 6 | Not named yet | Quarterly planning | Not ready |
 
+**Phases 1 to 5 are on production** (January 1, 2027), and so is turning a
+task into an epic. Next: the fixes on `fix/sprint-board-and-planning`, then
+the Workspace and Project dashboards, then quarterly planning.
+
 ## Rules for every phase
 
 - The app keeps working for people using it between phases. After phase 1 the

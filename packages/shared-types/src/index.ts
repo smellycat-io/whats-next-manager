@@ -355,8 +355,12 @@ export interface MoveTaskInput {
   spot: TaskSpot;
   /** A new deadline, or null to take it off; left out keeps it. */
   deadline?: string | null;
+  /** A card dropped on a Kanban column: its new open status, saved with the place in one go. */
+  status?: TaskStatus;
   /** Undo only: the status to put back, in the place as given, telling no one. */
   undoStatus?: TaskStatus;
+  /** Undo only: takes off the Lead the move gave a task that had none. */
+  undoLead?: boolean;
 }
 
 export interface MovedTask {
@@ -396,6 +400,8 @@ export interface ProjectSprint {
   planned: boolean;
   plannedBy: string | null;
   plannedAt: string | null;
+  /** The day planning finished, on the calendar of whoever finished it; null for one planned before it was kept. */
+  plannedOn: string | null;
   teamApproved: boolean;
 }
 

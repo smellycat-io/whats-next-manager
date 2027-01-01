@@ -389,8 +389,9 @@ export class ApiClient {
   }
 
   /** Finishes planning a Project's sprint, with the team's approval, or undoes it (SPRINT-PLANNING.md, Finishing planning). */
-  saveSprintPlanning(projectId: string, startDate: string, planned: boolean): Promise<ProjectSprint> {
-    return this.request("PUT", projectPath(projectId, `/sprints/${startDate}/planning`), planned ? { planned, teamApproved: true } : { planned });
+  /** `plannedOn` is the planner's own day, which says whether the sprint was planned early. */
+  saveSprintPlanning(projectId: string, startDate: string, planned: boolean, plannedOn: string): Promise<ProjectSprint> {
+    return this.request("PUT", projectPath(projectId, `/sprints/${startDate}/planning`), planned ? { planned, teamApproved: true, plannedOn } : { planned });
   }
 
   /** A Workspace Project's shared order of each place's tasks (LIST.md, Order). */

@@ -18,7 +18,12 @@ interface KanbanBoardProps {
   onPriority: (taskId: string, importance: number | null) => void;
   onOpenArchive: () => void;
   /** A Workspace Project's sprint board (LIST.md, Kanban): no Backlog column, Done from the sprint's first day, the team's order, and the sprint's backlog and open questions under it. */
-  sprint?: { doneSince: string; footer: ReactNode };
+  sprint?: {
+    doneSince: string;
+    footer: ReactNode;
+    /** A card dropped on another column of a sprint board: one save of status, place and spot; false for Done (LIST.md, Kanban). */
+    onDropCard: (taskId: string, status: TaskStatus, target: DropTarget) => boolean;
+  };
 }
 
 /**
@@ -41,9 +46,16 @@ export function KanbanBoard({ tasks, directory, today, selectedTaskId, onSelect,
     type: TASK_ID_DRAG_TYPE,
     onDrop(taskId, target, zone) {
       const status = zone as TaskStatus;
-      if (tasks.find((task) => task.id === taskId)?.status !== status) onMove(taskId, status);
       const last = columnOf(status).filter((task) => task.id !== taskId).at(-1);
-      onReorder?.(taskId, target ?? (last ? { after: last.id } : null));
+      const spot = target ?? (last ? { after: last.id } : null);
+      // A card from another column, or from the sprint's backlog below, changes status; Done keeps no order.
+      if (tasks.find((task) => task.id === taskId)?.status === status) onReorder?.(taskId, spot);
+      else if (sprint) {
+        if (!sprint.onDropCard(taskId, status, spot)) onMove(taskId, status);
+      } else {
+        onMove(taskId, status);
+        if (status !== "Done") onReorder?.(taskId, spot);
+      }
     },
   });
 

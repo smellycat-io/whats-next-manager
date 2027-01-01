@@ -137,6 +137,27 @@ describe("task comments", () => {
       expect(allItems().find((item) => item.sk === "TASK#brief")).not.toHaveProperty("deadline");
     });
 
+    it("changes a status by a planned sprint's rule, and its Undo puts back the place and Lead", async () => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(new Date(2027, 0, 5, 12));
+      putItem({ pk: "WORKSPACE#pin", sk: "METADATA", type: "WORKSPACE", name: "PIN", sprintAnchor: "2026-12-28" });
+      putItem({ pk: "PROJECT#maf", sk: "SPRINT#2026-12-28", type: "SPRINT", planned: true });
+      putItem({ pk: "PROJECT#maf", sk: "TASK#loose", type: "TASK", name: "Loose end", status: "Backlog", place: "backlog", projectId: "maf" });
+      const loose = "/projects/maf/tasks/loose";
+      claude.mockResolvedValueOnce(calls("update_task", { task_id: "loose", status: "In Progress" })).mockResolvedValueOnce(says("I'd start it."));
+      const { id } = (await request(app).post(`${loose}/comments`).send({ text: "@manager start this" })).body;
+      await answerTaskComment("PROJECT#maf", `TASK_UPDATE#${id}`);
+      const reply = (await request(app).get(`${loose}/updates`)).body.find((update: { actorUserId: string }) => update.actorUserId === "manager");
+      const path = `${loose}/comments/${encodeURIComponent(reply.id)}`;
+      await request(app).post(`${path}/approve`).send({ index: 0 }).expect(200);
+      const task = () => allItems().find((item) => item.sk === "TASK#loose")!;
+      expect(task()).toMatchObject({ place: "sprint:2026-12-28", status: "In Progress", assignedToUserId: ME });
+      await request(app).post(`${path}/undo`).send({ index: 0 }).expect(200);
+      expect(task()).toMatchObject({ place: "backlog", status: "Backlog" });
+      expect(task().assignedToUserId ?? null).toBeNull();
+      vi.useRealTimers();
+    });
+
     it("can be told no", async () => {
       claude.mockResolvedValueOnce(calls("update_task", { task_id: "brief", status: "Done" })).mockResolvedValueOnce(says("I'd mark it done."));
       const { id } = (await request(app).post(`${shared}/comments`).send({ text: "@manager is this finished?" })).body;
