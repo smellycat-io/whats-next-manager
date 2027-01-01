@@ -2,6 +2,7 @@ import request from "supertest";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createApp } from "../app";
 import { TEST_USER_HEADER, TEST_USER_ID } from "../test-support/fake-auth";
+import { changeEpicOrder } from "../lib/epics";
 import { allItems, resetTable } from "../test-support/fake-table";
 
 vi.mock("../auth/current-user", () => import("../test-support/fake-auth"));
@@ -55,6 +56,12 @@ describe("making epics", () => {
     await newEpic({ projectId: "elsewhere" }).expect(400);
     await newEpic({ deskId: "nope" }).expect(400);
     await newEpic({ name: "  " }).expect(400);
+  });
+
+  it("can't lose its owner", async () => {
+    const { body: epic } = await newEpic();
+    await request(app).patch(`/workspaces/pmi/epics/${epic.id}`).send({ ownerUserId: null }).expect(400);
+    expect(epicItem(epic.id).ownerUserId).toBe("sam");
   });
 
   it("hides an epic in a Project someone can't reach", async () => {
@@ -136,6 +143,34 @@ describe("changing, ordering, closing and deleting epics", () => {
     await request(app).put("/projects/pen/tasks/pen-1").send({ epicId: epic.id }).expect(200);
     await request(app).patch(`/workspaces/pmi/epics/${epic.id}`).send({ projectId: "maf" }).expect(400);
     expect((await request(app).patch(`/workspaces/pmi/epics/${epic.id}`).send({ projectId: "pen", description: null })).body).toMatchObject({ projectId: "pen", description: null });
+  });
+
+  it("keeps tasks put in it since someone's copy was loaded when they reorder", async () => {
+    const { body: epic } = await newEpic();
+    for (const id of ["maf-1", "maf-2"]) await request(app).put(`/projects/maf/tasks/${id}`).send({ epicId: epic.id }).expect(200);
+    // Their copy only knew maf-2; maf-1 keeps its place after it.
+    const reordered = await request(app).put(`/workspaces/pmi/epics/${epic.id}/order`).set(as("boss")).send({ taskIds: ["maf-2"] });
+    expect(reordered.body.taskIds).toEqual(["maf-2", "maf-1"]);
+  });
+
+  it("tries again when someone else changed the epic between reading and writing it", async () => {
+    const { body: epic } = await newEpic();
+    let reads = 0;
+    const saved = await changeEpicOrder("pmi", epic.id, (taskIds) => {
+      // The first time, another change lands in between and adds maf-2.
+      if ((reads += 1) === 1) Object.assign(epicItem(epic.id), { taskIds: ["maf-2"], updatedAt: "someone else" });
+      return [...taskIds, "maf-1"];
+    });
+    expect(reads).toBe(2);
+    expect(saved?.taskIds).toEqual(["maf-2", "maf-1"]);
+  });
+
+  it("goes with its Project when the Project is deleted", async () => {
+    const { body: epic } = await newEpic();
+    const { body: across } = await newEpic({ name: "Launch the website", projectId: null });
+    await request(app).put(`/workspaces/pmi/epics/orders/project:maf`).send({ epicIds: [epic.id] }).expect(200);
+    await request(app).delete("/projects/maf").expect(204);
+    expect(allItems().filter((item) => item.type === "EPIC" || item.type === "EPIC_ORDER").map((item) => item.sk)).toEqual([`EPIC#${across.id}`]);
   });
 
   it("deletes without deleting its tasks, which stay in their Project in no epic", async () => {

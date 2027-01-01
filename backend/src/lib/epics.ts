@@ -1,7 +1,7 @@
 import type { Epic, EpicStatus } from "life-dashboard-shared-types";
-import { type TableItem, getItem, projectPk, queryByPk, updateItem, workspacePk } from "../db/client";
+import { type TableItem, deleteItem, getItem, projectPk, queryByPk, updateItem, workspacePk } from "../db/client";
 import { METADATA_SK, sortKeys } from "../db/keys";
-import { badRequest } from "../http/errors";
+import { badRequest, conflict } from "../http/errors";
 import { addTaskUpdate } from "./tasks";
 import { workspaceProjectIds } from "./workspace-projects";
 
@@ -48,16 +48,38 @@ export async function assertValidEpic(sharedProjectId: string | undefined, epicI
   if (epic.projectId && epic.projectId !== sharedProjectId) throw badRequest(`${epic.name} is in another Project`);
 }
 
+/** Tries before giving up when others keep changing the same epic. */
+const ORDER_TRIES = 5;
+
+/**
+ * Rewrites an epic's task order from the one it has now. The write holds
+ * only if nobody changed the epic since it was read (its updatedAt), and
+ * is tried again otherwise, so overlapping changes don't drop a task.
+ * Undefined when there's no such epic.
+ */
+export async function changeEpicOrder(workspaceId: string, epicId: string, next: (taskIds: string[]) => string[]): Promise<TableItem | undefined> {
+  for (let attempt = 0; attempt < ORDER_TRIES; attempt += 1) {
+    const epic = await getEpic(workspaceId, epicId);
+    if (!epic) return undefined;
+    const taskIds = next((epic.taskIds as string[] | undefined) ?? []);
+    const saved = await updateItem(epic.pk, epic.sk, { taskIds, updatedAt: new Date().toISOString() }, { updatedAt: epic.updatedAt });
+    if (saved) return saved;
+  }
+  throw conflict("Others are changing this epic right now; try again");
+}
+
 /** Takes a task out of one epic's order and puts it at the bottom of another's (EPICS.md, Order). */
 export async function moveBetweenEpics(workspaceId: string, taskId: string, from: string | null, to: string | null): Promise<void> {
+  const without = (taskIds: string[]) => taskIds.filter((id) => id !== taskId);
+  if (from) await changeEpicOrder(workspaceId, from, without);
+  if (to) await changeEpicOrder(workspaceId, to, (taskIds) => [...without(taskIds), taskId]);
+}
+
+/** Deletes a deleted Project's epics and its epic order; its tasks go with the Project. */
+export async function deleteEpicsOfProject(workspaceId: string, projectId: string): Promise<void> {
   const pk = workspacePk(workspaceId);
-  for (const epicId of [from, to]) {
-    if (!epicId) continue;
-    const epic = await getEpic(workspaceId, epicId);
-    if (!epic) continue;
-    const rest = ((epic.taskIds as string[] | undefined) ?? []).filter((id) => id !== taskId);
-    await updateItem(pk, epic.sk, { taskIds: epicId === to ? [...rest, taskId] : rest });
-  }
+  const epics = (await queryByPk(pk, sortKeys.epic.prefix)).filter((epic) => epic.projectId === projectId);
+  await Promise.all([...epics.map((epic) => deleteItem(pk, epic.sk)), deleteItem(pk, sortKeys.epicOrder.for(`project:${projectId}`))]);
 }
 
 /** "Put in epic Form the MAF trust", "Moved from epic A to epic B", "Taken out of epic A". */

@@ -6,7 +6,7 @@ import { type TableItem, deleteItem, getItem, putItem, queryByPk, updateItem } f
 import { sortKeys } from "../db/keys";
 import { badRequest, notFound } from "../http/errors";
 import { assertOneOf, bodyOf } from "../http/request-body";
-import { getEpic, tasksOfEpic, toEpic } from "../lib/epics";
+import { changeEpicOrder, getEpic, tasksOfEpic, toEpic } from "../lib/epics";
 import { listMembers } from "../lib/members";
 import type { Scope } from "../lib/scopes";
 import { spaceFrom } from "../lib/spaces";
@@ -120,7 +120,7 @@ export function epicsRouter(scopeOf: (req: Request) => Scope): Router {
     if (body.description !== undefined) updates.description = oneLine(body.description, "description", DESCRIPTION_MAX);
     const projectId = body.projectId !== undefined ? body.projectId : ((epic.projectId as string | undefined) ?? null);
     if (body.ownerUserId !== undefined || body.projectId !== undefined || body.deskId !== undefined) {
-      await assertFits(scope, req.userId, { ownerUserId: body.ownerUserId ?? epic.ownerUserId, projectId, deskId: body.deskId !== undefined ? body.deskId : epic.deskId });
+      await assertFits(scope, req.userId, { ownerUserId: body.ownerUserId !== undefined ? body.ownerUserId : epic.ownerUserId, projectId, deskId: body.deskId !== undefined ? body.deskId : epic.deskId });
       Object.assign(updates, Object.fromEntries((["ownerUserId", "projectId", "deskId"] as const).filter((field) => body[field] !== undefined).map((field) => [field, body[field]])));
     }
     // An epic in a Project holds only that Project's tasks.
@@ -143,13 +143,16 @@ export function epicsRouter(scopeOf: (req: Request) => Scope): Router {
     res.json({ tasksLeft: tasks.length });
   });
 
-  // { taskIds }: the epic's tasks in their shared order.
+  // { taskIds }: the epic's tasks in their shared order. Tasks put in it since
+  // the person's copy was loaded keep their place after those.
   router.put("/:epicId/order", async (req, res) => {
     const scope = scopeOf(req);
     await requireRole(req, scope, "epics:edit");
-    const epic = await epicOrThrow(scope, req.userId, req.params.epicId);
-    const taskIds = orderOf(bodyOf<{ taskIds?: unknown }>(req.body).taskIds, "taskIds");
-    res.json(toEpic(scope.id, (await updateItem(scope.pk, epic.sk, { taskIds, updatedAt: new Date().toISOString() }))!));
+    await epicOrThrow(scope, req.userId, req.params.epicId);
+    const ordered = orderOf(bodyOf<{ taskIds?: unknown }>(req.body).taskIds, "taskIds");
+    const saved = await changeEpicOrder(scope.id, req.params.epicId, (current) => [...ordered, ...current.filter((id) => !ordered.includes(id))]);
+    if (!saved) throw notFound("Epic");
+    res.json(toEpic(scope.id, saved));
   });
 
   // { epicIds }: the shared order of a place's epics: "project:<id>", "desk:<id>" or "workspace".
