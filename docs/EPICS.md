@@ -31,6 +31,9 @@ and may also sit under a desk, the Workspace's or its Project's.
   list order, ARCHITECTURE.md, Reordering by hand). Placed items come
   first in their order, then the rest oldest first (`inSharedOrder`).
   Putting a task in an epic, or making one there, puts it at the bottom.
+  Changes to an epic's order are written only if nobody changed the epic
+  since it was read, and tried again otherwise, so a task added while
+  someone reorders keeps its place after the ones they placed.
 - **Progress**: "2 of 6 done", counting tasks only, not subtasks.
 - **Next step**: the first task in the epic's order that isn't done and
   isn't waiting on another task.
@@ -64,7 +67,8 @@ and may also sit under a desk, the Workspace's or its Project's.
 - **Epic settings** (web): name, result, owner, Project and desk, and
   Delete epic. Deleting keeps its tasks in their Projects, in no epic,
   after a confirm that says how many. An epic can't move to a Project
-  while it holds another Project's tasks.
+  while it holds another Project's tasks. Deleting a Project deletes its
+  epics and its epic order along with its tasks.
 - The phone makes, closes and reopens epics and orders an epic's tasks;
   changing an epic's other fields, deleting it and ordering a place's
   epics are on the web.

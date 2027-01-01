@@ -5,7 +5,7 @@ import {
   type TaskStatus,
   type TaskUpdate,
 } from "life-dashboard-shared-types";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { MoneyField } from "../budget/MoneyField";
 import { usePreview } from "../previews/Previews";
 import { useProgramsOf } from "../budget/useProgramsOf";
@@ -47,7 +47,8 @@ interface TaskPanelProps {
   tasks: Task[];
   directory: TaskDirectory;
   onMove: (taskId: string, status: TaskStatus) => void;
-  onUpdate: (taskId: string, fields: TaskInput) => void;
+  /** Resolves once the save is done (or failed and shown). */
+  onUpdate: (taskId: string, fields: TaskInput) => Promise<void>;
   /** Reloads the tasks after a change made here outside onUpdate, such as Undo on a logged change. */
   onRefresh: () => void;
   onClose: () => void;
@@ -75,13 +76,6 @@ export function TaskPanel({
     sharedProject?.id,
   );
   useEffect(() => setLog(updates), [updates]);
-  // A change of its epic adds an entry to its log (EPICS.md), so the log is read again once the task has it.
-  const loggedEpicId = useRef(task.epicId);
-  useEffect(() => {
-    if (loggedEpicId.current === task.epicId) return;
-    loggedEpicId.current = task.epicId;
-    reload();
-  }, [task.epicId, reload]);
   const { comments, progress } = splitTaskLog(updates);
   const currentUserId = useCurrentUserId();
   const members = sharedProject ? directory.membersOf(sharedProject.id) : [];
@@ -265,7 +259,7 @@ export function TaskPanel({
               </dd>
             </>
           )}
-          {sharedProject?.workspaceId && <EpicField task={task} workspaceId={sharedProject.workspaceId} readOnly={readOnly} onChange={(epicId) => onUpdate(task.id, { epicId })} />}
+          {sharedProject?.workspaceId && <EpicField task={task} workspaceId={sharedProject.workspaceId} readOnly={readOnly} onChange={(epicId) => void onUpdate(task.id, { epicId }).then(reload)} />}
           {task.agentState && (
             <>
               <dt>Agent</dt>

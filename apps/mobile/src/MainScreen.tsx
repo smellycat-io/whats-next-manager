@@ -102,7 +102,7 @@ export function MainScreen({ onSignOut }: { onSignOut: () => void }) {
         </View>
         {openTask && (
           <View style={styles.overlay}>
-            <TaskScreen task={openTask} tasks={allTasks} directory={directory} error={error} onUpdate={(fields) => void updateTask(openTask, fields)} onRefresh={() => void tasksState.refresh()} onBack={() => setOpenTaskId(null)} />
+            <TaskScreen task={openTask} tasks={allTasks} directory={directory} error={error} onUpdate={(fields) => updateTask(openTask, fields)} onRefresh={() => void tasksState.refresh()} onBack={() => setOpenTaskId(null)} />
           </View>
         )}
         <UndoMessage task={tasksState.justDone} onUndo={tasksState.undoJustDone} />

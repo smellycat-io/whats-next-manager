@@ -394,7 +394,7 @@ export function TodosPage({ tasksState, filter, deskId = null, epicId = null, cu
           tasks={allTasks}
           directory={directory}
           onMove={moveTask}
-          onUpdate={(taskId, fields) => void updateTask(taskId, fields)}
+          onUpdate={updateTask}
           onRefresh={() => void refresh()}
           onClose={() => setSelectedTaskId(null)}
         />

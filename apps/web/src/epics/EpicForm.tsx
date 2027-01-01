@@ -33,7 +33,10 @@ export function EpicForm({ workspaceId, directory, initial, submitLabel, onSave,
   async function submit(event: FormEvent) {
     event.preventDefault();
     setSaving(true);
-    await onSave({ name, description: description.trim() || null, ownerUserId, projectId: projectId || null, deskId: desks.some((desk) => desk.id === deskId) ? deskId : null });
+    // The desk stays while the Project does, even before the desks have loaded; a
+    // new Project keeps it only if it's one of that Project's or the Workspace's.
+    const deskStays = projectId === (initial.projectId ?? "") || desks.some((desk) => desk.id === deskId);
+    await onSave({ name, description: description.trim() || null, ownerUserId, projectId: projectId || null, deskId: deskStays ? deskId || null : null });
     setSaving(false);
   }
 

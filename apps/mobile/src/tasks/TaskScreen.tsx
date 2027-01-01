@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { BackHandler, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { TASK_STATUSES, type Task, type TaskInput } from "life-dashboard-shared-types";
 import {
@@ -35,7 +35,8 @@ interface TaskScreenProps {
   directory: TaskDirectory;
   /** The to-dos' last failed load or save. */
   error: string | null;
-  onUpdate: (fields: TaskInput) => void;
+  /** Resolves once the save is done (or failed and shown). */
+  onUpdate: (fields: TaskInput) => Promise<void>;
   /** Reloads the tasks after a change made here outside onUpdate, such as Undo on a logged change. */
   onRefresh: () => void;
   onBack: () => void;
@@ -56,14 +57,6 @@ export function TaskScreen({ task, tasks, directory, error, onUpdate, onRefresh,
   const [undoError, setUndoError] = useState<string | null>(null);
 
   const logError = progress.error ?? undoError;
-  // A change of its epic adds an entry to its log (EPICS.md), so the log is read again once the task has it.
-  const loggedEpicId = useRef(task.epicId);
-  const reloadLog = progress.reload;
-  useEffect(() => {
-    if (loggedEpicId.current === task.epicId) return;
-    loggedEpicId.current = task.epicId;
-    reloadLog();
-  }, [task.epicId, reloadLog]);
 
   async function undoChange(updateId: string) {
     try {
@@ -136,7 +129,7 @@ export function TaskScreen({ task, tasks, directory, error, onUpdate, onRefresh,
               </View>
             </View>
           ))}
-        {sharedProject?.workspaceId && <EpicField task={task} workspaceId={sharedProject.workspaceId} readOnly={readOnly} onChange={(epicId) => onUpdate({ epicId })} />}
+        {sharedProject?.workspaceId && <EpicField task={task} workspaceId={sharedProject.workspaceId} readOnly={readOnly} onChange={(epicId) => void onUpdate({ epicId }).then(progress.reload)} />}
         {people && (
           <View style={styles.fact}>
             <Text style={styles.factLabel}>Lead and Involved</Text>
