@@ -271,6 +271,8 @@ export function toTask(item: TableItem) {
     programId: (item.programId as string | undefined) ?? null,
     deskId: (item.deskId as string | undefined) ?? null,
     epicId: (item.epicId as string | undefined) ?? null,
+    place: (item.place as string | undefined) ?? null,
+    rolledOverFrom: (item.rolledOverFrom as string | null | undefined) ?? null,
     ...(typeof item.reportId === "string" && { reportId: item.reportId }),
     agentClaimedBy: item.agentClaimedBy ?? null,
     agentClaimedAt: item.agentClaimedAt ?? null,

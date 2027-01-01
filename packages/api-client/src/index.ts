@@ -61,6 +61,7 @@ import type {
   EpicInput,
   WorkspaceEpics,
 } from "life-dashboard-shared-types";
+import { localToday } from "life-dashboard-task-rules";
 
 /** A non-2xx response, carrying the backend's `{ message }` when it sent one. */
 export class ApiError extends Error {
@@ -102,6 +103,8 @@ export interface ApiClientOptions {
   fetch?: typeof fetch;
   /** The waits before each retry of a read the API was too busy for. */
   retryDelaysMs?: number[];
+  /** The person's own day, sent with every call (LIST.md: a sprint ends at their midnight, not the server's). The device's by default. */
+  today?: () => string;
 }
 
 /** A read is tried twice more, after 0.3 s and then 1 s. */
@@ -118,6 +121,7 @@ export class ApiClient {
   private readonly getAccessToken: () => Promise<string>;
   private readonly fetchImpl: typeof fetch;
   private readonly retryDelaysMs: number[];
+  private readonly today: () => string;
 
   constructor(options: ApiClientOptions) {
     this.baseUrl = options.baseUrl.replace(/\/+$/, "");
@@ -125,6 +129,7 @@ export class ApiClient {
     // Bound so a bare `fetch` keeps its window receiver in the browser.
     this.fetchImpl = options.fetch ?? fetch.bind(globalThis);
     this.retryDelaysMs = options.retryDelaysMs ?? READ_RETRY_DELAYS_MS;
+    this.today = options.today ?? (() => localToday());
   }
 
   listTasks(filters: TaskFilters = {}): Promise<Task[]> {
@@ -185,10 +190,10 @@ export class ApiClient {
 
   /**
    * The shared tasks that reach the user across their Projects, each on
-   * their own ladder. `today` is their local date, `YYYY-MM-DD`.
+   * their own ladder.
    */
-  listMyTasks(today: string): Promise<Task[]> {
-    return this.request("GET", `/tasks/mine?today=${today}`);
+  listMyTasks(): Promise<Task[]> {
+    return this.request("GET", "/tasks/mine");
   }
 
   /** The person's Areas; archived ones too when `archived` is true. */
@@ -811,7 +816,7 @@ export class ApiClient {
     if (body !== undefined) headers["Content-Type"] = "application/json";
 
     const send = () =>
-      this.fetchImpl(`${this.baseUrl}${path}`, {
+      this.fetchImpl(`${this.baseUrl}${path}${path.includes("?") ? "&" : "?"}today=${this.today()}`, {
         method,
         headers,
         body: body === undefined ? undefined : JSON.stringify(body),

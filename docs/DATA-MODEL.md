@@ -58,6 +58,25 @@ Workspace Project's task may hold `epicId`. A `TASK_UPDATE` of kind
 a goal is one `SPRINT#<start date>` item in its partition (goal,
 updatedBy, updatedAt).
 
+**Places** (`LIST.md`, Where a task is and Data): a Workspace Project's
+task holds `place`, one string: `sprint:<first day>`,
+`questions:<first day>`, `sprint-backlog:<first day>`,
+`quarter:<first day>` or `backlog`. It's where the task was put, by a
+person, a status or a deadline; the API serves where it is today (a
+sprint that has ended hands its tasks on, a sprint that doesn't show yet
+reads as the Backlog), with the status that place gives and
+`rolledOverFrom` (the first day of the sprint it came from), worked out as
+it's read, so no job runs. A task stored with no place reads by the
+first rule that fits (`LIST.md`, Existing tasks). In the Project's
+partition, `SPRINT#<start date>` holds that Project's own goal and
+planning for one sprint (goal, planned, plannedBy, plannedAt,
+teamApproved, updatedBy, updatedAt; an item with no goal and not planned
+is deleted), and `PLACE_ORDER#<place>` holds its team's shared order for
+one place (taskIds, updatedAt, written only over the order as it was
+read). The Project's and the Workspace's `METADATA` may hold
+`plannedQuarters` (first days of the quarters planned); nothing sets it
+until quarterly planning is built, so no quarter counts as planned.
+
 **Deadlines** (`DEADLINES.md`) live with their space, like its tracker
 and budget: `DEADLINE#<id>` and `DEADLINE_LINK#<deadlineId>#<taskId>` in a
 shared Project's or Workspace's partition, or `DEADLINE#<kind>:<spaceId>#<id>`

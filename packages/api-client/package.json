@@ -10,7 +10,8 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "life-dashboard-shared-types": "0.1.0"
+    "life-dashboard-shared-types": "0.1.0",
+    "life-dashboard-task-rules": "0.1.0"
   },
   "devDependencies": {
     "typescript": "^5.5.0",

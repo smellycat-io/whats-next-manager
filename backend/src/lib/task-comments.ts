@@ -1,4 +1,5 @@
 import { type TableItem, deleteItem, getItem, updateItem } from "../db/client";
+import { callerDay } from "../http/local-day";
 import { sortKeys } from "../db/keys";
 import { badRequest, forbidden, notFound } from "../http/errors";
 import { asksManager } from "life-dashboard-task-rules";
@@ -55,7 +56,7 @@ async function notifyLater(item: TableItem): Promise<void> {
 export async function addTaskComment(target: CommentTarget, taskId: string, text: unknown): Promise<TableItem> {
   const body = textOf(text);
   const mentions = mentionsIn(body, await mentionable(target));
-  const item = await addTaskUpdate(target.pk, taskId, { kind: "comment", text: body, actorUserId: target.actorUserId }, { mentions });
+  const item = await addTaskUpdate(target.pk, taskId, { kind: "comment", text: body, actorUserId: target.actorUserId }, { mentions, day: callerDay() });
   await notifyLater(item);
   return item;
 }

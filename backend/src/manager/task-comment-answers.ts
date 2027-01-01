@@ -1,4 +1,5 @@
 import { CHAT_MANAGER_ID } from "life-dashboard-shared-types";
+import { utcDay } from "../http/local-day";
 import { type TableItem, getItem, queryByPk, updateItem } from "../db/client";
 import { sortKeys } from "../db/keys";
 import { HttpError, conflict, notFound } from "../http/errors";
@@ -83,7 +84,7 @@ export async function answerTaskComment(pk: string, sk: string, now = new Date()
   const readers = space.ownerId ? [space.ownerId] : people.map((person) => person.userId);
   const nameOf = (userId: string) =>
     userId === CHAT_MANAGER_ID ? "Manager" : ((people.find((person) => person.userId === userId)?.email as string | undefined) ?? (userId === space.ownerId ? "The owner" : "Someone"));
-  const context = await spaceContext(space, now.toISOString().slice(0, 10), readers);
+  const context = await spaceContext(space, (question.day as string | undefined) ?? utcDay(now), readers);
   const tools: ToolContext = { space, context, askedBy, role, actions: [], readsPdfs: false };
   const log = await queryByPk(pk, taskUpdatesPrefix(taskId));
   const comments = log.filter((entry) => entry.kind === "comment" && entry.sk !== sk);

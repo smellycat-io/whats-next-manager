@@ -14,6 +14,7 @@ function clientAnsweringEach(...answers: (Response | Error)[]) {
     getAccessToken: async () => "token-1",
     fetch: fetchMock as unknown as typeof fetch,
     retryDelaysMs: [0, 0],
+    today: () => "2027-01-10",
   });
   return { client, fetchMock };
 }
@@ -24,34 +25,41 @@ const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 
 describe("ApiClient", () => {
+  it("sends the person's own day with every call, reads and saves alike (LIST.md)", async () => {
+    const { client, fetchMock } = clientAnsweringEach(json([]), json({}));
+    await client.listMyTasks();
+    await client.updateTask("t1", { status: "To Do" });
+    expect(fetchMock.mock.calls.map(([url]) => url)).toEqual(["https://api.example.test/stage/tasks/mine?today=2027-01-10", "https://api.example.test/stage/tasks/t1?today=2027-01-10"]);
+  });
+
   it("sends the access token and joins the base URL without a double slash", async () => {
     const { client, fetchMock } = clientAnswering(json([]));
     await client.listAreas();
     const [url, init] = fetchMock.mock.calls[0];
-    expect(url).toBe("https://api.example.test/stage/areas");
+    expect(url).toBe("https://api.example.test/stage/areas?today=2027-01-10");
     expect(init.headers).toEqual({ Authorization: "Bearer token-1" });
   });
 
   it("puts only the filters that are set in the query string", async () => {
     const { client, fetchMock } = clientAnswering(json([]));
     await client.listTasks({ status: "To Do", updatedSince: undefined });
-    expect(fetchMock.mock.calls[0][0]).toBe("https://api.example.test/stage/tasks?status=To+Do");
+    expect(fetchMock.mock.calls[0][0]).toBe("https://api.example.test/stage/tasks?status=To+Do&today=2027-01-10");
   });
 
   it("sends a shared Project's task calls to that Project's routes", async () => {
     const shared = clientAnswering(json({ id: "t1" }));
     await shared.client.updateTask("t1", { importance: 2 }, "p 1");
-    expect(shared.fetchMock.mock.calls[0][0]).toBe("https://api.example.test/stage/projects/p%201/tasks/t1");
+    expect(shared.fetchMock.mock.calls[0][0]).toBe("https://api.example.test/stage/projects/p%201/tasks/t1?today=2027-01-10");
 
     const personal = clientAnswering(json({ id: "t1" }));
     await personal.client.updateTask("t1", { importance: 2 });
-    expect(personal.fetchMock.mock.calls[0][0]).toBe("https://api.example.test/stage/tasks/t1");
+    expect(personal.fetchMock.mock.calls[0][0]).toBe("https://api.example.test/stage/tasks/t1?today=2027-01-10");
   });
 
   it("sends a comment to its task's routes, encoding the comment's id", async () => {
     const { client, fetchMock } = clientAnswering(new Response(null, { status: 204 }));
     await client.deleteTaskComment("t1", "t1#2026-12-29T00:00:00Z#a1", "p1");
-    expect(fetchMock.mock.calls[0][0]).toBe("https://api.example.test/stage/projects/p1/tasks/t1/comments/t1%232026-12-29T00%3A00%3A00Z%23a1");
+    expect(fetchMock.mock.calls[0][0]).toBe("https://api.example.test/stage/projects/p1/tasks/t1/comments/t1%232026-12-29T00%3A00%3A00Z%23a1?today=2027-01-10");
     expect(fetchMock.mock.calls[0][1].method).toBe("DELETE");
   });
 

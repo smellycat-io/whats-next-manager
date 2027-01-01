@@ -364,11 +364,11 @@ listed by `GET /projects` says which it is.
   refuse `priorityLevelId` and `areaIds`, keep every task in its Project,
   and check its Lead and Involved (see Task people). A personal task
   refuses both.
-- `GET /tasks/mine?today=YYYY-MM-DD` — the shared tasks that reach the
+- `GET /tasks/mine` — the shared tasks that reach the
   caller across their Projects (see Which shared tasks reach each
-  person), for "My tasks" and the personal views. `today` is the
-  caller's local date, which sets the sprint window (UTC's when left
-  out). Each task's `priorityLevelId` is the one the caller's private
+  person), for "My tasks" and the personal views. The caller's own day
+  (`?today=`, sent with every call; see ARCHITECTURE.md, The person's
+  own day) sets the sprint window. Each task's `priorityLevelId` is the one the caller's private
   Areas for its Project give it, or null. A delegate gets an empty list.
 - `GET /projects/:id/members`, `POST /projects/:id/members` (add directly:
   `{ email, role }`, 404 when no account has that email), `PUT

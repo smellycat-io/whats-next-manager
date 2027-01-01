@@ -44,6 +44,8 @@ import { trackerRouter } from "./tracker";
 import { inviteLinksRouter } from "./invite-links";
 import { membersRouter } from "./members";
 import { sharedProjectTasksRouter } from "./tasks";
+import { placeOrdersRouter } from "./place-orders";
+import { projectSprintsRouter } from "./sprints";
 import { ownLevel } from "../lib/levels";
 
 interface ProjectFields extends Partial<SharedProjectSettings> {
@@ -107,6 +109,8 @@ projectsRouter.use(requireUserId);
 // The :projectId from this route, for the routers mounted under it.
 const scopeOf = (req: Request) => projectScope((req.params as { projectId: string }).projectId);
 projectsRouter.use("/:projectId/tasks", sharedProjectTasksRouter);
+projectsRouter.use("/:projectId/sprints", projectSprintsRouter);
+projectsRouter.use("/:projectId/place-orders", placeOrdersRouter);
 projectsRouter.use("/:projectId/members", membersRouter(scopeOf));
 projectsRouter.use("/:projectId/invite-links", inviteLinksRouter(scopeOf));
 projectsRouter.use("/:projectId/drive", driveRouter(projectSpace));

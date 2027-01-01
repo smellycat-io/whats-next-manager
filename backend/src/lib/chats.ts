@@ -1,6 +1,7 @@
 import { randomUUID } from "crypto";
 import { TableItem, deleteItem, getItem, putItem, queryByPk, updateItem, userPk } from "../db/client";
 import { badRequest, conflict, notFound, tooManyRequests } from "../http/errors";
+import { callerDay } from "../http/local-day";
 import { jobsAsked } from "../manager/model";
 import type { ManagerEngine } from "../manager/settings";
 import { checkJobsLeft } from "./ai-jobs";
@@ -195,7 +196,7 @@ async function ask(space: Space, chatId: string, userId: string, { text, attachm
   }
   // Each message a millisecond on from the last at least, so they sort in the order they were sent.
   const at = Math.max(Date.now(), last ? Date.parse(last.createdAt as string) + 1 : 0);
-  const question = await putMessage(space, chatId, at, { role: "user", sentBy: userId, text, attachments, ...(purpose && { purpose }) });
+  const question = await putMessage(space, chatId, at, { role: "user", sentBy: userId, text, attachments, day: callerDay(), ...(purpose && { purpose }) });
   const reply = await putMessage(space, chatId, at + 1, { role: "manager", text: "", engine, replyState: "queued", askedBy: userId, ...(onOwnKey && { paidBy: "own-key" }) });
   await updateItem(space.pk, space.chats.for(chatId), { lastMessageAt: reply.createdAt });
   return { question, reply };

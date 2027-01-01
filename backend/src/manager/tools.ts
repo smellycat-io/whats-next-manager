@@ -1,4 +1,5 @@
 import { randomUUID } from "crypto";
+import { callerDay } from "../http/local-day";
 import type Anthropic from "@anthropic-ai/sdk";
 import mammoth from "mammoth";
 import { TASK_STATUSES, type TaskStatus } from "life-dashboard-shared-types";
@@ -572,7 +573,7 @@ export async function runHomeTool(tools: ToolContext, name: string, given: Recor
     const proposal = await proposalFields(tools, space, role, name, input);
     return propose(tools, name, proposal.input, { where, whereName, ...promisedId(name), fields: proposal.fields });
   }
-  const inSpace: ToolContext = { ...tools, space, role, context: elsewhere ? await spaceContext(space, new Date().toISOString().slice(0, 10), [tools.askedBy]) : tools.context, actions: [] };
+  const inSpace: ToolContext = { ...tools, space, role, context: elsewhere ? await spaceContext(space, callerDay(), [tools.askedBy]) : tools.context, actions: [] };
   if (name === "open_space") return inSpace.context.text;
   const { space: _named, ...rest } = input;
   const result = await runSpaceTool(inSpace, { id: name, name, input: rest }, approved?.id);

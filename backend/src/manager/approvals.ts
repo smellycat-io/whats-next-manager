@@ -1,4 +1,5 @@
 import type { TableItem } from "../db/client";
+import { callerDay } from "../http/local-day";
 import { conflict, forbidden } from "../http/errors";
 import { type StoredAction, actionsOf, setActions } from "../lib/chats";
 import { roleInSpace } from "../lib/space-access";
@@ -42,7 +43,7 @@ export async function confirmActions(space: Space, actions: StoredAction[], choi
   const role = await roleInSpace(space, userId);
   if (!role) throw forbidden();
   // One context for the whole batch, so a Project made by one is there for the next.
-  const tools: ToolContext = { space, context: await spaceContext(space, new Date().toISOString().slice(0, 10), [userId]), askedBy: userId, role, actions: [], readsPdfs: false, jobsUsed };
+  const tools: ToolContext = { space, context: await spaceContext(space, callerDay(), [userId]), askedBy: userId, role, actions: [], readsPdfs: false, jobsUsed };
   const result: StoredAction[] = [];
   const failures: string[] = [];
   for (const [index, action] of actions.entries()) {
