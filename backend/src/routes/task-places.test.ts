@@ -136,7 +136,7 @@ describe("saving a Workspace Project's task moves it (LIST.md, Moving a task and
 describe("a Workspace Project's sprints (LIST.md, Who plans what)", () => {
   it("take a goal from whoever can edit its tasks, on a real sprint start, and start unplanned", async () => {
     const saved = await request(app).put(`${MAF}/sprints/2027-01-11`).set(as("sam")).send({ goal: " Trust\nfiled " });
-    expect(saved.body).toEqual({ startDate: "2027-01-11", goal: "Trust filed", planned: false, plannedBy: null, plannedAt: null, teamApproved: false });
+    expect(saved.body).toEqual({ startDate: "2027-01-11", goal: "Trust filed", planned: false, plannedBy: null, plannedAt: null, plannedOn: null, teamApproved: false });
     await request(app).put(`${MAF}/sprints/2027-01-12`).send({ goal: "Off by one" }).expect(400);
     await request(app).put(`${MAF}/sprints/2027-01-11`).set(as("fin")).send({ goal: "Mine" }).expect(403);
     expect((await request(app).get(`${MAF}/sprints?from=2027-01-01&to=2027-03-28`).set(as("fin"))).body).toHaveLength(1);

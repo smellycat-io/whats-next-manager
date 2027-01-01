@@ -51,11 +51,16 @@ export function movedText(place: string): string {
  * What these changes to `before` can be undone as, or null: marking it
  * done, or moving it to another place (LIST.md, Moving a task). A task
  * that had rolled over goes back to its ended sprint, so it reads as
- * rolled over again, with the same reason.
+ * rolled over again, with the same reason. Given `after`, the task as
+ * saved, a status change that moved it is undone too: its place, status,
+ * and a Lead a planned sprint gave it.
  */
-export function undoOfferFor(before: Task, fields: TaskInput): UndoOffer | null {
+export function undoOfferFor(before: Task, fields: TaskInput, after?: Task): UndoOffer | null {
   if (marksDone(before, fields)) return { text: "Done", task: before, undo: undoDone(before) };
-  const to = parsePlace(fields.place);
-  if (!to || !before.place || fields.place === before.place) return null;
-  return { text: movedText(fields.place as string), task: before, undo: { place: rolledOverPlace(before) ?? before.place } };
+  const place = fields.place ?? after?.place;
+  if (!parsePlace(place) || !before.place || place === before.place) return null;
+  const undo: TaskInput = { place: rolledOverPlace(before) ?? before.place };
+  if (fields.place === undefined) undo.status = before.status;
+  if (after && (after.assignedToUserId ?? null) !== (before.assignedToUserId ?? null)) undo.assignedToUserId = before.assignedToUserId ?? null;
+  return { text: movedText(place as string), task: before, undo };
 }

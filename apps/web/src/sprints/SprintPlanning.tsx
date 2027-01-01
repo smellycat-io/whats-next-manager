@@ -2,6 +2,7 @@ import { useState } from "react";
 import type { ProjectMember, Task, TaskInput } from "life-dashboard-shared-types";
 import {
   deadlineIntoSprint,
+  takeOutOf,
   isReviewed,
   personLabel,
   pickFrom,
@@ -57,6 +58,10 @@ export function SprintPlanning({ places, startDate, projectId, workspaceId, peop
     places.move(task.id, sprintPlace, null, deadline ? { deadline } : "keep");
   };
   const moveTo = (task: Task, place: string) => (place === sprintPlace ? intoSprint(task) : places.move(task.id, place, null, "keep"));
+  const takeOut = (task: Task) => {
+    const { place, answer } = takeOutOf(startDate);
+    places.move(task.id, place, null, answer);
+  };
   const review = (task: Task, fields: TaskInput = {}) => onUpdate(task.id, { ...fields, reviewedFor: startDate });
 
   return (
@@ -73,7 +78,7 @@ export function SprintPlanning({ places, startDate, projectId, workspaceId, peop
       <ViewSwitch views={STEPS} current={step} onChange={setStep} label="Planning steps" />
       {step === "roll-over" && <RollOver places={places} startDate={startDate} onOpenTask={onOpenTask} onMove={moveTo} />}
       {step === "goal" && <GoalStep places={places} startDate={startDate} projectId={projectId} workspaceId={workspaceId} />}
-      {step === "pick" && <PickTasks places={places} startDate={startDate} people={people} onOpenTask={onOpenTask} onAdd={(task) => (intoSprint(task), review(task))} onReview={review} onUnreview={(task) => onUpdate(task.id, { reviewedFor: null })} />}
+      {step === "pick" && <PickTasks places={places} startDate={startDate} people={people} onOpenTask={onOpenTask} onAdd={(task) => (intoSprint(task), review(task))} onTakeOut={(task) => (takeOut(task), review(task))} onReview={review} onUnreview={(task) => onUpdate(task.id, { reviewedFor: null })} />}
       {step === "finish" && <Finish places={places} startDate={startDate} onClose={onClose} />}
     </section>
   );
@@ -161,6 +166,8 @@ interface PickProps {
   people: ProjectMember[];
   onOpenTask: (taskId: string) => void;
   onAdd: (task: Task) => void;
+  /** Out of the sprint into its backlog, deadline kept (SPRINT-PLANNING.md, Pick tasks). */
+  onTakeOut: (task: Task) => void;
   onReview: (task: Task, fields?: TaskInput) => void;
   onUnreview: (task: Task) => void;
 }
@@ -174,14 +181,14 @@ function PickTasks(props: PickProps) {
   return (
     <div className="planning-step">
       <p className="hint">{reviewedCount(all, startDate)}. Changing a task marks it reviewed; the marks start over each sprint.</p>
-      <PickGroup {...props} name="In the sprint" tasks={section.tasks} adds={false} />
-      <PickGroup {...props} name="Sprint backlog" tasks={sprintBacklog} adds />
-      <PickGroup {...props} name={laterLabel} tasks={later} adds />
+      <PickGroup {...props} name="In the sprint" tasks={section.tasks} inSprint />
+      <PickGroup {...props} name="Sprint backlog" tasks={sprintBacklog} inSprint={false} />
+      <PickGroup {...props} name={laterLabel} tasks={later} inSprint={false} />
     </div>
   );
 }
 
-function PickGroup({ name, tasks, adds, startDate, people, onOpenTask, onAdd, onReview, onUnreview }: PickProps & { name: string; tasks: Task[]; adds: boolean }) {
+function PickGroup({ name, tasks, inSprint, startDate, people, onOpenTask, onAdd, onTakeOut, onReview, onUnreview }: PickProps & { name: string; tasks: Task[]; inSprint: boolean }) {
   return (
     <>
       <Heading level={3}>{name}</Heading>
@@ -203,11 +210,9 @@ function PickGroup({ name, tasks, adds, startDate, people, onOpenTask, onAdd, on
                 <input type="checkbox" checked={isReviewed(task, startDate)} onChange={(event) => (event.target.checked ? onReview(task) : onUnreview(task))} />
                 Reviewed
               </label>
-              {adds && (
-                <button type="button" className="question-button" onClick={() => onAdd(task)}>
-                  Add to the sprint
-                </button>
-              )}
+              <button type="button" className="question-button" onClick={() => (inSprint ? onTakeOut : onAdd)(task)}>
+                {inSprint ? "Take out" : "Add to the sprint"}
+              </button>
             </span>
           </li>
         ))}

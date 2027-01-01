@@ -8,6 +8,7 @@ import { addStoredFile, createDriveItem, deleteDriveItem, driveItem, driveItems,
 import { XLSX_TYPE, ZIP_TYPES, inflateRaw, mimeTypeOf } from "../lib/file-types";
 import { listMembers, listProjectPeople } from "../lib/members";
 import { invitedProjectPeople } from "../lib/task-people";
+import { withPlaces } from "../lib/task-places";
 import { type Need, type ProjectRole, assertMeets, can, meets, roleIn } from "../lib/project-roles";
 import { projectScope, workspaceScope } from "../lib/scopes";
 import { createSharedProject, deleteSharedProject } from "../lib/shared-projects";
@@ -396,24 +397,32 @@ export async function changeTask(actions: ActionContext, taskId: string, given: 
 
   const body = await taskBodyOf(changes, target);
   // A field it hadn't is null (or an empty list), so Undo clears it; one never marked done is open.
-  const fieldsOf = (item: TableItem) => Object.fromEntries(Object.keys(body).map((key) => [key, fieldBefore(item, key)]));
-  const before = fieldsOf(task);
+  // A Workspace Project task's status can move it and give it a Lead (LIST.md), so Undo puts those back too.
+  const keys = [...Object.keys(body), ...(target.sharedProjectId && body.status !== undefined ? PLACE_FIELDS : [])];
+  const fieldsOf = async (item: TableItem) => {
+    const shown = keys.includes("place") ? (await withPlaces([item]))[0] : item;
+    return Object.fromEntries(keys.map((key) => [key, fieldBefore(shown, key)]));
+  };
+  const before = await fieldsOf(task);
   const updated = await asToolInput(() => updateTask(target, taskId, body));
   record(actions, {
     kind: "task_update",
     fields: { name: task.name as string, changes: taskChangeSummary(changes, blockers), projectId },
     resultId: taskId,
-    previous: { before: JSON.stringify(before), after: JSON.stringify(fieldsOf(updated)) },
+    previous: { before: JSON.stringify(before), after: JSON.stringify(await fieldsOf(updated)) },
   });
   return `Updated the task "${updated.name}".`;
 }
 
+const PLACE_FIELDS = ["place", "assignedToUserId"];
+
 /** A task the manager changed gets its fields back, but only while nobody's changed them since. */
 async function undoTaskUpdate(target: TaskTarget, action: StoredAction): Promise<void> {
   const taskId = action.resultId!;
-  const current = await getItem(target.pk, sortKeys.task.for(taskId));
-  if (!current) throw conflict("That task is gone");
+  const stored = await getItem(target.pk, sortKeys.task.for(taskId));
+  if (!stored) throw conflict("That task is gone");
   const after = JSON.parse(action.previous?.after ?? "{}") as Record<string, unknown>;
+  const current = "place" in after ? (await withPlaces([stored]))[0] : stored;
   const since = Object.entries(after).some(([key, value]) => JSON.stringify(current[key] ?? null) !== JSON.stringify(value));
   if (since) throw conflict(`${action.fields.name} has changed since; change it by hand instead`);
   await updateTask(target, taskId, JSON.parse(action.previous?.before ?? "{}") as Partial<TaskFields>);

@@ -239,7 +239,10 @@ export function useTasks(): TasksState {
       setSharedTasks((current) => current.map(patch));
       try {
         if (shared?.projectId) {
-          await api.updateTask(id, fields, shared.projectId);
+          const saved = await api.updateTask(id, fields, shared.projectId);
+          // A status change can move the task, and in a planned sprint give it a Lead: Undo puts those back.
+          const moved = offersUndo && !offer && undoOfferFor(shared, fields, saved);
+          if (moved) setUndoOffer(moved);
           // An assignment or a new priority can change who the task reaches.
           await loadTasks();
         } else {

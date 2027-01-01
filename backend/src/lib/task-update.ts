@@ -7,7 +7,7 @@ import { assertAtMostOneWorkArea } from "./areas";
 import { assertValidDesk } from "./desks";
 import { assertValidEpic, logEpicChange, moveBetweenEpics, workspaceOfProject } from "./epics";
 import { recordFilingLesson, verdictOf } from "./filing-lessons";
-import { placeDaysOf, placeOfSavedTask } from "./task-places";
+import { placeDaysOf, placeOfSavedTask, statusBringsIn } from "./task-places";
 import { TaskTarget, assertFitsTarget, assertValidProgram, assertValidTaskFields } from "./task-create";
 import { type TaskFields, normalizeSubtasks, validBlockers } from "./tasks";
 
@@ -80,8 +80,16 @@ export async function updateTask(target: TaskTarget, taskId: string, body: Parti
 
   // A place, status or deadline can move a Workspace Project's task to another place (LIST.md).
   const { place, status, deadline, completed } = body;
+  let broughtIn = false;
   if (place !== undefined || (target.sharedProjectId && (status !== undefined || deadline !== undefined || completed !== undefined))) {
-    Object.assign(updates, await placeOfSavedTask(target.sharedProjectId, await getItem(target.pk, sk), { place, status, deadline, completed }));
+    const current = await getItem(target.pk, sk);
+    Object.assign(updates, await placeOfSavedTask(target.sharedProjectId, current, { place, status, deadline, completed }));
+    // A status change bringing the task into a planned sprint follows a move's rule (LIST.md).
+    if (target.sharedProjectId && place === undefined && status !== undefined) {
+      const rule = await statusBringsIn(target.sharedProjectId, current, updates, target.actorUserId);
+      Object.assign(updates, rule.fields, body.assignedToUserId !== undefined ? { assignedToUserId: body.assignedToUserId } : {});
+      broughtIn = rule.broughtIn;
+    }
   }
 
   // Requeueing (e.g. after a stale heartbeat) releases the old claim.
@@ -100,6 +108,12 @@ export async function updateTask(target: TaskTarget, taskId: string, body: Parti
 
   const updated = await updateItem(target.pk, sk, updates);
   if (!updated) throw notFound("Task");
+  if (broughtIn && process.env.MANAGER_REPLY_FUNCTION_NAME) {
+    const projectId = target.sharedProjectId!;
+    // Loaded here: the manager itself updates tasks, so a static import would go in a circle.
+    const { invokeReplyFunction } = await import("../manager/reply-function");
+    await invokeReplyFunction({ kind: "task_move_notify", projectId, taskId, actorUserId: target.actorUserId, deadline: null, broughtIn: true }).catch((error) => console.error("Couldn't ask to notify a status change", error));
+  }
   if (verdict) await recordFilingLesson(target.pk, taskId, updated, verdict);
   if (epicChanged) {
     const workspaceId = (await workspaceOfProject(target.sharedProjectId!))!;

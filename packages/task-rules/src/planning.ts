@@ -24,8 +24,17 @@ export function plannableSprints(days: PlaceDays): string[] {
 }
 
 /** Whether a sprint is being planned before it starts: what's unfinished then goes into its open questions (SPRINT-PLANNING.md, Starting). */
-export function plannedEarly(plannedAt: string | null, start: string): boolean {
-  return plannedAt !== null && plannedAt.slice(0, 10) < start;
+export function plannedEarly(plannedOn: string | null, start: string): boolean {
+  return plannedOn !== null && plannedOn < start;
+}
+
+/**
+ * The day planning finished, on the calendar of whoever finished it
+ * (`plannedOn`). A sprint planned before that was kept falls back to the
+ * UTC day of `plannedAt`.
+ */
+export function planningDay({ plannedOn, plannedAt }: { plannedOn?: string | null; plannedAt?: string | null }): string | null {
+  return plannedOn ?? plannedAt?.slice(0, 10) ?? null;
 }
 
 /** The section of the List a sprint is, among this one and the coming ones. */
@@ -78,4 +87,9 @@ export function isReviewed(task: Pick<Task, "reviewedFor">, start: string): bool
 /** "3 of 7 reviewed". */
 export function reviewedCount(tasks: Pick<Task, "reviewedFor">[], start: string): string {
   return `${tasks.filter((task) => isReviewed(task, start)).length} of ${tasks.length} reviewed`;
+}
+
+/** Pick tasks' Take out (SPRINT-PLANNING.md): into the sprint's own backlog, the deadline kept as it is. */
+export function takeOutOf(start: string): { place: string; answer: "keep" } {
+  return { place: placeKey({ kind: "sprint-backlog", start }), answer: "keep" };
 }

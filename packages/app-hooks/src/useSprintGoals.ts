@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import type { ProjectSprint } from "life-dashboard-shared-types";
 import { type ApiClient, messageOf } from "life-dashboard-api-client";
+import { localToday } from "life-dashboard-task-rules";
 
 /** A Workspace's own sprint goals for sprints starting from `from` to `to`, each by its first day (SPRINTS.md). Saved before goals moved to each Project; read only. */
 export function useSprintGoals(api: ApiClient, workspaceId: string, from: string, to: string): { goals: ReadonlyMap<string, string>; error: string | null } {
@@ -68,7 +69,7 @@ export function useProjectSprints(api: ApiClient, projectIds: readonly string[],
     [api, keep],
   );
   const savePlanning = useCallback(
-    (projectId: string, startDate: string, planned: boolean) => keep(projectId, startDate, () => api.saveSprintPlanning(projectId, startDate, planned), "Couldn't save the planning"),
+    (projectId: string, startDate: string, planned: boolean) => keep(projectId, startDate, () => api.saveSprintPlanning(projectId, startDate, planned, localToday()), "Couldn't save the planning"),
     [api, keep],
   );
 

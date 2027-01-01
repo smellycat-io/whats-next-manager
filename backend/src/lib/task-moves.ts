@@ -12,6 +12,8 @@ import { placeDaysOf, withPlaces } from "./task-places";
 import { type TaskFields, addTaskUpdate, toTask } from "./tasks";
 import { updateTask } from "./task-update";
 
+const isOpenStatus = (status: unknown): status is TaskStatus => TASK_STATUSES.includes(status as TaskStatus) && status !== "Done";
+
 const spotOf = (value: unknown): TaskSpot => {
   if (value === null || value === undefined) return null;
   const spot = value as Record<string, unknown>;
@@ -26,15 +28,17 @@ const spotOf = (value: unknown): TaskSpot => {
  * order as it's stored then, so two people moving at once keep both moves.
  * Someone else's task brought into a planned sprint becomes an open
  * question; a deadline from the pop-up is saved with the place, logged,
- * and told to the Lead and Involved people. Undo puts back the place and
- * status as given, telling no one.
+ * and told to the Lead and Involved people. A card dropped on a Kanban
+ * column brings its new status, saved in the same go. Undo puts back the
+ * place and status as given, and takes off a Lead the move gave, telling no one.
  */
 export async function moveTask(target: TaskTarget, taskId: string, body: Partial<MoveTaskInput>): Promise<{ item: TableItem; order: { place: string; taskIds: string[] } | null }> {
   const projectId = target.sharedProjectId;
   const days = projectId ? await placeDaysOf(projectId) : null;
   if (!projectId || !days) throw badRequest("Only a Workspace Project's tasks have places");
   const undoing = body.undoStatus !== undefined;
-  if (undoing && (!TASK_STATUSES.includes(body.undoStatus as TaskStatus) || body.undoStatus === "Done")) throw badRequest("undoStatus must be an open status");
+  if (undoing && !isOpenStatus(body.undoStatus)) throw badRequest("undoStatus must be an open status");
+  if (body.status !== undefined && (undoing || !isOpenStatus(body.status))) throw badRequest("status must be an open status, and not with undoStatus");
   const to = parsePlace(body.place);
   if (!to || !placeShows(to, days) || (to.kind === "questions" && !undoing)) throw badRequest("place must be a sprint or backlog the List shows");
   const spot = spotOf(body.spot);
@@ -49,7 +53,13 @@ export async function moveTask(target: TaskTarget, taskId: string, body: Partial
   const fields: Partial<TaskFields> = {};
   if (outcome.place !== placeKey(placeNow(placed, days)) || undoing) fields.place = outcome.place;
   if (outcome.status) fields.status = outcome.status;
+  // A dropped card's status goes with its place; an open question's is the place's own.
+  if (body.status !== undefined) {
+    fields.place = outcome.place;
+    if (outcome.takesSpot) fields.status = body.status;
+  }
   if (outcome.leadUserId) fields.assignedToUserId = outcome.leadUserId;
+  if (undoing && body.undoLead === true) fields.assignedToUserId = null;
   const deadlineMoves = body.deadline !== undefined && body.deadline !== placed.deadline;
   if (deadlineMoves) fields.deadline = body.deadline;
 

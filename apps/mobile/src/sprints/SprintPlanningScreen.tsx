@@ -3,6 +3,7 @@ import { ScrollView, StyleSheet, Switch, Text, View } from "react-native";
 import type { ProjectMember, Task, TaskInput } from "life-dashboard-shared-types";
 import {
   deadlineIntoSprint,
+  takeOutOf,
   isReviewed,
   memberName,
   pickFrom,
@@ -56,6 +57,10 @@ export function SprintPlanningScreen({ places, startDate, projectId, workspaceId
     const deadline = deadlineIntoSprint(task, sprint);
     places.move(task.id, sprintPlace, null, deadline ? { deadline } : "keep");
   };
+  const takeOut = (task: Task) => {
+    const { place, answer } = takeOutOf(startDate);
+    places.move(task.id, place, null, answer);
+  };
   const review = (task: Task, fields: TaskInput = {}) => onUpdate(task, { ...fields, reviewedFor: startDate });
   const name = (task: Task) => <TextLink label={task.name} onPress={() => onOpen(task.id)} />;
 
@@ -72,7 +77,7 @@ export function SprintPlanningScreen({ places, startDate, projectId, workspaceId
       {places.error && <StatusMessage text={places.error} error />}
       {step === "roll-over" && <RollOver places={places} startDate={startDate} name={name} onMove={(task, place) => (place === sprintPlace ? intoSprint(task) : places.move(task.id, place, null, "keep"))} />}
       {step === "goal" && <GoalStep places={places} startDate={startDate} projectId={projectId} workspaceId={workspaceId} />}
-      {step === "pick" && <PickTasks places={places} startDate={startDate} people={people} name={name} onAdd={(task) => (intoSprint(task), review(task))} onReview={review} onUnreview={(task) => onUpdate(task, { reviewedFor: null })} />}
+      {step === "pick" && <PickTasks places={places} startDate={startDate} people={people} name={name} onAdd={(task) => (intoSprint(task), review(task))} onTakeOut={(task) => (takeOut(task), review(task))} onReview={review} onUnreview={(task) => onUpdate(task, { reviewedFor: null })} />}
       {step === "finish" && <Finish places={places} startDate={startDate} onClose={onClose} />}
     </ScrollView>
   );
@@ -131,6 +136,8 @@ interface PickProps {
   people: ProjectMember[];
   name: (task: Task) => React.ReactNode;
   onAdd: (task: Task) => void;
+  /** Out of the sprint into its backlog, deadline kept (SPRINT-PLANNING.md, Pick tasks). */
+  onTakeOut: (task: Task) => void;
   onReview: (task: Task, fields?: TaskInput) => void;
   onUnreview: (task: Task) => void;
 }
@@ -142,14 +149,14 @@ function PickTasks(props: PickProps) {
   return (
     <>
       <Text style={styles.hint}>{reviewedCount([...section.tasks, ...sprintBacklog, ...later], startDate)}. Changing a task marks it reviewed.</Text>
-      <PickGroup {...props} title="In the sprint" tasks={section.tasks} adds={false} />
-      <PickGroup {...props} title="Sprint backlog" tasks={sprintBacklog} adds />
-      <PickGroup {...props} title={laterLabel} tasks={later} adds />
+      <PickGroup {...props} title="In the sprint" tasks={section.tasks} inSprint />
+      <PickGroup {...props} title="Sprint backlog" tasks={sprintBacklog} inSprint={false} />
+      <PickGroup {...props} title={laterLabel} tasks={later} inSprint={false} />
     </>
   );
 }
 
-function PickGroup({ title, tasks, adds, startDate, people, name, onAdd, onReview, onUnreview }: PickProps & { title: string; tasks: Task[]; adds: boolean }) {
+function PickGroup({ title, tasks, inSprint, startDate, people, name, onAdd, onTakeOut, onReview, onUnreview }: PickProps & { title: string; tasks: Task[]; inSprint: boolean }) {
   const leads = [{ id: NO_LEAD, label: "No one yet" }, ...people.map((person) => ({ id: person.userId, label: memberName(person) }))];
   return (
     <Card title={title}>
@@ -163,7 +170,7 @@ function PickGroup({ title, tasks, adds, startDate, people, name, onAdd, onRevie
               <Switch accessibilityLabel={`Reviewed: ${task.name}`} value={isReviewed(task, startDate)} onValueChange={(on) => (on ? onReview(task) : onUnreview(task))} />
               <Text style={styles.text}>Reviewed</Text>
             </View>
-            {adds && <Button label="Add to the sprint" onPress={() => onAdd(task)} />}
+            <Button label={inSprint ? "Take out" : "Add to the sprint"} onPress={() => (inSprint ? onTakeOut : onAdd)(task)} quiet={inSprint} />
           </View>
         </View>
       ))}

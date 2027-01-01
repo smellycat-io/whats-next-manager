@@ -83,6 +83,7 @@ export function ProjectSprintPage({ project, workspace, tasks, directory, shows,
             cards: [...places.cards, ...own.filter((task) => task.completed && shows(task) && ledByChoice(task, person))],
             doneSince: thisSprint.sprint.start,
             footer: <SprintFooter {...listProps} />,
+            onDropCard: places.dropCard,
           }}
         />
       ) : epics && side === "epics" ? (

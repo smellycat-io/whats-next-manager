@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Task } from "life-dashboard-shared-types";
-import { deadlineChangeText, deadlineOf, deadlineQuestion, moveChoices, moveOutcome, spotOf, stepTarget, teamMoveOf, withTeamSpots } from "./moves";
+import { cardDrop, deadlineChangeText, deadlineOf, deadlineQuestion, moveChoices, moveOutcome, spotOf, stepTarget, teamMoveOf, withTeamSpots } from "./moves";
 import type { PlaceDays } from "./places";
 import { sprintLayout } from "./sprint-list";
 
@@ -106,5 +106,21 @@ describe("My tasks (LIST.md, My tasks)", () => {
   it("moves A2 above A1 on Project A's List", () => {
     expect(teamMoveOf([a1, b2, a2], "a2", { before: "a1" })).toEqual({ place: "sprint:2026-12-28", target: { before: "a1" } });
     expect(teamMoveOf([a1, b2, a2], "a1", { after: "a2" })).toEqual({ place: "sprint:2026-12-28", target: { after: "a2" } });
+  });
+});
+
+describe("a card dropped on a sprint Kanban column (LIST.md, Kanban)", () => {
+  it("moves it into this sprint with its new status, from Unsorted or the sprint's backlog", () => {
+    expect(cardDrop(task("t", { status: "Unsorted" }), "To Do", days())).toEqual({ place: "sprint:2026-12-28", status: "To Do" });
+    expect(cardDrop(task("t", { place: "sprint-backlog:2026-12-28" }), "In Progress", days())).toEqual({ place: "sprint:2026-12-28", status: "In Progress" });
+  });
+
+  it("only marks it done on Done, with no order", () => {
+    expect(cardDrop(task("t", { place: "sprint:2026-12-28", status: "To Do" }), "Done", days())).toBeNull();
+  });
+
+  it("keeps an Unsorted drop where it is, or in its sprint's backlog", () => {
+    expect(cardDrop(task("t"), "Unsorted", days())).toEqual({ place: "backlog", status: "Unsorted" });
+    expect(cardDrop(task("t", { place: "sprint:2026-12-28", status: "To Do" }), "Unsorted", days())).toEqual({ place: "sprint-backlog:2026-12-28", status: "Unsorted" });
   });
 });

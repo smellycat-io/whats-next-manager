@@ -47,9 +47,21 @@ afterEach(() => {
   delete process.env.MANAGER_REPLY_FUNCTION_NAME;
 });
 
-const finish = (start: string, body: Record<string, unknown> = { planned: true, teamApproved: true }, userId = ME) => request(app).put(`${MAF}/sprints/${start}/planning`).set(as(userId)).send(body);
+// The planner's own day, as the apps send it.
+const localDay = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60_000).toISOString().slice(0, 10);
+const finish = (start: string, body: Record<string, unknown> = { planned: true, teamApproved: true, plannedOn: localDay() }, userId = ME, query = "") =>
+  request(app).put(`${MAF}/sprints/${start}/planning${query}`).set(as(userId)).send(body);
 const sprintItem = (start: string) => allItems().find((item) => item.sk === `SPRINT#${start}`);
 const notices = () => vi.mocked(invokeReplyFunction).mock.calls.map(([job]) => job);
+
+describe("Take out (SPRINT-PLANNING.md, Pick tasks)", () => {
+  it("moves a task in the sprint to its backlog, keeping its deadline, and marks it reviewed", async () => {
+    resetTable([...allItems().filter((item) => item.sk !== "TASK#left"), { pk: "PROJECT#maf", sk: "TASK#left", type: "TASK", name: "Left over", projectId: "maf", status: "To Do", completed: false, place: "sprint:2026-12-28", deadline: "2027-01-08" }]);
+    await request(app).post(`${MAF}/tasks/left/move?today=2027-01-05`).send({ place: "sprint-backlog:2026-12-28", spot: null }).expect(200);
+    await request(app).put(`${MAF}/tasks/left?today=2027-01-05`).send({ reviewedFor: "2026-12-28" }).expect(200);
+    expect(allItems().find((item) => item.sk === "TASK#left")).toMatchObject({ place: "sprint-backlog:2026-12-28", status: "Backlog", deadline: "2027-01-08", reviewedFor: "2026-12-28" });
+  });
+});
 
 describe("finishing planning (SPRINT-PLANNING.md, Finishing planning)", () => {
   it("needs Team approved, saves who finished it and when, and tells the team once", async () => {
@@ -84,6 +96,21 @@ describe("finishing planning (SPRINT-PLANNING.md, Finishing planning)", () => {
     await finish("2026-12-28").expect(200);
     await finish("2026-12-28", { planned: false }).expect(200);
     expect(sprintItem("2026-12-28")).toBeUndefined();
+  });
+
+  it("needs the planner's own day, and no further than a day from today", async () => {
+    expect((await finish("2026-12-28", { planned: true, teamApproved: true })).status).toBe(400);
+    expect((await finish("2026-12-28", { planned: true, teamApproved: true, plannedOn: "2026-12-30" })).status).toBe(400);
+  });
+
+  it("counts a sprint planned at 6 pm in Salt Lake City on the day before it as planned early", async () => {
+    // January 10, 6 pm MST is already January 11 in UTC.
+    vi.setSystemTime(new Date(Date.UTC(2027, 0, 11, 1)));
+    const done = await finish("2027-01-11", { planned: true, teamApproved: true, plannedOn: "2027-01-10" }, ME, "?today=2027-01-10").expect(200);
+    expect(done.body).toMatchObject({ plannedOn: "2027-01-10", plannedAt: "2027-01-11T01:00:00.000Z" });
+    on(12);
+    const tasks = (await request(app).get(`${MAF}/tasks?today=2027-01-12`)).body as { id: string; place: string }[];
+    expect(tasks.find((task) => task.id === "left")).toMatchObject({ place: "questions:2027-01-11" });
   });
 
   it("puts what rolls over into a sprint planned early in its open questions", async () => {

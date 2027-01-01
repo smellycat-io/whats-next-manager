@@ -1,5 +1,5 @@
 import { useState } from "react";
-import type { Project, Task, Workspace } from "life-dashboard-shared-types";
+import type { Project, Task, TaskStatus, Workspace } from "life-dashboard-shared-types";
 import {
   type DeadlineAnswer,
   type DeadlineQuestion,
@@ -19,7 +19,8 @@ import {
   openUnsorted,
   parsePlace,
   plannableSprints,
-  plannedEarly,
+  cardDrop,
+  plannedEarly, planningDay,
   placeTask,
   quarterOf,
   rolledOverPlace,
@@ -41,6 +42,8 @@ export interface PendingMove {
   /** The place's name, as Move offers it. */
   placeLabel: string;
   question: DeadlineQuestion;
+  /** A Kanban card's new status, saved with the move. */
+  status?: TaskStatus;
 }
 
 /** What a move needs from the app: who's moving, the tasks to reload after, and its one Undo. */
@@ -79,6 +82,12 @@ export interface SprintPlaces {
   cards: Task[];
   /** A drag within a Kanban column: the card moves in the order of the place it's in. */
   reorderCard: (taskId: string, target: DropTarget) => void;
+  /**
+   * A card dropped on another Kanban column, from the board or the sprint's
+   * backlog: one save of its status, place and spot (LIST.md, Kanban).
+   * False for Done, which the app marks done the usual way, with no order.
+   */
+  dropCard: (taskId: string, status: TaskStatus, target: DropTarget) => boolean;
   error: string | null;
 }
 
@@ -109,7 +118,7 @@ export function useSprintPlaces(api: ApiClient, project: Project | undefined, wo
     anchor,
     today,
     plannedSprints: new Set(planned.map((each) => each.startDate)),
-    plannedEarly: new Set(planned.filter((each) => plannedEarly(each.plannedAt, each.startDate)).map((each) => each.startDate)),
+    plannedEarly: new Set(planned.filter((each) => plannedEarly(planningDay(each), each.startDate)).map((each) => each.startDate)),
     plannedQuarters: new Set(),
   };
   const orders = placeOrders.ordersOf(projectId);
@@ -119,23 +128,31 @@ export function useSprintPlaces(api: ApiClient, project: Project | undefined, wo
   const choices = moveChoices(layout);
   const idsIn = (place: string, list = placed) => inPlaceOrder(list, place, orders[place]).map((task) => task.id);
 
-  async function save(task: Task, place: string, spot: DropTarget, answer: DeadlineAnswer | null) {
+  async function save(task: Task, place: string, spot: DropTarget, answer: DeadlineAnswer | null, status?: TaskStatus) {
     const from = task.place ?? "backlog";
     const deadline = deadlineOf(answer);
     const undoPlace = place === from ? from : (rolledOverPlace(task) ?? from);
     const undoSpot = spotOf(idsIn(from), task.id);
     const expected = placeTask(idsIn(place).filter((id) => id !== task.id), task.id, spot);
-    setMoving((now) => new Map(now).set(task.id, { place, ...(deadline !== undefined ? { deadline } : {}) }));
+    setMoving((now) => new Map(now).set(task.id, { place, ...(status ? { status } : {}), ...(deadline !== undefined ? { deadline } : {}) }));
     placeOrders.show(projectId!, place, expected);
     try {
-      const moved = await api.moveTask(projectId!, task.id, { place, spot, ...(deadline !== undefined ? { deadline } : {}) });
+      const moved = await api.moveTask(projectId!, task.id, { place, spot, ...(status ? { status } : {}), ...(deadline !== undefined ? { deadline } : {}) });
+      // A task with no Lead brought into a planned sprint became the mover's; Undo takes that off.
+      const gaveLead = !task.assignedToUserId && Boolean(moved.task.assignedToUserId);
       if (moved.order) placeOrders.show(projectId!, moved.order.place, moved.order.taskIds);
       setMoveError(null);
       setup.offerUndo({
-        text: place === from ? "Moved" : movedText(moved.task.place ?? place),
+        text: place === from && !status ? "Moved" : movedText(moved.task.place ?? place),
         task,
         undo: async () => {
-          const back = await api.moveTask(projectId!, task.id, { place: undoPlace, spot: undoSpot, undoStatus: task.status, ...(deadline !== undefined ? { deadline: task.deadline } : {}) });
+          const back = await api.moveTask(projectId!, task.id, {
+            place: undoPlace,
+            spot: undoSpot,
+            undoStatus: task.status,
+            ...(gaveLead ? { undoLead: true } : {}),
+            ...(deadline !== undefined ? { deadline: task.deadline } : {}),
+          });
           if (back.order) placeOrders.show(projectId!, back.order.place, back.order.taskIds);
         },
       });
@@ -150,14 +167,14 @@ export function useSprintPlaces(api: ApiClient, project: Project | undefined, wo
     });
   }
 
-  const move = (taskId: string, place: string, spot: DropTarget, answer?: DeadlineAnswer) => {
+  const move = (taskId: string, place: string, spot: DropTarget, answer?: DeadlineAnswer, status?: TaskStatus) => {
     const task = placed.find((each) => each.id === taskId);
     const to = parsePlace(place);
     if (!task || !to || to.kind === "questions") return;
-    if (answer !== undefined) return void save(task, place, spot, answer);
+    if (answer !== undefined) return void save(task, place, spot, answer, status);
     const question = place === task.place ? null : deadlineQuestion(task, to, days);
-    if (question) setPending({ task, place, spot, placeLabel: choices.find((choice) => choice.place === place)?.label ?? "there", question });
-    else void save(task, place, spot, null);
+    if (question) setPending({ task, place, spot, placeLabel: choices.find((choice) => choice.place === place)?.label ?? "there", question, status });
+    else void save(task, place, spot, null, status);
   };
 
   return {
@@ -183,12 +200,19 @@ export function useSprintPlaces(api: ApiClient, project: Project | undefined, wo
       const waiting = pending;
       setPending(null);
       // The place the person picked wins, whatever date they give.
-      if (waiting && answer !== null) void save(waiting.task, waiting.place, waiting.spot, answer);
+      if (waiting && answer !== null) void save(waiting.task, waiting.place, waiting.spot, answer, waiting.status);
     },
     cards: [...openUnsorted(shown), ...shown.thisSprint.tasks],
     reorderCard: (taskId, target) => {
       const place = placed.find((task) => task.id === taskId)?.place;
       if (place) move(taskId, place, target);
+    },
+    dropCard: (taskId, status, target) => {
+      const task = placed.find((each) => each.id === taskId);
+      const drop = task && cardDrop(task, status, days);
+      if (!drop) return false;
+      move(taskId, drop.place, target, undefined, drop.status);
+      return true;
     },
     error: projectSprints.error ?? placeOrders.error ?? moveError,
   };
