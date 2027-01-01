@@ -7,6 +7,8 @@ import { useServices } from "../services";
 import { StatusMessage } from "../StatusMessage";
 import { spacing } from "../theme";
 import { KanbanBoard } from "./KanbanBoard";
+import { DeadlinePopup } from "./DeadlinePopup";
+import { useMoveSetup } from "./moveSetup";
 import { PeopleSwitch } from "./PeopleSwitch";
 import { SprintFooter, SprintList, type SprintListProps } from "./SprintList";
 
@@ -34,8 +36,9 @@ interface ProjectSprintPageProps {
 export function ProjectSprintPage({ project, workspace, tasks, directory, shows, searching, view, onOpen, onComplete, onMove, onUpdate, onRefresh }: ProjectSprintPageProps) {
   const { api } = useServices();
   const [person, setPerson] = useState(EVERYONE);
+  const setup = useMoveSetup();
   const own = tasks.filter((task) => task.projectId === project.id);
-  const places = useSprintPlaces(api, project, workspace, own, (task) => shows(task) && ledByChoice(task, person));
+  const places = useSprintPlaces(api, project, workspace, own, (task) => shows(task) && ledByChoice(task, person), setup);
   if (!places) return null;
   const canEdit = directory.canEdit({ projectId: project.id });
   const listProps: SprintListProps = { places, tasks, directory, searching, canEdit, onOpen, onComplete, onUpdate, onRefresh };
@@ -46,6 +49,7 @@ export function ProjectSprintPage({ project, workspace, tasks, directory, shows,
         <PeopleSwitch choices={personChoices(directory.membersOf(project.id))} value={person} onChange={setPerson} />
       </View>
       {places.error && <StatusMessage text={places.error} error />}
+      {places.pending && <DeadlinePopup pending={places.pending} people={directory.membersOf(project.id)} moverId={setup.moverId} onAnswer={places.answer} />}
       {view === "kanban" ? (
         <KanbanBoard
           tasks={tasks}

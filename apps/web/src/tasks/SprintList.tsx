@@ -2,6 +2,7 @@ import { type ReactNode, useState } from "react";
 import type { Task, TaskInput } from "life-dashboard-shared-types";
 import { type SprintSection, answerQuestion, placeKey, questionReason, rangeLabel, rolledOverLabel, sprintCounts, statusChange, waitingLookup, withoutUnsorted } from "life-dashboard-task-rules";
 import { useDragReorder } from "../layout/useDragReorder";
+import { MoveMenu } from "./MoveMenu";
 import { SprintGoalLine } from "../sprints/SprintGoalLine";
 import { DoneSection } from "./DoneSection";
 import { TASK_ID_DRAG_TYPE, type TaskCardProps } from "./TaskCard";
@@ -14,16 +15,17 @@ export interface SprintListProps extends TaskRowsProps {
   allTasks: Task[];
   /** Whether a search is narrowing it: the sections with a match open. */
   searching: boolean;
-  /** Whether the person can edit the Project's tasks: drag, answer open questions, set goals. */
+  /** Whether the person can edit the Project's tasks: move them, answer open questions, set goals. */
   canEdit: boolean;
   onUpdate: (taskId: string, fields: TaskInput) => void;
 }
 
-/** What a List section needs: whether it's open, and where its rows drag. */
+/** What a List section needs: whether it's open, where its rows drag, and what each row shows. */
 function useSections({ places, allTasks, searching, canEdit }: SprintListProps) {
   // Sections opened or closed by hand; the rest are as they start.
   const [toggled, setToggled] = useState<ReadonlySet<string>>(new Set());
-  const drag = useDragReorder({ type: TASK_ID_DRAG_TYPE, sameZoneOnly: true, disabled: !canEdit, onDrop: (taskId, target, zone) => places.reorder(zone, taskId, target) });
+  // A drop in its own section reorders it; in another, moves it there (LIST.md, Moving a task).
+  const drag = useDragReorder({ type: TASK_ID_DRAG_TYPE, disabled: !canEdit, onDrop: (taskId, target, zone) => places.move(taskId, zone, target) });
   const collapse = (key: string, tasks: Task[], startsOpen = true) => ({
     open: searching ? tasks.length > 0 : toggled.has(key) !== startsOpen,
     onToggle: () =>
@@ -36,8 +38,21 @@ function useSections({ places, allTasks, searching, canEdit }: SprintListProps) 
   return {
     waitingOn: waitingLookup(allTasks),
     collapse,
-    /** A section that is a place: it collapses, and its rows drag within it. */
+    /** A section that is a place: it collapses, and its rows drag in and out of it. */
     place: (key: string, tasks: Task[], startsOpen = true) => ({ collapse: collapse(key, tasks, startsOpen), drag: canEdit ? { hook: drag, zone: key } : undefined }),
+    /** On a row: where it rolled over from, in amber; its status in This sprint; and Move. */
+    rowExtras: (task: Task, current: boolean): Pick<TaskCardProps, "note" | "actions"> => {
+      const rolled = rolledOverLabel(task);
+      return {
+        note: rolled ? { tone: "amber", label: rolled } : null,
+        actions: (
+          <>
+            {current && <span className="badge status-badge">{task.status}</span>}
+            {canEdit && <MoveMenu task={task} places={places} />}
+          </>
+        ),
+      };
+    },
   };
 }
 
@@ -50,7 +65,7 @@ function rowsOf({ places: _places, allTasks: _all, searching: _searching, canEdi
  * A Workspace Project's List grouped by sprint (LIST.md, When the quarter
  * has no plan): this sprint with its open questions and backlog, the
  * coming sprints, the Backlog, and Done this sprint. Each section
- * collapses; a row drags within its own section, in the team's order.
+ * collapses; a row drags, or Moves, to any place or spot, in the team's order.
  */
 export function SprintList(props: SprintListProps) {
   const { places, canEdit, onUpdate } = props;
@@ -74,7 +89,7 @@ export function SprintList(props: SprintListProps) {
         tasks={section.tasks}
         waitingOn={waitingOn}
         count={<span className="count">{sprintCounts(section.tasks.length, done.length)}</span>}
-        rowExtras={(task) => rowExtras(task, current)}
+        rowExtras={(task) => sections.rowExtras(task, current)}
         intro={
           <>
             <p className="hint sprint-box-dates">{rangeLabel(sprint.start, sprint.end)}</p>
@@ -112,16 +127,16 @@ export function SprintList(props: SprintListProps) {
               name={`${shown.quarter.label} backlog`}
               tasks={shown.quarterBacklog}
               waitingOn={waitingOn}
-              rowExtras={(task) => rowExtras(task, false)}
+              rowExtras={(task) => sections.rowExtras(task, false)}
             />
           )}
         </TaskGroup>
       ) : (
         shown.coming.map((section) => sprintBox("Next sprint", section, false))
       )}
-      <TaskGroup {...rows} {...sections.place("backlog", shown.backlog)} name="Backlog" tasks={shown.backlog} waitingOn={waitingOn} rowExtras={(task) => rowExtras(task, false)} />
+      <TaskGroup {...rows} {...sections.place("backlog", shown.backlog)} name="Backlog" tasks={shown.backlog} waitingOn={waitingOn} rowExtras={(task) => sections.rowExtras(task, false)} />
       <DoneSection {...rows} name="Done this sprint" tasks={shown.done} onReopen={canEdit ? (taskId) => onUpdate(taskId, statusChange("To Do")) : undefined} />
-      <p className="hint">Priority runs P1 (most important) to P10.{canEdit && " Drag a row within its section to change the team's order; everyone sees it."}</p>
+      <p className="hint">Priority runs P1 (most important) to P10.{canEdit && " Drag a row, or use its Move, to put it in another sprint or backlog or change the team's order; everyone sees it."}</p>
     </div>
   );
 }
@@ -139,15 +154,6 @@ export function SprintFooter(props: SprintListProps) {
   );
 }
 
-/** On a List row: where it rolled over from, in amber, and its status in This sprint. */
-function rowExtras(task: Task, current: boolean): Pick<TaskCardProps, "note" | "actions"> {
-  const rolled = rolledOverLabel(task);
-  return {
-    note: rolled ? { tone: "amber", label: rolled } : null,
-    actions: current ? <span className="badge status-badge">{task.status}</span> : undefined,
-  };
-}
-
 type Sections = ReturnType<typeof useSections>;
 
 /** A sprint's backlog, inside it under its tasks; hidden when empty. */
@@ -162,7 +168,7 @@ function SprintBacklog(props: SprintListProps & { section: SprintSection<Task>; 
       name="Sprint backlog"
       tasks={section.backlog}
       waitingOn={sections.waitingOn}
-      rowExtras={(task) => rowExtras(task, false)}
+      rowExtras={(task) => sections.rowExtras(task, false)}
     />
   );
 }

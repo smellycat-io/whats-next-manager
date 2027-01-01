@@ -1,3 +1,5 @@
+import { CHAT_MANAGER_ID } from "life-dashboard-shared-types";
+import { memberName } from "life-dashboard-task-rules";
 import { devicesOf, removeDevice } from "../lib/push-devices";
 import { type PushMessage, sendWebPush } from "./web-push";
 
@@ -21,4 +23,13 @@ export async function pushToPerson(userId: string, message: PushMessage): Promis
       }
     }),
   );
+}
+
+/** How a notification names someone among a Project's people: the manager, a person, or "Someone" once they've left. */
+export function nameAmong(people: { userId: string; email: unknown; displayName: unknown }[]): (userId: string) => string {
+  return (userId) => {
+    if (userId === CHAT_MANAGER_ID) return "Manager";
+    const person = people.find((candidate) => candidate.userId === userId);
+    return person ? memberName({ email: (person.email as string | null) ?? null, displayName: (person.displayName as string | null) ?? null }) : "Someone";
+  };
 }

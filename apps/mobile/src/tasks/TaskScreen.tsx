@@ -20,6 +20,7 @@ import { useDesksOf, useTaskUpdates } from "life-dashboard-app-hooks";
 import { Badge } from "../Badge";
 import { Button } from "../Button";
 import { EpicField } from "../epics/EpicField";
+import { TaskMove } from "./TaskMove";
 import { TurnIntoEpic } from "../epics/TurnIntoEpic";
 import { useServices } from "../services";
 import { Pill } from "../Pill";
@@ -132,6 +133,7 @@ export function TaskScreen({ task, tasks, directory, error, onUpdate, onRefresh,
               </View>
             </View>
           ))}
+        {sharedProject?.workspaceId && <TaskMove task={task} tasks={tasks} directory={directory} />}
         {sharedProject?.workspaceId && <EpicField task={task} workspaceId={sharedProject.workspaceId} readOnly={readOnly} onChange={(epicId) => void onUpdate({ epicId }).then(progress.reload)} />}
         {sharedProject?.workspaceId && task.projectId && (
           <TurnIntoEpic task={{ ...task, projectId: task.projectId }} workspaceId={sharedProject.workspaceId} currentUserId={currentUserId} directory={directory} onConverted={onTurnedIntoEpic} />

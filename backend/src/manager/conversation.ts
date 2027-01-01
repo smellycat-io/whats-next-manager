@@ -28,7 +28,18 @@ export type BackgroundJob =
   | { kind: "chat_sweep" }
   /** A new comment on a task (COLLABORATION.md, Task comments), by its item: to notify, or to answer its @manager. */
   | { kind: "task_comment_notify" | "task_comment_answer"; pk: string; sk: string }
+  /** A moved task (LIST.md, What tells the team): a new deadline, or brought into a planned sprint. */
+  | ({ kind: "task_move_notify" } & MoveNotice)
   | ({ kind: "match_deadline" } & MatchJob);
+
+/** Who to tell about a move, and what. */
+export interface MoveNotice {
+  projectId: string;
+  taskId: string;
+  actorUserId: string;
+  deadline: { before: string | null; after: string | null } | null;
+  broughtIn: boolean;
+}
 
 /** A manager reply to write: the unfinished reply message, in its chat and space. */
 export interface ReplyJob {

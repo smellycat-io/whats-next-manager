@@ -17,7 +17,7 @@ export interface SprintListProps {
   directory: TaskDirectory;
   /** Whether a search is narrowing it: the sections with a match open. */
   searching: boolean;
-  /** Whether the person can edit the Project's tasks: drag, answer open questions, set goals. */
+  /** Whether the person can edit the Project's tasks: move them, answer open questions, set goals. */
   canEdit: boolean;
   onOpen: (taskId: string) => void;
   onComplete: (task: Task) => void;
@@ -26,14 +26,24 @@ export interface SprintListProps {
 }
 
 /** Which sections are open, and where rows drag, shared by the List and Kanban's foot. */
-function useSections({ places, tasks, searching }: SprintListProps) {
+function useSections({ places, tasks, searching, canEdit }: SprintListProps) {
   // Sections opened or closed by hand; the rest are as they start.
   const [toggled, setToggled] = useState<ReadonlySet<string>>(new Set());
-  const drag = useDragReorder({ sameZoneOnly: true, onDrop: (taskId, target, zone) => places.reorder(zone, taskId, target) });
+  // A drop in its own section reorders it; in another, or on its heading, moves it there (LIST.md, Moving a task).
+  const drag = useDragReorder({ onDrop: (taskId, target, zone) => places.move(taskId, zone, target) });
   return {
     drag,
     waitingOn: waitingLookup(tasks),
-    section: (key: string, shown: Task[], startsOpen = true) => ({
+    /** A section that is a place: it opens and closes, and its heading takes a drop, which lands last. */
+    place: (key: string, shown: Task[], startsOpen = true) => ({
+      ...section(key, shown, startsOpen),
+      dropTarget: canEdit ? drag.target(null, key) : undefined,
+    }),
+    section,
+  };
+
+  function section(key: string, shown: Task[], startsOpen = true) {
+    return {
       open: searching ? shown.length > 0 : toggled.has(key) !== startsOpen,
       onToggle: () =>
         setToggled((now) => {
@@ -41,8 +51,8 @@ function useSections({ places, tasks, searching }: SprintListProps) {
           if (!next.delete(key)) next.add(key);
           return next;
         }),
-    }),
-  };
+    };
+  }
 }
 
 type Sections = ReturnType<typeof useSections>;
@@ -51,8 +61,8 @@ type Sections = ReturnType<typeof useSections>;
  * A Workspace Project's List grouped by sprint, as on the web (LIST.md,
  * When the quarter has no plan): this sprint with its open questions and
  * backlog, the coming sprints, the Backlog, and Done this sprint. Each
- * section collapses; long-press a row to move it within its section, in
- * the team's order.
+ * section collapses; long-press a row to move it to any section or spot,
+ * in the team's order.
  */
 export function SprintList(props: SprintListProps) {
   const { places, canEdit, onUpdate } = props;
@@ -74,7 +84,7 @@ export function SprintList(props: SprintListProps) {
         key={sprint.start}
         title={name}
         count={sprintCounts(each.tasks.length, current ? shown.done.length : 0)}
-        {...sections.section(key, [...each.tasks, ...each.questions, ...each.backlog], startsOpen)}
+        {...sections.place(key, [...each.tasks, ...each.questions, ...each.backlog], startsOpen)}
       >
         <Text style={styles.dates}>{rangeLabel(sprint.start, sprint.end)}</Text>
         <SprintGoalLine goal={places.goalOf(sprint.start)} onSave={canEdit ? (goal) => places.saveGoal(sprint.start, goal) : undefined} />
@@ -104,7 +114,7 @@ export function SprintList(props: SprintListProps) {
         )}
         <PlaceSection {...props} title="Backlog" tasks={shown.backlog} zone="backlog" sections={sections} />
         <DoneSection name="Done this sprint" tasks={shown.done} directory={props.directory} onOpen={props.onOpen} onReopen={canEdit ? (task) => onUpdate(task, statusChange("To Do")) : undefined} />
-        {canEdit && <Text style={styles.hint}>Long-press a row to move it within its section. Everyone sees the new order.</Text>}
+        {canEdit && <Text style={styles.hint}>Long-press a row and drop it in any section, or on a heading, to change its place or the team's order. Move on the task does the same.</Text>}
       </ScrollView>
     </View>
   );
@@ -123,7 +133,7 @@ export function SprintFooter(props: SprintListProps) {
   );
 }
 
-/** A place's rows: each drags within it, says where it rolled over from, and shows its status only in This sprint. */
+/** A place's rows: each drags, says where it rolled over from, and shows its status only in This sprint. */
 function Rows({ tasks, zone, current, sections, directory, canEdit, onOpen, onComplete }: SprintListProps & { zone: string; current: boolean; sections: Sections }) {
   const rows = tasks.map((task) => {
     const rolled = rolledOverLabel(task);
@@ -148,7 +158,7 @@ function Rows({ tasks, zone, current, sections, directory, canEdit, onOpen, onCo
 function PlaceSection(props: SprintListProps & { title: string; zone: string; sections: Sections }) {
   const { title, tasks, zone, sections } = props;
   return (
-    <ListSection title={title} count={String(tasks.length)} {...sections.section(zone, tasks)}>
+    <ListSection title={title} count={String(tasks.length)} {...sections.place(zone, tasks)}>
       <Rows {...props} current={false} />
     </ListSection>
   );

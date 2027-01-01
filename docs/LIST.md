@@ -13,8 +13,12 @@ too, on web and phone: the List by sprint (When the quarter has no plan),
 open questions with Undo, the team's order within a section or Kanban
 column, the people switch, Kanban's sprint board with its Unsorted column,
 each Project's sprint goal, and the done sections in place of Done today.
-Its rules are task-rules `sprint-list.ts`. Moving tasks between sections
-(phase 3), sprint planning, epics on the List and quarterly planning
+Its rules are task-rules `sprint-list.ts`. **Phase 3 is built** too, on
+web and phone: dragging a task to any section or spot, Move (on each web
+row, and on the phone's task screen), the deadline pop-up, one Undo for
+place, status, order and deadline, bringing a task into a planned sprint
+and telling the team, and the My tasks order. Its rules are task-rules
+`moves.ts`. Sprint planning, epics on the List and quarterly planning
 aren't built yet: what those parts do today is in `ARCHITECTURE.md`
 (To-Dos view switcher, Reordering by hand, Done and Undo), `SPRINTS.md`
 and `EPICS.md`.
@@ -242,9 +246,10 @@ personal order on a Workspace Project's List.
 Each person's own order (`TASK_ORDER#<list key>`) stops applying to these
 Lists. It stays for the lists that aren't a Workspace's, and for My tasks.
 
-**Until phase 3**, a drag inside one section, or inside one Kanban column,
-saves the team's order. Moving a task to another section waits for phase 3.
-Dragging a card to another Kanban column still changes its status.
+A move is saved over the order as it's stored when it arrives (`POST
+/projects/:id/tasks/:taskId/move`, with the spot it was dropped at), so
+two people moving tasks at once keep both moves. Dragging a card to
+another Kanban column still changes its status.
 
 ## My tasks
 
@@ -262,7 +267,10 @@ In detail:
 - It works the other way too: when the team reorders a Project's List, that
   Project's tasks swap in everyone's My tasks. So the two never disagree.
   Save which Project each spot belongs to, and fill the spots in the
-  Project's order.
+  Project's order. Built from the person's own order of task ids: a spot
+  is the Project and place of the task in it now, so a sprint that rolls
+  over takes its spots along, and a backlog task's spot is apart from a
+  sprint task's.
 - On the Project's List, the task goes next to the last one it passed.
   Other people's tasks keep their order.
 - It only applies to two tasks in the same place (both in this sprint, for
@@ -345,7 +353,11 @@ In detail:
 
 A deadline changed after a move (the people involved), a task brought into a
 planned sprint (the team), and planning finished (the team). How they hear is
-being designed in the notifications design.
+being designed in the notifications design. Until then, a move uses the
+notifications the app has: a push to the task's Lead and Involved people for
+a new deadline from the pop-up, with a line in the task's log, and a push to
+everyone on the Project for a task brought into a planned sprint. Never to
+the person who moved it.
 
 ## Deadlines
 
@@ -426,8 +438,8 @@ New. The names are suggestions.
   mark any as planned by hand.
 - **Order**: one item per Project and place, holding `taskIds`, in the
   style of `EPIC_ORDER#<place>`. My tasks keeps its own per person.
-  Built as `PLACE_ORDER#<place>` (`GET /projects/:id/place-orders`, `PUT
-  /projects/:id/place-orders/:place`).
+  Built as `PLACE_ORDER#<place>` (`GET /projects/:id/place-orders`),
+  changed by moves (`POST /projects/:id/tasks/:taskId/move`).
 - The API checks that the date is a real sprint start (`isSprintStart`) or
   quarter start for that Workspace.
 - The rules for a task's place, status and order go in task-rules with
