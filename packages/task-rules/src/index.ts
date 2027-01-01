@@ -30,3 +30,4 @@ export * from "./people";
 export * from "./date-picker";
 export * from "./sprints";
 export * from "./epics";
+export * from "./epic-from-task";

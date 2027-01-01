@@ -1,3 +1,5 @@
+import type { EpicRef } from "life-dashboard-shared-types";
+import { getEpic, workspaceOfProject } from "./epics";
 import { type PlaceChange, type PlaceDays, type PlacedTask, parsePlace, placeAfter, placeForNew, placeShows, readTask, sprintAnchorOf } from "life-dashboard-task-rules";
 import { badRequest } from "../http/errors";
 import { type TableItem, getItem, projectPk, queryByPk, workspacePk } from "../db/client";
@@ -29,14 +31,37 @@ export async function placeDaysOf(projectId: string, today = callerDay()): Promi
 const PROJECT_PREFIX = projectPk("");
 const placedOf = (item: TableItem) => ({ ...item, status: item.status ?? "Backlog", deadline: item.deadline ?? null, completed: item.completed === true }) as TableItem & PlacedTask;
 
-/** Tasks as they read today: each Workspace Project's with its place, status and where it rolled over from. Others as they are. */
+/**
+ * Tasks as they read today: each Workspace Project's with its place,
+ * status and where it rolled over from, and the open epics it waits on
+ * (EPICS.md, From a task). Others as they are.
+ */
 export async function withPlaces(items: TableItem[], today = callerDay()): Promise<TableItem[]> {
   const projectIds = [...new Set(items.map((item) => item.pk).filter((pk) => pk.startsWith(PROJECT_PREFIX)))].map((pk) => pk.slice(PROJECT_PREFIX.length));
   const days = new Map(await Promise.all(projectIds.map(async (id) => [projectPk(id), await placeDaysOf(id, today)] as const)));
+  const epicsOf = await openEpicsWaitedOn(items);
   return items.map((item) => {
     const placeDays = days.get(item.pk);
-    return placeDays ? readTask(placedOf(item), placeDays) : item;
+    const placed = placeDays ? readTask(placedOf(item), placeDays) : item;
+    return item.blockedByEpicIds ? { ...placed, waitsOnEpics: epicsOf(item) } : placed;
   });
+}
+
+/** Looks up the open epics each task waits on. Few tasks wait on an epic, so only theirs are read. */
+async function openEpicsWaitedOn(items: TableItem[]): Promise<(item: TableItem) => EpicRef[]> {
+  const waiting = items.filter((item) => Array.isArray(item.blockedByEpicIds) && typeof item.projectId === "string");
+  const found = new Map<string, EpicRef>();
+  await Promise.all(
+    [...new Set(waiting.map((item) => item.projectId as string))].map(async (projectId) => {
+      const workspaceId = await workspaceOfProject(projectId);
+      if (!workspaceId) return;
+      const ids = [...new Set(waiting.filter((item) => item.projectId === projectId).flatMap((item) => item.blockedByEpicIds as string[]))];
+      for (const epic of await Promise.all(ids.map((id) => getEpic(workspaceId, id)))) {
+        if (epic && epic.status !== "Closed") found.set(sortKeys.epic.idOf(epic), { id: sortKeys.epic.idOf(epic), name: epic.name as string });
+      }
+    }),
+  );
+  return (item) => ((item.blockedByEpicIds as string[] | undefined) ?? []).flatMap((id) => (found.has(id) ? [found.get(id)!] : []));
 }
 
 /** The place and status a new Workspace Project task starts with; nothing for other tasks. */

@@ -60,6 +60,7 @@ import type {
   ProjectSprint,
   PlaceOrders,
   Epic,
+  EpicFromTaskInput,
   EpicInput,
   WorkspaceEpics,
 } from "life-dashboard-shared-types";
@@ -410,9 +411,41 @@ export class ApiClient {
     return this.request("PATCH", workspacePath(workspaceId, `/epics/${encodeURIComponent(epicId)}`), fields);
   }
 
-  /** Deletes an epic; its tasks stay in their Projects, in no epic. Resolves to how many. */
-  deleteEpic(workspaceId: string, epicId: string): Promise<{ tasksLeft: number }> {
+  /** Deletes an epic; its tasks stay in their Projects, in no epic. Resolves to how many, and whether the task it was turned from went too. */
+  deleteEpic(workspaceId: string, epicId: string): Promise<{ tasksLeft: number; taskDeleted: boolean }> {
     return this.request("DELETE", workspacePath(workspaceId, `/epics/${encodeURIComponent(epicId)}`));
+  }
+
+  /** Turns a Workspace Project's task into an epic (EPICS.md, From a task); Owners and Managers only. */
+  convertTaskToEpic(workspaceId: string, fields: EpicFromTaskInput): Promise<Epic> {
+    return this.request("POST", workspacePath(workspaceId, "/epics/from-task"), fields);
+  }
+
+  /** Undo, right after converting: the task back exactly as it was. Resolves to it. */
+  undoTaskToEpic(workspaceId: string, epicId: string): Promise<Task> {
+    return this.request("POST", workspacePath(workspaceId, `/epics/${encodeURIComponent(epicId)}/undo-from-task`));
+  }
+
+  /** "Make it a task again": the original back, with the epic's name, description and owner. Resolves to it. */
+  makeEpicATask(workspaceId: string, epicId: string): Promise<Task> {
+    return this.request("POST", workspacePath(workspaceId, `/epics/${encodeURIComponent(epicId)}/make-task`));
+  }
+
+  /** The comments of the task an epic was turned from, shown and added on the epic's page. */
+  listEpicComments(workspaceId: string, epicId: string): Promise<TaskUpdate[]> {
+    return this.request("GET", workspacePath(workspaceId, `/epics/${encodeURIComponent(epicId)}/comments`));
+  }
+
+  addEpicComment(workspaceId: string, epicId: string, text: string): Promise<TaskUpdate> {
+    return this.request("POST", workspacePath(workspaceId, `/epics/${encodeURIComponent(epicId)}/comments`), { text });
+  }
+
+  editEpicComment(workspaceId: string, epicId: string, commentId: string, text: string): Promise<TaskUpdate> {
+    return this.request("PUT", workspacePath(workspaceId, `/epics/${encodeURIComponent(epicId)}/comments/${encodeURIComponent(commentId)}`), { text });
+  }
+
+  deleteEpicComment(workspaceId: string, epicId: string, commentId: string): Promise<void> {
+    return this.request("DELETE", workspacePath(workspaceId, `/epics/${encodeURIComponent(epicId)}/comments/${encodeURIComponent(commentId)}`));
   }
 
   /** Saves an epic's tasks in their shared order. */

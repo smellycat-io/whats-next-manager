@@ -5,6 +5,7 @@ import { badRequest } from "../http/errors";
 import { changeSavedOrder } from "./saved-order";
 import { addTaskUpdate } from "./tasks";
 import { workspaceProjectIds } from "./workspace-projects";
+import { queryTasks } from "./task-items";
 
 /**
  * Epics (EPICS.md): `EPIC#<id>` in a Workspace's partition, each holding
@@ -25,6 +26,8 @@ export function toEpic(workspaceId: string, item: TableItem): Epic {
     taskIds: (item.taskIds as string[] | undefined) ?? [],
     createdAt: item.createdAt as string,
     closedAt: (item.closedAt as string | undefined) ?? null,
+    fromTaskId: (item.fromTaskId as string | undefined) ?? null,
+    blockedByTaskIds: (item.blockedByTaskIds as string[] | undefined) ?? [],
   };
 }
 
@@ -84,6 +87,6 @@ export async function logEpicChange(taskPk: string, taskId: string, workspaceId:
 
 /** Every task in an epic, across the Workspace's Projects, with the partition it's in. */
 export async function tasksOfEpic(workspaceId: string, epicId: string): Promise<TableItem[]> {
-  const partitions = await Promise.all((await workspaceProjectIds(workspaceId)).map((projectId) => queryByPk(projectPk(projectId), sortKeys.task.prefix)));
+  const partitions = await Promise.all((await workspaceProjectIds(workspaceId)).map((projectId) => queryTasks(projectPk(projectId))));
   return partitions.flat().filter((item) => item.epicId === epicId);
 }

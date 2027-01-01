@@ -23,6 +23,7 @@ import { fileKey, readFile } from "../storage/files";
 import { type SpaceContext, taskPeopleWords } from "./context";
 import { undoArea, undoPersonalProject, undoWorkspace } from "./home";
 import { undoReportAttach } from "./desk";
+import { queryTasks } from "../lib/task-items";
 
 /**
  * The changes the manager makes (AI-MANAGER.md, What the manager
@@ -266,7 +267,7 @@ async function taskOfSpace(
  * candidates so it can ask the person which one they mean.
  */
 async function resolveBlockers(pk: string, taskId: string, refs: string[]): Promise<{ id: string; name: string }[]> {
-  const others = (await queryByPk(pk, sortKeys.task.prefix))
+  const others = (await queryTasks(pk))
     .map((item) => ({ id: sortKeys.task.idOf(item), name: item.name as string, open: item.completed !== true }))
     .filter((task) => task.id !== taskId);
   return refs.map((ref) => {
@@ -334,7 +335,7 @@ export async function readTask(actions: ActionContext, taskId: string): Promise<
   ].filter(Boolean);
   const epic = await epicOfTask(target, task);
   const blockerIds = (task.blockedByTaskIds as string[] | undefined) ?? [];
-  const blockers = blockerIds.length ? (await queryByPk(target.pk, sortKeys.task.prefix)).filter((item) => blockerIds.includes(sortKeys.task.idOf(item))) : [];
+  const blockers = blockerIds.length ? (await queryTasks(target.pk)).filter((item) => blockerIds.includes(sortKeys.task.idOf(item))) : [];
   return [
     `Task "${task.name}" (id ${taskId}): ${facts.join(", ")}`,
     `Description: ${(task.description as string | undefined) || "none"}`,

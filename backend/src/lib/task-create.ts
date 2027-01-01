@@ -99,25 +99,13 @@ async function resolveDefaultPriorityLevelId(
   return resolveHighestUrgencyPriorityLevelId(userId, effectiveAreaIds);
 }
 
-/**
- * Adds a task: from the app, from an agent acting for the user, or from a
- * confirmed AI manager proposal (AI-MANAGER.md).
- */
-export async function createTask(target: TaskTarget, body: Partial<TaskFields>): Promise<TableItem> {
-  if (!body.name) throw badRequest("name is required");
-  assertValidTaskFields(body);
-  await assertFitsTarget(target, body);
-  const projectId = target.sharedProjectId ?? body.projectId;
-  await assertValidProgram(target, body.programId, projectId);
-  await assertValidDesk(target, body.deskId, projectId);
-  await assertValidEpic(target.sharedProjectId, body.epicId);
-  const priorityLevelId = target.sharedProjectId
-    ? undefined
-    : (body.priorityLevelId ?? (await resolveDefaultPriorityLevelId(target.userId, body)));
-  await assertAtMostOneWorkArea(target.userId, body.areaIds ?? []);
-  const now = new Date().toISOString();
-
-  const item: TableItem = {
+/** A new task's item as stored, from checked fields, before it gets its place. */
+export function taskItemOf(
+  target: TaskTarget,
+  body: Partial<TaskFields>,
+  { projectId, blockedByTaskIds, priorityLevelId, now }: { projectId: string | undefined; blockedByTaskIds: string[]; priorityLevelId: string | undefined; now: string },
+): TableItem {
+  return {
     pk: target.pk,
     sk: sortKeys.task.for(randomUUID()),
     type: "TASK",
@@ -126,7 +114,7 @@ export async function createTask(target: TaskTarget, body: Partial<TaskFields>):
     description: body.description,
     deadline: body.deadline ?? undefined,
     startDate: body.startDate ?? undefined,
-    blockedByTaskIds: await validBlockers(target.pk, null, body.blockedByTaskIds ?? []),
+    blockedByTaskIds,
     priorityLevelId,
     importance: body.importance ?? undefined,
     areaIds: target.sharedProjectId ? undefined : (body.areaIds ?? []),
@@ -148,6 +136,30 @@ export async function createTask(target: TaskTarget, body: Partial<TaskFields>):
     updatedAt: now,
     createdBy: target.actorUserId,
   };
+}
+
+/**
+ * Adds a task: from the app, from an agent acting for the user, or from a
+ * confirmed AI manager proposal (AI-MANAGER.md).
+ */
+export async function createTask(target: TaskTarget, body: Partial<TaskFields>): Promise<TableItem> {
+  if (!body.name) throw badRequest("name is required");
+  assertValidTaskFields(body);
+  await assertFitsTarget(target, body);
+  const projectId = target.sharedProjectId ?? body.projectId;
+  await assertValidProgram(target, body.programId, projectId);
+  await assertValidDesk(target, body.deskId, projectId);
+  await assertValidEpic(target.sharedProjectId, body.epicId);
+  const priorityLevelId = target.sharedProjectId
+    ? undefined
+    : (body.priorityLevelId ?? (await resolveDefaultPriorityLevelId(target.userId, body)));
+  await assertAtMostOneWorkArea(target.userId, body.areaIds ?? []);
+  const item = taskItemOf(target, body, {
+    projectId,
+    blockedByTaskIds: await validBlockers(target.pk, null, body.blockedByTaskIds ?? []),
+    priorityLevelId,
+    now: new Date().toISOString(),
+  });
   // A Workspace Project's task starts in its place (LIST.md).
   Object.assign(item, await placeOfNewTask(target.sharedProjectId, item));
   await putItem(item);

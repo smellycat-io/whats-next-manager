@@ -33,6 +33,8 @@ export interface TasksState {
   undoOffer: UndoOffer | null;
   /** Takes that change back. */
   undoLast: () => void;
+  /** Offers Undo for a change made elsewhere, such as turning a task into an epic. */
+  offerUndo: (offer: UndoOffer) => void;
   /** Deletes a task, such as one no one has touched in weeks (BUDGETS.md, Open questions). */
   removeTask: (id: string) => Promise<void>;
   /** Resolve to what was created, or null when saving failed (shown as `error`). */
@@ -264,8 +266,10 @@ export function useTasks(): TasksState {
   const undoLast = useCallback(() => {
     if (!undoOffer) return;
     setUndoOffer(null);
-    void saveTask(undoOffer.task.id, undoOffer.undo, false);
-  }, [undoOffer, saveTask]);
+    const { undo } = undoOffer;
+    if (typeof undo === "function") void undo().then(loadTasks);
+    else void saveTask(undoOffer.task.id, undo, false);
+  }, [undoOffer, saveTask, loadTasks]);
 
   const removeTask = useCallback(
     async (id: string) => {
@@ -297,6 +301,7 @@ export function useTasks(): TasksState {
     addTask,
     updateTask,
     undoOffer,
+    offerUndo: setUndoOffer,
     undoLast,
     removeTask,
     createArea,

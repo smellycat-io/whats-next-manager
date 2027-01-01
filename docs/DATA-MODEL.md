@@ -53,6 +53,15 @@ Workspace Project's task may hold `epicId`. A `TASK_UPDATE` of kind
 `change` keeps a person's change of a task's epic, with `change`
 (field, before, after, undone) for its Undo.
 
+An epic turned from a task (`EPICS.md`, From a task) also holds
+fromTaskId, blockedByTaskIds (what that task waited on), and for Undo
+convertedTaskIds (the tasks its subtasks became) and waitingBlockers (each
+waiting task's blockedByTaskIds before). The task stays where it was,
+marked convertedToEpicId, convertedAt and convertedBy, with its comments;
+every list leaves it out (`queryTasks`) and the task routes answer 404 for
+it. A task that waited on it holds `blockedByEpicIds` instead, and is
+served `waitsOnEpics` (the open ones, by name). No new index or key.
+
 **Sprints** (`SPRINTS.md`): a Workspace's `METADATA` item may hold
 `sprintAnchor` (the Monday its first sprint starts), and each sprint with
 a goal is one `SPRINT#<start date>` item in its partition (goal,

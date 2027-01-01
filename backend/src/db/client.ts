@@ -1,6 +1,7 @@
 import {
   ConditionalCheckFailedException,
   DynamoDBClient,
+  TransactionCanceledException,
 } from "@aws-sdk/client-dynamodb";
 import {
   DynamoDBDocumentClient,
@@ -9,6 +10,7 @@ import {
   UpdateCommand,
   DeleteCommand,
   QueryCommand,
+  TransactWriteCommand,
 } from "@aws-sdk/lib-dynamodb";
 
 /**
@@ -93,17 +95,30 @@ export async function updateItem(
   updates: Record<string, unknown>,
   onlyIf: Record<string, unknown> = {},
 ): Promise<TableItem | undefined> {
-  const keys = Object.keys(updates);
-  if (keys.length === 0) {
+  if (Object.keys(updates).length === 0) {
     return getItem(pk, sk);
   }
+  return ifConditionHolds(async () => {
+    const result = await docClient.send(
+      new UpdateCommand({
+        TableName: TABLE_NAME,
+        Key: { pk, sk },
+        ...updateExpressionOf(updates, onlyIf),
+        ReturnValues: "ALL_NEW",
+      }),
+    );
+    return result.Attributes as TableItem;
+  });
+}
 
+/** An update's expression: `updates` set (a null removed), on an item that exists and where each `onlyIf` holds. */
+function updateExpressionOf(updates: Record<string, unknown>, onlyIf: Record<string, unknown>) {
   const expressionAttributeNames: Record<string, string> = {};
   const expressionAttributeValues: Record<string, unknown> = {};
   const setClauses: string[] = [];
   const removeClauses: string[] = [];
 
-  keys.forEach((key, index) => {
+  Object.keys(updates).forEach((key, index) => {
     const nameToken = `#f${index}`;
     expressionAttributeNames[nameToken] = key;
 
@@ -127,30 +142,12 @@ export async function updateItem(
     conditionClauses.push(`#c${index} = :c${index}`);
   });
 
-  const updateExpression = [
-    setClauses.length > 0 ? `SET ${setClauses.join(", ")}` : null,
-    removeClauses.length > 0 ? `REMOVE ${removeClauses.join(", ")}` : null,
-  ]
-    .filter(Boolean)
-    .join(" ");
-
-  return ifConditionHolds(async () => {
-    const result = await docClient.send(
-      new UpdateCommand({
-        TableName: TABLE_NAME,
-        Key: { pk, sk },
-        UpdateExpression: updateExpression,
-        ConditionExpression: conditionClauses.join(" AND "),
-        ExpressionAttributeNames: expressionAttributeNames,
-        ExpressionAttributeValues:
-          Object.keys(expressionAttributeValues).length > 0
-            ? expressionAttributeValues
-            : undefined,
-        ReturnValues: "ALL_NEW",
-      }),
-    );
-    return result.Attributes as TableItem;
-  });
+  return {
+    UpdateExpression: [setClauses.length > 0 ? `SET ${setClauses.join(", ")}` : null, removeClauses.length > 0 ? `REMOVE ${removeClauses.join(", ")}` : null].filter(Boolean).join(" "),
+    ConditionExpression: conditionClauses.join(" AND "),
+    ExpressionAttributeNames: expressionAttributeNames,
+    ExpressionAttributeValues: Object.keys(expressionAttributeValues).length > 0 ? expressionAttributeValues : undefined,
+  };
 }
 
 /** Deletes an item. Returns false when no item has that key. */
@@ -166,6 +163,39 @@ export async function deleteItem(pk: string, sk: string): Promise<boolean> {
     return true;
   });
   return deleted ?? false;
+}
+
+/** One of several writes made together (`writeTogether`). */
+export type TableWrite =
+  | { put: TableItem; ifNew?: boolean }
+  | { update: { pk: string; sk: string; updates: Record<string, unknown>; onlyIf?: Record<string, unknown> } }
+  | { delete: { pk: string; sk: string } };
+
+/** The most writes DynamoDB makes together. */
+export const MAX_WRITES_TOGETHER = 100;
+
+/**
+ * Makes every write or none. False, with nothing changed, when a condition
+ * fails: an update's or delete's item is gone, an `onlyIf` doesn't hold,
+ * or an `ifNew` put's key is taken.
+ */
+export async function writeTogether(writes: TableWrite[]): Promise<boolean> {
+  if (writes.length > MAX_WRITES_TOGETHER) throw new Error(`At most ${MAX_WRITES_TOGETHER} writes go together`);
+  const transactItems = writes.map((write) => {
+    if ("put" in write) return { Put: { TableName: TABLE_NAME, Item: write.put, ConditionExpression: write.ifNew ? "attribute_not_exists(pk)" : undefined } };
+    if ("update" in write) {
+      const { pk, sk, updates, onlyIf = {} } = write.update;
+      return { Update: { TableName: TABLE_NAME, Key: { pk, sk }, ...updateExpressionOf(updates, onlyIf) } };
+    }
+    return { Delete: { TableName: TABLE_NAME, Key: write.delete, ConditionExpression: ITEM_EXISTS } };
+  });
+  try {
+    await docClient.send(new TransactWriteCommand({ TransactItems: transactItems }));
+    return true;
+  } catch (error) {
+    if (error instanceof TransactionCanceledException && error.CancellationReasons?.some((reason) => reason.Code === "ConditionalCheckFailed")) return false;
+    throw error;
+  }
 }
 
 /** Runs a conditional write, mapping a failed condition to undefined. */

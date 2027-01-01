@@ -1,19 +1,23 @@
 import { randomUUID } from "crypto";
 import { Request, Router } from "express";
-import { EPIC_STATUSES, type EpicInput, type WorkspaceEpics } from "life-dashboard-shared-types";
+import { EPIC_STATUSES, type EpicFromTaskInput, type EpicInput, type WorkspaceEpics } from "life-dashboard-shared-types";
 import { requireRole } from "../auth/project-access";
-import { type TableItem, deleteItem, getItem, putItem, queryByPk, updateItem } from "../db/client";
+import { type TableItem, deleteItem, getItem, projectPk, putItem, queryByPk, updateItem } from "../db/client";
 import { sortKeys } from "../db/keys";
 import { badRequest, notFound } from "../http/errors";
 import { assertOneOf, bodyOf, idListOf, MAX_ORDERED_IDS } from "../http/request-body";
+import { convertTask, deleteTaskOfEpic, makeTaskAgain, undoConversion } from "../lib/epic-from-task";
 import { changeEpicOrder, getEpic, tasksOfEpic, toEpic } from "../lib/epics";
+import { addTaskComment, deleteTaskComment, editTaskComment, listTaskComments, toTaskUpdate } from "../lib/task-comments";
+import { toTask } from "../lib/tasks";
 import { listMembers } from "../lib/members";
 import type { Scope } from "../lib/scopes";
 import { spaceFrom } from "../lib/spaces";
 import { listWorkspaceProjects } from "../lib/workspaces";
 
 const NAME_MAX = 120;
-const DESCRIPTION_MAX = 300;
+/** Long enough for a task's whole description, when an epic is turned from one. */
+const DESCRIPTION_MAX = 20000;
 /** Checks a list of ids for an order. */
 const orderOf = (value: unknown, field: string) => idListOf(value, `${field} must be a list of ids`, { max: MAX_ORDERED_IDS });
 
@@ -22,6 +26,15 @@ function oneLine(value: unknown, field: string, max: number): string | null {
   if (value === null || value === undefined) return null;
   if (typeof value !== "string") throw badRequest(`${field} must be text`);
   const text = value.replace(/\s+/g, " ").trim();
+  if (text.length > max) throw badRequest(`${field} must be at most ${max} characters`);
+  return text || null;
+}
+
+/** A description: its lines kept, trimmed, or null for none. */
+function manyLines(value: unknown, field: string, max: number): string | null {
+  if (value === null || value === undefined) return null;
+  if (typeof value !== "string") throw badRequest(`${field} must be text`);
+  const text = value.replace(/\r\n?/g, "\n").trim();
   if (text.length > max) throw badRequest(`${field} must be at most ${max} characters`);
   return text || null;
 }
@@ -84,7 +97,7 @@ export function epicsRouter(scopeOf: (req: Request) => Scope): Router {
       sk: sortKeys.epic.for(randomUUID()),
       type: "EPIC",
       name,
-      description: oneLine(body.description, "description", DESCRIPTION_MAX) ?? undefined,
+      description: manyLines(body.description, "description", DESCRIPTION_MAX) ?? undefined,
       ownerUserId: body.ownerUserId,
       projectId: projectId ?? undefined,
       deskId: body.deskId ?? undefined,
@@ -111,7 +124,8 @@ export function epicsRouter(scopeOf: (req: Request) => Scope): Router {
       if (!name) throw badRequest("name can't be blank");
       updates.name = name;
     }
-    if (body.description !== undefined) updates.description = oneLine(body.description, "description", DESCRIPTION_MAX);
+    if (body.description !== undefined) updates.description = manyLines(body.description, "description", DESCRIPTION_MAX);
+    if (epic.fromTaskId && body.projectId !== undefined && body.projectId !== epic.projectId) throw badRequest("An epic turned from a task stays in that task's Project");
     const projectId = body.projectId !== undefined ? body.projectId : ((epic.projectId as string | undefined) ?? null);
     if (body.ownerUserId !== undefined || body.projectId !== undefined || body.deskId !== undefined) {
       await assertFits(scope, req.userId, { ownerUserId: body.ownerUserId !== undefined ? body.ownerUserId : epic.ownerUserId, projectId, deskId: body.deskId !== undefined ? body.deskId : epic.deskId });
@@ -134,7 +148,64 @@ export function epicsRouter(scopeOf: (req: Request) => Scope): Router {
     const tasks = await tasksOfEpic(scope.id, req.params.epicId);
     await Promise.all(tasks.map((task) => updateItem(task.pk, task.sk, { epicId: null, updatedAt: new Date().toISOString() })));
     await deleteItem(scope.pk, epic.sk);
-    res.json({ tasksLeft: tasks.length });
+    await deleteTaskOfEpic(epic);
+    res.json({ tasksLeft: tasks.length, taskDeleted: Boolean(epic.fromTaskId) });
+  });
+
+  // From a task (EPICS.md, From a task): { projectId, taskId, name, description, ownerUserId }, as the confirm settled them.
+  router.post("/from-task", async (req, res) => {
+    const scope = scopeOf(req);
+    await requireRole(req, scope, "epics:edit");
+    const body = bodyOf<Partial<EpicFromTaskInput>>(req.body);
+    const name = oneLine(body.name, "name", NAME_MAX);
+    if (!name) throw badRequest("name is required");
+    if (typeof body.projectId !== "string" || typeof body.taskId !== "string") throw badRequest("projectId and taskId are required");
+    await assertFits(scope, req.userId, { ownerUserId: body.ownerUserId, projectId: body.projectId, deskId: undefined });
+    const fields = { projectId: body.projectId, taskId: body.taskId, name, description: manyLines(body.description, "description", DESCRIPTION_MAX), ownerUserId: body.ownerUserId as string };
+    res.status(201).json(toEpic(scope.id, await convertTask(scope.id, fields, req.userId)));
+  });
+
+  // Undo, right after converting: the task back exactly as it was. Returns it.
+  router.post("/:epicId/undo-from-task", async (req, res) => {
+    const scope = scopeOf(req);
+    await requireRole(req, scope, "epics:edit");
+    await epicOrThrow(scope, req.userId, req.params.epicId);
+    res.json(toTask(await undoConversion(scope.id, req.params.epicId)));
+  });
+
+  // "Make it a task again": the original back, with the epic's name, description and owner. Returns it.
+  router.post("/:epicId/make-task", async (req, res) => {
+    const scope = scopeOf(req);
+    await requireRole(req, scope, "epics:edit");
+    await epicOrThrow(scope, req.userId, req.params.epicId);
+    res.json(toTask(await makeTaskAgain(scope.id, req.params.epicId)));
+  });
+
+  // The comments of the task an epic was turned from: everyone who sees the epic reads and adds them; only the writer changes one.
+  async function commentsOf(req: Request) {
+    const scope = scopeOf(req);
+    await requireRole(req, scope, "epics:view");
+    const epic = await epicOrThrow(scope, req.userId, req.params.epicId as string);
+    if (!epic.fromTaskId || !epic.projectId) throw notFound("Comments");
+    const projectId = epic.projectId as string;
+    return { taskId: epic.fromTaskId as string, target: { pk: projectPk(projectId), sharedProjectId: projectId, actorUserId: req.userId } };
+  }
+  router.get("/:epicId/comments", async (req, res) => {
+    const { taskId, target } = await commentsOf(req);
+    res.json((await listTaskComments(target.pk, taskId)).map(toTaskUpdate));
+  });
+  router.post("/:epicId/comments", async (req, res) => {
+    const { taskId, target } = await commentsOf(req);
+    res.status(201).json(toTaskUpdate(await addTaskComment(target, taskId, (req.body ?? {}).text, { asksManager: false })));
+  });
+  router.put("/:epicId/comments/:commentId", async (req, res) => {
+    const { taskId, target } = await commentsOf(req);
+    res.json(toTaskUpdate(await editTaskComment(target, taskId, req.params.commentId, (req.body ?? {}).text)));
+  });
+  router.delete("/:epicId/comments/:commentId", async (req, res) => {
+    const { taskId, target } = await commentsOf(req);
+    await deleteTaskComment(target, taskId, req.params.commentId);
+    res.status(204).end();
   });
 
   // { taskIds }: the epic's tasks in their shared order. Tasks put in it since

@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { BackHandler, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
-import { TASK_STATUSES, type Task, type TaskInput } from "life-dashboard-shared-types";
+import { TASK_STATUSES, type Epic, type Task, type TaskInput } from "life-dashboard-shared-types";
 import { messageOf } from "life-dashboard-api-client";
 import {
   AGENT_STATE_LABELS,
@@ -20,6 +20,7 @@ import { useDesksOf, useTaskUpdates } from "life-dashboard-app-hooks";
 import { Badge } from "../Badge";
 import { Button } from "../Button";
 import { EpicField } from "../epics/EpicField";
+import { TurnIntoEpic } from "../epics/TurnIntoEpic";
 import { useServices } from "../services";
 import { Pill } from "../Pill";
 import { StatusMessage } from "../StatusMessage";
@@ -39,10 +40,13 @@ interface TaskScreenProps {
   /** Reloads the tasks after a change made here outside onUpdate, such as Undo on a logged change. */
   onRefresh: () => void;
   onBack: () => void;
+  currentUserId: string | null;
+  /** It was turned into this epic: open it, with Undo. */
+  onTurnedIntoEpic: (epic: Epic) => void;
 }
 
 /** A task's details, its status to change, and its progress log from the dispatcher and agents. */
-export function TaskScreen({ task, tasks, directory, error, onUpdate, onRefresh, onBack }: TaskScreenProps) {
+export function TaskScreen({ task, tasks, directory, error, onUpdate, onRefresh, onBack, currentUserId, onTurnedIntoEpic }: TaskScreenProps) {
   const { api } = useServices();
   const sharedProject = directory.sharedProjectOf(task);
   // The desks it can go on: its project's, and a shared project's Workspace's (DESKS.md).
@@ -129,6 +133,9 @@ export function TaskScreen({ task, tasks, directory, error, onUpdate, onRefresh,
             </View>
           ))}
         {sharedProject?.workspaceId && <EpicField task={task} workspaceId={sharedProject.workspaceId} readOnly={readOnly} onChange={(epicId) => void onUpdate({ epicId }).then(progress.reload)} />}
+        {sharedProject?.workspaceId && task.projectId && (
+          <TurnIntoEpic task={{ ...task, projectId: task.projectId }} workspaceId={sharedProject.workspaceId} currentUserId={currentUserId} directory={directory} onConverted={onTurnedIntoEpic} />
+        )}
         {people && (
           <View style={styles.fact}>
             <Text style={styles.factLabel}>Lead and Involved</Text>

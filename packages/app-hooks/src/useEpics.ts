@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import type { Epic, EpicInput } from "life-dashboard-shared-types";
+import type { Epic, EpicFromTaskInput, EpicInput, Task } from "life-dashboard-shared-types";
 import { type ApiClient, messageOf } from "life-dashboard-api-client";
 
 export interface EpicsState {
@@ -14,6 +14,10 @@ export interface EpicsState {
   remove: (epicId: string) => Promise<boolean>;
   saveOrder: (place: string, epicIds: string[]) => Promise<void>;
   saveTaskOrder: (epicId: string, taskIds: string[]) => Promise<void>;
+  /** Turns a task into an epic (EPICS.md, From a task); the caller reloads its tasks. */
+  fromTask: (fields: EpicFromTaskInput) => Promise<Epic | null>;
+  /** Undo, right after converting, or "Make it a task again": resolves to the task, the epic gone. */
+  backToTask: (epicId: string, how: "undo" | "again") => Promise<Task | null>;
 }
 
 /** A Workspace's epics and their orders (EPICS.md); none for a task outside a Workspace. A new order shows at once. */
@@ -75,6 +79,16 @@ export function useEpics(api: ApiClient, workspaceId: string | null): EpicsState
     saveOrder: async (place, epicIds) => {
       setOrders((current) => ({ ...current, [place]: epicIds }));
       await attempt("save the new order", () => api.saveEpicOrder(workspaceId!, place, epicIds));
+    },
+    fromTask: async (fields) => {
+      const made = await attempt("turn it into an epic", () => api.convertTaskToEpic(workspaceId!, fields));
+      if (made) setEpics((current) => [...(current ?? []), made]);
+      return made;
+    },
+    backToTask: async (epicId, how) => {
+      const task = await attempt(how === "undo" ? "undo that" : "make it a task again", () => (how === "undo" ? api.undoTaskToEpic(workspaceId!, epicId) : api.makeEpicATask(workspaceId!, epicId)));
+      if (task) setEpics((current) => (current ?? []).filter((epic) => epic.id !== epicId));
+      return task;
     },
     saveTaskOrder: async (epicId, taskIds) => {
       setEpics((current) => (current ?? []).map((epic) => (epic.id === epicId ? { ...epic, taskIds } : epic)));

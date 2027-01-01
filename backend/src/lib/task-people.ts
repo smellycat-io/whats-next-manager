@@ -6,6 +6,7 @@ import { badRequest } from "../http/errors";
 import { type ProjectRole, canBeAssigned, projectRole } from "./project-roles";
 import { workspaceScope } from "./scopes";
 import { idListOf } from "../http/request-body";
+import { queryTasks } from "./task-items";
 
 /**
  * A shared task's people (COLLABORATION.md, Task people): its Lead
@@ -77,7 +78,7 @@ export async function assertTaskPeople(projectId: string | undefined, body: { as
 export async function handOverTaskPeople(projectId: string, from: string, { lead, involved }: { lead: string | null; involved: string | null }): Promise<void> {
   const pk = projectPk(projectId);
   const now = new Date().toISOString();
-  const tasks = await queryByPk(pk, sortKeys.task.prefix);
+  const tasks = await queryTasks(pk);
   await Promise.all(
     tasks.flatMap((task) => {
       const wasLead = task.assignedToUserId === from;

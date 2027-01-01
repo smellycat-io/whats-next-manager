@@ -2,8 +2,7 @@ import { Request, Router } from "express";
 import { requireUserId } from "../auth/current-user";
 import { isDelegated } from "../auth/delegation";
 import { taskTargetOf, usePersonalTasks, useSharedProjectTasks } from "../auth/task-partition";
-import { TableItem, queryByPk, userPk } from "../db/client";
-import { sortKeys } from "../db/keys";
+import { TableItem, userPk } from "../db/client";
 import { callerDay } from "../http/local-day";
 import { bodyOf } from "../http/request-body";
 import { sharedTasksFor } from "../lib/my-tasks";
@@ -16,6 +15,7 @@ import { updateTask } from "../lib/task-update";
 import { taskQueueRouter } from "./task-queue";
 import { taskUpdatesRouter } from "./task-updates";
 import { askForImportanceGuess } from "../manager/reply-function";
+import { queryTasks, refuseConvertedTask } from "../lib/task-items";
 
 /** Shows tasks as the caller may see them: as they read on their day (LIST.md), without costs if their role can't see the budget. */
 const shownTo = (req: Request) => (item: TableItem) => toTask(withoutHiddenCosts(item, req.taskRole));
@@ -47,6 +47,7 @@ function matchesFilters(item: TableItem, filters: TaskListFilters): boolean {
  * that authenticates the caller and sets the partition.
  */
 const taskRoutes = Router();
+taskRoutes.param("id", refuseConvertedTask);
 taskRoutes.use(taskUpdatesRouter);
 
 /**
@@ -79,7 +80,7 @@ sharedProjectTasksRouter.use(useSharedProjectTasks, taskRoutes);
 
 taskRoutes.get("/", async (req, res) => {
   const filters = req.query as TaskListFilters;
-  const items = await queryByPk(req.taskPk, sortKeys.task.prefix);
+  const items = await queryTasks(req.taskPk);
   // A person's own tasks filed only under archived Areas are hidden with them.
   const hidden = req.taskPk === userPk(req.userId) ? await hiddenByArchive(req.userId) : () => false;
   const shown = (await withPlaces(items)).filter((item) => !hidden(item) && matchesFilters(item, filters));
