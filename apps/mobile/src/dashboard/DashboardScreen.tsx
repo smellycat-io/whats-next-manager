@@ -1,6 +1,6 @@
 import { type ReactNode, useMemo, useState } from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
-import type { DriveSpace } from "life-dashboard-api-client";
+import { type DriveSpace, messageOf } from "life-dashboard-api-client";
 import { type Desk, type Epic, can } from "life-dashboard-shared-types";
 import {
   contextOf,
@@ -22,8 +22,8 @@ import {
   trackerSpaces,
   withAnswer,
 } from "life-dashboard-task-rules";
+import { useTrackers } from "life-dashboard-app-hooks";
 import { Button } from "../Button";
-import { messageOf } from "../errors";
 import { useServices } from "../services";
 import { StatusMessage } from "../StatusMessage";
 import type { TasksState } from "../tasks/useTasks";
@@ -42,7 +42,6 @@ import { CurrentSprintCard } from "./CurrentSprintCard";
 import { SprintsView } from "../sprints/SprintsView";
 import { useBudget } from "./useBudget";
 import { useCalendarDeadlines } from "./useCalendarDeadlines";
-import { useTrackers } from "./useTrackers";
 import { Heading } from "../Heading";
 import { DeadlinesView } from "../deadlines/DeadlinesView";
 import { DesksCard } from "../desks/DesksCard";
@@ -92,7 +91,7 @@ export function DashboardScreen({ of, tasksState, currentUserId, budgetOn, visit
   const space: DriveSpace = of.kind === "home" ? { kind: "home", id: "me" } : of;
 
   const spaces = useMemo(() => trackerSpaces(of, directory), [of.kind, ofId, directory]);
-  const { trackers, reload: reloadTrackers } = useTrackers(spaces);
+  const { trackers, reload: reloadTrackers } = useTrackers(api, spaces);
   const programs = useMemo(() => programsOf(trackerOf(trackers, of.kind === "project" ? of.id : undefined)), [trackers, of.kind, ofId]);
   const scope: DashboardScope = of.kind === "project" ? { kind: "project", id: of.id, programs } : of;
   const tasks = tasksInScope(allTasks, scope, directory);

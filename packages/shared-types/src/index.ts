@@ -615,7 +615,6 @@ export interface TrackerColumn {
 }
 
 export const OWNERSHIP_OPTIONS = ["Owned", "Promised"] as const;
-export type Ownership = (typeof OWNERSHIP_OPTIONS)[number];
 
 export interface TrackerTabTemplate {
   label: string;

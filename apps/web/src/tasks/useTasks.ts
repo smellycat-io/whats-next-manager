@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Area, AreaInput, Project, ProjectInput, Task, TaskInput, Workspace } from "life-dashboard-shared-types";
 import { api } from "../api";
-import { messageOf } from "../errors";
 import { localToday, marksDone, mergeProjectLoads, projectLoadError, TASKS_REFRESH_SECONDS, TaskDirectory, UNDO_DONE_MS, undoDone } from "life-dashboard-task-rules";
+import { messageOf } from "life-dashboard-api-client";
 import { destinationFields, destinationFor, type Placement } from "./placement";
 import { pageIsVisible } from "../page-visible";
 

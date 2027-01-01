@@ -16,12 +16,13 @@ import {
   waitingLookup,
   weekdayDate,
 } from "life-dashboard-task-rules";
+import { useSprintGoals } from "life-dashboard-app-hooks";
+import { api } from "../api";
 import { Heading } from "../layout/Heading";
 import { TaskCard } from "../tasks/TaskCard";
 import type { TasksState } from "../tasks/useTasks";
 import { SprintHeader } from "./SprintHeader";
 import { SprintRow } from "./SprintRow";
-import { useSprintGoals } from "./useSprintGoals";
 
 type Tab = "sprint" | "quarter";
 const EVERYONE = "";
@@ -51,7 +52,7 @@ export function SprintsPage({ workspace, tasksState, selectedTaskId, onOpenTask 
   const anchor = sprintAnchorOf(workspace);
   const { sprint, planning } = currentSprint(anchor, today);
   const quarter = quarterAt(anchor, sprint.quarter.index);
-  const { goals, error, save } = useSprintGoals(workspace.id, quarter.start, quarter.end);
+  const { goals, error, save } = useSprintGoals(api, workspace.id, quarter.start, quarter.end);
   const saveGoal = can(workspace.role, "sprints", "edit") ? (startDate: string) => (goal: string) => save(startDate, goal) : undefined;
 
   const inThisSprint = inSprint(workspaceTasks(allTasks, workspace, directory), sprint);

@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import type { Task } from "life-dashboard-shared-types";
 import { dayLabel, nextTask, sprintWeeks, type SprintList } from "life-dashboard-task-rules";
 import { colors, radiusCard, radiusPill, spacing, type } from "../theme";
-import { TextLink } from "./Card";
+import { TextLink } from "../TextLink";
 import { SwipeCard } from "./SwipeCard";
 import { Heading } from "../Heading";
 

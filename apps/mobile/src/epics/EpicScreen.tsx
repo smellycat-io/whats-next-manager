@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { BackHandler, ScrollView, StyleSheet, Text, View } from "react-native";
 import { can } from "life-dashboard-shared-types";
 import { deskTaskProjects, epicSummary, epicTasks, memberName, placeTask, statusChange, waitingLookup } from "life-dashboard-task-rules";
+import { useEpics, useWorkspacePeople } from "life-dashboard-app-hooks";
 import { Button } from "../Button";
 import { Card } from "../dashboard/Card";
 import { StatusMessage } from "../StatusMessage";
@@ -11,8 +12,7 @@ import type { TasksState } from "../tasks/useTasks";
 import { colors, spacing, type } from "../theme";
 import { useDragReorder } from "../useDragReorder";
 import { EpicHeader } from "./EpicHeader";
-import { useEpics } from "./useEpics";
-import { useWorkspacePeople } from "./useWorkspacePeople";
+import { useServices } from "../services";
 
 interface EpicScreenProps {
   workspaceId: string;
@@ -29,9 +29,10 @@ interface EpicScreenProps {
  * and deleting it are on the web.
  */
 export function EpicScreen({ workspaceId, epicId, tasksState, onOpenTask, onBack }: EpicScreenProps) {
+  const { api } = useServices();
   const { allTasks, directory, updateTask } = tasksState;
-  const { epics, error, update, saveTaskOrder } = useEpics(workspaceId);
-  const people = useWorkspacePeople(workspaceId);
+  const { epics, error, update, saveTaskOrder } = useEpics(api, workspaceId);
+  const people = useWorkspacePeople(api, workspaceId);
   const epic = epics?.find((each) => each.id === epicId);
   const tasks = epic ? epicTasks(epic, allTasks) : [];
   const workspace = directory.workspace(workspaceId);

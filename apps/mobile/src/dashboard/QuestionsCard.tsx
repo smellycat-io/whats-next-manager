@@ -22,7 +22,8 @@ import { Button } from "../Button";
 import { Pill } from "../Pill";
 import { TextField } from "../TextField";
 import { colors, spacing, type } from "../theme";
-import { Card, TextLink } from "./Card";
+import { Card } from "./Card";
+import { TextLink } from "../TextLink";
 import { SwipeCard } from "./SwipeCard";
 
 /** Questions shown in a group before "See N more", and on the dashboard's preview. */

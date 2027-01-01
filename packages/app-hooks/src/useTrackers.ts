@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
 import type { DashboardTracker } from "life-dashboard-task-rules";
-import { api } from "../api";
+import type { ApiClient } from "life-dashboard-api-client";
 
 /**
  * The trackers a dashboard reads for its programs and open questions.
  * One that can't be read (no access to its Programs) is left out.
  */
-export function useTrackers(spaces: Omit<DashboardTracker, "rows">[]) {
+export function useTrackers(api: ApiClient, spaces: Omit<DashboardTracker, "rows">[]) {
   const [trackers, setTrackers] = useState<DashboardTracker[]>([]);
   const key = spaces.map(({ space }) => `${space.kind}/${space.id}`).join(",");
 
@@ -22,7 +22,7 @@ export function useTrackers(spaces: Omit<DashboardTracker, "rows">[]) {
     );
     setTrackers(loaded.filter((tracker): tracker is DashboardTracker => tracker !== null));
     // `key` names the spaces, so a new array with the same spaces doesn't reload.
-  }, [key]);
+  }, [api, key]);
 
   useEffect(() => {
     void load();

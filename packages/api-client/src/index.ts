@@ -72,13 +72,17 @@ export class ApiError extends Error {
   }
 }
 
+/** The text to show a person for a failed call. */
+export function messageOf(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
 /** A shared Project or a Workspace, for the calls that work the same on both. */
 export interface PeopleScope {
   kind: "project" | "workspace";
   id: string;
 }
 
-/** A space with a Drive and an AI manager: an Area, a project (personal or shared) or a Workspace (AI-MANAGER.md). */
 /** A space with Documents and a manager; the person's Home is { kind: "home", id: "me" } (HOME.md). */
 export interface DriveSpace {
   kind: "area" | "project" | "workspace" | "home";

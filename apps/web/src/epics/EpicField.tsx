@@ -1,6 +1,7 @@
 import type { Task } from "life-dashboard-shared-types";
 import { epicChoices } from "life-dashboard-task-rules";
-import { useEpics } from "./useEpics";
+import { useEpics } from "life-dashboard-app-hooks";
+import { api } from "../api";
 
 interface EpicFieldProps {
   task: Task;
@@ -12,7 +13,7 @@ interface EpicFieldProps {
 
 /** A task's Epic in its details (EPICS.md): its Workspace's open epics, of its Project or of none, and No epic. Nothing when there are none. */
 export function EpicField({ task, workspaceId, readOnly, onChange }: EpicFieldProps) {
-  const choices = epicChoices(useEpics(workspaceId).epics ?? [], task);
+  const choices = epicChoices(useEpics(api, workspaceId).epics ?? [], task);
   if (choices.length === 0) return null;
   return (
     <>

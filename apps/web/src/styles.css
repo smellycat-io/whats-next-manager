@@ -630,21 +630,6 @@ button.nav-add {
   align-items: start;
 }
 
-.add-task-toggle {
-  align-self: flex-start;
-  background: none;
-  border: 1px dashed var(--border);
-  border-radius: var(--radius);
-  color: var(--muted);
-  padding: 0.5rem 0.9rem;
-  cursor: pointer;
-}
-
-.add-task-toggle:hover {
-  color: var(--text);
-  border-color: var(--muted);
-}
-
 .placement {
   grid-column: 1;
   display: flex;
@@ -1693,8 +1678,10 @@ button.danger {
 }
 
 .filing-check {
-  background: #fdf3d6;
-  border: 1px solid #ecd9a0;
+  /* The queued (yellow) tokens, so it follows dark mode. */
+  --filing-edge: color-mix(in srgb, var(--queued) 25%, var(--queued-bg));
+  background: var(--queued-bg);
+  border: 1px solid var(--filing-edge);
   border-radius: 10px;
   padding: 0.75rem 1rem;
   margin-bottom: 1rem;
@@ -1721,7 +1708,7 @@ button.danger {
   gap: 0.5rem;
   flex-wrap: wrap;
   padding: 0.5rem 0;
-  border-top: 1px solid #ecd9a0;
+  border-top: 1px solid var(--filing-edge);
 }
 .filing-check-task {
   flex: 1 1 15rem;
@@ -1805,8 +1792,8 @@ button.danger {
   font-weight: 600;
 }
 .ownership.owned {
-  background: #d9efe3;
-  color: #1f5c3f;
+  background: var(--surface-sunk);
+  color: var(--accent);
 }
 .ownership.promised {
   background: var(--queued-bg);
@@ -1934,26 +1921,10 @@ button.danger {
   color: var(--muted);
 }
 
-/* A card's status and how soon it's due (TaskCard). */
-.badge.status.unsorted,
+/* How soon a card is due (TaskCard). */
 .badge.due.soon {
   background: var(--queued-bg);
   color: var(--queued);
-}
-
-.badge.status.to-do {
-  color: var(--accent);
-  font-weight: 600;
-}
-
-.badge.status.in-progress {
-  color: var(--running);
-  font-weight: 600;
-}
-
-.badge.status.done,
-.badge.status.backlog {
-  color: var(--muted);
 }
 
 .badge.due.overdue {

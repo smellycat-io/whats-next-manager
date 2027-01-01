@@ -1,9 +1,10 @@
 import { StyleSheet, Text, View } from "react-native";
 import type { Task } from "life-dashboard-shared-types";
 import { epicChoices } from "life-dashboard-task-rules";
+import { useEpics } from "life-dashboard-app-hooks";
 import { Pill } from "../Pill";
 import { colors, spacing } from "../theme";
-import { useEpics } from "./useEpics";
+import { useServices } from "../services";
 
 interface EpicFieldProps {
   task: Task;
@@ -15,7 +16,8 @@ interface EpicFieldProps {
 
 /** A task's Epic in its details, as on the web (EPICS.md): its Workspace's open epics, of its Project or of none, and No epic. Nothing when there are none. */
 export function EpicField({ task, workspaceId, readOnly, onChange }: EpicFieldProps) {
-  const choices = epicChoices(useEpics(workspaceId).epics ?? [], task);
+  const { api } = useServices();
+  const choices = epicChoices(useEpics(api, workspaceId).epics ?? [], task);
   if (choices.length === 0) return null;
   const current = choices.find((epic) => epic.id === task.epicId);
   return (

@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
+import { messageOf } from "life-dashboard-api-client";
 import { authSession } from "../api";
-import { messageOf } from "../errors";
 import { Heading } from "../layout/Heading";
 
 interface SignUpFormProps {

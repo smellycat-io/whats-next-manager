@@ -2,7 +2,7 @@ import { useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { NO_SPRINT_GOAL, SPRINT_GOAL_MAX } from "life-dashboard-task-rules";
 import { Button } from "../Button";
-import { TextLink } from "../dashboard/Card";
+import { TextLink } from "../TextLink";
 import { TextField } from "../TextField";
 import { colors, spacing, type } from "../theme";
 

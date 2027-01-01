@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { StyleSheet, View } from "react-native";
 import type { Project, TaskInput } from "life-dashboard-shared-types";
+import { messageOf } from "life-dashboard-api-client";
 import { Button } from "../Button";
-import { messageOf } from "../errors";
 import { Pill } from "../Pill";
 import { useServices } from "../services";
 import { StatusMessage } from "../StatusMessage";

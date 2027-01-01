@@ -2,14 +2,16 @@ import { useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { type Epic, can } from "life-dashboard-shared-types";
 import { type EpicPlace, epicPlaceKey, epicSummary, epicTasks, epicsIn, inSharedOrder } from "life-dashboard-task-rules";
+import { useEpics } from "life-dashboard-app-hooks";
 import { Button } from "../Button";
-import { Card, TextLink } from "../dashboard/Card";
+import { Card } from "../dashboard/Card";
+import { TextLink } from "../TextLink";
 import { StatusMessage } from "../StatusMessage";
 import type { TasksState } from "../tasks/useTasks";
 import { TextField } from "../TextField";
 import { colors, spacing, type } from "../theme";
 import { EpicRow } from "./EpicRow";
-import { useEpics } from "./useEpics";
+import { useServices } from "../services";
 
 interface EpicsCardProps {
   workspaceId: string;
@@ -27,8 +29,9 @@ interface EpicsCardProps {
  * the closed ones under a Closed fold. Hidden for someone who can't add one while there are none.
  */
 export function EpicsCard({ workspaceId, place, newEpic, tasksState, currentUserId, onOpen }: EpicsCardProps) {
+  const { api } = useServices();
   const { allTasks, directory } = tasksState;
-  const { epics, orders, error, create } = useEpics(workspaceId);
+  const { epics, orders, error, create } = useEpics(api, workspaceId);
   const [name, setName] = useState<string | null>(null);
   const [result, setResult] = useState("");
   const [showClosed, setShowClosed] = useState(false);

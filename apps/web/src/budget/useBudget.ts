@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
-import type { DriveSpace } from "life-dashboard-api-client";
+import { type DriveSpace, messageOf } from "life-dashboard-api-client";
 import type { Budget, BudgetLineInput } from "life-dashboard-shared-types";
 import { api } from "../api";
-import { messageOf } from "../errors";
 
 /** A dashboard's budget, reloaded after each change so its totals stay added up. */
 export function useBudget(space: DriveSpace, programId?: string) {

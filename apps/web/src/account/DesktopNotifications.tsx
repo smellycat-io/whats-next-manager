@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { messageOf } from "../errors";
+import { messageOf } from "life-dashboard-api-client";
 import { Heading } from "../layout/Heading";
 import { desktopNotificationsOn, desktopNotificationsSupported, turnOffDesktopNotifications, turnOnDesktopNotifications } from "../notifications/desktop";
 

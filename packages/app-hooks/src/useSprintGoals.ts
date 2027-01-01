@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { messageOf } from "../errors";
-import { useServices } from "../services";
+import { type ApiClient, messageOf } from "life-dashboard-api-client";
 
 export interface SprintGoals {
   /** Each goal by its sprint's first day; a sprint missing here has none. */
@@ -10,9 +9,8 @@ export interface SprintGoals {
   save: (startDate: string, goal: string) => Promise<boolean>;
 }
 
-/** A Workspace's sprint goals for sprints starting from `from` to `to`, as on the web (SPRINTS.md). */
-export function useSprintGoals(workspaceId: string, from: string, to: string): SprintGoals {
-  const { api } = useServices();
+/** A Workspace's sprint goals for sprints starting from `from` to `to` (SPRINTS.md). */
+export function useSprintGoals(api: ApiClient, workspaceId: string, from: string, to: string): SprintGoals {
   const [goals, setGoals] = useState<ReadonlyMap<string, string>>(new Map());
   const [error, setError] = useState<string | null>(null);
 

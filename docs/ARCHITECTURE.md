@@ -495,6 +495,11 @@ packages/
   api-client/     — typed functions for every endpoint, used by both apps
   auth/           — Cognito sign-in (SRP), password links, and tokens
   task-rules/     — how tasks are ordered, looked up and described
+  app-hooks/      — React data hooks both apps share (deadlines, epics,
+                    sprint goals, desks, trackers, a task's log); each
+                    takes the app's ApiClient
+  team-chat/      — React hooks for Workspace chat, shared the same way
+  brand-text/     — splits heading text at its apostrophes, for the brand's styling
 apps/
   mobile/         — Expo (React Native + TypeScript)
   web/            — Vite + React SPA

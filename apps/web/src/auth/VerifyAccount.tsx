@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { authSession } from "../api";
-import { messageOf } from "../errors";
 import { cognitoCode } from "life-dashboard-auth";
+import { messageOf } from "life-dashboard-api-client";
 import type { EmailLink } from "./email-link";
 import { Heading } from "../layout/Heading";
 

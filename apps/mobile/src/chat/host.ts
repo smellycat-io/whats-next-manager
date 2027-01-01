@@ -1,6 +1,6 @@
 import { AppState } from "react-native";
 import type { ChatsHost, ConversationHost } from "life-dashboard-team-chat";
-import { messageOf } from "../errors";
+import { messageOf } from "life-dashboard-api-client";
 
 /** Told when the person reads a conversation, so unread counts refresh at once. */
 const readListeners = new Set<() => void>();

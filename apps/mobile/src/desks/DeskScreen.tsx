@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import type { DeskGap, DriveItem, Epic, Task } from "life-dashboard-shared-types";
+import { messageOf } from "life-dashboard-api-client";
 import {
   type DeskSpace,
   deskAbout,
@@ -18,9 +19,9 @@ import {
 } from "life-dashboard-task-rules";
 import { Badge } from "../Badge";
 import { Button } from "../Button";
-import { Card, TextLink } from "../dashboard/Card";
+import { Card } from "../dashboard/Card";
+import { TextLink } from "../TextLink";
 import { ManagerPrompt, type StartedChat } from "../dashboard/ManagerPrompt";
-import { messageOf } from "../errors";
 import { Heading } from "../Heading";
 import { useServices } from "../services";
 import { StatusMessage } from "../StatusMessage";

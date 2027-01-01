@@ -1,8 +1,7 @@
 import { useEffect, useState } from "react";
 import type { InvitePreview, JoinedByInvite } from "life-dashboard-shared-types";
-import { ApiError } from "life-dashboard-api-client";
+import { ApiError, messageOf } from "life-dashboard-api-client";
 import { api } from "../api";
-import { messageOf } from "../errors";
 import { ROLE_LABELS } from "./members";
 
 interface JoinPageProps {

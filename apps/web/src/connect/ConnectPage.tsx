@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import type { ConnectRequest } from "life-dashboard-shared-types";
+import { messageOf } from "life-dashboard-api-client";
 import { api } from "../api";
-import { messageOf } from "../errors";
 import { deniedRedirect } from "./connect-link";
 
 /**

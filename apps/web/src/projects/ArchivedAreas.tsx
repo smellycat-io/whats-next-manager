@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import type { Area } from "life-dashboard-shared-types";
+import { messageOf } from "life-dashboard-api-client";
 import { api } from "../api";
-import { messageOf } from "../errors";
 import { Heading } from "../layout/Heading";
 
 /** The person's archived Areas, each with Restore, which brings back it and its tasks. */

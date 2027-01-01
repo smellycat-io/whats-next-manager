@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { RESEND_WAIT_SECONDS, emailProblem, requestPasswordLink, type PasswordLinkOutcome } from "life-dashboard-auth";
 import { Button } from "../Button";
-import { TextLink } from "../dashboard/Card";
+import { TextLink } from "../TextLink";
 import { Heading } from "../Heading";
 import { useServices } from "../services";
 import { StatusMessage } from "../StatusMessage";

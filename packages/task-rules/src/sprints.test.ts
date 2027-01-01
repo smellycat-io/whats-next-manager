@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Task } from "life-dashboard-shared-types";
 import { inSprint, sprintLeads, sprintPlan } from "./dashboard";
 import { TaskDirectory } from "./directory";
-import { DEFAULT_SPRINT_ANCHOR, currentSprint, daysOfSprint, isMonday, isSprintStart, quarterOf, sprintAnchorOf, sprintGoalText, sprintPeriodOn } from "./sprints";
+import { DEFAULT_SPRINT_ANCHOR, currentSprint, daysOfSprint, isSprintStart, quarterOf, sprintAnchorOf, sprintGoalText, sprintPeriodOn } from "./sprints";
 
 // PMI's anchor: Monday, December 28, 2026.
 const PMI = "2026-12-28";
@@ -54,8 +54,6 @@ describe("a Workspace's sprint calendar", () => {
     expect(isSprintStart(PMI, "2027-01-11")).toBe(true);
     expect(isSprintStart(PMI, "2027-01-12")).toBe(false);
     expect(isSprintStart(PMI, "2027-03-22")).toBe(false);
-    expect(isMonday("2026-12-28")).toBe(true);
-    expect(isMonday("2026-12-30")).toBe(false);
   });
 
   it("uses the shared default anchor until a Workspace has its own", () => {

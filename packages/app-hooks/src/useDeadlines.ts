@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import type { Deadline, DeadlineInput } from "life-dashboard-shared-types";
 import type { DeadlineSpace } from "life-dashboard-task-rules";
-import { messageOf } from "../errors";
-import { useServices } from "../services";
+import { type ApiClient, messageOf } from "life-dashboard-api-client";
 
 const POLL_EVERY_MS = 4_000;
 const POLL_FOR_MS = 3 * 60_000;
@@ -11,12 +10,10 @@ const POLL_FOR_MS = 3 * 60_000;
 export type ShownDeadline = Deadline & { spaceName: string };
 
 /**
- * The deadlines of a page's spaces, as the web's useDeadlines: a
- * Workspace's own and its Projects', reloaded after each change and every
- * few seconds while the manager checks for matches.
+ * The deadlines of a page's spaces (its own, and for a Workspace or Area
+ * those under it), reloaded after each change.
  */
-export function useDeadlines(spaces: DeadlineSpace[]) {
-  const { api } = useServices();
+export function useDeadlines(api: ApiClient, spaces: DeadlineSpace[]) {
   const [deadlines, setDeadlines] = useState<ShownDeadline[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const key = spaces.map(({ kind, id }) => `${kind}:${id}`).join(",");
@@ -36,6 +33,7 @@ export function useDeadlines(spaces: DeadlineSpace[]) {
     void load();
   }, [load]);
 
+  // While the manager checks for matches, look again every few seconds, for a few minutes at most.
   const checking = deadlines?.some((deadline) => deadline.matching !== null) ?? false;
   useEffect(() => {
     if (!checking) return;
@@ -65,8 +63,8 @@ export function useDeadlines(spaces: DeadlineSpace[]) {
     update: (deadline: Deadline, fields: DeadlineInput) => change("save the deadline", () => api.updateDeadline(deadline.space, deadline.id, fields)),
     remove: (deadline: Deadline) => change("delete the deadline", () => api.deleteDeadline(deadline.space, deadline.id)),
     link: (deadline: Deadline, taskId: string) => change("link the task", () => api.linkToDeadline(deadline.space, deadline.id, taskId)),
-    unlink: (deadline: Deadline, taskId: string) => change("unlink the task", () => api.unlinkFromDeadline(deadline.space, deadline.id, taskId)),
     recheck: (deadline: Deadline) => change("re-check matches", () => api.recheckDeadline(deadline.space, deadline.id)),
+    unlink: (deadline: Deadline, taskId: string) => change("unlink the task", () => api.unlinkFromDeadline(deadline.space, deadline.id, taskId)),
   };
 }
 

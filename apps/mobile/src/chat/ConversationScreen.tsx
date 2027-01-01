@@ -3,13 +3,13 @@ import { Alert, BackHandler, KeyboardAvoidingView, Platform, Pressable, ScrollVi
 import { type PrivateChat, type ProjectMember, type Workspace, can } from "life-dashboard-shared-types";
 import { useConversation } from "life-dashboard-team-chat";
 import { AI_ON_NOTICE, canUndoReport, groupMessages, memberName, privateChatName, senderName } from "life-dashboard-task-rules";
+import { messageOf } from "life-dashboard-api-client";
 import { Button } from "../Button";
 import { Heading } from "../Heading";
 import { ManagerActions } from "../ManagerActions";
 import { StatusMessage } from "../StatusMessage";
 import { TextField } from "../TextField";
 import { useServices } from "../services";
-import { messageOf } from "../errors";
 import { colors, radius, spacing, type } from "../theme";
 import { conversationHost } from "./host";
 

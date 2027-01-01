@@ -1,8 +1,8 @@
 import { useState } from "react";
 import type { Area, Project, Workspace } from "life-dashboard-shared-types";
 import type { TaskDirectory } from "life-dashboard-task-rules";
+import { messageOf } from "life-dashboard-api-client";
 import { api } from "../api";
-import { messageOf } from "../errors";
 
 interface FileHereTileProps {
   area: Area;

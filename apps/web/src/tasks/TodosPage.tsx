@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import type { DriveSpace } from "life-dashboard-api-client";
 import type { Task, TaskStatus } from "life-dashboard-shared-types";
+import { DeskNamesContext, useDesksOf } from "life-dashboard-app-hooks";
+import { api } from "../api";
 import { DashboardPage } from "../budget/DashboardPage";
 import { BudgetView } from "../budget/ComingSoon";
 import { QuestionsPage } from "../dashboard/QuestionsPage";
@@ -9,7 +11,6 @@ import { DeskPage } from "../desks/DeskPage";
 import { EpicPage } from "../epics/EpicPage";
 import { EpicsSection } from "../epics/EpicsSection";
 import { useProgramsOf } from "../budget/useProgramsOf";
-import { DeskNamesContext, useDesksOf } from "../desks/useDesksOf";
 import { DrivePage } from "../drive/DrivePage";
 import { chatHash } from "../chat/chat-hash";
 import { ViewSwitch } from "../layout/ViewSwitch";
@@ -95,7 +96,7 @@ export function TodosPage({ tasksState, filter, deskId = null, epicId = null, cu
   // A desk's page shows in place of its Workspace's or project's views (DESKS.md).
   const deskSpace = filter.kind === "project" || filter.kind === "workspace" ? { kind: filter.kind, id: filter.id } : null;
   // The desks its tasks can be on, for Show, Group by and rows (DESKS.md, List and Kanban).
-  const pageDesks = useDesksOf(deskSpace ? deskSpacesOfPage(deskSpace, directory) : []);
+  const pageDesks = useDesksOf(api, deskSpace ? deskSpacesOfPage(deskSpace, directory) : []);
   const deskNames = useMemo(() => deskNamesOf(pageDesks), [pageDesks]);
   const deskParts = deskSpace ? ownDesks(pageDesks, deskSpace).map((desk) => ({ key: `desk:${desk.id}`, label: `${desk.name} desk`, matches: (task: Task) => task.deskId === desk.id })) : [];
   // The project or Workspace being viewed, if the page is narrowed to one.
