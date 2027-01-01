@@ -1,6 +1,6 @@
 import type { Epic, Task } from "life-dashboard-shared-types";
 import type { TaskDirectory } from "./directory";
-import { localToday, waitingLookup } from "./availability";
+import { type Blocker, localToday, waitingLookup } from "./availability";
 
 /**
  * Epics (EPICS.md): one result that takes several tasks. Their tasks, and
@@ -56,10 +56,10 @@ export function progressLabel({ done, total }: EpicProgress): string {
 }
 
 export interface EpicWaiting {
-  /** The open task held up. */
-  task: Task;
+  /** The open task held up; null when it's the epic itself, waiting on what the task it was turned from waited on. */
+  task: Task | null;
   /** What it waits on: the first of its blockers not done yet. */
-  blocker: Task;
+  blocker: Blocker;
   /** That blocker's Lead, when it has one. */
   person: string | null;
 }
@@ -83,13 +83,15 @@ export function epicSummary(epic: Epic, ordered: Task[], allTasks: Task[], direc
   const waitingOn = waitingLookup(allTasks, today);
   const open = ordered.filter((task) => !task.completed);
   const next = open.find((task) => waitingOn(task).blockers.length === 0) ?? null;
-  const held = open.find((task) => waitingOn(task).blockers.length > 0);
-  const blocker = held && waitingOn(held).blockers[0];
+  // The epic's own blockers come first: those of the task it was turned from, until they're done.
+  const ownBlocker = allTasks.find((task) => epic.blockedByTaskIds.includes(task.id) && !task.completed);
+  const held = ownBlocker ? null : open.find((task) => waitingOn(task).blockers.length > 0);
+  const blocker = ownBlocker ?? (held ? waitingOn(held).blockers[0] : undefined);
   const progress = epicProgress(ordered);
   return {
     progress,
     next,
-    waiting: held && blocker ? { task: held, blocker, person: blocker.assignedToUserId ? directory.assigneeName(blocker) : null } : null,
+    waiting: blocker ? { task: held ?? null, blocker, person: blocker.assignedToUserId ? directory.assigneeName(blocker as Task) : null } : null,
     canClose: epic.status === "Open" && progress.total > 0 && open.length === 0,
   };
 }

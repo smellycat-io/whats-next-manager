@@ -14,6 +14,7 @@ import type { StoredAction } from "../lib/chats";
 import { type ActionContext, ToolInputError, addProject, asToolInput, record, stringField } from "./actions";
 import { AREA_INSTRUCTIONS, areaReach } from "./area";
 import { type SpaceContext, spaceContext } from "./context";
+import { queryTasks } from "../lib/task-items";
 
 /**
  * Home (HOME.md): the person's own space, whose manager works across all
@@ -193,7 +194,7 @@ export async function addWorkspace(actions: ActionContext, input: Record<string,
 export async function undoArea(userId: string, areaId: string): Promise<void> {
   const inArea = (item: TableItem) => ((item.areaIds as string[] | undefined) ?? []).includes(areaId);
   const pk = userPk(userId);
-  const [tasks, projects, memberships] = await Promise.all([queryByPk(pk, sortKeys.task.prefix), queryByPk(pk, sortKeys.project.prefix), queryByPk(pk, sortKeys.projectMembership.prefix)]);
+  const [tasks, projects, memberships] = await Promise.all([queryTasks(pk), queryByPk(pk, sortKeys.project.prefix), queryByPk(pk, sortKeys.projectMembership.prefix)]);
   if ([...tasks, ...projects, ...memberships].some(inArea)) throw conflict("That Area has things filed under it now; delete it from the sidebar instead");
   await deleteItem(pk, sortKeys.area.for(areaId));
   await deleteSpaceContent(spaceFrom({ kind: "area", id: areaId, ownerId: userId }));
@@ -207,7 +208,7 @@ export async function undoWorkspace(userId: string, workspaceId: string): Promis
 
 /** A personal project Home's manager made goes again, but only while it has no tasks. */
 export async function undoPersonalProject(userId: string, projectId: string): Promise<void> {
-  const tasks = await queryByPk(userPk(userId), sortKeys.task.prefix);
+  const tasks = await queryTasks(userPk(userId));
   if (tasks.some((task) => task.projectId === projectId)) throw conflict("That project has tasks now; delete it from its settings instead");
   await deletePersonalProject(userId, projectId);
 }

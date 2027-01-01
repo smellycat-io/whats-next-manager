@@ -1,16 +1,16 @@
 import { Request, Router } from "express";
 import type { TaskChange } from "life-dashboard-shared-types";
 import { taskTargetOf } from "../auth/task-partition";
-import { TableItem, getItem, queryByPk, updateItem } from "../db/client";
+import { getItem, queryByPk, updateItem } from "../db/client";
 import { sortKeys } from "../db/keys";
 import { badRequest, conflict, notFound } from "../http/errors";
 import { assertOneOf, bodyOf } from "../http/request-body";
-import { addTaskComment, deleteTaskComment, editTaskComment } from "../lib/task-comments";
-import { type StoredAction, shownAction } from "../lib/chats";
+import { addTaskComment, deleteTaskComment, editTaskComment, toTaskUpdate } from "../lib/task-comments";
 import { choiceOf } from "../manager/approvals";
 import { decideCommentReport, undoCommentAction } from "../manager/task-comment-answers";
 import { addTaskUpdate, taskUpdatesPrefix } from "../lib/tasks";
 import { updateTask } from "../lib/task-update";
+import { refuseConvertedTask } from "../lib/task-items";
 
 /**
  * A task's progress log (TASK_UPDATE items) — see AGENT-WORKERS.md — and
@@ -19,33 +19,13 @@ import { updateTask } from "../lib/task-update";
  * is set; commenting needs only the tasks' view (task-partition.ts).
  */
 export const taskUpdatesRouter = Router();
+taskUpdatesRouter.param("id", refuseConvertedTask);
 
 const TASK_UPDATE_KINDS = ["progress", "result", "error"] as const;
 
 interface TaskUpdateFields {
   kind: (typeof TASK_UPDATE_KINDS)[number];
   text: string;
-}
-
-function toTaskUpdate(item: TableItem) {
-  return {
-    id: sortKeys.taskUpdate.idOf(item),
-    taskId: item.taskId,
-    kind: item.kind,
-    text: item.text,
-    actorUserId: item.actorUserId,
-    createdAt: item.createdAt,
-    ...(typeof item.driveItemId === "string" && { driveItemId: item.driveItemId }),
-    ...(Array.isArray(item.mentions) && { mentions: item.mentions }),
-    ...(typeof item.editedAt === "string" && { editedAt: item.editedAt }),
-    ...(item.report ? { report: shownReport(item.report as { actions: StoredAction[]; askedBy: string }) } : {}),
-    ...(item.change ? { change: item.change as TaskChange } : {}),
-  };
-}
-
-/** What the manager suggested or did from a comment, as the apps show it (without its stored tool calls). */
-function shownReport(report: { actions: StoredAction[]; askedBy: string }) {
-  return { actions: report.actions.map(shownAction), askedBy: report.askedBy };
 }
 
 const commentTarget = (req: Request) => ({ pk: req.taskPk, sharedProjectId: req.sharedProjectId, actorUserId: req.actorUserId });

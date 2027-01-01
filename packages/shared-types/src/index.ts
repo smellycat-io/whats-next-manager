@@ -40,6 +40,11 @@ export interface Task {
   startDate: string | null;
   /** Tasks that must be done before this one can start. */
   blockedByTaskIds: string[];
+  /**
+   * The open epics it waits on, as it reads: a task it waited on that was
+   * turned into an epic (EPICS.md, From a task). It's free once they close.
+   */
+  waitsOnEpics?: EpicRef[];
   priorityLevelId: string | null;
   importance: number | null;
   areaIds: string[];
@@ -306,12 +311,18 @@ export interface Workspace {
 export const EPIC_STATUSES = ["Open", "Closed"] as const;
 export type EpicStatus = (typeof EPIC_STATUSES)[number];
 
+/** An epic named where a task refers to it. */
+export interface EpicRef {
+  id: string;
+  name: string;
+}
+
 /** One result that takes several tasks, in a Workspace (EPICS.md). */
 export interface Epic {
   id: string;
   workspaceId: string;
   name: string;
-  /** The result it's after, one short line. */
+  /** The result it's after: a line, or a task's whole description when it was turned from one, line breaks kept. */
   description: string | null;
   /** The person seeing it through: anyone on the Workspace. */
   ownerUserId: string;
@@ -324,6 +335,19 @@ export interface Epic {
   taskIds: string[];
   createdAt: string;
   closedAt: string | null;
+  /** The task it was turned from (EPICS.md, From a task), kept for making it a task again; null for one made as an epic. */
+  fromTaskId: string | null;
+  /** What that task waited on: its Waiting on line names them until they're done. */
+  blockedByTaskIds: string[];
+}
+
+/** Turning a task into an epic: what the confirm settled (EPICS.md, From a task). */
+export interface EpicFromTaskInput {
+  projectId: string;
+  taskId: string;
+  name: string;
+  description: string | null;
+  ownerUserId: string;
 }
 
 export type EpicInput = Partial<Pick<Epic, "name" | "description" | "ownerUserId" | "projectId" | "deskId" | "status">>;

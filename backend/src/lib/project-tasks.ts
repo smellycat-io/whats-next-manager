@@ -2,13 +2,14 @@ import { TableItem, deleteItem, queryByPk, updateItem } from "../db/client";
 import { sortKeys } from "../db/keys";
 import { conflict } from "../http/errors";
 import { taskUpdatesPrefix } from "./tasks";
+import { queryTasks } from "./task-items";
 
 // A task an agent is in the middle of can't move or go: its worker would lose it.
 const AGENT_WORKING_STATES = new Set(["claimed", "running"]);
 
 /** A personal project's tasks, and every task in the same partition (for what waits on them). */
 export async function personalProjectTasks(pk: string, projectId: string): Promise<{ tasks: TableItem[]; allTasks: TableItem[] }> {
-  const allTasks = await queryByPk(pk, sortKeys.task.prefix);
+  const allTasks = await queryTasks(pk);
   return { tasks: allTasks.filter((task) => task.projectId === projectId), allTasks };
 }
 

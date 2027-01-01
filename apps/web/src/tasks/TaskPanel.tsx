@@ -12,6 +12,7 @@ import { MoneyField } from "../budget/MoneyField";
 import { usePreview } from "../previews/Previews";
 import { useProgramsOf } from "../budget/useProgramsOf";
 import { EpicField } from "../epics/EpicField";
+import { TurnIntoEpic } from "../epics/TurnIntoEpic";
 import { api } from "../api";
 import { pageIsVisible } from "../page-visible";
 import { AssigneePicker } from "../projects/AssigneePicker";
@@ -32,11 +33,12 @@ import {
   leadChoices,
   taskPeople,
   type TaskDirectory,
+  type UndoOffer,
   timeAgo,
 } from "life-dashboard-task-rules";
 import { ImportanceSlider } from "./ImportanceSlider";
 import { SubtaskEditor } from "./SubtaskEditor";
-import { TaskComments } from "./TaskComments";
+import { TaskComments, taskCommentCalls } from "./TaskComments";
 import { useCurrentUserId } from "../auth/useCurrentUserId";
 import { TaskTextField } from "./TaskTextField";
 import { Heading } from "../layout/Heading";
@@ -52,6 +54,8 @@ interface TaskPanelProps {
   /** Reloads the tasks after a change made here outside onUpdate, such as Undo on a logged change. */
   onRefresh: () => void;
   onClose: () => void;
+  /** Offers Undo for a change made here outside onUpdate, such as turning it into an epic. */
+  offerUndo: (offer: UndoOffer) => void;
 }
 
 
@@ -64,6 +68,7 @@ export function TaskPanel({
   onUpdate,
   onRefresh,
   onClose,
+  offerUndo,
 }: TaskPanelProps) {
   const budgetOn = usePreview("budget");
   const sharedProject = directory.sharedProjectOf(task);
@@ -320,9 +325,12 @@ export function TaskPanel({
         </dl>
       )}
 
+      {sharedProject?.workspaceId && task.projectId && (
+        <TurnIntoEpic task={{ ...task, projectId: task.projectId }} workspaceId={sharedProject.workspaceId} currentUserId={currentUserId} directory={directory} onRefresh={onRefresh} offerUndo={offerUndo} />
+      )}
+
       <TaskComments
-        taskId={task.id}
-        sharedProjectId={sharedProject?.id}
+        calls={taskCommentCalls(task.id, sharedProject?.id)}
         comments={comments}
         currentUserId={currentUserId}
         authorOf={(actorUserId) => commentAuthor(actorUserId, currentUserId, members)}

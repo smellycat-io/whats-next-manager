@@ -1,8 +1,10 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { BackHandler, ScrollView, StyleSheet, Text, View } from "react-native";
 import { can } from "life-dashboard-shared-types";
-import { deskTaskProjects, epicSummary, epicTasks, memberName, placeTask, statusChange, waitingLookup } from "life-dashboard-task-rules";
-import { useEpics, useWorkspacePeople } from "life-dashboard-app-hooks";
+import { commentAuthor, deskTaskProjects, epicSummary, epicTasks, memberName, placeTask, statusChange, timeAgo, waitingLookup } from "life-dashboard-task-rules";
+import { type EpicComments, useEpicComments, useEpics, useWorkspacePeople } from "life-dashboard-app-hooks";
+import { messageOf } from "life-dashboard-api-client";
+import { TextField } from "../TextField";
 import { Button } from "../Button";
 import { Card } from "../dashboard/Card";
 import { StatusMessage } from "../StatusMessage";
@@ -20,20 +22,23 @@ interface EpicScreenProps {
   tasksState: TasksState;
   onOpenTask: (taskId: string) => void;
   onBack: () => void;
+  currentUserId: string | null;
 }
 
 /**
  * An epic on the phone, as on the web (EPICS.md): where it stands, its
  * tasks in the shared order (long-press to move one, for Owners and
- * Managers), Add a task straight into it, and Close epic. Its settings
+ * Managers), Add a task straight into it, and Close epic. One turned from
+ * a task has that task's comments, and Make it a task again. Its settings
  * and deleting it are on the web.
  */
-export function EpicScreen({ workspaceId, epicId, tasksState, onOpenTask, onBack }: EpicScreenProps) {
+export function EpicScreen({ workspaceId, epicId, tasksState, onOpenTask, onBack, currentUserId }: EpicScreenProps) {
   const { api } = useServices();
   const { allTasks, directory, updateTask } = tasksState;
-  const { epics, error, update, saveTaskOrder } = useEpics(api, workspaceId);
+  const { epics, error, update, saveTaskOrder, backToTask } = useEpics(api, workspaceId);
   const people = useWorkspacePeople(api, workspaceId);
   const epic = epics?.find((each) => each.id === epicId);
+  const comments = useEpicComments(api, epic ?? null);
   const tasks = epic ? epicTasks(epic, allTasks) : [];
   const workspace = directory.workspace(workspaceId);
   const canEdit = workspace !== undefined && can(workspace.role, "epics", "edit");
@@ -73,6 +78,20 @@ export function EpicScreen({ workspaceId, epicId, tasksState, onOpenTask, onBack
         <EpicHeader epic={epic} summary={summary} ownerName={owner ? memberName(owner) : "Someone"} projectName={epic.projectId ? (directory.project(epic.projectId)?.name ?? null) : null}>
           {summary.canClose && <Text style={styles.suggest}>Every task is done.{canEdit ? " Close the epic?" : " An Owner or Manager can close it."}</Text>}
           {canEdit && <Button label={open ? "Close epic" : "Reopen"} onPress={() => void update(epic.id, { status: open ? "Closed" : "Open" })} quiet={!summary.canClose} />}
+          {canEdit && epic.fromTaskId && (
+            <Button
+              label="Make it a task again"
+              quiet
+              onPress={() =>
+                void backToTask(epic.id, "again").then(async (task) => {
+                  if (!task) return;
+                  await tasksState.refresh();
+                  onBack();
+                  onOpenTask(task.id);
+                })
+              }
+            />
+          )}
         </EpicHeader>
         {error && <StatusMessage text={error} error />}
         <Card title="Tasks" sub={reorderable && tasks.length > 1 ? "Long-press a task to move it; everyone sees the same order." : undefined}>
@@ -90,12 +109,47 @@ export function EpicScreen({ workspaceId, epicId, tasksState, onOpenTask, onBack
           ))}
           {open && <QuickAddTask choices={choices} fields={{ epicId: epic.id }} placeholder="What's a step toward this?" tasksState={tasksState} />}
         </Card>
+        {comments && <CommentsCard comments={comments} authorOf={(actorUserId) => commentAuthor(actorUserId, currentUserId, people)} />}
       </ScrollView>
     </View>
   );
 }
 
+/** The comments of the task the epic was turned from: read them, and add one. */
+function CommentsCard({ comments, authorOf }: { comments: EpicComments; authorOf: (actorUserId: string) => string }) {
+  const [draft, setDraft] = useState("");
+  const [addError, setAddError] = useState<string | null>(null);
+  async function add() {
+    try {
+      await comments.add(draft);
+      setDraft("");
+      setAddError(null);
+      comments.reload();
+    } catch (failure) {
+      setAddError(`Couldn't add the comment: ${messageOf(failure)}`);
+    }
+  }
+  return (
+    <Card title="Comments">
+      {comments.comments.length === 0 && <Text style={styles.muted}>No comments yet.</Text>}
+      {comments.comments.map((comment) => (
+        <View key={comment.id} style={styles.comment}>
+          <Text style={styles.muted}>
+            {authorOf(comment.actorUserId)} · {timeAgo(comment.createdAt)}
+          </Text>
+          <Text style={styles.text}>{comment.text}</Text>
+        </View>
+      ))}
+      <TextField accessibilityLabel="Add a comment" placeholder="Add a comment · @name tells them" value={draft} onChangeText={setDraft} multiline maxLength={4000} />
+      <Button label="Comment" onPress={() => void add()} disabled={!draft.trim()} />
+      {(addError ?? comments.error) && <StatusMessage text={(addError ?? comments.error)!} error />}
+    </Card>
+  );
+}
+
 const styles = StyleSheet.create({
+  comment: { gap: spacing.xs },
+  text: { ...type.body, color: colors.text },
   fill: { flex: 1 },
   content: { padding: spacing.md, gap: spacing.lg, paddingBottom: spacing.xl * 2 },
   muted: { ...type.small, color: colors.muted },

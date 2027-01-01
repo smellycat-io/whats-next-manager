@@ -9,6 +9,7 @@ import { METADATA_SK, sortKeys } from "../db/keys";
 import { badRequest, notFound } from "../http/errors";
 import { assertNonNegativeNumber, assertOneOf } from "../http/request-body";
 import { type Space, spaceFrom } from "./spaces";
+import { queryTasks } from "./task-items";
 
 /**
  * Budgets (BUDGETS.md): income and expense lines on an Area, project,
@@ -174,7 +175,7 @@ const partOf = (kind: BudgetPart["kind"], id: string, name: string, budget: Budg
 
 /** A project's tasks: all of a shared Project's partition's, or the owner's that are in it. */
 async function projectTasks(space: Space): Promise<TableItem[]> {
-  const tasks = await queryByPk(space.pk, sortKeys.task.prefix);
+  const tasks = await queryTasks(space.pk);
   return space.ownerId ? tasks.filter((task) => task.projectId === space.id) : tasks;
 }
 
@@ -279,7 +280,7 @@ export async function areaBudget(space: Space, { withShared = true, firstAreaOnl
   // A project under this Area that's counted in another (its first) still keeps its tasks out of this one.
   const filedHereToo = allPersonal.filter((project) => ((project.areaIds as string[] | undefined) ?? []).includes(space.id)).map((project) => sortKeys.project.idOf(project));
   const counted = new Set([...found.map((project) => project.id), ...filed, ...filedHereToo]);
-  const tasks = (await queryByPk(userPk(ownerId), sortKeys.task.prefix)).filter((task) => inArea(task) && !counted.has(task.projectId as string));
+  const tasks = (await queryTasks(userPk(ownerId))).filter((task) => inArea(task) && !counted.has(task.projectId as string));
   const lines = await budgetLines(space);
   return budgetOf(
     lines,

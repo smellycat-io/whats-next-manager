@@ -1,4 +1,6 @@
-import type { TableItem } from "../db/client";
+import type { TableItem, TableWrite } from "../db/client";
+
+export const MAX_WRITES_TOGETHER = 100;
 
 /**
  * An in-memory stand-in for db/client.ts, for route tests that are easier
@@ -83,4 +85,24 @@ export async function updateItem(
 
 export async function deleteItem(pk: string, sk: string): Promise<boolean> {
   return items.delete(keyOf(pk, sk));
+}
+
+/** Every write or none, as the real one: all conditions are checked before anything changes. */
+export async function writeTogether(writes: TableWrite[]): Promise<boolean> {
+  if (writes.length > MAX_WRITES_TOGETHER) throw new Error(`At most ${MAX_WRITES_TOGETHER} writes go together`);
+  const holds = writes.every((write) => {
+    if ("put" in write) return !write.ifNew || !items.has(keyOf(write.put.pk, write.put.sk));
+    if ("update" in write) {
+      const existing = items.get(keyOf(write.update.pk, write.update.sk));
+      return existing !== undefined && Object.entries(write.update.onlyIf ?? {}).every(([key, value]) => existing[key] === value);
+    }
+    return items.has(keyOf(write.delete.pk, write.delete.sk));
+  });
+  if (!holds) return false;
+  for (const write of writes) {
+    if ("put" in write) await putItem(write.put);
+    else if ("update" in write) await updateItem(write.update.pk, write.update.sk, write.update.updates);
+    else await deleteItem(write.delete.pk, write.delete.sk);
+  }
+  return true;
 }

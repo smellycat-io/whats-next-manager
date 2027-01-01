@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { refuseConvertedTask } from "../lib/task-items";
 import { getItem, updateItem } from "../db/client";
 import { sortKeys } from "../db/keys";
 import { HttpError, badRequest, conflict, notFound } from "../http/errors";
@@ -11,6 +12,7 @@ import { notReadyReason, toTask } from "../lib/tasks";
  * req.taskPk is set.
  */
 export const taskQueueRouter = Router();
+taskQueueRouter.param("id", refuseConvertedTask);
 
 interface WorkerFields {
   workerId: string;

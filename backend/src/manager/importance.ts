@@ -1,7 +1,7 @@
-import { TableItem, getItem, queryByPk, updateItem } from "../db/client";
-import { sortKeys } from "../db/keys";
+import { TableItem, getItem, updateItem } from "../db/client";
 import { askClaude } from "./claude";
 import { MANAGER_MODEL } from "./model";
+import { queryTasks } from "../lib/task-items";
 
 /** How many of its neighbours a guess sees, for a sense of the scale in use. */
 const NEIGHBOURS = 25;
@@ -16,7 +16,7 @@ const NEIGHBOURS = 25;
 export async function guessImportance(pk: string, sk: string): Promise<void> {
   const task = await getItem(pk, sk);
   if (!task || task.importance !== undefined || task.completed) return;
-  const neighbours = (await queryByPk(pk, sortKeys.task.prefix))
+  const neighbours = (await queryTasks(pk))
     .filter((other) => other.sk !== sk && !other.completed && other.importance !== undefined && other.projectId === task.projectId)
     .slice(0, NEIGHBOURS);
   const reply = await askClaude({

@@ -46,6 +46,8 @@ export const UPDATABLE_FIELDS = [
 export async function updateTask(target: TaskTarget, taskId: string, body: Partial<TaskFields>, { teachesFiling = false, logsChanges = false } = {}) {
   assertValidTaskFields(body);
   const sk = sortKeys.task.for(taskId);
+  // A task turned into an epic changes only through its epic (EPICS.md, From a task), for the manager and connector too.
+  if ((await getItem(target.pk, sk))?.convertedToEpicId) throw notFound("Task");
   // Whether someone would be both the Lead and Involved depends on what it has now.
   const touchesPeople = body.assignedToUserId !== undefined || body.involvedUserIds !== undefined;
   await assertFitsTarget(target, body, touchesPeople ? await getItem(target.pk, sk) : undefined);

@@ -83,6 +83,7 @@ export function HomePage({ tasksState, currentUserId }: { tasksState: TasksState
           onMove={(taskId, status) => void updateTask(taskId, { status, completed: status === "Done" })}
           onUpdate={updateTask}
           onRefresh={() => void refresh()}
+          offerUndo={tasksState.offerUndo}
           onClose={() => setSelectedTaskId(null)}
         />
       )}

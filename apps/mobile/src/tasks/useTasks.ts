@@ -21,6 +21,8 @@ export interface TasksState {
   undoOffer: UndoOffer | null;
   /** Takes that change back. */
   undoLast: () => void;
+  /** Offers Undo for a change made elsewhere, such as turning a task into an epic. */
+  offerUndo: (offer: UndoOffer) => void;
   /** Deletes a task for good. */
   removeTask: (task: Task) => Promise<void>;
   /** Reloads Areas, projects and tasks. */
@@ -145,8 +147,10 @@ export function useTasks(): TasksState {
   const undoLast = useCallback(() => {
     if (!undoOffer) return;
     setUndoOffer(null);
-    void saveTask(undoOffer.task, undoOffer.undo, false);
-  }, [undoOffer, saveTask]);
+    const { undo } = undoOffer;
+    if (typeof undo === "function") void undo().then(refresh);
+    else void saveTask(undoOffer.task, undo, false);
+  }, [undoOffer, saveTask, refresh]);
 
   const removeTask = useCallback(
     async (task: Task) => {
@@ -165,5 +169,5 @@ export function useTasks(): TasksState {
 
   const allTasks = useMemo(() => [...tasks, ...otherShared], [tasks, otherShared]);
 
-  return { tasks, allTasks, directory, loading, error, addTask, updateTask, undoOffer, undoLast, removeTask, refresh };
+  return { tasks, allTasks, directory, loading, error, addTask, updateTask, undoOffer, offerUndo: setUndoOffer, undoLast, removeTask, refresh };
 }
