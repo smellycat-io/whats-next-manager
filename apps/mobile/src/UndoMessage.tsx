@@ -1,10 +1,10 @@
 import { Pressable, StyleSheet, Text, View } from "react-native";
-import type { Task } from "life-dashboard-shared-types";
+import type { UndoOffer } from "life-dashboard-task-rules";
 import { colors, radiusPill, spacing, type } from "./theme";
 
 interface UndoMessageProps {
-  /** The task just marked done, or null when there's nothing to undo. */
-  task: Task | null;
+  /** The change just made that can be taken back, or null when there's nothing to undo. */
+  offer: UndoOffer | null;
   onUndo: () => void;
 }
 
@@ -12,18 +12,19 @@ interface UndoMessageProps {
 const ABOVE_TABS = 72;
 
 /**
- * The short message with Undo that shows as soon as a task is marked done,
- * wherever that happened, as on the web (ARCHITECTURE.md, Done and Undo).
+ * The short message with Undo that shows as soon as a task is marked done
+ * or moved, wherever that happened, as on the web (ARCHITECTURE.md, Done and Undo).
  * The main screen shows the one copy; useTasks decides when it goes.
  */
-export function UndoMessage({ task, onUndo }: UndoMessageProps) {
-  if (!task) return null;
+export function UndoMessage({ offer, onUndo }: UndoMessageProps) {
+  if (!offer) return null;
+  const { task } = offer;
   return (
     <View style={styles.message} accessibilityLiveRegion="polite">
       <Text style={styles.text} numberOfLines={1}>
-        Done: <Text style={styles.name}>{task.name}</Text>
+        {offer.text}: <Text style={styles.name}>{task.name}</Text>
       </Text>
-      <Pressable accessibilityRole="button" accessibilityLabel={`Undo marking "${task.name}" done`} hitSlop={spacing.md} onPress={onUndo}>
+      <Pressable accessibilityRole="button" accessibilityLabel={`Undo: ${offer.text}, "${task.name}"`} hitSlop={spacing.md} onPress={onUndo}>
         <Text style={styles.undo}>Undo</Text>
       </Pressable>
     </View>

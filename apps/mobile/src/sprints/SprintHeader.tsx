@@ -8,15 +8,14 @@ interface SprintHeaderProps {
   sprint: Sprint;
   /** The planning week today is in, when the sprint shown is the one coming after it. */
   planning: PlanningWeek | null;
+  /** The Workspace's own goal, saved before goals moved to each Project: shown, not changed. */
   goal: string | null;
-  /** Given (Owners and Managers), the goal can be set here. */
-  onSaveGoal?: (goal: string) => Promise<boolean>;
-  /** More under it, such as the dashboard's task count. */
+  /** More under it, such as each Project's goal and the dashboard's task count. */
   children?: ReactNode;
 }
 
-/** One sprint's name, dates and goal, as on the web (SPRINTS.md): the sprint calendar and the Workspace dashboard share it. */
-export function SprintHeader({ sprint, planning, goal, onSaveGoal, children }: SprintHeaderProps) {
+/** One sprint's name, dates and goals, as on the web (SPRINTS.md): the sprint calendar and the Workspace dashboard share it. */
+export function SprintHeader({ sprint, planning, goal, children }: SprintHeaderProps) {
   return (
     <View style={styles.header}>
       <Text style={styles.kicker}>
@@ -28,7 +27,7 @@ export function SprintHeader({ sprint, planning, goal, onSaveGoal, children }: S
           Planning week, {rangeLabel(planning.start, planning.end)}. This sprint starts {weekdayDate(sprint.start)}.
         </Text>
       )}
-      <SprintGoalLine goal={goal} onSave={onSaveGoal} />
+      {goal && <SprintGoalLine goal={goal} />}
       {children}
     </View>
   );

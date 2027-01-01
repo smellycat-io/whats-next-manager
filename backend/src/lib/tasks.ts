@@ -94,6 +94,8 @@ export interface TaskFields {
   deskId: string | null;
   /** An open epic of its Project's Workspace (EPICS.md); null clears. */
   epicId: string | null;
+  /** On update only, for a Workspace Project's task: where it goes (LIST.md); stored with the status that place gives. */
+  place: string;
 }
 
 /** Sort-key prefix shared by one task's TASK_UPDATE items, which sort by time. */

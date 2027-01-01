@@ -1,18 +1,19 @@
+import type { ReactNode } from "react";
 import { type SprintPeriod, rangeLabel, weekdayDate } from "life-dashboard-task-rules";
 import { SprintGoalLine } from "./SprintGoalLine";
 
 interface SprintRowProps {
   period: SprintPeriod;
-  /** The sprint's goal; a planning week has none. */
+  /** The Workspace's own goal for the sprint, saved before goals moved to each Project; a planning week has none. */
   goal: string | null;
   /** The one today is in. */
   current: boolean;
-  /** Given (Owners and Managers), a sprint's goal can be set here. */
-  onSaveGoal?: (goal: string) => Promise<boolean>;
+  /** Each Project's goal for it. */
+  children?: ReactNode;
 }
 
-/** One sprint, or the planning week, in a quarter's list (SPRINTS.md): its dates, planning day and goal. */
-export function SprintRow({ period, goal, current, onSaveGoal }: SprintRowProps) {
+/** One sprint, or the planning week, in a quarter's list (SPRINTS.md): its dates, planning day and goals. */
+export function SprintRow({ period, goal, current, children }: SprintRowProps) {
   return (
     <li className={`sprint-row${current ? " current" : ""}`} aria-current={current ? "true" : undefined}>
       <div className="sprint-row-when">
@@ -23,7 +24,8 @@ export function SprintRow({ period, goal, current, onSaveGoal }: SprintRowProps)
       {period.kind === "sprint" ? (
         <div className="sprint-row-detail">
           <span className="hint">Planning day: {weekdayDate(period.start)}</span>
-          <SprintGoalLine goal={goal} onSave={onSaveGoal} />
+          {goal && <SprintGoalLine goal={goal} />}
+          {children}
         </div>
       ) : (
         <div className="sprint-row-detail">

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AppState } from "react-native";
 import type { Task, TaskInput } from "life-dashboard-shared-types";
-import { marksDone, mergeProjectLoads, projectLoadError, TASKS_REFRESH_SECONDS, TaskDirectory, UNDO_DONE_MS, undoDone } from "life-dashboard-task-rules";
+import { mergeProjectLoads, projectLoadError, TASKS_REFRESH_SECONDS, TaskDirectory, UNDO_DONE_MS, type UndoOffer, undoOfferFor } from "life-dashboard-task-rules";
 import { messageOf } from "life-dashboard-api-client";
 import { useServices } from "../services";
 
@@ -17,10 +17,10 @@ export interface TasksState {
   /** Adds a task to Unsorted, for the dispatcher to file; resolves to whether it saved. */
   addTask: (name: string) => Promise<boolean>;
   updateTask: (task: Task, fields: TaskInput) => Promise<void>;
-  /** The task just marked done, as it was before, while Undo is offered (ARCHITECTURE.md, Done and Undo). */
-  justDone: Task | null;
-  /** Puts the task just marked done back as it was. */
-  undoJustDone: () => void;
+  /** The last change that can be taken back, such as marking a task done, while Undo is offered (ARCHITECTURE.md, Done and Undo). */
+  undoOffer: UndoOffer | null;
+  /** Takes that change back. */
+  undoLast: () => void;
   /** Deletes a task for good. */
   removeTask: (task: Task) => Promise<void>;
   /** Reloads Areas, projects and tasks. */
@@ -39,7 +39,7 @@ export function useTasks(): TasksState {
   const [directory, setDirectory] = useState(TaskDirectory.empty);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [justDone, setJustDone] = useState<Task | null>(null);
+  const [undoOffer, setUndoOffer] = useState<UndoOffer | null>(null);
 
   const loadTasks = useCallback(async () => {
     try {
@@ -111,11 +111,12 @@ export function useTasks(): TasksState {
     [api],
   );
 
-  const updateTask = useCallback(
-    async (task: Task, fields: TaskInput) => {
+  // Saves a change; with `offersUndo`, one that can be taken back is offered (an Undo itself isn't).
+  const saveTask = useCallback(
+    async (task: Task, fields: TaskInput, offersUndo: boolean) => {
       const sharedProjectId = directory.sharedProjectOf(task)?.id;
-      // Marked done from anywhere, it's offered back with Undo.
-      if (marksDone(task, fields)) setJustDone(task);
+      const offer = offersUndo && undoOfferFor(task, fields);
+      if (offer) setUndoOffer(offer);
       // Shown right away; a failed save puts the server's copy back.
       setTasks((current) => current.map((each) => (each.id === task.id ? { ...each, ...fields } : each)));
       try {
@@ -132,19 +133,20 @@ export function useTasks(): TasksState {
     },
     [api, directory, loadTasks],
   );
+  const updateTask = useCallback((task: Task, fields: TaskInput) => saveTask(task, fields, true), [saveTask]);
 
-  // The offer lasts a few seconds, or until another task is marked done.
+  // The offer lasts a few seconds, or until another change replaces it.
   useEffect(() => {
-    if (!justDone) return;
-    const timer = setTimeout(() => setJustDone(null), UNDO_DONE_MS);
+    if (!undoOffer) return;
+    const timer = setTimeout(() => setUndoOffer(null), UNDO_DONE_MS);
     return () => clearTimeout(timer);
-  }, [justDone]);
+  }, [undoOffer]);
 
-  const undoJustDone = useCallback(() => {
-    if (!justDone) return;
-    setJustDone(null);
-    void updateTask(justDone, undoDone(justDone));
-  }, [justDone, updateTask]);
+  const undoLast = useCallback(() => {
+    if (!undoOffer) return;
+    setUndoOffer(null);
+    void saveTask(undoOffer.task, undoOffer.undo, false);
+  }, [undoOffer, saveTask]);
 
   const removeTask = useCallback(
     async (task: Task) => {
@@ -163,5 +165,5 @@ export function useTasks(): TasksState {
 
   const allTasks = useMemo(() => [...tasks, ...otherShared], [tasks, otherShared]);
 
-  return { tasks, allTasks, directory, loading, error, addTask, updateTask, justDone, undoJustDone, removeTask, refresh };
+  return { tasks, allTasks, directory, loading, error, addTask, updateTask, undoOffer, undoLast, removeTask, refresh };
 }

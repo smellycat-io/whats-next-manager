@@ -57,6 +57,8 @@ import type {
   WorkspaceMeetings,
   TaskOrders,
   SprintGoal,
+  ProjectSprint,
+  PlaceOrders,
   Epic,
   EpicInput,
   WorkspaceEpics,
@@ -373,9 +375,24 @@ export class ApiClient {
     return this.request("GET", workspacePath(workspaceId, `/sprints?from=${from}&to=${to}`));
   }
 
-  /** Sets one sprint's goal, by its first day; a blank goal clears it (resolves to null). Owners and Managers only. */
-  async saveSprintGoal(workspaceId: string, startDate: string, goal: string): Promise<SprintGoal | null> {
-    return (await this.request<SprintGoal | undefined>("PUT", workspacePath(workspaceId, `/sprints/${startDate}`), { goal })) ?? null;
+  /** A Workspace Project's sprints starting from `from` to `to` that have a goal or planning (LIST.md, Who plans what). */
+  listProjectSprints(projectId: string, from: string, to: string): Promise<ProjectSprint[]> {
+    return this.request("GET", projectPath(projectId, `/sprints?from=${from}&to=${to}`));
+  }
+
+  /** Sets a Workspace Project's goal for one sprint, by its first day; a blank goal clears it. Anyone who can edit its tasks. */
+  saveProjectSprintGoal(projectId: string, startDate: string, goal: string): Promise<ProjectSprint> {
+    return this.request("PUT", projectPath(projectId, `/sprints/${startDate}`), { goal });
+  }
+
+  /** A Workspace Project's shared order of each place's tasks (LIST.md, Order). */
+  listPlaceOrders(projectId: string): Promise<PlaceOrders> {
+    return this.request("GET", projectPath(projectId, "/place-orders"));
+  }
+
+  /** Saves one place's shared order; ids put in by someone else since keep their spot after these. */
+  savePlaceOrder(projectId: string, place: string, taskIds: string[]): Promise<{ place: string; taskIds: string[] }> {
+    return this.request("PUT", projectPath(projectId, `/place-orders/${encodeURIComponent(place)}`), { taskIds });
   }
 
   /** A Workspace's epics the caller can see, and each place's shared order of them (EPICS.md). */

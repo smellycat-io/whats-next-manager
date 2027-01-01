@@ -73,9 +73,10 @@ export async function updateTask(target: TaskTarget, taskId: string, body: Parti
   const epicChanged = body.epicId !== undefined && body.epicId !== epicBefore;
   if (epicChanged) await assertValidEpic(target.sharedProjectId, body.epicId);
 
-  // A status or deadline can move a Workspace Project's task to another place (LIST.md).
-  if (target.sharedProjectId && (body.status !== undefined || body.deadline !== undefined || body.completed !== undefined)) {
-    Object.assign(updates, await placeOfSavedTask(target.sharedProjectId, await getItem(target.pk, sk), { status: body.status, deadline: body.deadline, completed: body.completed }));
+  // A place, status or deadline can move a Workspace Project's task to another place (LIST.md).
+  const { place, status, deadline, completed } = body;
+  if (place !== undefined || (target.sharedProjectId && (status !== undefined || deadline !== undefined || completed !== undefined))) {
+    Object.assign(updates, await placeOfSavedTask(target.sharedProjectId, await getItem(target.pk, sk), { place, status, deadline, completed }));
   }
 
   // Requeueing (e.g. after a stale heartbeat) releases the old claim.

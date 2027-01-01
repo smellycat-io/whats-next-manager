@@ -32,6 +32,11 @@
   --running-bg: #e3eefb;
   --review: #6b3fa0;
   --review-bg: #efe7f8;
+  /* A sprint's open questions (LIST.md), from the wireframe. */
+  --question-bg: #e6e8fb;
+  --question-border: #b4b9ec;
+  --question-text: #343a80;
+  --question-button: #434a9c;
   --radius: 8px;
   --radius-card: 20px;
   --radius-pill: 999px;
@@ -66,6 +71,10 @@
     --running-bg: #1c2c40;
     --review: #c9a8f0;
     --review-bg: #2e2340;
+    --question-bg: var(--review-bg);
+    --question-border: var(--review);
+    --question-text: var(--text);
+    --question-button: var(--review);
   }
 }
 
@@ -3607,6 +3616,13 @@ button.calendar-item:hover {
 .task-note.attached {
   color: var(--accent);
 }
+.task-note.amber {
+  color: var(--queued);
+}
+.task-note.question {
+  color: var(--question-text);
+  font-weight: 400;
+}
 .deadline-unlinked {
   margin: 0;
   font-size: 13px;
@@ -4130,4 +4146,89 @@ button.calendar-day[aria-pressed="true"] .mark-deadline {
 
 .epics-closed .epic-rows {
   margin-top: var(--space-sm);
+}
+
+/* A List box that collapses: its heading opens and closes it. */
+.group-toggle {
+  border: 0;
+  background: none;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  text-align: left;
+}
+.group-toggle::before {
+  content: "▾ ";
+  color: var(--muted);
+}
+.group-toggle[aria-expanded="false"]::before {
+  content: "▸ ";
+}
+
+/* A Workspace Project's List by sprint (LIST.md). */
+.sprint-list .sprint-box-dates {
+  margin: var(--space-sm) 0 0;
+}
+.sprint-list .task-group .task-group,
+.sprint-footer .task-group {
+  margin-top: var(--space-sm);
+}
+.task-group.sprint-backlog {
+  background: var(--surface-sunk);
+}
+.task-group.open-questions {
+  background: var(--question-bg);
+  border-color: var(--question-border);
+  color: var(--question-text);
+}
+.task-group.open-questions h2 {
+  color: var(--question-text);
+  border-color: var(--question-border);
+}
+.question-answers {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--space-xs);
+}
+.question-button {
+  border: 1px solid var(--question-button);
+  border-radius: var(--radius-pill);
+  background: var(--question-button);
+  color: var(--question-bg);
+  padding: var(--space-xs) var(--space-md);
+  font-size: 13px;
+  min-height: 32px;
+  cursor: pointer;
+}
+.question-button.quiet {
+  background: none;
+  color: var(--question-button);
+}
+.badge.status-badge {
+  white-space: nowrap;
+}
+.people-switch {
+  flex-wrap: wrap;
+  max-width: 100%;
+  width: fit-content;
+  margin: var(--space-sm) 0;
+}
+.sprint-footer {
+  margin-top: var(--space-lg);
+}
+
+/* Each Project's goal for a sprint, in the Sprints view and the This sprint card. */
+.project-goals {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-xs);
+}
+.project-goal-name {
+  font-weight: 600;
+}
+.project-goal-name::after {
+  content: ":";
 }

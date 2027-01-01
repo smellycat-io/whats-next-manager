@@ -125,7 +125,10 @@ export type TaskInput = Partial<
     | "deskId"
     | "epicId"
   >
->;
+> & {
+  /** Workspace Project tasks only: a place the List shows today (LIST.md, Where a task is); its status follows it. */
+  place?: string;
+};
 
 /** "report": a desk's report attached to the task (DESKS.md), with the report's note. */
 export type TaskUpdateKind = "progress" | "result" | "error" | "report" | "comment" | "change";

@@ -1,4 +1,4 @@
-import { type TASK_GROUPINGS, TASK_SORTS, type TaskGrouping, type TaskSort } from "life-dashboard-task-rules";
+import { type ListGrouping, type ListGroupingOption, TASK_SORTS, type TaskSort } from "life-dashboard-task-rules";
 
 export interface ShowOption {
   /** "" for the whole space. */
@@ -11,9 +11,10 @@ interface TaskControlsProps {
   search: { value: string; onChange: (query: string) => void };
   /** What Show can narrow to; left out when there's only the whole space. */
   show?: { options: ShowOption[]; value: string; onChange: (id: string) => void };
-  /** Left out on Kanban, whose columns are its grouping. Desk is offered only where the page has desks. */
-  grouping?: { options: readonly (typeof TASK_GROUPINGS)[number][]; value: TaskGrouping; onChange: (grouping: TaskGrouping) => void };
-  sort: { value: TaskSort; onChange: (sort: TaskSort) => void; label: string };
+  /** Left out on Kanban, whose columns are its grouping. Desk is offered only where the page has desks, Sprint only on a Workspace Project. */
+  grouping?: { options: readonly ListGroupingOption[]; value: ListGrouping; onChange: (grouping: ListGrouping) => void };
+  /** Left out where the order is the team's (LIST.md): grouped by Sprint, and a Workspace Project's Kanban. */
+  sort?: { value: TaskSort; onChange: (sort: TaskSort) => void; label: string };
   /** "14 open tasks". */
   summary?: string;
 }
@@ -48,7 +49,7 @@ export function TaskControls({ search, show, grouping, sort, summary }: TaskCont
       {grouping && (
         <label>
           Group by
-          <select value={grouping.value} onChange={(event) => grouping.onChange(event.target.value as TaskGrouping)}>
+          <select value={grouping.value} onChange={(event) => grouping.onChange(event.target.value as ListGrouping)}>
             {grouping.options.map((option) => (
               <option key={option.key} value={option.key}>
                 {option.label}
@@ -57,16 +58,18 @@ export function TaskControls({ search, show, grouping, sort, summary }: TaskCont
           </select>
         </label>
       )}
-      <label>
-        {sort.label}
-        <select value={sort.value} onChange={(event) => sort.onChange(event.target.value as TaskSort)}>
-          {TASK_SORTS.map((option) => (
-            <option key={option.key} value={option.key}>
-              {option.label}
-            </option>
-          ))}
-        </select>
-      </label>
+      {sort && (
+        <label>
+          {sort.label}
+          <select value={sort.value} onChange={(event) => sort.onChange(event.target.value as TaskSort)}>
+            {TASK_SORTS.map((option) => (
+              <option key={option.key} value={option.key}>
+                {option.label}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
       {summary && <span className="hint">{summary}</span>}
     </div>
   );

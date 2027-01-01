@@ -182,7 +182,7 @@ export function DashboardScreen({ of, tasksState, currentUserId, budgetOn, visit
       {of.kind === "home" && <SpacesMenu items={spaceItems(allTasks, directory)} directory={directory} visits={visits} onOpen={onOpenSpace} onEditLadder={onEditLadder} />}
       <CalendarCard tasks={tasks} deadlines={deadlines} today={today} onOpenTask={onOpenTask} />
       {workspace ? (
-        <CurrentSprintCard workspace={workspace} tasks={tasks} onOpenSprints={() => setView("sprints")} />
+        <CurrentSprintCard workspace={workspace} projects={directory.projectsInWorkspace(workspace.id)} tasks={tasks} onOpenSprints={() => setView("sprints")} />
       ) : (
         <SprintCard
           lists={sprintLists(tasks, scope, directory, currentUserId, today)}

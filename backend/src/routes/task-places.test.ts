@@ -95,6 +95,38 @@ describe("saving a Workspace Project's task moves it (LIST.md, Moving a task and
     expect(stored("doing")).toMatchObject({ place: "sprint:2026-12-28", completed: true });
   });
 
+  it("answers an open question into the sprint or its backlog, and puts it back for Undo", async () => {
+    resetTable([...allItems(), { pk: "PROJECT#maf", sk: "TASK#asked", type: "TASK", name: "Asked", projectId: "maf", status: "Backlog", completed: false, deadline: "2027-01-08", place: "questions:2026-12-28" }]);
+    const into = await request(app).put(`${MAF}/tasks/asked?today=2027-01-05`).set(as("sam")).send({ place: "sprint:2026-12-28" });
+    expect(into.body).toMatchObject({ place: "sprint:2026-12-28", status: "To Do" });
+    await request(app).put(`${MAF}/tasks/asked?today=2027-01-05`).send({ place: "questions:2026-12-28" }).expect(200);
+    expect(stored("asked")).toMatchObject({ place: "questions:2026-12-28", status: "Backlog" });
+    await request(app).put(`${MAF}/tasks/asked?today=2027-01-05`).send({ place: "sprint-backlog:2026-12-28" }).expect(200);
+    expect(stored("asked")).toMatchObject({ place: "sprint-backlog:2026-12-28", status: "Backlog" });
+  });
+
+  it("puts a rolled-over open question back where it rolled over from, for Undo, so it still says so", async () => {
+    resetTable([...allItems(), { pk: "PROJECT#maf", sk: "TASK#rolled", type: "TASK", name: "Rolled", projectId: "maf", status: "To Do", completed: false, deadline: "2027-01-15", place: "sprint:2026-12-28" }]);
+    const read = await request(app).put(`${MAF}/tasks/rolled?today=2027-01-12`).send({ place: "sprint:2027-01-11" });
+    expect(read.body).toMatchObject({ place: "sprint:2027-01-11", status: "To Do", rolledOverFrom: null });
+    const undone = await request(app).put(`${MAF}/tasks/rolled?today=2027-01-12`).send({ place: "sprint:2026-12-28" }).expect(200);
+    expect(undone.body).toMatchObject({ place: "questions:2027-01-11", status: "Backlog", rolledOverFrom: "2026-12-28" });
+  });
+
+  it("takes only a place the List shows today, on an open Workspace Project task, from whoever can edit tasks", async () => {
+    const put = (path: string, place: string) => request(app).put(`${path}?today=2027-01-05`).send({ place });
+    // An ended sprint's backlog, one past the next in an unplanned quarter, a planning quarter, and not a place.
+    await put(`${MAF}/tasks/old`, "sprint-backlog:2026-12-14").expect(400);
+    await put(`${MAF}/tasks/old`, "sprint:2027-01-25").expect(400);
+    await put(`${MAF}/tasks/old`, "quarter:2026-12-28").expect(400);
+    await put(`${MAF}/tasks/old`, "someday").expect(400);
+    await request(app).put(`${MAF}/tasks/doing?today=2027-01-05`).send({ status: "Done", completed: true }).expect(200);
+    await put(`${MAF}/tasks/doing`, "backlog").expect(400);
+    await request(app).put(`${MAF}/tasks/old?today=2027-01-05`).set(as("fin")).send({ place: "backlog" }).expect(403);
+    const solo = await request(app).post("/projects/solo/tasks").send({ name: "Alone" });
+    await put(`/projects/solo/tasks/${solo.body.id}`, "backlog").expect(400);
+  });
+
   it("leaves a Project outside a Workspace without places", async () => {
     const made = await request(app).post("/projects/solo/tasks?today=2027-01-05").send({ name: "Alone", status: "To Do" });
     expect(made.body).toMatchObject({ status: "To Do", place: null });

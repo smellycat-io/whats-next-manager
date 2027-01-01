@@ -1,8 +1,8 @@
 import { type ReactNode, useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
-import { type Task, type Workspace, can } from "life-dashboard-shared-types";
-import { currentSprint, inSprint, isLead, localToday, matchesFilter, quarterAt, sprintAnchorOf, sprintLeads, sprintPeriodOn, sprintPlan, statusChange, waitingLookup, weekdayDate } from "life-dashboard-task-rules";
-import { useSprintGoals } from "life-dashboard-app-hooks";
+import { StyleSheet, Text, View } from "react-native";
+import type { Task, Workspace } from "life-dashboard-shared-types";
+import { EVERYONE, currentSprint, inSprint, ledByChoice, localToday, matchesFilter, quarterAt, sprintAnchorOf, sprintLeads, sprintPeriodOn, sprintPlan, statusChange, waitingLookup, weekdayDate } from "life-dashboard-task-rules";
+import { useProjectSprints, useSprintGoals } from "life-dashboard-app-hooks";
 import { Badge } from "../Badge";
 import { Card } from "../dashboard/Card";
 import { StatusMessage } from "../StatusMessage";
@@ -10,6 +10,8 @@ import { TaskRow } from "../tasks/TaskRow";
 import type { TasksState } from "../tasks/useTasks";
 import { colors, radius, spacing, type } from "../theme";
 import { ViewSwitch } from "../ViewSwitch";
+import { PeopleSwitch } from "../tasks/PeopleSwitch";
+import { ProjectGoals } from "./ProjectGoals";
 import { SprintHeader } from "./SprintHeader";
 import { SprintRow } from "./SprintRow";
 import { useServices } from "../services";
@@ -35,48 +37,39 @@ export function SprintsView({ workspace, tasksState, onOpenTask }: SprintsViewPr
   const { api } = useServices();
   const { allTasks, directory, updateTask } = tasksState;
   const [tab, setTab] = useState<Tab>("sprint");
-  const [lead, setLead] = useState<string | null>(null);
+  const [lead, setLead] = useState(EVERYONE);
   const today = localToday();
   const anchor = sprintAnchorOf(workspace);
   const { sprint, planning } = currentSprint(anchor, today);
   const quarter = quarterAt(anchor, sprint.quarter.index);
-  const { goals, error, save } = useSprintGoals(api, workspace.id, quarter.start, quarter.end);
-  const saveGoal = can(workspace.role, "sprints", "edit") ? (startDate: string) => (goal: string) => save(startDate, goal) : undefined;
+  const { goals, error } = useSprintGoals(api, workspace.id, quarter.start, quarter.end);
+  const projects = directory.projectsInWorkspace(workspace.id);
+  const projectSprints = useProjectSprints(api, projects.map((project) => project.id), quarter.start, quarter.end);
 
   const inThisSprint = inSprint(
     allTasks.filter((task) => matchesFilter(task, { kind: "workspace", id: workspace.id }, directory)),
     sprint,
   );
   const leads = sprintLeads(inThisSprint, directory);
-  const plan = sprintPlan(lead === null ? inThisSprint : inThisSprint.filter((task) => isLead(task, lead)), sprint, directory, today);
+  const plan = sprintPlan(inThisSprint.filter((task) => ledByChoice(task, lead)), sprint, directory, today);
   const waitingOn = waitingLookup(allTasks);
   const nowPeriod = sprintPeriodOn(anchor, today);
   const rows = (tasks: Task[]) =>
     tasks.map((task) => <TaskRow key={task.id} task={task} directory={directory} waiting={waitingOn(task)} onOpen={onOpenTask} onComplete={(done) => void updateTask(done, statusChange("Done"))} />);
-  const people = [{ userId: null, name: "Everyone" }, ...leads];
+  const people = [{ id: EVERYONE, label: "Everyone" }, ...leads.map((person) => ({ id: person.userId, label: person.name }))];
 
   return (
     <View style={styles.view}>
       <ViewSwitch views={TABS} current={tab} onChange={setTab} />
-      {error && <StatusMessage text={error} error />}
+      {(error ?? projectSprints.error) && <StatusMessage text={(error ?? projectSprints.error) as string} error />}
       {tab === "sprint" ? (
         <>
           <Card title="This sprint">
-            <SprintHeader sprint={sprint} planning={planning} goal={goals.get(sprint.start) ?? null} onSaveGoal={saveGoal?.(sprint.start)} />
+            <SprintHeader sprint={sprint} planning={planning} goal={goals.get(sprint.start) ?? null}>
+              <ProjectGoals projects={projects} sprints={projectSprints.sprints} startDate={sprint.start} />
+            </SprintHeader>
           </Card>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.people} accessibilityLabel="Lead">
-            {people.map((person) => (
-              <Pressable
-                key={person.userId ?? "everyone"}
-                accessibilityRole="button"
-                accessibilityState={{ selected: lead === person.userId }}
-                onPress={() => setLead(person.userId)}
-                style={[styles.person, lead === person.userId && styles.personOn]}
-              >
-                <Text style={[styles.personLabel, lead === person.userId && styles.personLabelOn]}>{person.name}</Text>
-              </Pressable>
-            ))}
-          </ScrollView>
+          <PeopleSwitch choices={people} value={lead} onChange={setLead} label="Lead" />
           {plan.overdue.length > 0 && <Day title="Overdue" tone="overdue" count={plan.overdue.length}>{rows(plan.overdue)}</Day>}
           {plan.days.map((day) => (
             <Day key={day.date} title={weekdayDate(day.date)} tone={day.date === today ? "today" : undefined} count={day.tasks.length}>
@@ -98,8 +91,9 @@ export function SprintsView({ workspace, tasksState, onOpenTask }: SprintsViewPr
               period={period}
               goal={period.kind === "sprint" ? (goals.get(period.start) ?? null) : null}
               current={period.start === nowPeriod.start}
-              onSaveGoal={period.kind === "sprint" ? saveGoal?.(period.start) : undefined}
-            />
+            >
+              {period.kind === "sprint" && <ProjectGoals projects={projects} sprints={projectSprints.sprints} startDate={period.start} />}
+            </SprintRow>
           ))}
         </>
       )}
@@ -123,11 +117,6 @@ function Day({ title, tone, count, children }: { title: string; tone?: "today" |
 
 const styles = StyleSheet.create({
   view: { gap: spacing.md },
-  people: { gap: spacing.sm },
-  person: { height: 32, paddingHorizontal: spacing.md, borderRadius: 16, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface, justifyContent: "center" },
-  personOn: { backgroundColor: colors.accent, borderColor: colors.accent },
-  personLabel: { ...type.small, color: colors.text },
-  personLabelOn: { color: colors.accentText, fontWeight: "600" },
   day: { gap: spacing.sm, padding: spacing.md, borderWidth: 1, borderColor: colors.border, borderRadius: radius, backgroundColor: colors.surface },
   today: { borderColor: colors.accent, borderLeftWidth: 4 },
   dayHeader: { flexDirection: "row", alignItems: "center", gap: spacing.sm },

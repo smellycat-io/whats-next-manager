@@ -1,5 +1,6 @@
+import type { ReactNode } from "react";
 import { TASK_STATUSES, type Task, type TaskStatus } from "life-dashboard-shared-types";
-import { type DropTarget, recentlyDone, type TaskDirectory, waitingLookup } from "life-dashboard-task-rules";
+import { type DropTarget, recentlyDone, recentSince, type TaskDirectory, waitingLookup } from "life-dashboard-task-rules";
 import { useDragReorder } from "../layout/useDragReorder";
 import { TASK_ID_DRAG_TYPE, TaskCard } from "./TaskCard";
 import { Heading } from "../layout/Heading";
@@ -12,21 +13,25 @@ interface KanbanBoardProps {
   selectedTaskId: string | null;
   onSelect: (taskId: string) => void;
   onMove: (taskId: string, status: TaskStatus) => void;
-  /** Given, a card dropped next to another takes that place in your own order (and its column's status). */
+  /** Given, a card dropped next to another takes that place in the order (and its column's status). */
   onReorder?: (taskId: string, target: DropTarget) => void;
   onPriority: (taskId: string, importance: number | null) => void;
   onOpenArchive: () => void;
+  /** A Workspace Project's sprint board (LIST.md, Kanban): no Backlog column, Done from the sprint's first day, the team's order, and the sprint's backlog and open questions under it. */
+  sprint?: { doneSince: string; footer: ReactNode };
 }
 
 /**
  * One column per status; drag a card to another column to change its
  * status (its priority stays), or up and down a column to reorder it.
- * Done holds what was finished in the last two weeks.
+ * Done holds what was finished in the last two weeks, or this sprint.
  */
-export function KanbanBoard({ tasks, directory, today, selectedTaskId, onSelect, onMove, onReorder, onPriority, onOpenArchive }: KanbanBoardProps) {
+export function KanbanBoard({ tasks, directory, today, selectedTaskId, onSelect, onMove, onReorder, onPriority, onOpenArchive, sprint }: KanbanBoardProps) {
   const waitingOn = waitingLookup(tasks);
+  const statuses = sprint ? TASK_STATUSES.filter((status) => status !== "Backlog") : TASK_STATUSES;
   const done = recentlyDone(
     tasks.filter((task) => task.status === "Done"),
+    sprint?.doneSince ?? recentSince(today),
     today,
   );
   const columnOf = (status: TaskStatus) => (status === "Done" ? done.recent : tasks.filter((task) => task.status === status));
@@ -45,7 +50,7 @@ export function KanbanBoard({ tasks, directory, today, selectedTaskId, onSelect,
   return (
     <>
       <div className="kanban">
-        {TASK_STATUSES.map((status) => (
+        {statuses.map((status) => (
           <section
             key={status}
             className={`kanban-column${drag.overZone === status ? " drop-target" : ""}`}
@@ -71,7 +76,7 @@ export function KanbanBoard({ tasks, directory, today, selectedTaskId, onSelect,
             ))}
             {status === "Done" && (
               <p className="hint">
-                Finished in the last 2 weeks
+                {sprint ? "Done this sprint" : "Finished in the last 2 weeks"}
                 <br />
                 <button type="button" className="link-button" onClick={onOpenArchive}>
                   Archive{done.older > 0 && ` · ${done.older} older`}
@@ -81,7 +86,11 @@ export function KanbanBoard({ tasks, directory, today, selectedTaskId, onSelect,
           </section>
         ))}
       </div>
-      <p className="hint">Drag a card to another column to change its status{onReorder ? ", or up and down to put it in your own order (only you see it)" : ""}.</p>
+      {sprint?.footer}
+      <p className="hint">
+        Drag a card to another column to change its status
+        {onReorder ? (sprint ? ", or up and down to change the team's order (everyone sees it)" : ", or up and down to put it in your own order (only you see it)") : ""}.
+      </p>
     </>
   );
 }

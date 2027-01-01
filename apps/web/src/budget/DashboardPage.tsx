@@ -94,7 +94,7 @@ export function DashboardPage({ of, tasksState, currentUserId, canSeeBudget, onO
       </div>
       <div className="dashboard-main">
         {workspace && onOpenSprints ? (
-          <CurrentSprintCard workspace={workspace} tasks={tasks} onOpenSprints={onOpenSprints} />
+          <CurrentSprintCard workspace={workspace} projects={directory.projectsInWorkspace(workspace.id)} tasks={tasks} onOpenSprints={onOpenSprints} />
         ) : (
           <SprintCard
             lists={sprintLists(tasks, scope, directory, currentUserId, today)}

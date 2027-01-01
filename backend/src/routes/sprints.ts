@@ -1,9 +1,9 @@
 import { Request, Router } from "express";
-import { SPRINT_GOAL_MAX, isSprintStart, sprintAnchorOf, sprintGoalText } from "life-dashboard-task-rules";
+import { SPRINT_GOAL_MAX, isSprintStart, sprintGoalText } from "life-dashboard-task-rules";
 import type { ProjectSprint, SprintGoal } from "life-dashboard-shared-types";
 import { requireRole } from "../auth/project-access";
 import { type TableItem, deleteItem, getItem, projectPk, putItem, queryByPk, updateItem } from "../db/client";
-import { METADATA_SK, sortKeys } from "../db/keys";
+import { sortKeys } from "../db/keys";
 import { badRequest, notFound } from "../http/errors";
 import { assertIsoDate, bodyOf } from "../http/request-body";
 import { placeDaysOf } from "../lib/task-places";
@@ -34,9 +34,9 @@ async function sprintsInRange(req: Request, pk: string): Promise<TableItem[]> {
 const notASprintStart = () => badRequest("startDate must be the first day of one of the Workspace's sprints");
 
 /**
- * A Workspace's sprint goals (SPRINTS.md): one item per sprint that has a
- * goal, `SPRINT#<start date>` in the Workspace's partition. Everyone on
- * the Workspace sees them; Owners and Managers set them.
+ * A Workspace's sprint goals (SPRINTS.md): one item per sprint that had a
+ * goal, `SPRINT#<start date>` in the Workspace's partition, kept readable
+ * for everyone on it. Goals are set on each Project now (below).
  */
 export function sprintsRouter(scopeOf: (req: Request) => Scope): Router {
   const router = Router({ mergeParams: true });
@@ -47,25 +47,6 @@ export function sprintsRouter(scopeOf: (req: Request) => Scope): Router {
     await requireRole(req, scope, "sprints:view");
     const goals: SprintGoal[] = (await sprintsInRange(req, scope.pk)).map((item) => ({ startDate: sortKeys.sprint.idOf(item), goal: item.goal as string }));
     res.json(goals);
-  });
-
-  // { goal }: sets one sprint's goal; a blank one clears it, so the sprint says "Not picked yet" again.
-  router.put("/:startDate", async (req, res) => {
-    const scope = scopeOf(req);
-    await requireRole(req, scope, "sprints:edit");
-    const { startDate } = req.params;
-    assertIsoDate(startDate, "startDate");
-    const metadata = await getItem(scope.pk, METADATA_SK);
-    if (!metadata) throw notFound("Workspace");
-    if (!isSprintStart(sprintAnchorOf(metadata as { sprintAnchor?: string | null }), startDate)) throw notASprintStart();
-    const goal = goalFrom(req);
-    if (!goal) {
-      await deleteItem(scope.pk, sortKeys.sprint.for(startDate));
-      res.status(204).send();
-      return;
-    }
-    await putItem({ pk: scope.pk, sk: sortKeys.sprint.for(startDate), type: "SPRINT", goal, updatedBy: req.userId, updatedAt: new Date().toISOString() });
-    res.json({ startDate, goal } satisfies SprintGoal);
   });
 
   return router;
