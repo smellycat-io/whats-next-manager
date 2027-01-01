@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AppState } from "react-native";
 import type { Task, TaskInput } from "life-dashboard-shared-types";
-import { localToday, marksDone, mergeProjectLoads, projectLoadError, TASKS_REFRESH_SECONDS, TaskDirectory, UNDO_DONE_MS, undoDone } from "life-dashboard-task-rules";
+import { marksDone, mergeProjectLoads, projectLoadError, TASKS_REFRESH_SECONDS, TaskDirectory, UNDO_DONE_MS, undoDone } from "life-dashboard-task-rules";
 import { messageOf } from "life-dashboard-api-client";
 import { useServices } from "../services";
 
@@ -46,7 +46,7 @@ export function useTasks(): TasksState {
       const ids = sharedProjectIds.current;
       const [personal, shared, perProject] = await Promise.all([
         api.listTasks(),
-        api.listMyTasks(localToday()),
+        api.listMyTasks(),
         Promise.allSettled(ids.map((id) => api.listProjectTasks(id))),
       ]);
       const projects = mergeProjectLoads(ids, perProject, loadedProjectTasks.current);

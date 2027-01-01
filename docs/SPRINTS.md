@@ -27,12 +27,17 @@ rolling 14 days (`BUDGETS.md`, Two-week sprint).
 
 ## What's in a sprint
 
-Open tasks in **To Do** or **In Progress**, and open tasks with a deadline
-inside the sprint or already past (`inSprint`, task-rules `dashboard.ts`,
-next to the rolling sprint's rules). Priority (P1 to P10) doesn't decide
-it. On the calendar (`sprintPlan`) overdue tasks come first, then each
-day's, then **Any day this sprint**: those with no deadline, or one after
-the sprint (they're in it by status).
+The open tasks whose place is the sprint itself (`LIST.md`, Where a task
+is), not its open questions or its backlog (`inSprint`, task-rules
+`places.ts`, where the rules for a task's place live). Status follows the
+place: In Progress puts a task in this sprint, To Do in this sprint
+unless it's in a later one, Backlog in its sprint's backlog, and a
+deadline puts it in the sprint it falls in. When a sprint ends, its
+unfinished tasks read as the next sprint's backlog, as Backlog, on the
+person's own day. Priority (P1 to P10) doesn't decide it. On the
+calendar (`sprintPlan`) overdue tasks come first, then each day's, then
+**Any day this sprint**: those with no deadline, or one after the sprint
+(an In Progress task keeps its place when its deadline moves later).
 
 ## Sprint goals
 
@@ -46,6 +51,13 @@ Stored one item per Workspace and sprint: `WORKSPACE#<id>` /
 deletes the item. `GET /workspaces/:id/sprints?from=&to=` lists the goals
 of sprints starting in that range; `PUT /workspaces/:id/sprints/:startDate`
 `{ goal }` sets one, and only on a real sprint start.
+
+Each Workspace Project also has its own goal for each sprint, and whether
+its team has planned it (`LIST.md`, Who plans what), in the Project's
+partition: `GET /projects/:id/sprints?from=&to=` (anyone on the Project)
+and `PUT /projects/:id/sprints/:startDate` `{ goal }` (whoever can edit
+its tasks). The screens don't show them yet, and nothing marks a sprint
+planned until sprint planning is built (`SPRINT-PLANNING.md`).
 
 ## Screens (web and phone)
 

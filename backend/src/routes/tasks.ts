@@ -4,19 +4,22 @@ import { isDelegated } from "../auth/delegation";
 import { taskTargetOf, usePersonalTasks, useSharedProjectTasks } from "../auth/task-partition";
 import { TableItem, queryByPk, userPk } from "../db/client";
 import { sortKeys } from "../db/keys";
-import { assertIsoDate, bodyOf } from "../http/request-body";
+import { callerDay } from "../http/local-day";
+import { bodyOf } from "../http/request-body";
 import { sharedTasksFor } from "../lib/my-tasks";
 import { hiddenByArchive } from "../lib/areas";
 import { assertValidFilingReason, listFilingLessons } from "../lib/filing-lessons";
 import { TaskFields, deleteTask, toTask, withoutHiddenCosts } from "../lib/tasks";
 import { createTask } from "../lib/task-create";
+import { withPlaces } from "../lib/task-places";
 import { updateTask } from "../lib/task-update";
 import { taskQueueRouter } from "./task-queue";
 import { taskUpdatesRouter } from "./task-updates";
 import { askForImportanceGuess } from "../manager/reply-function";
 
-/** Shows a task as the caller may see it: without costs if their role can't see the budget. */
+/** Shows tasks as the caller may see them: as they read on their day (LIST.md), without costs if their role can't see the budget. */
 const shownTo = (req: Request) => (item: TableItem) => toTask(withoutHiddenCosts(item, req.taskRole));
+const placedFor = async (req: Request, item: TableItem) => shownTo(req)((await withPlaces([item]))[0]);
 
 
 
@@ -54,13 +57,11 @@ export const tasksRouter = Router();
 tasksRouter.use(requireUserId);
 
 // The shared tasks that reach the caller across their Projects, for "My
-// tasks" and their personal views (COLLABORATION.md). `today` is the
-// caller's local date, which sets the sprint window; it defaults to UTC's.
+// tasks" and their personal views (COLLABORATION.md). The caller's own
+// day (http/local-day.ts) sets the sprint window.
 tasksRouter.get("/mine", async (req, res) => {
-  const { today } = req.query as { today?: string };
-  assertIsoDate(today, "today");
-  const tasks = isDelegated(req) ? [] : await sharedTasksFor(req.userId, today ?? new Date().toISOString().slice(0, 10));
-  res.json(tasks.map(toTask));
+  const tasks = isDelegated(req) ? [] : await sharedTasksFor(req.userId, callerDay());
+  res.json((await withPlaces(tasks)).map(toTask));
 });
 
 tasksRouter.use(usePersonalTasks, taskQueueRouter);
@@ -81,14 +82,15 @@ taskRoutes.get("/", async (req, res) => {
   const items = await queryByPk(req.taskPk, sortKeys.task.prefix);
   // A person's own tasks filed only under archived Areas are hidden with them.
   const hidden = req.taskPk === userPk(req.userId) ? await hiddenByArchive(req.userId) : () => false;
-  res.json(items.filter((item) => !hidden(item) && matchesFilters(item, filters)).map(shownTo(req)));
+  const shown = (await withPlaces(items)).filter((item) => !hidden(item) && matchesFilters(item, filters));
+  res.json(shown.map(shownTo(req)));
 });
 
 taskRoutes.post("/", async (req, res) => {
   const task = await createTask(taskTargetOf(req), bodyOf<TaskFields>(req.body));
   // No importance given: the manager's reply function guesses one in the background.
   if (task.importance === undefined && !task.completed) await askForImportanceGuess(task.pk, task.sk);
-  res.status(201).json(shownTo(req)(task));
+  res.status(201).json(await placedFor(req, task));
 });
 
 taskRoutes.put("/:id", async (req, res) => {
@@ -96,7 +98,7 @@ taskRoutes.put("/:id", async (req, res) => {
   assertValidFilingReason(body.filingReason, isDelegated(req));
   // The user's own answers and moves teach the dispatcher, which files only their own tasks.
   const updated = await updateTask(taskTargetOf(req), req.params.id, body, { teachesFiling: !isDelegated(req), logsChanges: true });
-  res.json(shownTo(req)(updated));
+  res.json(await placedFor(req, updated));
 });
 
 // Deletes the task's progress log with it, so no TASK_UPDATE items are

@@ -9,6 +9,7 @@ export * from "./filters";
 export * from "./members";
 export * from "./completion";
 export * from "./ordering";
+export * from "./places";
 export * from "./task-views";
 export * from "./time";
 export * from "./tracker";

@@ -77,15 +77,6 @@ export function sprintTasks(tasks: Task[], directory: TaskDirectory, today: stri
   );
 }
 
-/**
- * What's in one of a Workspace's sprints (SPRINTS.md): open tasks in To Do
- * or In Progress, and open tasks due by its last day, overdue ones
- * included. Priority (P1 to P10) doesn't decide it.
- */
-export function inSprint(tasks: Task[], sprint: Pick<Sprint, "end">): Task[] {
-  return tasks.filter((task) => !task.completed && (task.status === "To Do" || task.status === "In Progress" || (task.deadline !== null && task.deadline.slice(0, 10) <= sprint.end)));
-}
-
 /** A sprint's tasks laid out for its calendar: overdue first, then each day's, then those with no date. */
 export interface SprintPlan {
   overdue: Task[];
@@ -94,7 +85,7 @@ export interface SprintPlan {
   anyDay: Task[];
 }
 
-/** Lays out a sprint's tasks (from `inSprint`) by day, each list in the usual order. A deadline after the sprint doesn't happen here: those tasks are in it by status, so they go under Any day. */
+/** Lays out a sprint's tasks (from `inSprint`) by day, each list in the usual order. One due after the sprint (an In Progress task keeps its place when its deadline moves later) goes under Any day. */
 export function sprintPlan(tasks: Task[], sprint: Pick<Sprint, "start">, directory: TaskDirectory, today: string = localToday()): SprintPlan {
   const sorted = sortForList(tasks, directory, today);
   const dayOf = (task: Task) => task.deadline?.slice(0, 10) ?? null;

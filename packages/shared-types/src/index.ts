@@ -78,6 +78,15 @@ export interface Task {
   deskId: string | null;
   /** The epic it's part of (EPICS.md): one of its Workspace's, never on a subtask. */
   epicId: string | null;
+  /**
+   * Where a Workspace Project's task is (LIST.md, Where a task is), as it
+   * reads on the day the app sent: "sprint:<first day>", "questions:<…>",
+   * "sprint-backlog:<…>", "quarter:<first day>" or "backlog". Other tasks
+   * have none.
+   */
+  place?: string | null;
+  /** The first day of the sprint it rolled over from, until someone picks or moves it (LIST.md). */
+  rolledOverFrom?: string | null;
   /** The desk report last attached to it (DESKS.md), if any. */
   reportId?: string;
 }
@@ -328,6 +337,20 @@ export interface SprintGoal {
   startDate: string;
   goal: string;
 }
+
+/** One sprint as a Workspace Project plans it (LIST.md, Who plans what): its own goal, and whether its team has planned it. */
+export interface ProjectSprint {
+  /** The sprint's first day, on its Workspace's calendar. */
+  startDate: string;
+  goal: string | null;
+  planned: boolean;
+  plannedBy: string | null;
+  plannedAt: string | null;
+  teamApproved: boolean;
+}
+
+/** A Workspace Project's shared orders (LIST.md, Order): place ("sprint:<first day>", "backlog", …) to task ids, top first. */
+export type PlaceOrders = Record<string, string[]>;
 
 /** The fields a client sends to create an Area. */
 export type AreaInput = Pick<Area, "name" | "kind" | "defaultPriorityLevelId">;

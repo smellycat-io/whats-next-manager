@@ -303,6 +303,17 @@ the date that's set is filled, and a key under the month says which is
 which. Today and Clear buttons sit beside the key. The phone doesn't edit
 these dates in a calendar.
 
+## The person's own day
+
+A sprint ends at the person's midnight, never the server's (`LIST.md`):
+in Salt Lake City the UTC day changes at 5 pm. `api-client` sends the
+device's day as `?today=YYYY-MM-DD` with every call, reads and saves
+alike, and the API reads it for the whole request (`http/local-day.ts`,
+`callerDay`). The manager uses the day of the person asking: a chat
+question or a comment keeps the day it was sent, and a Do it is a
+request of its own. A caller that can't send one, such as the Claude
+connector, gets the UTC day.
+
 ## Done and Undo
 
 - **Undo.** As soon as a task is marked done (its circle, a card dropped

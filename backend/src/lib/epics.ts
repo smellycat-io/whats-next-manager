@@ -1,7 +1,8 @@
 import type { Epic, EpicStatus } from "life-dashboard-shared-types";
-import { type TableItem, deleteItem, getItem, projectPk, queryByPk, updateItem, workspacePk } from "../db/client";
+import { type TableItem, deleteItem, getItem, projectPk, queryByPk, workspacePk } from "../db/client";
 import { METADATA_SK, sortKeys } from "../db/keys";
-import { badRequest, conflict } from "../http/errors";
+import { badRequest } from "../http/errors";
+import { changeSavedOrder } from "./saved-order";
 import { addTaskUpdate } from "./tasks";
 import { workspaceProjectIds } from "./workspace-projects";
 
@@ -48,24 +49,9 @@ export async function assertValidEpic(sharedProjectId: string | undefined, epicI
   if (epic.projectId && epic.projectId !== sharedProjectId) throw badRequest(`${epic.name} is in another Project`);
 }
 
-/** Tries before giving up when others keep changing the same epic. */
-const ORDER_TRIES = 5;
-
-/**
- * Rewrites an epic's task order from the one it has now. The write holds
- * only if nobody changed the epic since it was read (its updatedAt), and
- * is tried again otherwise, so overlapping changes don't drop a task.
- * Undefined when there's no such epic.
- */
+/** Rewrites an epic's task order from the one it has now, safely alongside others' changes (saved-order.ts). Undefined when there's no such epic. */
 export async function changeEpicOrder(workspaceId: string, epicId: string, next: (taskIds: string[]) => string[]): Promise<TableItem | undefined> {
-  for (let attempt = 0; attempt < ORDER_TRIES; attempt += 1) {
-    const epic = await getEpic(workspaceId, epicId);
-    if (!epic) return undefined;
-    const taskIds = next((epic.taskIds as string[] | undefined) ?? []);
-    const saved = await updateItem(epic.pk, epic.sk, { taskIds, updatedAt: new Date().toISOString() }, { updatedAt: epic.updatedAt });
-    if (saved) return saved;
-  }
-  throw conflict("Others are changing this epic right now; try again");
+  return changeSavedOrder({ pk: workspacePk(workspaceId), sk: sortKeys.epic.for(epicId) }, "taskIds", next);
 }
 
 /** Takes a task out of one epic's order and puts it at the bottom of another's (EPICS.md, Order). */

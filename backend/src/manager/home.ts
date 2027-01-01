@@ -1,4 +1,5 @@
 import type Anthropic from "@anthropic-ai/sdk";
+import { callerDay } from "../http/local-day";
 import { TableItem, deleteItem, getItem, putItem, queryByPk, userPk } from "../db/client";
 import { SETTINGS_SK, sortKeys } from "../db/keys";
 import { AREA_KINDS, type AreaKind, activeAreas, assertAtMostOneWorkArea } from "../lib/areas";
@@ -158,14 +159,13 @@ export async function addPersonalProject(actions: ActionContext, input: Record<s
 /** A Project in one of the person's Workspaces, made as the Workspace's own manager would. */
 export async function addWorkspaceProject(actions: ActionContext, input: Record<string, unknown>, id: string): Promise<string> {
   const { space: workspace, role } = await namedSpace(actions.space, { space: `workspace:${stringField(input, "workspace_id", true)}` });
-  const inWorkspace: ActionContext = { ...actions, space: workspace, role, context: await spaceContext(workspace, today(), [actions.askedBy]), actions: [] };
+  const inWorkspace: ActionContext = { ...actions, space: workspace, role, context: await spaceContext(workspace, callerDay(), [actions.askedBy]), actions: [] };
   const name = stringField(input, "name", true)!;
   await addProject(inWorkspace, name, id);
   actions.actions.push(...inWorkspace.actions.map((action) => ({ ...action, where: `workspace:${workspace.id}`, whereName: inWorkspace.context.name })));
   return `Made the Project "${name}" in that Workspace (project:${id}).`;
 }
 
-const today = () => new Date().toISOString().slice(0, 10);
 
 /**
  * The person's email and name, kept on their settings each time they ask

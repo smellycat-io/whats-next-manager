@@ -72,6 +72,15 @@ export async function putItem(item: TableItem): Promise<void> {
   );
 }
 
+/** Saves an item only if none has its key yet. False when one already does. */
+export async function createItem(item: TableItem): Promise<boolean> {
+  const created = await ifConditionHolds(async () => {
+    await docClient.send(new PutCommand({ TableName: TABLE_NAME, Item: item, ConditionExpression: "attribute_not_exists(pk)" }));
+    return true;
+  });
+  return created ?? false;
+}
+
 /**
  * Applies `updates` to an existing item and returns the updated item, or
  * undefined when no item has that key or an `onlyIf` attribute doesn't

@@ -21,6 +21,7 @@ import { privateChatsRouter } from "./routes/team-chat";
 import { allowedOriginsFromEnv, cors } from "./http/cors";
 import { errorHandler } from "./http/errors";
 import { parseLambdaJsonBody } from "./http/lambda-json-body";
+import { useLocalDay } from "./http/local-day";
 import { managerWorkerRouter } from "./routes/manager-worker";
 import { connectionsRouter, mcpRouter, oauthRouter } from "./connector/routes";
 
@@ -40,6 +41,7 @@ export function createApp(): Express {
   // Room for a Drive note at its cap (lib/drive.ts).
   app.use(express.json({ limit: "1mb" }));
   app.use(parseLambdaJsonBody);
+  app.use(useLocalDay);
 
   app.use("/health", healthRouter);
   app.use("/priority-levels", priorityLevelsRouter);

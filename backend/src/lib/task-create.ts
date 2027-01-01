@@ -7,6 +7,7 @@ import { assertAtMostOneWorkArea } from "./areas";
 import { assertValidDesk } from "./desks";
 import { assertValidEpic, moveBetweenEpics, workspaceOfProject } from "./epics";
 import { spaceFrom } from "./spaces";
+import { placeOfNewTask } from "./task-places";
 import { resolveHighestUrgencyPriorityLevelId } from "./priority-resolution";
 import { assertTaskPeople } from "./task-people";
 import {
@@ -147,6 +148,8 @@ export async function createTask(target: TaskTarget, body: Partial<TaskFields>):
     updatedAt: now,
     createdBy: target.actorUserId,
   };
+  // A Workspace Project's task starts in its place (LIST.md).
+  Object.assign(item, await placeOfNewTask(target.sharedProjectId, item));
   await putItem(item);
   if (body.epicId) await moveBetweenEpics((await workspaceOfProject(target.sharedProjectId!))!, sortKeys.task.idOf(item), null, body.epicId);
   return item;
