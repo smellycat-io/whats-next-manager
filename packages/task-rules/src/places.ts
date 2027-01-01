@@ -54,6 +54,8 @@ export interface PlaceDays {
   plannedSprints?: ReadonlySet<string>;
   /** First days of the Project's planned quarters. */
   plannedQuarters?: ReadonlySet<string>;
+  /** First days of the Project's sprints planned before they started: what rolls over into one goes into its open questions. */
+  plannedEarly?: ReadonlySet<string>;
 }
 
 /** The sprint after this one, across a planning week. */
@@ -123,8 +125,8 @@ export function firstPlace(task: PlacedTask, days: PlaceDays): Place {
  * Where an open task is today (LIST.md): its stored place, with time
  * applied when it's read, so no job has to run. A sprint that has ended
  * hands its unfinished tasks, and its backlog's, to this sprint's backlog,
- * or its open questions when they're due in this sprint. A sprint or
- * quarter that doesn't show yet is the Backlog.
+ * or its open questions when they're due in this sprint or it was planned
+ * early. A sprint or quarter that doesn't show yet is the Backlog.
  */
 export function placeNow(task: PlacedTask, days: PlaceDays): Place {
   const stored = parsePlace(task.place) ?? firstPlace(task, days);
@@ -136,7 +138,8 @@ export function placeNow(task: PlacedTask, days: PlaceDays): Place {
   }
   if (stored.start < current.start) {
     const dueNow = task.deadline !== null && task.deadline.slice(0, 10) >= current.start && task.deadline.slice(0, 10) <= current.end;
-    return { kind: dueNow ? "questions" : "sprint-backlog", start: current.start };
+    // A sprint planned early was planned before this rolled over, so the team hasn't agreed to it (SPRINT-PLANNING.md, Starting).
+    return { kind: dueNow || (days.plannedEarly?.has(current.start) ?? false) ? "questions" : "sprint-backlog", start: current.start };
   }
   return sprintShows(days, stored.start) ? stored : BACKLOG;
 }

@@ -25,6 +25,8 @@ export interface ProjectSprints {
   error: string | null;
   /** Saves one Project's goal for one sprint; a blank one clears it. Resolves to whether it saved. */
   saveGoal: (projectId: string, startDate: string, goal: string) => Promise<boolean>;
+  /** Finishes one Project's sprint planning, or undoes it. Resolves to whether it saved. */
+  savePlanning: (projectId: string, startDate: string, planned: boolean) => Promise<boolean>;
 }
 
 /** One Project's goal for a sprint, or null. */
@@ -49,20 +51,26 @@ export function useProjectSprints(api: ApiClient, projectIds: readonly string[],
     };
   }, [api, key, from, to]);
 
+  // Saves one Project's sprint and shows it as saved.
+  const keep = useCallback(async (projectId: string, startDate: string, saving: () => Promise<ProjectSprint>, failed: string) => {
+    try {
+      const saved = await saving();
+      setSprints((all) => new Map(all).set(projectId, new Map(all.get(projectId)).set(startDate, saved)));
+      setError(null);
+      return true;
+    } catch (saveError) {
+      setError(`${failed}: ${messageOf(saveError)}`);
+      return false;
+    }
+  }, []);
   const saveGoal = useCallback(
-    async (projectId: string, startDate: string, goal: string) => {
-      try {
-        const saved = await api.saveProjectSprintGoal(projectId, startDate, goal);
-        setSprints((all) => new Map(all).set(projectId, new Map(all.get(projectId)).set(startDate, saved)));
-        setError(null);
-        return true;
-      } catch (saveError) {
-        setError(`Couldn't save the goal: ${messageOf(saveError)}`);
-        return false;
-      }
-    },
-    [api],
+    (projectId: string, startDate: string, goal: string) => keep(projectId, startDate, () => api.saveProjectSprintGoal(projectId, startDate, goal), "Couldn't save the goal"),
+    [api, keep],
+  );
+  const savePlanning = useCallback(
+    (projectId: string, startDate: string, planned: boolean) => keep(projectId, startDate, () => api.saveSprintPlanning(projectId, startDate, planned), "Couldn't save the planning"),
+    [api, keep],
   );
 
-  return { sprints, error, saveGoal };
+  return { sprints, error, saveGoal, savePlanning };
 }

@@ -18,6 +18,8 @@ export interface SprintListProps extends TaskRowsProps {
   /** Whether the person can edit the Project's tasks: move them, answer open questions, set goals. */
   canEdit: boolean;
   onUpdate: (taskId: string, fields: TaskInput) => void;
+  /** Opens planning for a sprint the team can plan (SPRINT-PLANNING.md, Starting). */
+  onPlan: (startDate: string) => void;
 }
 
 /** What a List section needs: whether it's open, where its rows drag, and what each row shows. */
@@ -57,7 +59,7 @@ function useSections({ places, allTasks, searching, canEdit }: SprintListProps) 
 }
 
 /** The props every row shares, without the List's own. */
-function rowsOf({ places: _places, allTasks: _all, searching: _searching, canEdit: _canEdit, onUpdate: _onUpdate, ...rows }: SprintListProps): TaskRowsProps {
+function rowsOf({ places: _places, allTasks: _all, searching: _searching, canEdit: _canEdit, onUpdate: _onUpdate, onPlan: _onPlan, ...rows }: SprintListProps): TaskRowsProps {
   return rows;
 }
 
@@ -92,6 +94,11 @@ export function SprintList(props: SprintListProps) {
         rowExtras={(task) => sections.rowExtras(task, current)}
         intro={
           <>
+            {canEdit && places.plannable.includes(sprint.start) && (
+              <button type="button" className="primary plan-sprint" onClick={() => props.onPlan(sprint.start)}>
+                Plan this sprint
+              </button>
+            )}
             <p className="hint sprint-box-dates">{rangeLabel(sprint.start, sprint.end)}</p>
             <SprintGoalLine goal={places.goalOf(sprint.start)} onSave={canEdit ? (goal) => places.saveGoal(sprint.start, goal) : undefined} />
             {!section.planned && questions}

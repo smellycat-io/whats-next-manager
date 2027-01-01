@@ -268,7 +268,7 @@ export function useTasks(): TasksState {
     setUndoOffer(null);
     const { undo } = undoOffer;
     if (typeof undo === "function") void undo().then(loadTasks);
-    else void saveTask(undoOffer.task.id, undo, false);
+    else if (undoOffer.task) void saveTask(undoOffer.task.id, undo, false);
   }, [undoOffer, saveTask, loadTasks]);
 
   const removeTask = useCallback(

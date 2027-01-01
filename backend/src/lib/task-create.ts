@@ -45,6 +45,7 @@ export function assertValidTaskFields(body: Partial<TaskFields>): void {
   // null clears a date or importance on update.
   assertIsoDate(body.deadline ?? undefined, "deadline");
   assertIsoDate(body.startDate ?? undefined, "startDate");
+  assertIsoDate(body.reviewedFor ?? undefined, "reviewedFor");
   assertValidImportance(body.importance);
   assertNonNegativeNumber(body.estimatedCost ?? undefined, "estimatedCost");
   assertNonNegativeNumber(body.actualCost ?? undefined, "actualCost");

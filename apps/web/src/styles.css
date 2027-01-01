@@ -4316,3 +4316,58 @@ button.calendar-day[aria-pressed="true"] .mark-deadline {
   gap: var(--space-sm);
   margin-top: var(--space-lg);
 }
+
+/* Sprint planning (SPRINT-PLANNING.md). */
+.plan-sprint {
+  justify-self: start;
+}
+.sprint-planning {
+  display: grid;
+  gap: var(--space-md);
+}
+.sprint-planning-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-md);
+}
+.planning-step {
+  display: grid;
+  gap: var(--space-sm);
+}
+.planning-list {
+  display: grid;
+  gap: var(--space-xs);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.planning-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  padding: var(--space-sm) var(--space-md);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.planning-row > span:first-child {
+  display: grid;
+  gap: var(--space-xs);
+}
+.planning-task-name {
+  text-align: left;
+}
+.planning-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-sm);
+}
+.planning-reviewed {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+}

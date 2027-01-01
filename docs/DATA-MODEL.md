@@ -75,12 +75,14 @@ person, a status or a deadline; the API serves where it is today (a
 sprint that has ended hands its tasks on, a sprint that doesn't show yet
 reads as the Backlog), with the status that place gives and
 `rolledOverFrom` (the first day of the sprint it came from), worked out as
-it's read, so no job runs. A task stored with no place reads by the
+it's read, so no job runs. A task may also hold `reviewedFor`, the first
+day of the sprint whose planning last reviewed it. A task stored with no place reads by the
 first rule that fits (`LIST.md`, Existing tasks). In the Project's
 partition, `SPRINT#<start date>` holds that Project's own goal and
 planning for one sprint (goal, planned, plannedBy, plannedAt,
 teamApproved, updatedBy, updatedAt; an item with no goal and not planned
-is deleted), and `PLACE_ORDER#<place>` holds its team's shared order for
+is deleted; one whose plannedAt is before its first day was planned early,
+`SPRINT-PLANNING.md`), and `PLACE_ORDER#<place>` holds its team's shared order for
 one place (taskIds, updatedAt; a move puts its task at its spot in the
 order as stored then, and tries again if that changed meanwhile). The Project's and the Workspace's `METADATA` may hold
 `plannedQuarters` (first days of the quarters planned); nothing sets it

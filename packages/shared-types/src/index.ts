@@ -92,6 +92,8 @@ export interface Task {
   place?: string | null;
   /** The first day of the sprint it rolled over from, until someone picks or moves it (LIST.md). */
   rolledOverFrom?: string | null;
+  /** The first day of the sprint whose planning last reviewed it (SPRINT-PLANNING.md, Pick tasks). */
+  reviewedFor?: string | null;
   /** The desk report last attached to it (DESKS.md), if any. */
   reportId?: string;
 }
@@ -133,6 +135,8 @@ export type TaskInput = Partial<
 > & {
   /** Workspace Project tasks only: a place the List shows today (LIST.md, Where a task is); its status follows it. */
   place?: string;
+  /** Workspace Project tasks only: reviewed in this sprint's planning (its first day), or null to take the mark off. */
+  reviewedFor?: string | null;
 };
 
 /** "report": a desk's report attached to the task (DESKS.md), with the report's note. */

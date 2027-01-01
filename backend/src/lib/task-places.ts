@@ -1,6 +1,6 @@
 import type { EpicRef } from "life-dashboard-shared-types";
 import { getEpic, workspaceOfProject } from "./epics";
-import { type PlaceChange, type PlaceDays, type PlacedTask, parsePlace, placeAfter, placeForNew, placeShows, readTask, sprintAnchorOf } from "life-dashboard-task-rules";
+import { type PlaceChange, type PlaceDays, type PlacedTask, parsePlace, placeAfter, placeForNew, placeShows, readTask, sprintAnchorOf, plannedEarly } from "life-dashboard-task-rules";
 import { badRequest } from "../http/errors";
 import { type TableItem, getItem, projectPk, queryByPk, workspacePk } from "../db/client";
 import { METADATA_SK, sortKeys } from "../db/keys";
@@ -23,6 +23,7 @@ export async function placeDaysOf(projectId: string, today = callerDay()): Promi
     anchor: sprintAnchorOf(workspace as { sprintAnchor?: string | null } | undefined),
     today,
     plannedSprints: new Set(sprints.filter((sprint) => sprint.planned === true).map((sprint) => sortKeys.sprint.idOf(sprint))),
+    plannedEarly: new Set(sprints.filter((sprint) => sprint.planned === true && plannedEarly((sprint.plannedAt as string | undefined) ?? null, sortKeys.sprint.idOf(sprint))).map((sprint) => sortKeys.sprint.idOf(sprint))),
     // Which quarters the Project has planned; nothing marks one yet (quarterly planning isn't built).
     plannedQuarters: new Set((project?.plannedQuarters as string[] | undefined) ?? []),
   };
