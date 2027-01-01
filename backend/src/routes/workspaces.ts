@@ -7,7 +7,6 @@ import { getItem, updateItem, userPk, workspacePk } from "../db/client";
 import { METADATA_SK, sortKeys } from "../db/keys";
 import { badRequest, forbidden, notFound } from "../http/errors";
 import { bodyOf } from "../http/request-body";
-import { assertFilingAreas } from "../lib/areas";
 import { ownLevel } from "../lib/levels";
 import type { Need } from "../lib/project-roles";
 import { workspaceScope } from "../lib/scopes";
@@ -110,12 +109,6 @@ async function saveOwn(req: Request, fields: Record<string, unknown>) {
 workspacesRouter.put("/:workspaceId/level", async (req, res) => {
   const priorityLevelId = await ownLevel(req.userId, bodyOf<{ priorityLevelId?: string | null }>(req.body).priorityLevelId ?? null);
   res.json(await saveOwn(req, { priorityLevelId }));
-});
-
-// The Area the caller files the Workspace under, { areaIds: [] or [areaId] } (AREAS.md, Filing).
-workspacesRouter.put("/:workspaceId/area", async (req, res) => {
-  const areaIds = await assertFilingAreas(req.userId, bodyOf<{ areaIds?: unknown }>(req.body).areaIds);
-  res.json(await saveOwn(req, { areaIds }));
 });
 
 workspacesRouter.delete("/:workspaceId", async (req, res) => {

@@ -4,7 +4,7 @@ import { weekdayDate } from "./dashboard";
 import { byDate, calendarLabel, clearDate, trackerOffers, countdown, deadlinesOn, linksLine, suggestedTasks, dateBlock, deadlineSpaces, doneCount, linkableTasks, linkedTasks, linkWarning, mayEditDeadlines } from "./deadlines";
 import { TaskDirectory } from "./directory";
 
-/** Made-up sample spaces: a Harbor Workspace with Pier and Dock Projects, filed under a Work Area, and a Garden project. */
+/** Made-up sample spaces: a Harbor Workspace with Pier and Dock Projects, and a Garden project filed under a Work Area. */
 const project = (id: string, name: string, fields: Partial<Project> = {}): Project => ({
   id,
   name,
@@ -22,7 +22,7 @@ const project = (id: string, name: string, fields: Partial<Project> = {}): Proje
 
 const directory = new TaskDirectory({
   areas: [{ id: "work", name: "Work", kind: "work", defaultPriorityLevelId: "", sharedWorkspaceId: null }],
-  workspaces: [{ id: "harbor", name: "Harbor", areaIds: ["work"], role: "staff" }] as never,
+  workspaces: [{ id: "harbor", name: "Harbor", role: "staff" }] as never,
   projects: [project("pier", "Pier"), project("dock", "Dock"), project("garden", "Garden", { shared: false, role: null, workspaceId: null, areaIds: ["work"] })],
   levels: [],
 });
@@ -50,8 +50,8 @@ describe("which spaces a Deadlines tab shows", () => {
     expect(deadlineSpaces({ kind: "workspace", id: "harbor" }, directory).map(({ kind, id }) => `${kind}:${id}`)).toEqual(["workspace:harbor", "project:dock", "project:pier"]);
   });
 
-  it("shows an Area's own and what's filed under it", () => {
-    expect(deadlineSpaces({ kind: "area", id: "work" }, directory).map(({ name }) => name)).toEqual(["Work", "Harbor", "Dock", "Pier", "Garden"]);
+  it("shows an Area's own and the projects filed under it", () => {
+    expect(deadlineSpaces({ kind: "area", id: "work" }, directory).map(({ name }) => name)).toEqual(["Work", "Garden"]);
   });
 
   it("shows only a Project's own", () => {
@@ -59,7 +59,7 @@ describe("which spaces a Deadlines tab shows", () => {
   });
 
   it("lets members edit, viewers and strangers not", () => {
-    const viewing = new TaskDirectory({ areas: [], workspaces: [{ id: "harbor", name: "Harbor", areaIds: [], role: "viewer" }] as never, projects: [project("pier", "Pier", { role: "viewer" })], levels: [] });
+    const viewing = new TaskDirectory({ areas: [], workspaces: [{ id: "harbor", name: "Harbor", role: "viewer" }] as never, projects: [project("pier", "Pier", { role: "viewer" })], levels: [] });
     expect([mayEditDeadlines({ kind: "workspace", id: "harbor" }, directory), mayEditDeadlines({ kind: "project", id: "garden" }, directory), mayEditDeadlines({ kind: "area", id: "work" }, directory)]).toEqual([true, true, true]);
     expect([mayEditDeadlines({ kind: "workspace", id: "harbor" }, viewing), mayEditDeadlines({ kind: "project", id: "pier" }, viewing), mayEditDeadlines({ kind: "area", id: "nope" }, viewing)]).toEqual([false, false, false]);
   });

@@ -673,8 +673,9 @@ describe("Home's manager", () => {
 
 describe("an Area's manager (AREAS.md, Dashboard)", () => {
   beforeEach(() => {
-    // Filed under Health: the PIN Workspace (with MAF), a personal project, and a shared one where I'm only a Viewer.
+    // Filed under Health: a personal project, and a shared one where I'm only a Viewer. PIN and its MAF were filed there before Workspaces couldn't be (AREAS.md, Filing).
     putItem({ pk: me, sk: "WORKSPACE_MEMBERSHIP#pin", type: "WORKSPACE_MEMBERSHIP", areaIds: ["health"] });
+    putItem({ pk: me, sk: "PROJECT_MEMBERSHIP#maf", type: "PROJECT_MEMBERSHIP", areaIds: ["health"] });
     putItem({ pk: me, sk: "PROJECT#physio", type: "PROJECT", name: "Physio", areaIds: ["health"] });
     putItem({ pk: "PROJECT#gala", sk: "METADATA", type: "PROJECT", name: "Gala" });
     putItem({ pk: "PROJECT#gala", sk: `MEMBER#${ME}`, type: "MEMBER", role: "viewer", email: "me@example.com" });
@@ -686,7 +687,7 @@ describe("an Area's manager (AREAS.md, Dashboard)", () => {
       .mockResolvedValueOnce(says("Done, and some of it is waiting for you."));
   const named = (name: string) => allItems().find((item) => item.name === name);
 
-  it("works in the Area, its own projects and shared spaces, asking before each change", async () => {
+  it("works in the Area and the projects filed under it, never a Workspace's, asking before each change", async () => {
     replyWith([
       { name: "add_task", input: { name: "Stretch" } },
       { name: "add_task", input: { space: "project:physio", name: "Book physio" } },
@@ -697,25 +698,25 @@ describe("an Area's manager (AREAS.md, Dashboard)", () => {
 
     const context = (claude.mock.calls[0][0].system as { text: string }[]).map((block) => block.text).join("\n");
     expect(context).toContain("one of the person's life Areas");
-    expect(context).toContain("- PIN [Workspace, owner]: workspace:pin");
-    expect(context).toContain("- MAF [project, owner]: project:maf");
     expect(context).toContain("- Physio [project, owner]: project:physio");
+    expect(context).not.toContain("workspace:pin");
+    expect(context).not.toContain("project:maf");
     // A Viewer's role doesn't include the manager.
     expect(context).not.toContain("project:gala");
     const offered = (claude.mock.calls[0][0].tools as { name: string }[]).map((tool) => tool.name);
     expect(offered).toContain("add_personal_project");
     expect(offered).not.toContain("add_area");
 
-    for (const waiting of ["Stretch", "Book physio", "Draft MAF update"]) expect(named(waiting)).toBeUndefined();
+    for (const waiting of ["Stretch", "Book physio"]) expect(named(waiting)).toBeUndefined();
     const toolResults = JSON.stringify(claude.mock.calls[1][0].messages.at(-1)!.content);
     expect(toolResults).toContain("isn't filed under this Area");
 
     const [, reply] = await messagesOf("/areas/health", chat.id);
-    expect(reply.actions.map((action: { kind: string; status: string }) => `${action.kind} ${action.status}`)).toEqual(["task proposed", "task proposed", "task proposed"]);
+    expect(reply.actions.map((action: { kind: string; status: string }) => `${action.kind} ${action.status}`)).toEqual(["task proposed", "task proposed"]);
     await confirmAll("/areas/health", chat.id, messages[1].id).expect(200);
     expect(named("Stretch")).toMatchObject({ pk: me, areaIds: ["health"] });
     expect(named("Book physio")).toMatchObject({ pk: me, projectId: "physio" });
-    expect(named("Draft MAF update")).toMatchObject({ pk: "PROJECT#maf" });
+    expect(named("Draft MAF update")).toBeUndefined();
   });
 
   it("makes a new project filed under the Area, once approved", async () => {

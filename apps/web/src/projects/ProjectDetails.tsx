@@ -1,5 +1,5 @@
 import type { Project, ProjectUpdate } from "life-dashboard-shared-types";
-import type { TaskDirectory } from "life-dashboard-task-rules";
+import { type TaskDirectory, mayFileUnderArea } from "life-dashboard-task-rules";
 import { FiledUnderField } from "./FiledUnderField";
 import { NameField } from "./NameField";
 
@@ -9,7 +9,7 @@ interface ProjectDetailsProps {
   onSave: (fields: ProjectUpdate) => void;
 }
 
-/** A project's name and the Area it's filed under; on a shared Project, that filing is the user's own. */
+/** A project's name and the Area it's filed under; on a shared Project, that filing is the user's own. A Workspace's Project is never filed (AREAS.md, Filing). */
 export function ProjectDetails({ project, directory, onSave }: ProjectDetailsProps) {
   const canRename = !project.shared || project.role === "owner";
   return (
@@ -20,7 +20,7 @@ export function ProjectDetails({ project, directory, onSave }: ProjectDetailsPro
         disabled={!canRename}
         disabledReason="Only the project's owners can rename it"
       />
-      <FiledUnderField what="project" areaIds={project.areaIds} directory={directory} shared={project.shared} onChange={(areaIds) => onSave({ areaIds })} />
+      {mayFileUnderArea(project) && <FiledUnderField areaIds={project.areaIds} directory={directory} shared={project.shared} onChange={(areaIds) => onSave({ areaIds })} />}
     </section>
   );
 }

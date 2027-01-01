@@ -42,7 +42,7 @@ export function reachInstructions(space: Space): string | undefined {
 
 const SPACE = {
   home: { type: "string", description: '"home", or "area:<id>", "project:<id>" or "workspace:<id>" from the context.' },
-  area: { type: "string", description: 'Leave out for this Area; "project:<id>" or "workspace:<id>" from the context\'s filed list for one filed under it.' },
+  area: { type: "string", description: 'Leave out for this Area; "project:<id>" from the context\'s filed list for one filed under it.' },
 } as const;
 
 /** An Area's own tools: looking into a space, and a new project filed under the Area. */

@@ -78,7 +78,7 @@ export function ProjectPanel({ project, directory, currentUserId, onSaved, onMov
           {
             label: "Make it a Workspace",
             confirmLabel: `Make ${project.name} a Workspace`,
-            hint: `A Workspace called ${project.name} is made with you as its owner. This project moves into it as its first Project, with its tasks, documents and manager chats${project.shared ? ", and everyone on it joins the Workspace with the role they have here" : ""}.${project.areaIds.length ? " The Workspace is filed under the same Area." : ""}`,
+            hint: `A Workspace called ${project.name} is made with you as its owner. This project moves into it as its first Project, with its tasks, documents and manager chats${project.shared ? ", and everyone on it joins the Workspace with the role they have here" : ""}.${project.areaIds.length ? " It leaves its Area: a Workspace isn't filed under one." : ""}`,
             onConfirm: () => void act(() => api.makeProjectAWorkspace(project.id), "Couldn't make it a Workspace", openAfter("workspace")),
           },
           {

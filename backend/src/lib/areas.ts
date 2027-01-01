@@ -1,4 +1,5 @@
 import { TableItem, getItem, queryByPk, userPk } from "../db/client";
+import { filingOf, mayFileUnderArea } from "life-dashboard-task-rules";
 import { sortKeys } from "../db/keys";
 import { badRequest } from "../http/errors";
 import { idListOf } from "../http/request-body";
@@ -48,21 +49,32 @@ export async function getAreas(userId: string, areaIds: string[]): Promise<Table
 }
 
 /**
- * Rejects filing a project or Workspace under more than one Area, or under
- * an Area the person doesn't have (AREAS.md, Filing). An Area holds any
- * number of them.
+ * Rejects filing a project under more than one Area, or under an Area the
+ * person doesn't have (AREAS.md, Filing). An Area holds any number of them.
  */
 export async function assertFilingAreas(userId: string, areaIds: unknown): Promise<string[]> {
   const ids = idListOf(areaIds, "areaIds must be a list of Area ids");
-  if (ids.length > 1) throw badRequest("A project or Workspace is filed under one Area at most");
+  if (ids.length > 1) throw badRequest("A project is filed under one Area at most");
   const active = new Set((await activeAreas(userId)).map((area) => sortKeys.area.idOf(area)));
   if (ids.some((id) => !active.has(id))) throw badRequest("That Area isn't one of yours");
   return ids;
 }
 
-/** The one Area a project or Workspace is filed under, as a list; an older project tagged with several keeps the first. */
-export function filedUnder(item: TableItem | undefined): string[] {
-  return ((item?.areaIds as string[] | undefined) ?? []).slice(0, 1);
+export const WORKSPACE_FILING_MESSAGE = "A Project in a Workspace can't be filed under an Area: it's listed under its Workspace";
+
+/** Refuses filing a Workspace's Project under an Area; clearing its filing is fine. */
+export function assertFilingAllowed(metadata: TableItem, areaIds: string[]): void {
+  if (areaIds.length && !mayFileUnderArea({ workspaceId: metadata.workspaceId as string | undefined })) throw badRequest(WORKSPACE_FILING_MESSAGE);
+}
+
+/**
+ * The one Area a project is filed under, as a list (`filingOf`): a
+ * personal project's own, or the caller's on a shared Project's lookup,
+ * none while that Project is in a Workspace. An older project tagged with
+ * several keeps the first.
+ */
+export function filedUnder(item: TableItem | undefined, metadata?: TableItem): string[] {
+  return filingOf({ areaIds: item?.areaIds as string[] | undefined, workspaceId: metadata?.workspaceId as string | undefined });
 }
 
 const ONE_WORK_AREA_MESSAGE =

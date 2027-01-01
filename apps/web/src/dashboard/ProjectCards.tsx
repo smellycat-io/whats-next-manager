@@ -13,7 +13,7 @@ interface ProjectCardsProps {
   today: string;
   /** Add project or Add program in the header: its label, and the form it opens, given a way to close it. */
   add?: { label: string; form: (close: () => void) => ReactNode };
-  /** A last tile after the cards: an Area's "File a project or Workspace here". */
+  /** A last tile after the cards: an Area's "File a project here". */
   tile?: ReactNode;
 }
 

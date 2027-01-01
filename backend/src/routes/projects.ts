@@ -16,7 +16,7 @@ import {
 import { METADATA_SK, sortKeys } from "../db/keys";
 import { badRequest, conflict, forbidden, notFound } from "../http/errors";
 import { bodyOf, pickDefinedFields } from "../http/request-body";
-import { assertFilingAreas, filedUnder } from "../lib/areas";
+import { WORKSPACE_FILING_MESSAGE, assertFilingAllowed, assertFilingAreas, filedUnder } from "../lib/areas";
 import {
   SETTINGS_FIELDS,
   SharedProjectSettings,
@@ -131,6 +131,7 @@ projectsRouter.post("/", async (req, res) => {
   const { name, shared, workspaceId, ...fields } = bodyOf<ProjectFields>(req.body);
   if (!name) throw badRequest("name is required");
   const areaIds = await assertFilingAreas(req.userId, fields.areaIds ?? []);
+  if (workspaceId && areaIds.length) throw badRequest(WORKSPACE_FILING_MESSAGE);
 
   if (shared || workspaceId) {
     if (isDelegated(req)) throw forbidden();
@@ -170,6 +171,9 @@ projectsRouter.put("/:id", async (req, res) => {
   const changesProject = Object.keys(projectUpdates).length > 0;
   const role = await requireProjectRole(req, projectId, changesProject ? "settings:edit" : "settings:view");
   await assertValidSettings(projectId, projectUpdates);
+  const current = await getItem(projectPk(projectId), METADATA_SK);
+  if (!current) throw notFound("Project");
+  if (body.areaIds !== undefined) assertFilingAllowed(current, body.areaIds);
 
   const metadata = await updateItem(projectPk(projectId), METADATA_SK, projectUpdates);
   if (!metadata) throw notFound("Project");
