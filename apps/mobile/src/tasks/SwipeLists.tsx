@@ -1,22 +1,25 @@
 import { useMemo, useRef, useState } from "react";
 import { FlatList, type NativeScrollEvent, type NativeSyntheticEvent, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
-import type { Task, TaskStatus } from "life-dashboard-shared-types";
-import { byMostVisited, type DropTarget, filterKey, filterTitle, isSameFilter, matchesFilter, matchesSearch, matchSummary, placeTask, searchWords, sortForList, swipeLists, type TaskDirectory, type TaskFilter, withManualOrder } from "life-dashboard-task-rules";
+import type { Task, TaskInput, TaskStatus } from "life-dashboard-shared-types";
+import { byMostVisited, currentSprint, localToday, doneBetween, doneLately, type DropTarget, filterKey, filterTitle, isSameFilter, matchesFilter, matchesSearch, matchSummary, placeTask, searchWords, sortForList, sprintAnchorOf, statusChange, swipeLists, type TaskDirectory, type TaskFilter, withManualOrder } from "life-dashboard-task-rules";
 import { colors, spacing } from "../theme";
-import { DoneToday } from "./DoneToday";
+import { DoneSection } from "./DoneSection";
 import { KanbanBoard } from "./KanbanBoard";
+import { ProjectSprintPage } from "./ProjectSprintPage";
 import { TaskList } from "./TaskList";
 import type { TaskOrdersState } from "./useTaskOrders";
 import type { ListVisits } from "./useListVisits";
 
 /** How the To-dos show each list. */
-export type TodosView = "list" | "kanban" | "done";
+export type TodosView = "list" | "kanban";
 
 // How much of the next list shows at the right edge, hinting there's more to swipe to.
 const PEEK = 28;
 
 interface SwipeListsProps {
   tasks: Task[];
+  /** Every task the user can see, for a Workspace Project's page, which shows all its tasks. */
+  allTasks: Task[];
   directory: TaskDirectory;
   onOpen: (taskId: string) => void;
   onComplete: (task: Task) => void;
@@ -27,19 +30,21 @@ interface SwipeListsProps {
   startAt?: TaskFilter;
   /** The search box's words; each list shows only its open tasks that match. */
   query: string;
-  /** Each list as a List grouped by project, a Kanban board, or what was done today. */
+  /** Each list as a List (by sprint on a Workspace Project, by project elsewhere) or a Kanban board. */
   view: TodosView;
   /** The person's own order for each list, and saving a new one. */
   taskOrders: TaskOrdersState;
   /** A Kanban card dropped on another column. */
   onMove: (task: Task, status: TaskStatus) => void;
+  /** Any other change, such as answering an open question. */
+  onUpdate: (task: Task, fields: TaskInput) => void;
 }
 
 /**
  * The to-dos as lists to swipe between, most visited first: tabs on top,
  * dots below them, the next list's name, and its edge peeking in.
  */
-export function SwipeLists({ tasks, directory, onOpen, onComplete, onRefresh, listVisits, startAt, query, view, taskOrders, onMove }: SwipeListsProps) {
+export function SwipeLists({ tasks, allTasks, directory, onOpen, onComplete, onRefresh, listVisits, startAt, query, view, taskOrders, onMove, onUpdate }: SwipeListsProps) {
   const { width } = useWindowDimensions();
   const pageWidth = width - PEEK;
   const { visits, loaded, recordVisit } = listVisits;
@@ -64,6 +69,20 @@ export function SwipeLists({ tasks, directory, onOpen, onComplete, onRefresh, li
     const inList = withManualOrder(sortForList(tasks.filter((task) => matchesFilter(task, list, directory)), directory), taskOrders.orders[key]);
     void taskOrders.saveOrder(key, placeTask(inList.map((task) => task.id), taskId, target));
   };
+
+  // What was done lately, under a List: this sprint on a Workspace, the last 14 days elsewhere (LIST.md).
+  function doneUnder(list: TaskFilter) {
+    const done = tasks.filter(shows(list));
+    const workspace = list.kind === "workspace" ? directory.workspace(list.id) : undefined;
+    const sprint = workspace && currentSprint(sprintAnchorOf(workspace), localToday()).sprint;
+    return sprint ? { name: "Done this sprint", tasks: doneBetween(done, sprint.start, sprint.end) } : { name: "Done in the last 14 days", tasks: doneLately(done) };
+  }
+  // A Workspace Project's page shows its List and Kanban by sprint.
+  function sprintPageOf(list: TaskFilter) {
+    const project = list.kind === "project" ? directory.project(list.id) : undefined;
+    const workspace = project?.shared && project.workspaceId ? directory.workspace(project.workspaceId) : undefined;
+    return project && workspace ? { project, workspace } : null;
+  }
 
   function show(index: number) {
     if (index !== current) recordVisit(filterKey(lists[index]));
@@ -131,10 +150,25 @@ export function SwipeLists({ tasks, directory, onOpen, onComplete, onRefresh, li
         onMomentumScrollEnd={settled}
         initialScrollIndex={current > 0 ? current : undefined}
         getItemLayout={(_, index) => ({ length: pageWidth, offset: pageWidth * index, index })}
-        renderItem={({ item }) => (
+        renderItem={({ item }) => {
+          const sprintPage = sprintPageOf(item);
+          const done = doneUnder(item);
+          return (
           <View style={{ width: pageWidth }}>
-            {view === "done" ? (
-              <DoneToday tasks={tasks} show={(task) => matchesFilter(task, item, directory)} directory={directory} onOpen={onOpen} onRefresh={onRefresh} />
+            {sprintPage ? (
+              <ProjectSprintPage
+                {...sprintPage}
+                tasks={allTasks}
+                directory={directory}
+                shows={shows(item)}
+                searching={searching}
+                view={view}
+                onOpen={onOpen}
+                onComplete={onComplete}
+                onMove={onMove}
+                onUpdate={onUpdate}
+                onRefresh={onRefresh}
+              />
             ) : view === "kanban" ? (
               <KanbanBoard tasks={tasks} show={shows(item)} directory={directory} order={taskOrders.orders[filterKey(item)]} onOpen={onOpen} onComplete={onComplete} onMove={onMove} onReorder={reorderIn(item)} />
             ) : (
@@ -148,10 +182,12 @@ export function SwipeLists({ tasks, directory, onOpen, onComplete, onRefresh, li
                 onRefresh={onRefresh}
                 order={taskOrders.orders[filterKey(item)]}
                 onReorder={reorderIn(item)}
+                footer={<DoneSection {...done} directory={directory} onOpen={onOpen} onReopen={(task) => onUpdate(task, statusChange("To Do"))} />}
               />
             )}
           </View>
-        )}
+          );
+        }}
       />
     </View>
   );

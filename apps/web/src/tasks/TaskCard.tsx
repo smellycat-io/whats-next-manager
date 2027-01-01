@@ -10,7 +10,7 @@ export const TASK_ID_DRAG_TYPE = "application/x-task-id";
 
 const PRIORITIES = Array.from({ length: IMPORTANCE_MAX - IMPORTANCE_MIN + 1 }, (_, index) => IMPORTANCE_MIN + index);
 
-interface TaskCardProps {
+export interface TaskCardProps {
   task: Task;
   directory: TaskDirectory;
   today: string;
@@ -27,7 +27,7 @@ interface TaskCardProps {
   /** Shows a done circle that marks the task done in one click, when the user can change it. */
   onComplete?: (taskId: string) => void;
   /** A warning under its name, such as the Deadlines view's "Due after this deadline". */
-  note?: { tone: "late" | "undated" | "attached"; label: string } | null;
+  note?: { tone: "late" | "undated" | "attached" | "amber" | "question"; label: string } | null;
   /** Controls after its priority, such as Unlink. */
   actions?: ReactNode;
 }

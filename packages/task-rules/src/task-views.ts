@@ -23,6 +23,11 @@ export const TASK_GROUPINGS = [
 ] as const;
 export type TaskGrouping = (typeof TASK_GROUPINGS)[number]["key"];
 
+/** A Workspace Project's List also groups by sprint, its default (LIST.md, The page, top to bottom). */
+export const SPRINT_GROUPING = { key: "sprint", label: "Sprint" } as const;
+export type ListGrouping = TaskGrouping | typeof SPRINT_GROUPING.key;
+export type ListGroupingOption = { key: ListGrouping; label: string };
+
 const NONE_LAST = Number.MAX_SAFE_INTEGER;
 const byName = (a: Task, b: Task) => a.name.localeCompare(b.name);
 const deadlineOf = (task: Task) => task.deadline?.slice(0, 10) ?? null;
@@ -122,12 +127,16 @@ function before(today: string, { days = 0, months = 0, years = 0 }): string {
   return localToday(new Date(year - years, month - 1 - months, day - days));
 }
 
-/** Kanban's Done column shows what was finished in the last two weeks; the rest is in the archive. */
+/** Kanban's Done column shows what was finished in the last two weeks; the rest is in the archive. A Workspace Project's shows this sprint instead. */
 export const RECENT_DONE_DAYS = 14;
 
-/** Unknown finish dates count as recent, so nothing vanishes from Done. */
-export function recentlyDone(done: Task[], today: string = localToday()): { recent: Task[]; older: number } {
-  const since = before(today, { days: RECENT_DONE_DAYS });
+/** The first day of the last two weeks. */
+export function recentSince(today: string = localToday()): string {
+  return before(today, { days: RECENT_DONE_DAYS });
+}
+
+/** Done tasks finished on `since` or later, and how many before. Unknown finish dates count as recent, so nothing vanishes from Done. */
+export function recentlyDone(done: Task[], since: string = recentSince(), today: string = localToday()): { recent: Task[]; older: number } {
   const recent = done.filter((task) => (finishedOn(task) ?? today) >= since);
   return { recent, older: done.length - recent.length };
 }
@@ -148,13 +157,13 @@ const PERIOD_AGO: Record<Exclude<ArchivePeriod, "forever">, { months?: number; y
 };
 
 /**
- * The archive: done tasks finished before the last two weeks, most
+ * The archive: done tasks finished before `since` (the last two weeks, or
+ * this sprint on a Workspace Project), so each is in Done or here, most
  * recently finished first. Those finished longer ago than the person's
  * period are past it: still restorable until everyone on them is past
  * theirs. Nothing is deleted on its own; people delete by hand.
  */
-export function archiveOf(done: Task[], keeps: ArchivePeriod, today: string = localToday()): { kept: Task[]; past: Task[] } {
-  const since = before(today, { days: RECENT_DONE_DAYS });
+export function archiveOf(done: Task[], keeps: ArchivePeriod, today: string = localToday(), since: string = recentSince(today)): { kept: Task[]; past: Task[] } {
   const cutoff = keeps === "forever" ? null : before(today, PERIOD_AGO[keeps]);
   const older = done
     .filter((task) => (finishedOn(task) ?? today) < since)

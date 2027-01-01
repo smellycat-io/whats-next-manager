@@ -105,7 +105,7 @@ export function MainScreen({ onSignOut }: { onSignOut: () => void }) {
             <TaskScreen task={openTask} tasks={allTasks} directory={directory} error={error} onUpdate={(fields) => updateTask(openTask, fields)} onRefresh={() => void tasksState.refresh()} onBack={() => setOpenTaskId(null)} />
           </View>
         )}
-        <UndoMessage task={tasksState.justDone} onUndo={tasksState.undoJustDone} />
+        <UndoMessage offer={tasksState.undoOffer} onUndo={tasksState.undoLast} />
       </View>
     </OpenedTaskContext.Provider>
   );

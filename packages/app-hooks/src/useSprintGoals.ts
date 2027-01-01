@@ -1,19 +1,11 @@
 import { useCallback, useEffect, useState } from "react";
+import type { ProjectSprint } from "life-dashboard-shared-types";
 import { type ApiClient, messageOf } from "life-dashboard-api-client";
 
-export interface SprintGoals {
-  /** Each goal by its sprint's first day; a sprint missing here has none. */
-  goals: ReadonlyMap<string, string>;
-  error: string | null;
-  /** Saves one sprint's goal; a blank one clears it. Resolves to whether it saved. */
-  save: (startDate: string, goal: string) => Promise<boolean>;
-}
-
-/** A Workspace's sprint goals for sprints starting from `from` to `to` (SPRINTS.md). */
-export function useSprintGoals(api: ApiClient, workspaceId: string, from: string, to: string): SprintGoals {
+/** A Workspace's own sprint goals for sprints starting from `from` to `to`, each by its first day (SPRINTS.md). Saved before goals moved to each Project; read only. */
+export function useSprintGoals(api: ApiClient, workspaceId: string, from: string, to: string): { goals: ReadonlyMap<string, string>; error: string | null } {
   const [goals, setGoals] = useState<ReadonlyMap<string, string>>(new Map());
   const [error, setError] = useState<string | null>(null);
-
   useEffect(() => {
     let current = true;
     api.listSprintGoals(workspaceId, from, to).then(
@@ -24,17 +16,44 @@ export function useSprintGoals(api: ApiClient, workspaceId: string, from: string
       current = false;
     };
   }, [api, workspaceId, from, to]);
+  return { goals, error };
+}
 
-  const save = useCallback(
-    async (startDate: string, goal: string) => {
+export interface ProjectSprints {
+  /** Each Project's sprints that have a goal or planning, by first day; a sprint missing has neither. */
+  sprints: ReadonlyMap<string, ReadonlyMap<string, ProjectSprint>>;
+  error: string | null;
+  /** Saves one Project's goal for one sprint; a blank one clears it. Resolves to whether it saved. */
+  saveGoal: (projectId: string, startDate: string, goal: string) => Promise<boolean>;
+}
+
+/** One Project's goal for a sprint, or null. */
+export function projectGoal(sprints: ProjectSprints["sprints"], projectId: string, startDate: string): string | null {
+  return sprints.get(projectId)?.get(startDate)?.goal ?? null;
+}
+
+/** Workspace Projects' own sprints starting from `from` to `to`: their goals and planning (LIST.md, Who plans what). */
+export function useProjectSprints(api: ApiClient, projectIds: readonly string[], from: string, to: string): ProjectSprints {
+  const [sprints, setSprints] = useState<ProjectSprints["sprints"]>(new Map());
+  const [error, setError] = useState<string | null>(null);
+  const key = projectIds.join(",");
+
+  useEffect(() => {
+    let current = true;
+    Promise.all(projectIds.map(async (id) => [id, await api.listProjectSprints(id, from, to)] as const)).then(
+      (loaded) => current && setSprints(new Map(loaded.map(([id, list]) => [id, new Map(list.map((sprint) => [sprint.startDate, sprint]))]))),
+      (loadError) => current && setError(`Couldn't load the sprint goals: ${messageOf(loadError)}`),
+    );
+    return () => {
+      current = false;
+    };
+  }, [api, key, from, to]);
+
+  const saveGoal = useCallback(
+    async (projectId: string, startDate: string, goal: string) => {
       try {
-        const saved = await api.saveSprintGoal(workspaceId, startDate, goal);
-        setGoals((current) => {
-          const next = new Map(current);
-          if (saved) next.set(startDate, saved.goal);
-          else next.delete(startDate);
-          return next;
-        });
+        const saved = await api.saveProjectSprintGoal(projectId, startDate, goal);
+        setSprints((all) => new Map(all).set(projectId, new Map(all.get(projectId)).set(startDate, saved)));
         setError(null);
         return true;
       } catch (saveError) {
@@ -42,8 +61,8 @@ export function useSprintGoals(api: ApiClient, workspaceId: string, from: string
         return false;
       }
     },
-    [api, workspaceId],
+    [api],
   );
 
-  return { goals, error, save };
+  return { sprints, error, saveGoal };
 }

@@ -159,6 +159,16 @@ export interface PlaceChange {
   status?: TaskStatus;
   deadline?: string | null;
   completed?: boolean;
+  /** A place chosen for it, such as answering an open question: one the List shows today. */
+  place?: string;
+}
+
+/** Whether a task can be put in this place today: one the List shows, in no sprint or quarter that's over. */
+export function placeShows(place: Place, days: PlaceDays): boolean {
+  if (!isPlaceOn(days.anchor, place)) return false;
+  if (place.start === null) return true;
+  if (place.kind === "quarter") return placeNow({ place: placeKey(place), status: "Backlog", deadline: null, completed: false }, days).kind === "quarter";
+  return place.start >= thisSprintOf(days).start && sprintShows(days, place.start);
 }
 
 /** Where a new task goes, or one from before places, and the status that gives it (LIST.md, Existing tasks). */
@@ -174,9 +184,12 @@ export function placeForNew(task: PlacedTask, days: PlaceDays): { place: string;
  * in this sprint) or one already in that sprint. Then a status changed
  * anywhere: In Progress puts the task in this sprint; To Do too, unless
  * it's already in a later one; Backlog moves it to its sprint's backlog.
- * Marking it done leaves it where it is. `task` is as stored.
+ * Marking it done leaves it where it is. A chosen place wins, and its
+ * status follows it. `task` is as stored.
  */
 export function placeAfter(task: PlacedTask, change: PlaceChange, days: PlaceDays): { place: string; status: TaskStatus } | null {
+  const chosen = parsePlace(change.place);
+  if (chosen) return { place: placeKey(chosen), status: statusIn(chosen, change.status ?? statusIn(placeNow(task, days), task.status)) };
   if (change.completed === true || change.status === "Done") return null;
   const reopening = task.completed && (change.completed === false || change.status !== undefined);
   const deadlineMoves = Boolean(change.deadline) && change.deadline !== task.deadline;

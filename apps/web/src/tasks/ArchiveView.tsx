@@ -17,6 +17,8 @@ interface ArchiveViewProps {
   /** Deletes it for good, by hand: the only way anything leaves the archive. */
   onDelete: (taskId: string) => void;
   onBack: () => void;
+  /** Where Done starts: everything finished before it is here. By default, two weeks ago. */
+  doneSince?: string;
 }
 
 /**
@@ -25,7 +27,7 @@ interface ArchiveViewProps {
  * the person's own period are listed apart, still restorable. Nothing is
  * deleted on its own: Delete removes one for good, by hand, after asking.
  */
-export function ArchiveView({ tasks, directory, today, onSelect, onReopen, onDelete, onBack }: ArchiveViewProps) {
+export function ArchiveView({ tasks, directory, today, onSelect, onReopen, onDelete, onBack, doneSince }: ArchiveViewProps) {
   const deskNames = useDeskNames();
   const [keeps, setKeeps] = useState<ArchivePeriod>(DEFAULT_ARCHIVE_PERIOD);
   const [showPast, setShowPast] = useState(false);
@@ -36,6 +38,7 @@ export function ArchiveView({ tasks, directory, today, onSelect, onReopen, onDel
     tasks.filter((task) => task.completed),
     keeps,
     today,
+    doneSince,
   );
 
   const rows = (list: Task[]) => (
@@ -68,7 +71,7 @@ export function ArchiveView({ tasks, directory, today, onSelect, onReopen, onDel
         <div>
           <Heading level={2} id="archive-title">Archive</Heading>
           <p className="dash-card-sub">
-            Finished more than 2 weeks ago. Yours keeps them {keeps === "forever" ? "forever" : `for ${ARCHIVE_PERIOD_LABELS[keeps]}`} (<a href={settingsHash("tasks")}>change</a>).
+            {doneSince ? "Finished before this sprint" : "Finished more than 2 weeks ago"}. Yours keeps them {keeps === "forever" ? "forever" : `for ${ARCHIVE_PERIOD_LABELS[keeps]}`} (<a href={settingsHash("tasks")}>change</a>).
           </p>
         </div>
         <button type="button" className="link-button" onClick={onBack}>

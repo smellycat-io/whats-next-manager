@@ -317,25 +317,25 @@ connector, gets the UTC day.
 ## Done and Undo
 
 - **Undo.** As soon as a task is marked done (its circle, a card dropped
-  in Done, or the task panel's status), a short message at the foot of
-  the window says "Done: <task>" with **Undo**, on web and phone, for
-  8 seconds or until another task is marked done (`UNDO_DONE_MS`). Undo
-  sends back the status it had and reopens it, which clears
-  `completedAt`; nothing else about it changed, so it's back exactly as
-  it was, priority and place included. It follows the manager's Undo:
-  keep what the task had before the change and send it back through the
-  same update. Each app's one `useTasks` keeps the task as it was
-  (`marksDone`, `undoDone` in task-rules `completion.ts`), and one
-  `UndoMessage` shows it: in the web's app shell and the phone's main
-  screen, so every screen that marks a task done gets it.
-- **Done today.** A view beside List and Kanban (web and phone) lists
-  the page's tasks finished today, most recent first (`doneToday`).
-  "Today" is the device's own day, by `completedAt` only, so a task done
-  long ago and edited today stays out. Your own pages show your own tasks
-  and the shared ones you lead or are Involved in (those reach you done
-  or not); an unassigned shared task leaves your own pages once done, as
-  in Kanban's Done, and shows in its Project's Done today. Every "Done
-  <date>" chip uses the device's day too (`finishedOn`).
+  in Done, or the task panel's status), or an open question is answered
+  (`LIST.md`), a short message at the foot of the window says what
+  happened ("Done: <task>", "Added to the sprint: <task>") with **Undo**,
+  on web and phone, for 8 seconds or until another change replaces it
+  (`UNDO_DONE_MS`). Undo sends back what the change took away: the status
+  it had, reopened (which clears `completedAt`), or the place it was in.
+  Taking a change back offers no Undo of its own. It follows the
+  manager's Undo: keep what the task had before the change and send it
+  back through the same update. Each app's one `useTasks` keeps the offer
+  (`undoOfferFor` in task-rules `completion.ts`), and one `UndoMessage`
+  shows it: in the web's app shell and the phone's main screen, so every
+  screen that changes a task gets it.
+- **What was done lately** shows at the bottom of each List (web and
+  phone), newest first, the latest five and then Show all, each with its
+  Lead, the day and **Reopen**. A Workspace and its Projects show Done
+  this sprint; Areas, Home, My tasks and Projects outside a Workspace
+  show the last 14 days (`doneLately`). Days are the device's own, by
+  `completedAt`. Every "Done <date>" chip uses the device's day too
+  (`finishedOn`).
 
 ## To-Dos view switcher
 
@@ -349,7 +349,9 @@ switching applies uniformly to every list/project, quick or structured:
     then soonest deadline), Deadline (soonest first), Deadline (furthest
     out first), Newest first, Oldest first. No deadline sorts last.
   - **Group by**: Project, Person or no grouping. Tasks with none go in
-    "Not filed yet" or "Nobody yet", last; personal tasks are "You".
+    "Not filed yet" or "Nobody yet", last; personal tasks are "You". A
+    Workspace Project's List groups by Sprint by default, with its
+    sections in the team's order and no Sort by (`LIST.md`).
   - **Show** (on a Workspace): all of it, or one of its Projects. Desks
     and programs join it once desks exist.
 
@@ -357,8 +359,8 @@ switching applies uniformly to every list/project, quick or structured:
   where it lives ("MAF · Trust formation · Sam"), a deadline chip on
   every row (red overdue, yellow today, "No deadline"), its people's
   initials (the Lead first, "–" for no Lead) and a priority picker, P1 to
-  P10 or none, which sets `importance`. Done tasks show in Kanban and Done
-  today (see Done and Undo).
+  P10 or none, which sets `importance`. Done tasks show under the List and
+  in Kanban (see Done and Undo).
 
   **Working through a list.** The open task's row stays marked, and while
   a task is open List and Kanban hold their order (`heldOrder` in
@@ -378,7 +380,11 @@ switching applies uniformly to every list/project, quick or structured:
   column at a time, picked from status chips (so it doesn't fight the
   swipe between lists); long-press a card to move it within its column or
   onto another column's chip. Done holds tasks finished in the last
-  two weeks (by `completedAt`), with **Archive · N older** under it.
+  two weeks (by `completedAt`), with **Archive · N older** under it. A
+  Workspace Project's Kanban shows this sprint only: no Backlog column,
+  Done from the sprint's first day with everything before it in the
+  archive, the team's order, and the sprint's open questions and backlog
+  under the columns (`LIST.md`).
   The archive lists the rest, most recently finished first, each with
   **Reopen**. How long it keeps them is each person's own setting
   (Account › Tasks: 1 month, 3 months, 6 months by default, 1 year or

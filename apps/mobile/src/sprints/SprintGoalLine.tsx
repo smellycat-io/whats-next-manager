@@ -8,7 +8,7 @@ import { colors, spacing, type } from "../theme";
 
 interface SprintGoalLineProps {
   goal: string | null;
-  /** Given (Owners and Managers), the goal can be set or changed here. */
+  /** Given (whoever can edit the Project's tasks), the goal can be set or changed here. */
   onSave?: (goal: string) => Promise<boolean>;
 }
 

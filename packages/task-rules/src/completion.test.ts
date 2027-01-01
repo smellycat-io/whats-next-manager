@@ -1,12 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { Task } from "life-dashboard-shared-types";
-import { doneToday, marksDone, undoDone } from "./completion";
+import { marksDone, undoDone, undoOfferFor } from "./completion";
 
 const task = (id: string, fields: Partial<Task> = {}) => ({ id, name: id, status: "To Do", completed: false, completedAt: null, updatedAt: null, ...fields }) as Task;
-
-// Noon on Dec 30, on this machine's own clock.
-const NOW = new Date(2026, 11, 30, 12, 0);
-const at = (hour: number, day = 30) => new Date(2026, 11, day, hour, 0).toISOString();
 
 describe("marksDone", () => {
   it("is true only when an open task is marked done", () => {
@@ -24,28 +20,20 @@ describe("undoDone", () => {
   });
 });
 
-describe("doneToday", () => {
-  it("lists tasks finished today, most recent first", () => {
-    const tasks = [
-      task("morning", { completed: true, status: "Done", completedAt: at(9) }),
-      task("open"),
-      task("yesterday", { completed: true, status: "Done", completedAt: at(15, 29) }),
-      task("just now", { completed: true, status: "Done", completedAt: at(11) }),
-    ];
-    expect(doneToday(tasks, NOW).map((each) => each.id)).toEqual(["just now", "morning"]);
+
+describe("undoOfferFor", () => {
+  it("offers a task just marked done back as it was", () => {
+    expect(undoOfferFor(task("a", { status: "In Progress" }), { status: "Done", completed: true })).toMatchObject({ text: "Done", undo: { status: "In Progress", completed: false } });
   });
 
-  it("goes by this device's day, not UTC's", () => {
-    const lateTonight = task("late", { completed: true, status: "Done", completedAt: at(23) });
-    const earlyToday = task("early", { completed: true, status: "Done", completedAt: at(0) });
-    expect(doneToday([lateTonight, earlyToday], NOW).map((each) => each.id)).toEqual(["late", "early"]);
+  it("offers an answered open question back to its place", () => {
+    const asked = task("a", { place: "questions:2026-12-28", status: "Backlog" });
+    expect(undoOfferFor(asked, { place: "sprint:2026-12-28" })).toMatchObject({ text: "Added to the sprint", undo: { place: "questions:2026-12-28" } });
+    expect(undoOfferFor(asked, { place: "sprint-backlog:2026-12-28" })?.text).toBe("Moved to the sprint backlog");
   });
 
-  it("leaves out a task done long ago and only edited today", () => {
-    expect(doneToday([task("old", { completed: true, status: "Done", completedAt: null, updatedAt: at(10) })], NOW)).toEqual([]);
-  });
-
-  it("leaves out a task reopened today", () => {
-    expect(doneToday([task("reopened", { completed: false, completedAt: null, updatedAt: at(10) })], NOW)).toEqual([]);
+  it("offers nothing for other changes", () => {
+    expect(undoOfferFor(task("a"), { importance: 3 })).toBeNull();
+    expect(undoOfferFor(task("a", { place: "backlog" }), { place: "backlog" })).toBeNull();
   });
 });

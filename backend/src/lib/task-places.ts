@@ -1,4 +1,5 @@
-import { type PlaceDays, type PlacedTask, placeAfter, placeForNew, readTask, sprintAnchorOf } from "life-dashboard-task-rules";
+import { type PlaceChange, type PlaceDays, type PlacedTask, parsePlace, placeAfter, placeForNew, placeShows, readTask, sprintAnchorOf } from "life-dashboard-task-rules";
+import { badRequest } from "../http/errors";
 import { type TableItem, getItem, projectPk, queryByPk, workspacePk } from "../db/client";
 import { METADATA_SK, sortKeys } from "../db/keys";
 import { callerDay } from "../http/local-day";
@@ -45,8 +46,14 @@ export async function placeOfNewTask(projectId: string | undefined, fields: Reco
 }
 
 /** The place and status a save moves a Workspace Project task to, if it moves it (LIST.md, Moving a task and Deadlines). */
-export async function placeOfSavedTask(projectId: string | undefined, current: TableItem | undefined, change: Record<string, unknown>): Promise<Record<string, unknown>> {
+export async function placeOfSavedTask(projectId: string | undefined, current: TableItem | undefined, change: PlaceChange): Promise<Record<string, unknown>> {
   const days = projectId && current && (await placeDaysOf(projectId));
+  if (change.place !== undefined) {
+    const place = parsePlace(change.place);
+    if (!days) throw badRequest("Only a Workspace Project's tasks have a place");
+    if (!place || !placeShows(place, days)) throw badRequest("place must be a sprint, backlog or quarter the List shows today");
+    if (current?.completed === true) throw badRequest("A done task has no place to move to; reopen it first");
+  }
   if (!days) return {};
   return placeAfter(placedOf(current), change, days) ?? {};
 }

@@ -41,40 +41,40 @@ calendar (`sprintPlan`) overdue tasks come first, then each day's, then
 
 ## Sprint goals
 
-Each sprint can have one goal, a line of text (at most 200 characters).
-Owners and Managers set it (the `sprints` section's edit, PERMISSIONS.md);
-everyone on the Workspace sees it. A sprint without one says **Not picked
-yet**. Goals aren't linked to epics yet.
+Each Workspace Project has its own goal for each sprint, a line of text
+(at most 200 characters), and whether its team has planned it (`LIST.md`,
+Who plans what). Whoever can edit the Project's tasks sets it, on the
+Project's List, in the sprint's heading; everyone on the Project sees it.
+A sprint without one says **Not picked yet**. Goals aren't linked to
+epics yet. Stored in the Project's partition, `PROJECT#<id>` /
+`SPRINT#<start date>`: `GET /projects/:id/sprints?from=&to=` and
+`PUT /projects/:id/sprints/:startDate` `{ goal }`, only on a real sprint
+start. A blank goal clears it, and the item goes unless the sprint is
+planned. Nothing marks a sprint planned until sprint planning is built
+(`SPRINT-PLANNING.md`).
 
-Stored one item per Workspace and sprint: `WORKSPACE#<id>` /
-`SPRINT#<start date>`, with goal, updatedBy, updatedAt. A blank goal
-deletes the item. `GET /workspaces/:id/sprints?from=&to=` lists the goals
-of sprints starting in that range; `PUT /workspaces/:id/sprints/:startDate`
-`{ goal }` sets one, and only on a real sprint start.
-
-Each Workspace Project also has its own goal for each sprint, and whether
-its team has planned it (`LIST.md`, Who plans what), in the Project's
-partition: `GET /projects/:id/sprints?from=&to=` (anyone on the Project)
-and `PUT /projects/:id/sprints/:startDate` `{ goal }` (whoever can edit
-its tasks). The screens don't show them yet, and nothing marks a sprint
-planned until sprint planning is built (`SPRINT-PLANNING.md`).
+Goals saved for a whole Workspace sprint, before goals moved to each
+Project, stay readable (`WORKSPACE#<id>` / `SPRINT#<start date>`,
+`GET /workspaces/:id/sprints?from=&to=`) and show above the Projects'
+goals. They can't be set any more.
 
 ## Screens (web and phone)
 
 - **Sprints**, a view of a Workspace's page (web) or dashboard (phone),
   with two tabs:
-  - **This sprint**: its quarter, number, dates and goal; a Lead filter
+  - **This sprint**: its quarter, number, dates and each Project's goal; a Lead filter
     (Everyone, or one person who leads tasks in it); then Overdue, each of
     its 14 days with what's due, today marked, and Any day this sprint.
   - **This quarter**: the six sprints and the planning week, each with
-    its dates, planning day and goal or "Not picked yet"; the one today is
-    in is marked Now. Owners and Managers set goals here too.
+    its dates, planning day and each Project's goal or "Not picked yet";
+    the one today is in is marked Now.
 - **The Workspace dashboard's This sprint card** replaces the rolling
-  two-week sprint there: the current sprint's dates, goal and how many
+  two-week sprint there: the current sprint's dates, each Project's goal and how many
   tasks are in it, opening the Sprints view.
-- One `SprintHeader` (name, dates, goal) and one `SprintRow` (a quarter's
-  sprint or planning week) per app, with `SprintGoalLine` for showing and
-  setting a goal.
+- One `SprintHeader` (name, dates, goals) and one `SprintRow` (a quarter's
+  sprint or planning week) per app, with `ProjectGoals` listing each
+  Project's goal and `SprintGoalLine` showing one goal, and setting it on
+  a Project's List.
 
 ## Not built yet
 

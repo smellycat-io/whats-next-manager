@@ -197,7 +197,7 @@ export function AppShell({ tasksState, filter, onSignOut, children }: AppShellPr
         </button>
       </nav>
       <main className="content">{children}</main>
-      <UndoMessage task={tasksState.justDone} onUndo={tasksState.undoJustDone} />
+      <UndoMessage offer={tasksState.undoOffer} onUndo={tasksState.undoLast} />
     </div>
   );
 }
