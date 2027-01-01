@@ -17,7 +17,7 @@ import { SpacesMenu } from "../dashboard/SpacesMenu";
 import { DesksCard } from "../desks/DesksCard";
 import { ChatCard } from "../dashboard/ChatCard";
 import { SprintCard } from "../dashboard/SprintCard";
-import { CurrentSprintCard } from "../dashboard/CurrentSprintCard";
+import { SprintDashboard } from "../dashboard/SprintDashboard";
 import type { TasksState } from "../tasks/useTasks";
 import { budgetHash } from "./BudgetPage";
 import { BudgetComingSoonCard, GoalsComingSoonCard } from "./ComingSoon";
@@ -35,27 +35,34 @@ interface DashboardPageProps {
   onOpenQuestions: () => void;
   /** Opens a Workspace's sprint calendar (SPRINTS.md). */
   onOpenSprints?: () => void;
+  /** Opens the page's List; on a Project, on its Epics side with `epics`. */
+  onOpenList?: (side?: "epics") => void;
+  /** Opens planning on a Workspace Project's List, for someone who can edit its tasks (SPRINT-PLANNING.md). */
+  onPlanSprint?: (startDate: string) => void;
   /** Whether the person may add Projects (on a Workspace) or programs (on a shared Project's tracker) here. */
   canAddProjects?: boolean;
   canAddPrograms?: boolean;
 }
 
 /**
- * A space's dashboard (BUDGETS.md, Dashboards). Home, a Workspace and a
- * Project have the same cards: the manager prompt, the spaces menu (a
- * Workspace's and Project's Desks in its place, DESKS.md), the
- * two-week sprint (on a Workspace, its current sprint, SPRINTS.md), open questions, project (or program) cards, the
- * calendar, the budget preview and the chat. An Area (AREAS.md,
- * Dashboard) puts what's filed under it at the top, has Goals and habits
- * in place of open questions, and no chat.
+ * A space's dashboard (BUDGETS.md, Dashboards). Home and a Project outside
+ * a Workspace have the manager prompt, the spaces menu (Desks on a
+ * Project, DESKS.md), the two-week sprint, open questions, project (or
+ * program) cards, the calendar, the budget preview and the chat. An Area
+ * (AREAS.md, Dashboard) puts what's filed under it at the top, has Goals
+ * and habits in place of open questions, and no chat. A Workspace and its
+ * Projects follow the Workspace's sprint instead (Sprint dashboards).
  */
-export function DashboardPage({ of, tasksState, currentUserId, canSeeBudget, onOpenTask, onOpenChats, onOpenQuestions, onOpenSprints, canAddProjects, canAddPrograms }: DashboardPageProps) {
+export function DashboardPage({ of, tasksState, currentUserId, canSeeBudget, onOpenTask, onOpenChats, onOpenQuestions, onOpenSprints, onOpenList, onPlanSprint, canAddProjects, canAddPrograms }: DashboardPageProps) {
   const { allTasks, directory, updateTask, refresh, createProject, showProject, showWorkspace } = tasksState;
   const today = localToday();
   const space: DriveSpace = of.kind === "home" ? { kind: "home", id: "me" } : of;
   const { scope, tasks, trackers, groups, error, reloadTrackers } = useSpaceQuestions(of, tasksState);
   const workspace = of.kind === "workspace" ? directory.workspace(of.id) : undefined;
   const area = of.kind === "area" ? directory.area(of.id) : undefined;
+  const project = of.kind === "project" ? directory.project(of.id) : undefined;
+  // The Workspace whose fixed sprint the page follows: its own, or its Project's.
+  const sprintWorkspace = workspace ?? (project?.shared && project.workspaceId ? directory.workspace(project.workspaceId) : undefined);
   const add = area
     ? { label: "Add project", form: () => <AddProjectToArea area={area} createProject={createProject} /> }
     : workspace && canAddProjects
@@ -81,42 +88,73 @@ export function DashboardPage({ of, tasksState, currentUserId, canSeeBudget, onO
     />
   );
 
+  const manager = <ManagerPrompt space={space} kind={of.kind} shared={of.kind === "workspace" || of.kind === "project"} currentUserId={currentUserId} onOpenChats={onOpenChats} onChanged={() => void refresh()} />;
+  const desks = (of.kind === "workspace" || of.kind === "project") && (
+    <DesksCard space={{ kind: of.kind, id: of.id }} spaceName={(workspace?.name ?? project?.name) ?? ""} canEdit={mayEditDesks({ kind: of.kind, id: of.id }, directory)} />
+  );
+  const questions = <QuestionsPreview groups={groups} directory={directory} onOpen={onOpenQuestions} />;
+  const budgetCard = !budgetOn ? <BudgetComingSoonCard /> : budget && <BudgetPreview budget={budget} href={budgetHash(of.kind === "home" ? null : of)} />;
+  const chat = !area && <ChatCard of={of} directory={directory} currentUserId={currentUserId} />;
+
+  if (sprintWorkspace && (of.kind === "workspace" || of.kind === "project")) {
+    return (
+      <>
+        {error && <p className="status error">{error}</p>}
+        <SprintDashboard
+          of={{ kind: of.kind, id: of.id }}
+          workspace={sprintWorkspace}
+          tasks={tasks}
+          tasksState={tasksState}
+          currentUserId={currentUserId}
+          cards={{
+            manager,
+            questions,
+            projects: cards,
+            desks,
+            calendar: (sprint) => <CalendarCard tasks={tasks} deadlines={deadlines} today={today} onOpenTask={onOpenTask} sprint={sprint} />,
+            chat,
+            budget: budgetCard,
+          }}
+          onOpenTask={onOpenTask}
+          onOpenList={() => onOpenList?.()}
+          onOpenSprints={() => onOpenSprints?.()}
+          onPlanSprint={onPlanSprint}
+          onSeeEpics={() => onOpenList?.("epics")}
+        />
+      </>
+    );
+  }
+
   return (
     <div className="dashboard-grid">
       <div className="dashboard-wide">
-        <ManagerPrompt space={space} kind={of.kind} shared={of.kind === "workspace" || of.kind === "project"} currentUserId={currentUserId} onOpenChats={onOpenChats} onChanged={() => void refresh()} />
+        {manager}
         {of.kind === "home" && <SpacesMenu items={spaceItems(allTasks, directory)} directory={directory} />}
-        {(of.kind === "workspace" || of.kind === "project") && (
-          <DesksCard space={{ kind: of.kind, id: of.id }} spaceName={(of.kind === "workspace" ? workspace?.name : directory.project(of.id)?.name) ?? ""} canEdit={mayEditDesks({ kind: of.kind, id: of.id }, directory)} />
-        )}
+        {desks}
         {error && <p className="status error">{error}</p>}
         {area && cards}
       </div>
       <div className="dashboard-main">
-        {workspace && onOpenSprints ? (
-          <CurrentSprintCard workspace={workspace} projects={directory.projectsInWorkspace(workspace.id)} tasks={tasks} onOpenSprints={onOpenSprints} />
-        ) : (
-          <SprintCard
-            lists={sprintLists(tasks, scope, directory, currentUserId, today)}
-            today={today}
-            contextOf={(task) => contextOf(task, scope, directory)}
-            onOpenTask={onOpenTask}
-            onComplete={(taskId) => void updateTask(taskId, statusChange("Done"))}
-          />
-        )}
+        <SprintCard
+          lists={sprintLists(tasks, scope, directory, currentUserId, today)}
+          today={today}
+          contextOf={(task) => contextOf(task, scope, directory)}
+          onOpenTask={onOpenTask}
+          onComplete={(taskId) => void updateTask(taskId, statusChange("Done"))}
+        />
         {area ? (
           <GoalsComingSoonCard />
         ) : (
           <>
-            <QuestionsPreview groups={groups} directory={directory} onOpen={onOpenQuestions} />
+            {questions}
             {cards}
           </>
         )}
       </div>
       <div className="dashboard-side">
         <CalendarCard tasks={tasks} deadlines={deadlines} today={today} onOpenTask={onOpenTask} />
-        {!budgetOn ? <BudgetComingSoonCard /> : budget && <BudgetPreview budget={budget} href={budgetHash(of.kind === "home" ? null : of)} />}
-        {!area && <ChatCard of={of} directory={directory} currentUserId={currentUserId} />}
+        {budgetCard}
+        {chat}
       </div>
     </div>
   );

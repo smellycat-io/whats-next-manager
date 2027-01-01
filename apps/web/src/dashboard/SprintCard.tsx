@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { Task } from "life-dashboard-shared-types";
 import { dayLabel, nextTask, rangeLabel, sprintDays, sprintEndLine, sprintWeeks, type SprintList } from "life-dashboard-task-rules";
+import { DashTaskRow, NextCard } from "./DashTask";
 import { Switcher } from "./Switcher";
 import { Heading } from "../layout/Heading";
 
@@ -39,18 +40,7 @@ export function SprintCard({ lists, today, contextOf, onOpenTask, onComplete }: 
         </div>
       </header>
       <Switcher label="Sprint lists" options={lists.map(({ key, label, tasks }) => ({ key, label, count: tasks.length }))} index={lists.indexOf(list)} onChange={setIndex} />
-      {next && (
-        <div className="next-card">
-          <div className="next-card-text">
-            <span className="next-label">Next</span>
-            <strong>{next.name}</strong>
-            <span className="next-detail">Due today · {contextOf(next)}</span>
-          </div>
-          <button type="button" className="next-action" onClick={() => onOpenTask(next.id)}>
-            Open task
-          </button>
-        </div>
-      )}
+      {next && <NextCard task={next} detail={`Due today · ${contextOf(next)}`} onOpenTask={onOpenTask} />}
       {weeks.length > 0 && (
         <div className="sprint-weeks">
           {weeks.map((week) => (
@@ -71,15 +61,14 @@ function SprintWeek({ label, tasks, today, contextOf, onOpenTask, onComplete }: 
       <Heading level={3}>{label}</Heading>
       <ul className="dash-rows">
         {shown.map((task) => (
-          <li key={task.id}>
-            <button type="button" className="mark-done" aria-label={`Mark "${task.name}" done`} onClick={() => onComplete(task.id)} />
-            <button type="button" className="dash-row-main" onClick={() => onOpenTask(task.id)}>
-              <span>{task.name}</span>
-              <span className={`dash-row-detail${task.deadline !== null && task.deadline.slice(0, 10) < today ? " overdue" : ""}`}>
-                {task.deadline !== null ? dayLabel(task.deadline, today) : "No date"} · {contextOf(task)}
-              </span>
-            </button>
-          </li>
+          <DashTaskRow
+            key={task.id}
+            task={task}
+            detail={`${task.deadline !== null ? dayLabel(task.deadline, today) : "No date"} · ${contextOf(task)}`}
+            overdue={task.deadline !== null && task.deadline.slice(0, 10) < today}
+            onOpenTask={onOpenTask}
+            onComplete={onComplete}
+          />
         ))}
       </ul>
       {tasks.length > SHOWN && (

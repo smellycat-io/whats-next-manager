@@ -68,9 +68,10 @@ goals. They can't be set any more.
   - **This quarter**: the six sprints and the planning week, each with
     its dates, planning day and each Project's goal or "Not picked yet";
     the one today is in is marked Now.
-- **The Workspace dashboard's This sprint card** replaces the rolling
-  two-week sprint there: the current sprint's dates, each Project's goal and how many
-  tasks are in it, opening the Sprints view.
+- **The Workspace and Project dashboards** follow the fixed sprint in
+  place of the rolling two-week one: This sprint, Tasks this sprint and
+  Epics in this sprint (BUDGETS.md, Sprint dashboards). The Workspace's
+  This sprint card opens the Sprints view.
 - One `SprintHeader` (name, dates, goals) and one `SprintRow` (a quarter's
   sprint or planning week) per app, with `ProjectGoals` listing each
   Project's goal and `SprintGoalLine` showing one goal, and setting it on
@@ -78,7 +79,7 @@ goals. They can't be set any more.
 
 ## Not built yet
 
-Stand Up, the personal sprint overlay, capacity, a planning flow, "what's
+Stand Up, the personal sprint overlay, capacity, "what's
 holding the Workspace back", quarterly goals, changing the anchor in the
 app, and the rolling 14-day window in list ordering (it still decides when
 a deadline outranks priority, `ARCHITECTURE.md`).
