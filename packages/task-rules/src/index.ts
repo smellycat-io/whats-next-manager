@@ -14,6 +14,7 @@ export * from "./moves";
 export * from "./planning";
 export * from "./epic-list";
 export * from "./sprint-list";
+export * from "./sprint-dashboard";
 export * from "./task-views";
 export * from "./time";
 export * from "./tracker";

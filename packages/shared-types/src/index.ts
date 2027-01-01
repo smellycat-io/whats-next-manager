@@ -306,8 +306,6 @@ export interface Workspace {
   role: ProjectRole;
   /** The caller's own place for it on their Priority Ladder, if they've given one. */
   priorityLevelId: string | null;
-  /** The Area the caller filed it under: none or one, private to them (AREAS.md, Filing). */
-  areaIds: string[];
   /** The Monday its first sprint starts (SPRINTS.md), or null for the shared default. */
   sprintAnchor: string | null;
 }

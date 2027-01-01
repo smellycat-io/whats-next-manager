@@ -4,7 +4,7 @@ import { TableItem, deleteItem, getItem, projectPk, putItem, queryByPk, updateIt
 import { METADATA_SK, sortKeys } from "../db/keys";
 import { badRequest, conflict, notFound } from "../http/errors";
 import type { Account } from "../auth/account";
-import { join } from "./members";
+import { join, listMembers } from "./members";
 import { ProjectRole, canBeAssigned, projectRole } from "./project-roles";
 import { projectScope } from "./scopes";
 import { workspaceProjectIds } from "./workspace-projects";
@@ -50,7 +50,7 @@ export function toSharedProject(projectId: string, metadata: TableItem, role: Pr
   return {
     id: projectId,
     name: metadata.name,
-    areaIds: filedUnder(membership),
+    areaIds: filedUnder(membership, metadata),
     isWorkRole: false,
     marketRateMin: null,
     marketRateMax: null,
@@ -62,7 +62,7 @@ export function toSharedProject(projectId: string, metadata: TableItem, role: Pr
   };
 }
 
-/** Where a new shared Project goes: who owns it, under which of their Areas, and in which Workspace, if any. */
+/** Where a new shared Project goes: who owns it, under which of their Areas (none in a Workspace), and in which Workspace, if any. */
 export interface NewSharedProject {
   name: string;
   ownerId: string;
@@ -91,7 +91,7 @@ export async function startSharedProject(projectId: string, { name, ownerId, own
   await putItem(metadata);
   if (workspaceId) await putItem({ pk: workspacePk(workspaceId), sk: sortKeys.project.for(projectId), type: "WORKSPACE_PROJECT", name });
   await join(projectScope(projectId), ownerId, owner, "owner", "direct");
-  const membership = await updateItem(userPk(ownerId), sortKeys.projectMembership.for(projectId), { areaIds });
+  const membership = await updateItem(userPk(ownerId), sortKeys.projectMembership.for(projectId), { areaIds: workspaceId ? [] : areaIds });
   return toSharedProject(projectId, metadata, "owner", membership);
 }
 
@@ -110,6 +110,11 @@ export async function moveIntoWorkspace(projectId: string, workspaceId: string, 
   if (metadata.workspaceId) throw conflict("The Project is already in a Workspace");
   const updated = (await updateItem(projectPk(projectId), METADATA_SK, { workspaceId })) as TableItem;
   await putItem({ pk: workspacePk(workspaceId), sk: sortKeys.project.for(projectId), type: "WORKSPACE_PROJECT", name: metadata.name });
+  // It leaves every Area it was filed under (AREAS.md, Filing).
+  for (const member of await listMembers(projectScope(projectId))) {
+    const lookup = await getItem(userPk(member.userId), sortKeys.projectMembership.for(projectId));
+    if (lookup && filedUnder(lookup).length) await updateItem(lookup.pk, lookup.sk, { areaIds: [] });
+  }
   return toSharedProject(projectId, updated, "owner", await getItem(userPk(userId), sortKeys.projectMembership.for(projectId)));
 }
 

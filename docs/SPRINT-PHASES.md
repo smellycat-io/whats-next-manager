@@ -15,7 +15,7 @@ before it is merged to `stage`.
 | 6 | Not named yet | Quarterly planning | Not ready |
 
 **Phases 1 to 5 are on production** (January 1, 2027), and so is turning a
-task into an epic. Next: the fixes on `fix/sprint-board-and-planning`, then
+task into an epic. So are the sprint board and planning fixes (#295). Next:
 the Workspace and Project dashboards, then quarterly planning.
 
 ## Rules for every phase

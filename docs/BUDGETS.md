@@ -19,9 +19,11 @@ The API and the manager are unchanged.
 
 ## Dashboards
 
-Home's, a Workspace's and a Project's dashboards have the same cards, in
-this order. Each covers the space and everything under it; Home's covers
-everything the person can see (HOME.md).
+Home's dashboard, and a Project's outside a Workspace, have these cards,
+in this order. Each covers the space and everything under it; Home's
+covers everything the person can see (HOME.md). A Workspace and its
+Projects have the same cards in another order, on the Workspace's fixed
+sprint (Sprint dashboards, below).
 
 **Ask your manager.** A box that sends to the space's manager (Home's
 manager on Home), with an attach button and two or three suggested
@@ -67,8 +69,7 @@ personal project's item).
 **Two-week sprint.** Tasks due in the next 14 days, plus overdue ones,
 in the usual order (ARCHITECTURE.md, Sprint deadlines come before
 importance). The sprint is a rolling 14 days from today, not a fixed
-sprint, on Home, Areas and Projects. A Workspace's dashboard shows its
-current fixed sprint instead (`SPRINTS.md`). It has several lists, switched with chips and previous and next
+sprint, on Home, Areas and Projects outside a Workspace. It has several lists, switched with chips and previous and next
 arrows: **Your tasks**, **All tasks**, then one per context: each
 Workspace and Area on Home, each Project in a Workspace, each program in
 a Project (by `programId`). Each list splits into this week and next
@@ -154,6 +155,56 @@ tracker question's parts as bullets under its row's name. **Answer**
 opens a four-line box with Save answer and Cancel. **Copy all as one
 message** opens the phone's share sheet with `questionsMessage`.
 
+## Sprint dashboards
+
+A Workspace's dashboard and its Projects' follow the Workspace's fixed
+sprint (SPRINTS.md), on the web. The phone keeps the cards above until
+its boards are drawn; the rules are shared (task-rules
+`sprint-dashboard.ts`, app-hooks `useSprintDashboard`). Wireframes:
+"Dashboards to build", version 2.
+
+The main column has This sprint, Tasks this sprint, Epics in this
+sprint, Projects (Programs on a Project) and Desks. The side has Ask your
+manager, Open questions, the calendar, the chat and the budget. Those
+last cards, Projects, Programs and Desks work as described above.
+
+**This sprint.** The sprint's dates and which of its 14 days today is. In
+a planning week it says there's no sprint this week and when the next one
+starts, and shows the next one. A Workspace's card has a row for each
+Project: its goal, open and done, its open questions (in the open
+questions' colors) and Planned or Not planned yet. A row opens that
+Project, and the header links to the sprint calendar. A Project's card
+shows the same for itself, who planned it and when ("Planned by Dana on
+December 29. The team approved it."), and, until it's planned, **Plan
+this sprint** for anyone who can edit tasks, which opens planning on its
+List. Open and done are counted as the List counts them (`sprintTally`):
+open tasks in the sprint, and tasks done in its days. A sprint's open
+questions aren't open.
+
+**Tasks this sprint.** Only tasks in the sprint, in two lists: **Your
+tasks**, then **All tasks**. Your tasks starts with **Next**, the first
+of them not waiting on anything, in My tasks' order on a Workspace and
+the team's order on a Project. Up to five rows in all, then a link to
+the List. Someone who can edit a task can mark it done here, with Undo.
+
+**Epics in this sprint.** The open epics with a task in the sprint, as
+the List counts them (open there, or done in its days), each once, in the first group that fits: All tasks done,
+Waiting, Closest to done (one epic, the furthest along of the rest), and
+Moving. They show as Closest to done, Moving, Waiting, All tasks done.
+Each row has done out of total with a bar, its Project, its owner, how
+many of its tasks are in the sprint, and what's next or what it's
+waiting on (`epicSummary`). One whose tasks are all done says to close
+it on its page. Epics closed during the sprint are under a fold, and a
+line says how many other open epics have nothing in the sprint. **See
+all epics** opens a Project's List on its Epics side; on a Workspace,
+which has no page for all its epics, it opens the card to list them.
+
+**Calendar.** The sprint's 14 days, the next sprint's in a planning
+week.
+
+Home and Areas keep the rolling 14 days. Nothing about quarterly
+planning shows yet.
+
 ## Budget page
 
 **Budget** is in the sidebar, under Home and To-dos (`#budget`). Scope
@@ -194,7 +245,8 @@ Each dashboard's total is its own lines plus the parts under it:
 - **Project:** its programs, and its tasks in no program.
 - **Workspace:** its tracker's programs (lines only), and its Projects.
 - **Area:** the projects filed under it (personal ones, and shared ones
-  you filed there), and its tasks in none of those.
+  in no Workspace that you filed there), and its tasks in none of those.
+  A Workspace's Projects are never in an Area's budget (AREAS.md, Filing).
 
 A project filed under two Areas counts in both Areas.
 

@@ -47,8 +47,8 @@ tasks filed under it.
 
 A Deadlines tab after Kanban on every Workspace, Project and Area (web,
 wireframes p17; `apps/web/src/deadlines/`). A Workspace's tab also shows
-its Projects' deadlines; an Area's those of the spaces filed under it, a
-filed Workspace's Projects included (`deadlineSpaces` in task-rules). Each
+its Projects' deadlines; an Area's those of the projects filed under it,
+never a Workspace's (`deadlineSpaces` in task-rules). Each
 is loaded from its own space, so its permissions apply, and a card says
 which space it's in when that isn't the page's own.
 

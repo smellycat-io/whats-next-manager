@@ -11,7 +11,6 @@ import { workspaceScope } from "./scopes";
 import { forgetChannelsFor } from "./channels";
 import { forgetWorkspaceWaiting } from "./chat-listening";
 import { deleteWorkspaceChats } from "./private-chats";
-import { filedUnder } from "./areas";
 
 /**
  * A Workspace as the API returns it; `lookup` is the caller's own
@@ -24,7 +23,6 @@ export function toWorkspace(workspaceId: string, metadata: TableItem, role: Proj
     name: metadata.name,
     role,
     priorityLevelId: (lookup?.priorityLevelId as string | undefined) ?? null,
-    areaIds: filedUnder(lookup),
     sprintAnchor: (metadata.sprintAnchor as string | undefined) ?? null,
   };
 }

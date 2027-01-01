@@ -8,6 +8,7 @@ export * from "./useEpics";
 export * from "./useEpicComments";
 export * from "./usePlaceOrders";
 export * from "./useSprintGoals";
+export * from "./useSprintDashboard";
 export * from "./useSprintPlaces";
 export * from "./useTaskUpdates";
 export * from "./useTrackers";
