@@ -7,6 +7,7 @@ import { useServices } from "../services";
 import { StatusMessage } from "../StatusMessage";
 import { spacing } from "../theme";
 import { KanbanBoard } from "./KanbanBoard";
+import { SprintPlanningScreen } from "../sprints/SprintPlanningScreen";
 import { DeadlinePopup } from "./DeadlinePopup";
 import { useMoveSetup } from "./moveSetup";
 import { PeopleSwitch } from "./PeopleSwitch";
@@ -36,12 +37,14 @@ interface ProjectSprintPageProps {
 export function ProjectSprintPage({ project, workspace, tasks, directory, shows, searching, view, onOpen, onComplete, onMove, onUpdate, onRefresh }: ProjectSprintPageProps) {
   const { api } = useServices();
   const [person, setPerson] = useState(EVERYONE);
+  // The sprint being planned, if any (SPRINT-PLANNING.md).
+  const [planning, setPlanning] = useState<string | null>(null);
   const setup = useMoveSetup();
   const own = tasks.filter((task) => task.projectId === project.id);
   const places = useSprintPlaces(api, project, workspace, own, (task) => shows(task) && ledByChoice(task, person), setup);
   if (!places) return null;
   const canEdit = directory.canEdit({ projectId: project.id });
-  const listProps: SprintListProps = { places, tasks, directory, searching, canEdit, onOpen, onComplete, onUpdate, onRefresh };
+  const listProps: SprintListProps = { places, tasks, directory, searching, canEdit, onOpen, onComplete, onUpdate, onRefresh, onPlan: setPlanning };
   const thisSprint = places.shown.thisSprint;
   return (
     <View style={styles.page}>
@@ -64,6 +67,17 @@ export function ProjectSprintPage({ project, workspace, tasks, directory, shows,
             doneSince: thisSprint.sprint.start,
             footer: <SprintFooter {...listProps} />,
           }}
+        />
+      ) : planning ? (
+        <SprintPlanningScreen
+          places={places}
+          startDate={planning}
+          projectId={project.id}
+          workspaceId={workspace.id}
+          people={directory.membersOf(project.id)}
+          onUpdate={onUpdate}
+          onOpen={onOpen}
+          onClose={() => setPlanning(null)}
         />
       ) : (
         <SprintList {...listProps} />

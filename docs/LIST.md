@@ -18,8 +18,8 @@ web and phone: dragging a task to any section or spot, Move (on each web
 row, and on the phone's task screen), the deadline pop-up, one Undo for
 place, status, order and deadline, bringing a task into a planned sprint
 and telling the team, and the My tasks order. Its rules are task-rules
-`moves.ts`. Sprint planning, epics on the List and quarterly planning
-aren't built yet: what those parts do today is in `ARCHITECTURE.md`
+`moves.ts`. **Phase 4, sprint planning, is built** (`SPRINT-PLANNING.md`).
+Epics on the List and quarterly planning aren't built yet: what those parts do today is in `ARCHITECTURE.md`
 (To-Dos view switcher, Reordering by hand, Done and Undo), `SPRINTS.md`
 and `EPICS.md`.
 
@@ -430,10 +430,8 @@ New. The names are suggestions.
 - **Workspace**, and each **Project**: which quarters have been planned. The
   List reads the Project's.
 - **Project and sprint**: its sprint goal, whether that Project has
-  planned that sprint, who finished it and when. Sprint planning marks it. Until sprint
-  planning is built, no sprint counts as planned. So anyone who can edit tasks
-  can move any task in, and the only open questions are tasks that rolled over
-  and are due in the sprint.
+  planned that sprint, who finished it and when. Sprint planning marks it
+  (`SPRINT-PLANNING.md`).
 - A quarter counts as not planned until someone finishes planning it. Don't
   mark any as planned by hand.
 - **Order**: one item per Project and place, holding `taskIds`, in the

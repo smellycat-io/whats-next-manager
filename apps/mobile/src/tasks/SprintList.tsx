@@ -3,6 +3,7 @@ import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from "r
 import type { Task, TaskInput } from "life-dashboard-shared-types";
 import { type SprintSection, type TaskDirectory, answerQuestion, placeKey, questionReason, rangeLabel, rolledOverLabel, sprintCounts, statusChange, waitingLookup, withoutUnsorted } from "life-dashboard-task-rules";
 import type { SprintPlaces } from "life-dashboard-app-hooks";
+import { Button } from "../Button";
 import { SprintGoalLine } from "../sprints/SprintGoalLine";
 import { colors, QUESTION_BORDER, QUESTION_BUTTON, QUESTION_TONE, radiusPill, spacing, type } from "../theme";
 import { useDragReorder } from "../useDragReorder";
@@ -23,6 +24,8 @@ export interface SprintListProps {
   onComplete: (task: Task) => void;
   onUpdate: (task: Task, fields: TaskInput) => void;
   onRefresh: () => Promise<void>;
+  /** Opens planning for a sprint the team can plan (SPRINT-PLANNING.md, Starting). */
+  onPlan: (startDate: string) => void;
 }
 
 /** Which sections are open, and where rows drag, shared by the List and Kanban's foot. */
@@ -86,6 +89,7 @@ export function SprintList(props: SprintListProps) {
         count={sprintCounts(each.tasks.length, current ? shown.done.length : 0)}
         {...sections.place(key, [...each.tasks, ...each.questions, ...each.backlog], startsOpen)}
       >
+        {canEdit && places.plannable.includes(sprint.start) && <Button label="Plan this sprint" onPress={() => props.onPlan(sprint.start)} />}
         <Text style={styles.dates}>{rangeLabel(sprint.start, sprint.end)}</Text>
         <SprintGoalLine goal={places.goalOf(sprint.start)} onSave={canEdit ? (goal) => places.saveGoal(sprint.start, goal) : undefined} />
         {!each.planned && questions}

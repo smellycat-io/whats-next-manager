@@ -22,9 +22,14 @@ export function UndoMessage({ offer, onUndo }: UndoMessageProps) {
   return (
     <View style={styles.message} accessibilityLiveRegion="polite">
       <Text style={styles.text} numberOfLines={1}>
-        {offer.text}: <Text style={styles.name}>{task.name}</Text>
+        {offer.text}
+        {task && (
+          <>
+            : <Text style={styles.name}>{task.name}</Text>
+          </>
+        )}
       </Text>
-      <Pressable accessibilityRole="button" accessibilityLabel={`Undo: ${offer.text}, "${task.name}"`} hitSlop={spacing.md} onPress={onUndo}>
+      <Pressable accessibilityRole="button" accessibilityLabel={task ? `Undo: ${offer.text}, "${task.name}"` : `Undo: ${offer.text}`} hitSlop={spacing.md} onPress={onUndo}>
         <Text style={styles.undo}>Undo</Text>
       </Pressable>
     </View>
