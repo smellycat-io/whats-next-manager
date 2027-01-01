@@ -56,6 +56,7 @@ describe("where an epic stands", () => {
     const summary = epicSummary(trust, epicTasks(trust, tasks), tasks, directory);
     expect(summary.progress).toEqual({ done: 1, total: 4 });
     expect(progressLabel(summary.progress)).toBe("1 of 4 done");
+    expect(progressLabel({ done: 0, total: 0 })).toBe("No tasks yet");
   });
 
   it("takes the first open task in its order that isn't waiting as the next step", () => {

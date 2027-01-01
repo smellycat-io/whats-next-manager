@@ -50,9 +50,9 @@ function epicProgress(tasks: Task[]): EpicProgress {
   return { done: tasks.filter((task) => task.completed).length, total: tasks.length };
 }
 
-/** "2 of 6 done". */
+/** "2 of 6 done", or "No tasks yet" for an epic with none. */
 export function progressLabel({ done, total }: EpicProgress): string {
-  return `${done} of ${total} done`;
+  return total === 0 ? "No tasks yet" : `${done} of ${total} done`;
 }
 
 export interface EpicWaiting {

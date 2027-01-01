@@ -216,10 +216,10 @@ export type ProjectRole = (typeof PROJECT_ROLES)[number];
  * invites. projects: making Projects in a Workspace. manager: asking the
  * AI manager. chat: a Workspace's #general (CHAT.md); viewers read it.
  * settings: renaming, deleting and the manager's model; view is just being
- * on the space. sprints: a Workspace's sprint goals (SPRINTS.md). epics:
+ * on the space. epics:
  * a Workspace's epics (EPICS.md); putting a task in one takes the tasks' edit.
  */
-export const SECTIONS = ["tasks", "documents", "programs", "assets", "budget", "people", "projects", "manager", "chat", "settings", "sprints", "epics"] as const;
+export const SECTIONS = ["tasks", "documents", "programs", "assets", "budget", "people", "projects", "manager", "chat", "settings", "epics"] as const;
 export type Section = (typeof SECTIONS)[number];
 export type AccessLevel = "none" | "view" | "edit";
 
@@ -234,16 +234,15 @@ const row = (tasks: AccessLevel, documents: AccessLevel, tracker: [AccessLevel, 
   manager: "edit" as AccessLevel,
   chat: "edit" as AccessLevel,
   settings: "view" as AccessLevel,
-  sprints: "view" as AccessLevel,
   epics: "view" as AccessLevel,
   ...rest,
 });
 
 /** What each role can do in each section (PERMISSIONS.md, Roles). */
 export const ROLE_ACCESS: Record<ProjectRole, Record<Section, AccessLevel>> = {
-  owner: row("edit", "edit", ["edit", "edit"], "edit", { people: "edit", projects: "edit", settings: "edit", sprints: "edit", epics: "edit" }),
+  owner: row("edit", "edit", ["edit", "edit"], "edit", { people: "edit", projects: "edit", settings: "edit", epics: "edit" }),
   // Managers invite people, but never make or change owners.
-  manager: row("edit", "edit", ["edit", "edit"], "none", { people: "edit", projects: "edit", sprints: "edit", epics: "edit" }),
+  manager: row("edit", "edit", ["edit", "edit"], "none", { people: "edit", projects: "edit", epics: "edit" }),
   staff: row("edit", "edit", ["edit", "edit"], "none", { projects: "edit" }),
   finance: row("view", "view", ["view", "view"], "edit", {}),
   partner: row("edit", "view", ["view", "view"], "none", { manager: "none" }),
