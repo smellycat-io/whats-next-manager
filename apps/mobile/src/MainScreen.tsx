@@ -112,7 +112,7 @@ export function MainScreen({ onSignOut }: { onSignOut: () => void }) {
         <View style={styles.screen} accessibilityElementsHidden={Boolean(openTask)} importantForAccessibility={openTask ? "no-hide-descendants" : "auto"}>
           {editingLadder ? (
             <LadderScreen tasksState={tasksState} onBack={() => setEditingLadder(false)} />
-          ) : openEpic && tab === "home" ? (
+          ) : openEpic && (tab === "home" || tab === "todos") ? (
             withDeskNames(<EpicScreen key={openEpic.id} workspaceId={openEpic.workspaceId} epicId={openEpic.id} tasksState={tasksState} onOpenTask={openTaskScreen} onBack={() => setOpenEpic(null)} currentUserId={currentUserId} />)
           ) : openDesk && tab === "home" ? (
             withDeskNames(
@@ -173,7 +173,7 @@ export function MainScreen({ onSignOut }: { onSignOut: () => void }) {
               onOpenEpic={setOpenEpic}
             />
           )}
-          {tab === "todos" && <TodosScreen key={todosStart ? filterKey(todosStart) : "todos"} tasksState={tasksState} listVisits={listVisits} startAt={todosStart} onOpenTask={openTaskScreen} onSignOut={onSignOut} />}
+          {tab === "todos" && <TodosScreen key={todosStart ? filterKey(todosStart) : "todos"} tasksState={tasksState} onOpenEpic={setOpenEpic} currentUserId={currentUserId} listVisits={listVisits} startAt={todosStart} onOpenTask={openTaskScreen} onSignOut={onSignOut} />}
           {tab === "chat" && <ChatScreen workspaces={workspaces} chats={teamChats.chats} onChatsChanged={teamChats.reload} currentUserId={currentUserId} />}
           {tab === "budget" && (budgetOn ? <BudgetScreen scope={budgetScope} directory={directory} onScope={setBudgetScope} /> : <BudgetComingSoon />)}
         </View>

@@ -8,6 +8,8 @@ import { TextField } from "../TextField";
 import { colors, spacing, type } from "../theme";
 import { AddTaskBar } from "./AddTaskBar";
 import { FilingCheck } from "./FilingCheck";
+import type { Epic } from "life-dashboard-shared-types";
+import { EpicsCard } from "../epics/EpicsCard";
 import { SwipeLists, type TodosView } from "./SwipeLists";
 import type { ListVisits } from "./useListVisits";
 import type { TasksState } from "./useTasks";
@@ -16,6 +18,9 @@ import { Heading } from "../Heading";
 
 interface TodosScreenProps {
   tasksState: TasksState;
+  /** Opens an epic from a Workspace Project List's Epics side. */
+  onOpenEpic: (epic: Epic) => void;
+  currentUserId: string | null;
   listVisits: ListVisits;
   /** The list to open on, as when an Area is picked on a dashboard or a space's List is opened. */
   startAt?: TaskFilter;
@@ -29,7 +34,7 @@ const TODOS_VIEWS: { view: TodosView; label: string }[] = [
 ];
 
 /** The to-dos, as lists to swipe between. */
-export function TodosScreen({ tasksState, listVisits, startAt, onOpenTask, onSignOut }: TodosScreenProps) {
+export function TodosScreen({ tasksState, listVisits, startAt, onOpenTask, onOpenEpic, currentUserId, onSignOut }: TodosScreenProps) {
   const { tasks, allTasks, directory, loading, error, addTask, updateTask, refresh } = tasksState;
   // The search narrows every list to the open tasks that match (task-rules matchesSearch, as on the web).
   const [query, setQuery] = useState("");
@@ -62,6 +67,19 @@ export function TodosScreen({ tasksState, listVisits, startAt, onOpenTask, onSig
         <ActivityIndicator color={colors.accent} style={styles.loading} />
       ) : (
         <SwipeLists
+          epics={(project, side) =>
+            project.workspaceId && (
+              <EpicsCard
+                workspaceId={project.workspaceId}
+                place={{ kind: "project", id: project.id }}
+                newEpic={{ projectId: project.id, deskId: null }}
+                tasksState={tasksState}
+                currentUserId={currentUserId}
+                onOpen={onOpenEpic}
+                side={side}
+              />
+            )
+          }
           tasks={tasks}
           allTasks={allTasks}
           directory={directory}
