@@ -1,12 +1,13 @@
 import { getItem, updateItem } from "../db/client";
 import { sortKeys } from "../db/keys";
-import { notFound } from "../http/errors";
+import { isSprintStart } from "life-dashboard-task-rules";
+import { badRequest, notFound } from "../http/errors";
 import { pickDefinedFields } from "../http/request-body";
 import { assertAtMostOneWorkArea } from "./areas";
 import { assertValidDesk } from "./desks";
 import { assertValidEpic, logEpicChange, moveBetweenEpics, workspaceOfProject } from "./epics";
 import { recordFilingLesson, verdictOf } from "./filing-lessons";
-import { placeOfSavedTask } from "./task-places";
+import { placeDaysOf, placeOfSavedTask } from "./task-places";
 import { TaskTarget, assertFitsTarget, assertValidProgram, assertValidTaskFields } from "./task-create";
 import { type TaskFields, normalizeSubtasks, validBlockers } from "./tasks";
 
@@ -33,6 +34,7 @@ export const UPDATABLE_FIELDS = [
   "programId",
   "deskId",
   "epicId",
+  "reviewedFor",
 ] as const satisfies readonly (keyof TaskFields)[];
 
 /**
@@ -50,6 +52,7 @@ export async function updateTask(target: TaskTarget, taskId: string, body: Parti
   if ((await getItem(target.pk, sk))?.convertedToEpicId) throw notFound("Task");
   // Whether someone would be both the Lead and Involved depends on what it has now.
   const touchesPeople = body.assignedToUserId !== undefined || body.involvedUserIds !== undefined;
+  if (body.reviewedFor) await assertSprintStart(target, body.reviewedFor);
   await assertFitsTarget(target, body, touchesPeople ? await getItem(target.pk, sk) : undefined);
   const updates = pickDefinedFields(body, UPDATABLE_FIELDS);
   if (body.subtasks !== undefined) updates.subtasks = normalizeSubtasks(body.subtasks);
@@ -104,4 +107,10 @@ export async function updateTask(target: TaskTarget, taskId: string, body: Parti
     if (logsChanges) await logEpicChange(target.pk, taskId, workspaceId, target.actorUserId, epicBefore, body.epicId ?? null);
   }
   return updated;
+}
+
+/** A Reviewed mark is for one of the task's Workspace's sprints (SPRINT-PLANNING.md, Pick tasks). */
+async function assertSprintStart(target: TaskTarget, startDate: string): Promise<void> {
+  const days = target.sharedProjectId ? await placeDaysOf(target.sharedProjectId) : null;
+  if (!days || !isSprintStart(days.anchor, startDate)) throw badRequest("reviewedFor must be the first day of one of the Workspace's sprints");
 }

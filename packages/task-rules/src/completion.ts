@@ -23,13 +23,16 @@ export function undoDone(before: Pick<Task, "status">): TaskInput {
 }
 
 /** A change the apps offer to take back: what it did, the task as it was, and the changes that undo it. */
-export interface UndoOffer {
-  /** "Done", "Added to the sprint". */
-  text: string;
-  task: Task;
-  /** What to save on the task to take it back, or a step of its own, such as undoing a task turned into an epic. */
-  undo: TaskInput | (() => Promise<unknown>);
-}
+export type UndoOffer =
+  | {
+      /** "Done", "Added to the sprint". */
+      text: string;
+      task: Task;
+      /** What to save on the task to take it back, or a step of its own, such as undoing a task turned into an epic. */
+      undo: TaskInput | (() => Promise<unknown>);
+    }
+  /** A change that isn't one task's, such as finishing sprint planning: undone by a step of its own. */
+  | { text: string; task: null; undo: () => Promise<unknown> };
 
 const MOVED_TO: Record<string, string> = {
   sprint: "Added to the sprint",

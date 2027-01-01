@@ -388,6 +388,11 @@ export class ApiClient {
     return this.request("PUT", projectPath(projectId, `/sprints/${startDate}`), { goal });
   }
 
+  /** Finishes planning a Project's sprint, with the team's approval, or undoes it (SPRINT-PLANNING.md, Finishing planning). */
+  saveSprintPlanning(projectId: string, startDate: string, planned: boolean): Promise<ProjectSprint> {
+    return this.request("PUT", projectPath(projectId, `/sprints/${startDate}/planning`), planned ? { planned, teamApproved: true } : { planned });
+  }
+
   /** A Workspace Project's shared order of each place's tasks (LIST.md, Order). */
   listPlaceOrders(projectId: string): Promise<PlaceOrders> {
     return this.request("GET", projectPath(projectId, "/place-orders"));

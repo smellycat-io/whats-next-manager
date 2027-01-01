@@ -98,6 +98,8 @@ export interface TaskFields {
   epicId: string | null;
   /** On update only, for a Workspace Project's task: where it goes (LIST.md); stored with the status that place gives. */
   place: string;
+  /** A Workspace Project's task: the sprint whose planning last reviewed it (SPRINT-PLANNING.md), or null. */
+  reviewedFor: string | null;
 }
 
 /** Sort-key prefix shared by one task's TASK_UPDATE items, which sort by time. */
@@ -278,6 +280,7 @@ export function toTask(item: TableItem) {
     epicId: (item.epicId as string | undefined) ?? null,
     place: (item.place as string | undefined) ?? null,
     rolledOverFrom: (item.rolledOverFrom as string | null | undefined) ?? null,
+    reviewedFor: (item.reviewedFor as string | undefined) ?? null,
     ...(typeof item.reportId === "string" && { reportId: item.reportId }),
     agentClaimedBy: item.agentClaimedBy ?? null,
     agentClaimedAt: item.agentClaimedAt ?? null,

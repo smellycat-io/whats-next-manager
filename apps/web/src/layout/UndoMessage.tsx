@@ -17,7 +17,12 @@ export function UndoMessage({ offer, onUndo }: UndoMessageProps) {
       {offer && (
         <div className="undo-message">
           <span className="undo-message-text">
-            {offer.text}: <strong>{offer.task.name}</strong>
+            {offer.text}
+            {offer.task && (
+              <>
+                : <strong>{offer.task.name}</strong>
+              </>
+            )}
           </span>
           <button type="button" className="undo-message-button" onClick={onUndo}>
             Undo

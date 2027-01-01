@@ -18,6 +18,8 @@ import {
   narrowLayout,
   openUnsorted,
   parsePlace,
+  plannableSprints,
+  plannedEarly,
   placeTask,
   quarterOf,
   rolledOverPlace,
@@ -54,12 +56,17 @@ export interface SprintPlaces {
   days: PlaceDays;
   goalOf: (startDate: string) => string | null;
   saveGoal: (startDate: string, goal: string) => Promise<boolean>;
+  /** The sprints the team can plan today (SPRINT-PLANNING.md, Starting). */
+  plannable: string[];
+  /** Finishes planning a sprint, with one Undo that tells no one. */
+  finishPlanning: (startDate: string) => Promise<boolean>;
   /**
    * Drops a task at a spot in a place (LIST.md, Moving a task): its own
    * place reorders it for the whole team, another moves it there. A move
-   * past its deadline waits for `answer`.
+   * past its deadline waits for `answer`, unless the deadline's answer is
+   * given, as sprint planning does.
    */
-  move: (taskId: string, place: string, spot: DropTarget) => void;
+  move: (taskId: string, place: string, spot: DropTarget, answer?: DeadlineAnswer) => void;
   /** Move's Up and Down, among the tasks shown. */
   step: (taskId: string, step: "up" | "down") => void;
   /** Every sprint and backlog Move offers. */
@@ -97,7 +104,14 @@ export function useSprintPlaces(api: ApiClient, project: Project | undefined, wo
 
   const own = [...(projectSprints.sprints.get(projectId)?.values() ?? [])];
   // Nothing marks a quarter planned yet: quarterly planning isn't built.
-  const days: PlaceDays = { anchor, today, plannedSprints: new Set(own.filter((each) => each.planned).map((each) => each.startDate)), plannedQuarters: new Set() };
+  const planned = own.filter((each) => each.planned);
+  const days: PlaceDays = {
+    anchor,
+    today,
+    plannedSprints: new Set(planned.map((each) => each.startDate)),
+    plannedEarly: new Set(planned.filter((each) => plannedEarly(each.plannedAt, each.startDate)).map((each) => each.startDate)),
+    plannedQuarters: new Set(),
+  };
   const orders = placeOrders.ordersOf(projectId);
   const placed = tasks.map((task) => (moving.has(task.id) ? { ...task, ...moving.get(task.id) } : task));
   const layout = sprintLayout(placed, days, orders);
@@ -136,10 +150,11 @@ export function useSprintPlaces(api: ApiClient, project: Project | undefined, wo
     });
   }
 
-  const move = (taskId: string, place: string, spot: DropTarget) => {
+  const move = (taskId: string, place: string, spot: DropTarget, answer?: DeadlineAnswer) => {
     const task = placed.find((each) => each.id === taskId);
     const to = parsePlace(place);
     if (!task || !to || to.kind === "questions") return;
+    if (answer !== undefined) return void save(task, place, spot, answer);
     const question = place === task.place ? null : deadlineQuestion(task, to, days);
     if (question) setPending({ task, place, spot, placeLabel: choices.find((choice) => choice.place === place)?.label ?? "there", question });
     else void save(task, place, spot, null);
@@ -150,6 +165,12 @@ export function useSprintPlaces(api: ApiClient, project: Project | undefined, wo
     days,
     goalOf: (startDate) => projectGoal(projectSprints.sprints, projectId, startDate),
     saveGoal: (startDate, goal) => projectSprints.saveGoal(projectId, startDate, goal),
+    plannable: plannableSprints(days),
+    finishPlanning: async (startDate) => {
+      const saved = await projectSprints.savePlanning(projectId, startDate, true);
+      if (saved) setup.offerUndo({ text: "Sprint planned", task: null, undo: () => projectSprints.savePlanning(projectId, startDate, false) });
+      return saved;
+    },
     move,
     step: (taskId, direction) => {
       const place = placed.find((task) => task.id === taskId)?.place;

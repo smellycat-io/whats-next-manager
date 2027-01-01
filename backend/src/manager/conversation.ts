@@ -30,6 +30,8 @@ export type BackgroundJob =
   | { kind: "task_comment_notify" | "task_comment_answer"; pk: string; sk: string }
   /** A moved task (LIST.md, What tells the team): a new deadline, or brought into a planned sprint. */
   | ({ kind: "task_move_notify" } & MoveNotice)
+  /** A Project's sprint planned (SPRINT-PLANNING.md, Finishing planning): its team hears. */
+  | { kind: "sprint_planned_notify"; projectId: string; startDate: string; actorUserId: string }
   | ({ kind: "match_deadline" } & MatchJob);
 
 /** Who to tell about a move, and what. */

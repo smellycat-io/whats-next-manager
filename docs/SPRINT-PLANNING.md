@@ -1,7 +1,9 @@
 # Sprint planning
 
-How a Project's team plans its sprint. Designed 2026-12-31. **Not built
-yet.** It's phase 4 in `SPRINT-PHASES.md`, and needs phases 1 to 3.
+How a Project's team plans its sprint. Designed 2026-12-31. **Built**, on
+web and phone (phase 4 in `SPRINT-PHASES.md`). The rules are task-rules
+`planning.ts`; the screens are the web's `SprintPlanning` and the phone's
+`SprintPlanningScreen`, opened from Plan this sprint on the List.
 
 `LIST.md` has the rules this uses: where a task is, open questions in a
 sprint, who plans what, moving a task, and deadlines. Elise has
@@ -81,7 +83,18 @@ New. The names are suggestions.
   people planning together see each other's changes on the app's normal
   refresh.
 
+Built as: the Project's `SPRINT#<start date>` item (planned, plannedBy,
+plannedAt, teamApproved), set by `PUT /projects/:id/sprints/:start/planning`
+`{ planned: true, teamApproved: true }` for this sprint, or the next one in
+this sprint's last seven days; `{ planned: false }` is the Undo, which tells no one.
+A sprint whose plannedAt is before its first day was planned early, so what
+rolls over into it reads as its open questions. The task's `reviewedFor`
+holds the sprint it was last reviewed for, set through the task's PUT.
+Roll over moves tasks with the List's move, a task past its deadline
+getting the sprint's last day (told to its Lead and Involved people).
+
 ## What tells the team
 
 Finishing tells everyone on the Project. Until the notifications design
-exists, use the notifications the app already has.
+exists, use the notifications the app already has: a push to everyone on
+the Project but whoever finished it, with the sprint's dates and goal.

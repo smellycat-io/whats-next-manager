@@ -38,6 +38,7 @@ import { useHeldOrder } from "./useHeldOrder";
 import { useTaskOrders } from "./useTaskOrders";
 import { useTeamSpots } from "./useTeamSpots";
 import { DeadlinePopup } from "./DeadlinePopup";
+import { SprintPlanning } from "../sprints/SprintPlanning";
 import { TaskPanel } from "./TaskPanel";
 import type { TasksState } from "./useTasks";
 import { Heading } from "../layout/Heading";
@@ -84,6 +85,8 @@ export function TodosPage({ tasksState, filter, deskId = null, epicId = null, cu
   // A Workspace Project's List groups by sprint unless another is picked there (LIST.md).
   const [sprintGrouping, setSprintGrouping] = useState<ListGrouping>(SPRINT_GROUPING.key);
   const [showKey, setShowKey] = useState("");
+  // The sprint being planned on this page's List, if any (SPRINT-PLANNING.md).
+  const [planning, setPlanning] = useState<string | null>(null);
   // The people switch, on a Workspace Project's List and Kanban (LIST.md, People switch).
   const [person, setPerson] = useState(EVERYONE);
   // The search box narrows List and Kanban; like Show, it's the page's own.
@@ -92,6 +95,7 @@ export function TodosPage({ tasksState, filter, deskId = null, epicId = null, cu
   const [archiveOpen, setArchiveOpen] = useState(false);
   // A settings panel belongs to the page it was opened on.
   const page = hashFor(filter);
+  useEffect(() => setPlanning(null), [page]);
   useEffect(() => {
     setSettingsOpen(false);
     setShowKey("");
@@ -237,7 +241,7 @@ export function TodosPage({ tasksState, filter, deskId = null, epicId = null, cu
       ? { name: "Done this sprint", tasks: doneBetween(sortedTasks, workspaceSprint.start, workspaceSprint.end) }
       : { name: "Done in the last 14 days", tasks: doneLately(sortedTasks, today) };
   const canEditHere = may("tasks", "edit");
-  const sprintListProps = places && { ...viewProps, places, allTasks, searching: searchWords(query).length > 0, canEdit: canEditHere, onUpdate: (taskId: string, fields: TaskInput) => void updateTask(taskId, fields), onComplete: (taskId: string) => moveTask(taskId, "Done") };
+  const sprintListProps = places && { ...viewProps, places, allTasks, searching: searchWords(query).length > 0, canEdit: canEditHere, onUpdate: (taskId: string, fields: TaskInput) => void updateTask(taskId, fields), onComplete: (taskId: string) => moveTask(taskId, "Done"), onPlan: setPlanning };
 
   return (
     <DeskNamesContext.Provider value={deskNames}>
@@ -377,7 +381,19 @@ export function TodosPage({ tasksState, filter, deskId = null, epicId = null, cu
             <>
             {epicsHere && <EpicsSection key={`epics:${page}`} {...epicsHere} tasksState={tasksState} />}
             {places && places.error && <p className="status error">{places.error}</p>}
-            {bySprint && sprintListProps ? (
+            {bySprint && sprintListProps && planning && project && workspaceOfProject ? (
+              <SprintPlanning
+                key={`planning:${page}:${planning}`}
+                places={sprintListProps.places}
+                startDate={planning}
+                projectId={project.id}
+                workspaceId={workspaceOfProject.id}
+                people={directory.membersOf(project.id)}
+                onUpdate={sprintListProps.onUpdate}
+                onOpenTask={selectTask}
+                onClose={() => setPlanning(null)}
+              />
+            ) : bySprint && sprintListProps ? (
               <SprintList key={`sprints:${page}`} {...sprintListProps} />
             ) : (
               <>

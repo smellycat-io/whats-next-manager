@@ -1,5 +1,5 @@
 import { Request, Router } from "express";
-import { SPRINT_GOAL_MAX, isSprintStart, sprintGoalText } from "life-dashboard-task-rules";
+import { SPRINT_GOAL_MAX, isSprintStart, plannableSprints, sprintGoalText } from "life-dashboard-task-rules";
 import type { ProjectSprint, SprintGoal } from "life-dashboard-shared-types";
 import { requireRole } from "../auth/project-access";
 import { type TableItem, deleteItem, getItem, projectPk, putItem, queryByPk, updateItem } from "../db/client";
@@ -8,6 +8,7 @@ import { badRequest, notFound } from "../http/errors";
 import { assertIsoDate, bodyOf } from "../http/request-body";
 import { placeDaysOf } from "../lib/task-places";
 import { type Scope, projectScope } from "../lib/scopes";
+import { invokeReplyFunction } from "../manager/reply-function";
 
 /** A goal from a request body, on one line; null for a blank one. */
 function goalFrom(req: Request): string | null {
@@ -67,8 +68,8 @@ function toProjectSprint(startDate: string, item: TableItem | undefined): Projec
  * A Workspace Project's own sprints (LIST.md, Who plans what): its goal
  * for each, and whether its team has planned it, `SPRINT#<start date>` in
  * the Project's partition, on the Workspace's calendar. Everyone on the
- * Project sees them; whoever can edit its tasks sets the goal. Sprint
- * planning, not built yet, is what marks a sprint planned.
+ * Project sees them; whoever can edit its tasks sets the goal and finishes
+ * planning (SPRINT-PLANNING.md).
  */
 export const projectSprintsRouter = Router({ mergeParams: true });
 
@@ -110,3 +111,40 @@ projectSprintsRouter.put("/:startDate", async (req, res) => {
   if (!current) await putItem(saved as TableItem);
   res.json(toProjectSprint(startDate, saved));
 });
+
+// { planned: true, teamApproved: true } finishes planning the sprint (SPRINT-PLANNING.md, Finishing planning) and tells
+// the team; { planned: false } is its Undo, which tells no one. Only a sprint that can be planned today.
+projectSprintsRouter.put("/:startDate/planning", async (req, res) => {
+  const scope = projectOf(req);
+  await requireRole(req, scope, "tasks:edit");
+  const { startDate } = req.params;
+  const { planned, teamApproved } = bodyOf<{ planned?: unknown; teamApproved?: unknown }>(req.body);
+  if (typeof planned !== "boolean") throw badRequest("planned must be true or false");
+  const key = { pk: projectPk(scope.id), sk: sortKeys.sprint.for(startDate) };
+  const current = await getItem(key.pk, key.sk);
+  if (planned) {
+    if (teamApproved !== true) throw badRequest("Check Team approved to finish planning");
+    const days = await workspaceCalendarOf(scope.id);
+    if (current?.planned !== true && !plannableSprints(days).includes(startDate)) throw badRequest("Only this sprint, or the next one in this sprint's last week, can be planned");
+  } else if (current?.planned !== true) {
+    throw badRequest("That sprint isn't planned");
+  }
+  const now = new Date().toISOString();
+  const updates = planned
+    ? { planned: true, plannedBy: req.userId, plannedAt: now, teamApproved: true, updatedBy: req.userId, updatedAt: now }
+    : { planned: null, plannedBy: null, plannedAt: null, teamApproved: null, updatedBy: req.userId, updatedAt: now };
+  let saved: TableItem | undefined;
+  if (!planned && !current?.goal) {
+    await deleteItem(key.pk, key.sk);
+  } else if (current) {
+    saved = await updateItem(key.pk, key.sk, updates);
+  } else {
+    saved = { ...key, type: "SPRINT", goal: null, ...updates };
+    await putItem(saved);
+  }
+  if (planned && current?.planned !== true && process.env.MANAGER_REPLY_FUNCTION_NAME) {
+    await invokeReplyFunction({ kind: "sprint_planned_notify", projectId: scope.id, startDate, actorUserId: req.userId }).catch((error) => console.error("Couldn't ask to notify a planned sprint", error));
+  }
+  res.json(toProjectSprint(startDate, saved));
+});
+
