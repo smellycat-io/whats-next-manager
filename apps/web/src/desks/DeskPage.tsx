@@ -1,10 +1,12 @@
-import { useState, type FormEvent } from "react";
-import type { Desk, DeskGap, ManagerChat, ManagerMessage } from "life-dashboard-shared-types";
+import { useState } from "react";
+import type { DeskGap, ManagerChat, ManagerMessage } from "life-dashboard-shared-types";
 import { type DeskSpace, deskAbout, deskPlace, deskReports, deskTaskProjects, deskTasks, localToday, mayEditDesks, mayInDeskSpace, statusChange, waitingLookup } from "life-dashboard-task-rules";
 import { ManagerPrompt } from "../dashboard/ManagerPrompt";
 import { shortDate } from "../dates";
 import { Heading } from "../layout/Heading";
 import { ConfirmButton } from "../projects/ConfirmButton";
+import { EpicsSection } from "../epics/EpicsSection";
+import { QuickAddTask } from "../tasks/QuickAddTask";
 import { TaskCard } from "../tasks/TaskCard";
 import { hashFor } from "../tasks/filter";
 import type { TasksState } from "../tasks/useTasks";
@@ -45,6 +47,8 @@ export function DeskPage({ space, deskId, tasksState, currentUserId, onOpenTask,
   const canEdit = mayEditDesks(space, directory);
   const { spaceName, workspace } = deskPlace(space, directory);
   const back = hashFor(space);
+  // A desk in a Workspace, or in one of its Projects, shows its epics (EPICS.md).
+  const epicsWorkspaceId = space.kind === "workspace" ? space.id : workspace?.id;
 
   if (desks === null) return <p className="empty">{error ?? "Loading…"}</p>;
   if (!desk) {
@@ -181,10 +185,12 @@ export function DeskPage({ space, deskId, tasksState, currentUserId, onOpenTask,
                 onPriority={(taskId, importance) => void updateTask(taskId, { importance })}
               />
             ))}
-            <AddDeskTask
+            {/* Into its project, or on a Workspace's desk into one of its Projects the person can add tasks to. */}
+            <QuickAddTask
               key={taskFrom?.id ?? "new"}
-              desk={desk}
-              space={space}
+              choices={deskTaskProjects(space, directory)}
+              fields={{ deskId: desk.id }}
+              placeholder="What needs doing for this desk?"
               tasksState={tasksState}
               initialName={taskFrom?.text}
               onAdded={() => {
@@ -193,6 +199,14 @@ export function DeskPage({ space, deskId, tasksState, currentUserId, onOpenTask,
               }}
             />
           </section>
+          {epicsWorkspaceId && (
+            <EpicsSection
+              workspaceId={epicsWorkspaceId}
+              place={{ kind: "desk", id: desk.id }}
+              newEpic={{ projectId: space.kind === "project" ? space.id : null, deskId: desk.id }}
+              tasksState={tasksState}
+            />
+          )}
         </div>
         <div className="desk-side">
           <section className="dash-card" aria-labelledby="desk-reports">
@@ -249,60 +263,5 @@ export function DeskPage({ space, deskId, tasksState, currentUserId, onOpenTask,
         </div>
       </div>
     </div>
-  );
-}
-
-/**
- * Add a task, straight onto the desk: into its project, or on a
- * Workspace's desk into one of its Projects the person can add tasks to.
- * From a gap, it opens with the gap's text.
- */
-function AddDeskTask({ desk, space, tasksState, initialName, onAdded }: { desk: Desk; space: DeskSpace; tasksState: TasksState; initialName?: string; onAdded?: () => void }) {
-  const { directory, addTask } = tasksState;
-  const choices = deskTaskProjects(space, directory);
-  const [open, setOpen] = useState(initialName !== undefined);
-  const [name, setName] = useState(initialName ?? "");
-  const [projectId, setProjectId] = useState("");
-  if (choices.length === 0) return null;
-  if (!open) {
-    return (
-      <button type="button" className="outline-button small" onClick={() => setOpen(true)}>
-        Add a task
-      </button>
-    );
-  }
-
-  async function submit(event: FormEvent) {
-    event.preventDefault();
-    // The pick, or the first choice: the list may have loaded after the form first showed.
-    const project = choices.find((each) => each.id === projectId) ?? choices[0];
-    if (!name.trim()) return;
-    const added = await addTask({ name: name.trim(), deskId: desk.id }, project.shared ? { sharedProjectId: project.id } : { area: null, project: { projectId: project.id } });
-    if (added) {
-      setName("");
-      setOpen(false);
-      onAdded?.();
-    }
-  }
-
-  return (
-    <form className="desk-add-task" onSubmit={(event) => void submit(event)}>
-      <input aria-label="Task name" value={name} onChange={(event) => setName(event.target.value)} placeholder="What needs doing for this desk?" autoFocus />
-      {choices.length > 1 && (
-        <select aria-label="Project" value={projectId || choices[0].id} onChange={(event) => setProjectId(event.target.value)}>
-          {choices.map((project) => (
-            <option key={project.id} value={project.id}>
-              {project.name}
-            </option>
-          ))}
-        </select>
-      )}
-      <button type="submit" className="primary" disabled={!name.trim()}>
-        Add
-      </button>
-      <button type="button" className="quiet" onClick={() => setOpen(false)}>
-        Cancel
-      </button>
-    </form>
   );
 }

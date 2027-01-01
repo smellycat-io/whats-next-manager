@@ -1,9 +1,8 @@
 import { useEffect, useState } from "react";
-import type { ConversationRef } from "life-dashboard-api-client";
+import { type ConversationRef, messageOf } from "life-dashboard-api-client";
 import { type ProjectMember, type Workspace, can } from "life-dashboard-shared-types";
 import { badgeCount, badgeText, memberName, privateChatName } from "life-dashboard-task-rules";
 import { api } from "../api";
-import { messageOf } from "../errors";
 import { ConfirmButton } from "../projects/ConfirmButton";
 import { chatHash } from "./chat-hash";
 import { ConversationView } from "./ConversationView";

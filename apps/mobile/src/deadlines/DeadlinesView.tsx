@@ -20,15 +20,16 @@ import {
   weekdayDate,
   whenDue,
 } from "life-dashboard-task-rules";
+import { type DeadlinesState, type ShownDeadline, useDeadlines } from "life-dashboard-app-hooks";
 import { Badge } from "../Badge";
 import { Button } from "../Button";
-import { TextLink } from "../dashboard/Card";
+import { TextLink } from "../TextLink";
 import { Heading } from "../Heading";
 import { StatusMessage } from "../StatusMessage";
 import { colors, DUE_TONES, ERROR_TONE, NEUTRAL_TONE, radius, radiusCard, spacing, WAITING_TONE } from "../theme";
 import type { TasksState } from "../tasks/useTasks";
 import { DeadlineForm } from "./DeadlineForm";
-import { type DeadlinesState, type ShownDeadline, useDeadlines } from "./useDeadlines";
+import { useServices } from "../services";
 
 interface DeadlinesViewProps {
   /** The Workspace or Project whose dashboard this is. */
@@ -43,9 +44,10 @@ interface DeadlinesViewProps {
  * progress and linked tasks; past ones folded away.
  */
 export function DeadlinesView({ of, tasksState, onOpenTask }: DeadlinesViewProps) {
+  const { api } = useServices();
   const { allTasks, directory } = tasksState;
   const spaces = deadlineSpaces(of, directory);
-  const state = useDeadlines(spaces);
+  const state = useDeadlines(api, spaces);
   const own = spaces[0];
   const canAdd = own !== undefined && mayEditDeadlines(own, directory);
   const [adding, setAdding] = useState(false);

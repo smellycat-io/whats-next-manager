@@ -1,4 +1,5 @@
 import type Anthropic from "@anthropic-ai/sdk";
+import { callerDay } from "../http/local-day";
 import type { Express } from "express";
 import { ToolInputError } from "../manager/actions";
 import { spaceContext } from "../manager/context";
@@ -157,8 +158,7 @@ async function listSpaces({ app, userId }: Caller): Promise<string> {
 }
 
 async function myTasks({ app, userId }: Caller): Promise<string> {
-  const today = new Date().toISOString().slice(0, 10);
-  const [own, shared] = await Promise.all([callAs<TaskRow[]>(app, userId, "GET", "/tasks"), callAs<TaskRow[]>(app, userId, "GET", `/tasks/mine?today=${today}`)]);
+  const [own, shared] = await Promise.all([callAs<TaskRow[]>(app, userId, "GET", "/tasks"), callAs<TaskRow[]>(app, userId, "GET", "/tasks/mine")]);
   const open = [...own.map((task) => ({ task, shared: false })), ...shared.map((task) => ({ task, shared: true }))]
     .filter(({ task }) => !task.completed)
     .sort((a, b) => (a.task.deadline ?? "9999").localeCompare(b.task.deadline ?? "9999"));
@@ -224,7 +224,7 @@ async function runInSpace({ userId }: Caller, name: string, input: Record<string
   const { kind, id } = spaceArg(input);
   // Each tool checks the section it changes against the person's role there (PERMISSIONS.md).
   const { space, role } = await spaceAccess(userId, kind, id, "settings:view").catch(inputError);
-  const context = await spaceContext(space, new Date().toISOString().slice(0, 10), [userId]);
+  const context = await spaceContext(space, callerDay(), [userId]);
   if (name === "open_space") return context.text;
   const { space: _space, ...rest } = input;
   // The person's own Claude asks them before each tool call, so its changes are already confirmed (AI-MANAGER.md, Confirming changes).

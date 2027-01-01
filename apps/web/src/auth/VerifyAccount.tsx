@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import { authSession } from "../api";
-import { messageOf } from "../errors";
-import { cognitoCode } from "life-dashboard-auth";
+import { authErrorText, cognitoCode } from "life-dashboard-auth";
 import type { EmailLink } from "./email-link";
 import { Heading } from "../layout/Heading";
 
@@ -22,7 +21,7 @@ export function VerifyAccount({ link, onVerified, onCancel }: VerifyAccountProps
     authSession.confirmSignUp(link.email, link.code).then(onVerified, (confirmError: unknown) => {
       // Opening the link a second time: the account is already verified.
       if (cognitoCode(confirmError) === "NotAuthorizedException") onVerified();
-      else setError(messageOf(confirmError));
+      else setError(authErrorText(confirmError));
     });
     // Runs once per link; onVerified only moves on to sign-in.
   }, [link]);
@@ -33,7 +32,7 @@ export function VerifyAccount({ link, onVerified, onCancel }: VerifyAccountProps
       await authSession.resendSignUpCode(link.email);
       setNotice(`A new link is on its way to ${link.email}.`);
     } catch (sendError) {
-      setError(messageOf(sendError));
+      setError(authErrorText(sendError));
     }
   }
 

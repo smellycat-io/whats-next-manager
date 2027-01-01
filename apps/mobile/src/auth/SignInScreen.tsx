@@ -1,17 +1,18 @@
 import { useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
-import { isUnconfirmed } from "life-dashboard-auth";
+import { AUTHENTICATOR_CODE_ERRORS, authErrorText } from "life-dashboard-auth";
 import { Button } from "../Button";
-import { messageOf } from "../errors";
+import { TextLink } from "../TextLink";
 import { useServices } from "../services";
 import { StatusMessage } from "../StatusMessage";
 import { TextField } from "../TextField";
 import { colors, spacing } from "../theme";
 import { Heading } from "../Heading";
+import { ForgotPasswordScreen } from "./ForgotPasswordScreen";
 
 /**
- * Email and password sign-in, or a link to set a password. Accounts are
- * made and verified in the web app, whose links the emails open.
+ * Email and password sign-in; Forgot password? opens its own screen.
+ * Accounts are made and verified in the web app, whose links the emails open.
  */
 export function SignInScreen({ onSignedIn }: { onSignedIn: () => void }) {
   const { authSession } = useServices();
@@ -19,7 +20,8 @@ export function SignInScreen({ onSignedIn }: { onSignedIn: () => void }) {
   const [password, setPassword] = useState("");
   const [signingIn, setSigningIn] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  // The Forgot password screen, which starts from the email typed here.
+  const [forgotPassword, setForgotPassword] = useState(false);
   // Two-step sign-in: the password was right, and the authenticator code is next.
   const [needsCode, setNeedsCode] = useState(false);
   const [code, setCode] = useState("");
@@ -36,25 +38,12 @@ export function SignInScreen({ onSignedIn }: { onSignedIn: () => void }) {
       }
       onSignedIn();
     } catch (signInError) {
-      setError(isUnconfirmed(signInError) ? "Verify your account first, with the link we emailed you." : messageOf(signInError));
+      setError(authErrorText(signInError, needsCode ? AUTHENTICATOR_CODE_ERRORS : {}));
       setSigningIn(false);
     }
   }
 
-  async function sendPasswordLink() {
-    const address = email.trim();
-    if (!address) {
-      setError("Enter your email first.");
-      return;
-    }
-    setError(null);
-    try {
-      await authSession.sendPasswordLink(address);
-      setNotice(`Check ${address} for a link to set your password.`);
-    } catch (sendError) {
-      setError(messageOf(sendError));
-    }
-  }
+  if (forgotPassword) return <ForgotPasswordScreen initialEmail={email.trim()} onBack={() => setForgotPassword(false)} />;
 
   if (needsCode) {
     return (
@@ -98,10 +87,9 @@ export function SignInScreen({ onSignedIn }: { onSignedIn: () => void }) {
         textContentType="password"
         onSubmitEditing={() => void signIn()}
       />
+      <TextLink label="Forgot password?" onPress={() => setForgotPassword(true)} />
       {error && <StatusMessage text={error} error />}
-      {notice && <StatusMessage text={notice} />}
       <Button label={signingIn ? "Signing in…" : "Sign in"} onPress={() => void signIn()} disabled={signingIn || !email || !password} />
-      <Button label="Forgot your password? Email me a link" onPress={() => void sendPasswordLink()} quiet />
     </View>
   );
 }

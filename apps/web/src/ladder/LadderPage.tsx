@@ -1,9 +1,9 @@
 import { useEffect, useState, type FormEvent } from "react";
 import type { PriorityLevel } from "life-dashboard-shared-types";
 import { filterKey, ladderGroups, placeTask, spaceItems, type SpaceItem } from "life-dashboard-task-rules";
+import { messageOf } from "life-dashboard-api-client";
 import { useDragReorder } from "../layout/useDragReorder";
 import { api } from "../api";
-import { messageOf } from "../errors";
 import { HOME_HASH } from "../home/HomePage";
 import type { TasksState } from "../tasks/useTasks";
 import { Heading } from "../layout/Heading";

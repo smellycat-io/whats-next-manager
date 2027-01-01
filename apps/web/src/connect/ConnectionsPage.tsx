@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import type { ClaudeConnection } from "life-dashboard-shared-types";
+import { messageOf } from "life-dashboard-api-client";
 import { api } from "../api";
-import { messageOf } from "../errors";
 import { ConfirmButton } from "../projects/ConfirmButton";
 import { Heading } from "../layout/Heading";
 

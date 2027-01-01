@@ -5,7 +5,9 @@ import { badRequest } from "../http/errors";
 import { assertIsoDate, assertNonNegativeNumber, assertOneOf } from "../http/request-body";
 import { assertAtMostOneWorkArea } from "./areas";
 import { assertValidDesk } from "./desks";
+import { assertValidEpic, moveBetweenEpics, workspaceOfProject } from "./epics";
 import { spaceFrom } from "./spaces";
+import { placeOfNewTask } from "./task-places";
 import { resolveHighestUrgencyPriorityLevelId } from "./priority-resolution";
 import { assertTaskPeople } from "./task-people";
 import {
@@ -108,6 +110,7 @@ export async function createTask(target: TaskTarget, body: Partial<TaskFields>):
   const projectId = target.sharedProjectId ?? body.projectId;
   await assertValidProgram(target, body.programId, projectId);
   await assertValidDesk(target, body.deskId, projectId);
+  await assertValidEpic(target.sharedProjectId, body.epicId);
   const priorityLevelId = target.sharedProjectId
     ? undefined
     : (body.priorityLevelId ?? (await resolveDefaultPriorityLevelId(target.userId, body)));
@@ -140,10 +143,14 @@ export async function createTask(target: TaskTarget, body: Partial<TaskFields>):
     costUnknown: body.costUnknown && typeof body.estimatedCost !== "number" ? true : undefined,
     programId: body.programId ?? undefined,
     deskId: body.deskId ?? undefined,
+    epicId: body.epicId ?? undefined,
     createdAt: now,
     updatedAt: now,
     createdBy: target.actorUserId,
   };
+  // A Workspace Project's task starts in its place (LIST.md).
+  Object.assign(item, await placeOfNewTask(target.sharedProjectId, item));
   await putItem(item);
+  if (body.epicId) await moveBetweenEpics((await workspaceOfProject(target.sharedProjectId!))!, sortKeys.task.idOf(item), null, body.epicId);
   return item;
 }

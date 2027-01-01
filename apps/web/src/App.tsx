@@ -3,6 +3,7 @@ import { authSession } from "./api";
 import { turnOffDesktopNotifications } from "./notifications/desktop";
 import { emailLinkFromHash } from "./auth/email-link";
 import { SetPasswordForm } from "./auth/SetPasswordForm";
+import { ForgotPasswordForm } from "./auth/ForgotPasswordForm";
 import { SignInForm } from "./auth/SignInForm";
 import { SignUpForm } from "./auth/SignUpForm";
 import { VerifyAccount } from "./auth/VerifyAccount";
@@ -22,7 +23,7 @@ import { ConnectPage } from "./connect/ConnectPage";
 import { forgetJoinToken, joinTokenFromHash, pendingJoinToken, rememberJoinToken } from "./projects/join-link";
 import { JoinPage } from "./projects/JoinPage";
 import { filterKey, type TaskFilter } from "life-dashboard-task-rules";
-import { deskFromHash, hashFor } from "./tasks/filter";
+import { deskFromHash, epicFromHash, hashFor } from "./tasks/filter";
 import { TodosPage } from "./tasks/TodosPage";
 import { useTasks } from "./tasks/useTasks";
 import { ChatPage } from "./chat/ChatPage";
@@ -52,6 +53,8 @@ export function App() {
   // Likewise a connecting app's request, which waits for sign-in.
   const [connectRequest, setConnectRequest] = useState(() => connectRequestFromHash(window.location.hash));
   const [signingUp, setSigningUp] = useState(false);
+  // The Forgot password screen, open with the email typed on sign-in; null while closed.
+  const [forgotPasswordEmail, setForgotPasswordEmail] = useState<string | null>(null);
 
   useEffect(() => {
     void authSession.isSignedIn().then(setSignedIn);
@@ -101,10 +104,12 @@ export function App() {
   if (signedIn === null) return null;
   if (!signedIn) {
     if (signingUp) return <SignUpForm invited={joinToken !== null} onCancel={() => setSigningUp(false)} />;
+    if (forgotPasswordEmail !== null) return <ForgotPasswordForm initialEmail={forgotPasswordEmail} onBack={() => setForgotPasswordEmail(null)} />;
     return (
       <SignInForm
         onSignedIn={() => setSignedIn(true)}
         onSignUp={() => setSigningUp(true)}
+        onForgotPassword={setForgotPasswordEmail}
         invited={joinToken !== null}
         initialEmail={verifiedEmail ?? undefined}
         initialNotice={verifiedEmail ? "Your account is verified. Sign in to start." : signedInAfterCode ? "Password set. Sign in with it and your authenticator code." : undefined}
@@ -213,7 +218,7 @@ function SignedInApp({ onSignOut, joinToken, onJoinDone }: SignedInAppProps) {
             <AccountPage tab={settingsTab} directory={tasksState.directory} onDeleted={onSignOut} onAreasChanged={tasksState.refresh} />
           </PlainPage>
         ) : (
-          <TodosPage tasksState={tasksState} filter={filter} deskId={deskFromHash(hash)} currentUserId={currentUserId} />
+          <TodosPage tasksState={tasksState} filter={filter} deskId={deskFromHash(hash)} epicId={epicFromHash(hash)} currentUserId={currentUserId} />
         )}
       </AppShell>
     </TeamChatsProvider>

@@ -1,4 +1,5 @@
 import type { MatchJob } from "../lib/deadline-match-queue";
+import { utcDay } from "../http/local-day";
 import { roleInSpace } from "../lib/space-access";
 import { type ProjectRole, can } from "../lib/project-roles";
 import { type ManagerAttachment, type ManagerEngine, TRACKER_TABS, TRACKER_TEMPLATE } from "life-dashboard-shared-types";
@@ -134,7 +135,7 @@ export async function conversationFor(
   const earlier = (await chatMessages(space, job.chatId)).filter((message) => message.sk < reply.sk);
   const question = earlier.at(-1);
   if (question?.role !== "user") throw new Error("A reply must follow a question");
-  const spaceWide = await spaceContext(space, new Date().toISOString().slice(0, 10), await readersOf(space, job.chatId, question.sentBy as string));
+  const spaceWide = await spaceContext(space, (question.day as string | undefined) ?? utcDay(), await readersOf(space, job.chatId, question.sentBy as string));
   // A desk's chat knows its desk too (DESKS.md).
   const chat = await getItem(space.pk, space.chats.for(job.chatId));
   const deskId = chat?.deskId as string | undefined;

@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
-import type { PeopleScope } from "life-dashboard-api-client";
+import { messageOf, type PeopleScope } from "life-dashboard-api-client";
 import type { AccessRequest, EmailInvite, InviteLink, InviteLinkRole, ProjectMember, ProjectRole } from "life-dashboard-shared-types";
 import { api } from "../api";
-import { messageOf } from "../errors";
 
 export interface People {
   members: ProjectMember[];

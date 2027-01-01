@@ -1,0 +1,22 @@
+{
+  "name": "life-dashboard-app-hooks",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "src/index.ts",
+  "types": "src/index.ts",
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "life-dashboard-api-client": "0.1.0",
+    "life-dashboard-shared-types": "0.1.0",
+    "life-dashboard-task-rules": "0.1.0"
+  },
+  "peerDependencies": {
+    "react": "19.3.0"
+  },
+  "devDependencies": {
+    "typescript": "^5.5.0"
+  }
+}

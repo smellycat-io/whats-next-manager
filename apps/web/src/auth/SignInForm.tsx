@@ -1,12 +1,13 @@
 import { useState, type FormEvent } from "react";
 import { authSession } from "../api";
-import { messageOf } from "../errors";
-import { isUnconfirmed } from "life-dashboard-auth";
+import { AUTHENTICATOR_CODE_ERRORS, authErrorText, isUnconfirmed } from "life-dashboard-auth";
 import { Heading } from "../layout/Heading";
 
 interface SignInFormProps {
   onSignedIn: () => void;
   onSignUp: () => void;
+  /** Opens the Forgot password screen with what's typed in Email. */
+  onForgotPassword: (email: string) => void;
   /** Opened from an invite link, so the person may have no account yet. */
   invited?: boolean;
   /** Filled in and shown on arrival, as after verifying an account. */
@@ -14,8 +15,8 @@ interface SignInFormProps {
   initialNotice?: string;
 }
 
-/** Email and password sign-in, or a link to set a password; calls onSignedIn once Cognito accepts them. */
-export function SignInForm({ onSignedIn, onSignUp, invited, initialEmail = "", initialNotice }: SignInFormProps) {
+/** Email and password sign-in; calls onSignedIn once Cognito accepts them. Forgot password? opens its own screen. */
+export function SignInForm({ onSignedIn, onSignUp, onForgotPassword, invited, initialEmail = "", initialNotice }: SignInFormProps) {
   const [email, setEmail] = useState(initialEmail);
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -42,7 +43,7 @@ export function SignInForm({ onSignedIn, onSignUp, invited, initialEmail = "", i
       onSignedIn();
     } catch (signInError) {
       setUnverified(isUnconfirmed(signInError));
-      setError(isUnconfirmed(signInError) ? "Verify your account first, with the link we emailed you." : messageOf(signInError));
+      setError(authErrorText(signInError, needsCode ? AUTHENTICATOR_CODE_ERRORS : {}));
       setSigningIn(false);
     }
   }
@@ -55,22 +56,7 @@ export function SignInForm({ onSignedIn, onSignUp, invited, initialEmail = "", i
       await authSession.resendSignUpCode(address);
       setNotice(`Check ${address} for a link to verify your account.`);
     } catch (sendError) {
-      setError(messageOf(sendError));
-    }
-  }
-
-  async function sendLink() {
-    const address = email.trim();
-    if (!address) {
-      setError("Enter your email first.");
-      return;
-    }
-    setError(null);
-    try {
-      await authSession.sendPasswordLink(address);
-      setNotice(`Check ${address} for a link to set your password.`);
-    } catch (sendError) {
-      setError(messageOf(sendError));
+      setError(authErrorText(sendError));
     }
   }
 
@@ -123,6 +109,9 @@ export function SignInForm({ onSignedIn, onSignUp, invited, initialEmail = "", i
             required
           />
         </label>
+        <button type="button" className="link-button forgot-link" onClick={() => onForgotPassword(email.trim())}>
+          Forgot password?
+        </button>
         {error && <p className="status error">{error}</p>}
         {unverified && (
           <button type="button" className="link-button" onClick={() => void sendVerifyLink()}>
@@ -135,9 +124,6 @@ export function SignInForm({ onSignedIn, onSignUp, invited, initialEmail = "", i
         </button>
         <button type="button" className="link-button" onClick={onSignUp}>
           New here? Create an account
-        </button>
-        <button type="button" className="link-button" onClick={() => void sendLink()}>
-          Forgot your password? Email me a link
         </button>
       </form>
     </main>

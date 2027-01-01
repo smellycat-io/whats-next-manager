@@ -1,15 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Area, AreaInput, Project, ProjectInput, Task, TaskInput, Workspace } from "life-dashboard-shared-types";
 import { api } from "../api";
-import { messageOf } from "../errors";
-import { localToday, marksDone, mergeProjectLoads, projectLoadError, TASKS_REFRESH_SECONDS, TaskDirectory, UNDO_DONE_MS, undoDone } from "life-dashboard-task-rules";
+import { mergeProjectLoads, projectLoadError, TASKS_REFRESH_SECONDS, TaskDirectory, UNDO_DONE_MS, type UndoOffer, undoOfferFor } from "life-dashboard-task-rules";
+import { messageOf } from "life-dashboard-api-client";
 import { destinationFields, destinationFor, type Placement } from "./placement";
 import { pageIsVisible } from "../page-visible";
 
 /** What the add-task form sends, besides where the task goes. */
 export type NewTask = Pick<
   TaskInput,
-  "description" | "deadline" | "startDate" | "blockedByTaskIds" | "importance" | "subtasks" | "assignedToUserId" | "deskId"
+  "description" | "deadline" | "startDate" | "blockedByTaskIds" | "importance" | "subtasks" | "assignedToUserId" | "deskId" | "epicId"
 > & { name: string };
 
 /** Where a new task goes: a personal placement, or a shared Project. */
@@ -29,10 +29,10 @@ export interface TasksState {
   error: string | null;
   addTask: (task: NewTask, destination: NewTaskDestination) => Promise<boolean>;
   updateTask: (id: string, fields: TaskInput) => Promise<void>;
-  /** The task just marked done, as it was before, while Undo is offered (ARCHITECTURE.md, Done and Undo). */
-  justDone: Task | null;
-  /** Puts the task just marked done back as it was. */
-  undoJustDone: () => void;
+  /** The last change that can be taken back, such as marking a task done, while Undo is offered (ARCHITECTURE.md, Done and Undo). */
+  undoOffer: UndoOffer | null;
+  /** Takes that change back. */
+  undoLast: () => void;
   /** Deletes a task, such as one no one has touched in weeks (BUDGETS.md, Open questions). */
   removeTask: (id: string) => Promise<void>;
   /** Resolve to what was created, or null when saving failed (shown as `error`). */
@@ -57,7 +57,7 @@ export function useTasks(): TasksState {
   const [directory, setDirectory] = useState(TaskDirectory.empty);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [justDone, setJustDone] = useState<Task | null>(null);
+  const [undoOffer, setUndoOffer] = useState<UndoOffer | null>(null);
   // The shared Projects whose tasks to load, kept for the timed refresh.
   const sharedProjectIds = useRef<string[]>([]);
   // Their tasks as last loaded, which a Project whose load fails keeps showing.
@@ -68,7 +68,7 @@ export function useTasks(): TasksState {
       const ids = sharedProjectIds.current;
       const [personal, mine, perProject] = await Promise.all([
         api.listTasks(),
-        api.listMyTasks(localToday()),
+        api.listMyTasks(),
         Promise.allSettled(ids.map((id) => api.listProjectTasks(id))),
       ]);
       const projects = mergeProjectLoads(ids, perProject, loadedProjectTasks.current);
@@ -223,13 +223,15 @@ export function useTasks(): TasksState {
     [resolveDestination, loadTasks],
   );
 
-  const updateTask = useCallback(
-    async (id: string, fields: TaskInput) => {
+  // Saves a change; with `offersUndo`, one that can be taken back is offered (an Undo itself isn't).
+  const saveTask = useCallback(
+    async (id: string, fields: TaskInput, offersUndo: boolean) => {
       const patch = (task: Task) => (task.id === id ? { ...task, ...fields } : task);
       const shared = sharedTasks.find((task) => task.id === id);
-      // Marked done from anywhere, it's offered back with Undo.
+      // Marked done or moved from anywhere, it's offered back with Undo.
       const before = shared ?? personalTasks.find((task) => task.id === id);
-      if (before && marksDone(before, fields)) setJustDone(before);
+      const offer = offersUndo && before && undoOfferFor(before, fields);
+      if (offer) setUndoOffer(offer);
       // Shown right away; a failed save puts the server's copy back.
       setPersonalTasks((current) => current.map(patch));
       setSharedTasks((current) => current.map(patch));
@@ -250,19 +252,20 @@ export function useTasks(): TasksState {
     },
     [personalTasks, sharedTasks, loadTasks],
   );
+  const updateTask = useCallback((id: string, fields: TaskInput) => saveTask(id, fields, true), [saveTask]);
 
-  // The offer lasts a few seconds, or until another task is marked done.
+  // The offer lasts a few seconds, or until another change replaces it.
   useEffect(() => {
-    if (!justDone) return;
-    const timer = window.setTimeout(() => setJustDone(null), UNDO_DONE_MS);
+    if (!undoOffer) return;
+    const timer = window.setTimeout(() => setUndoOffer(null), UNDO_DONE_MS);
     return () => window.clearTimeout(timer);
-  }, [justDone]);
+  }, [undoOffer]);
 
-  const undoJustDone = useCallback(() => {
-    if (!justDone) return;
-    setJustDone(null);
-    void updateTask(justDone.id, undoDone(justDone));
-  }, [justDone, updateTask]);
+  const undoLast = useCallback(() => {
+    if (!undoOffer) return;
+    setUndoOffer(null);
+    void saveTask(undoOffer.task.id, undoOffer.undo, false);
+  }, [undoOffer, saveTask]);
 
   const removeTask = useCallback(
     async (id: string) => {
@@ -293,8 +296,8 @@ export function useTasks(): TasksState {
     error,
     addTask,
     updateTask,
-    justDone,
-    undoJustDone,
+    undoOffer,
+    undoLast,
     removeTask,
     createArea,
     createProject,

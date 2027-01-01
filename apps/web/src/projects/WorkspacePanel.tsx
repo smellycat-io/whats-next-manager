@@ -1,10 +1,10 @@
 import { can } from "life-dashboard-shared-types";
 import { useState } from "react";
 import type { Workspace } from "life-dashboard-shared-types";
+import { useDesksOf } from "life-dashboard-app-hooks";
 import { api } from "../api";
-import { messageOf } from "../errors";
 import { type TaskDirectory, deskChoices, deskSpacesOfPage } from "life-dashboard-task-rules";
-import { useDesksOf } from "../desks/useDesksOf";
+import { messageOf } from "life-dashboard-api-client";
 import { hashFor } from "../tasks/filter";
 import { ConfirmButton } from "./ConfirmButton";
 import { InviteByEmail } from "./InviteByEmail";
@@ -40,7 +40,7 @@ export function WorkspacePanel({ workspace, directory, currentUserId, onSaved, o
   const [error, setError] = useState<string | null>(null);
   const projects = directory.projectsInWorkspace(workspace.id);
   // Its desks and its Projects', for limiting people to some (DESKS.md).
-  const desks = deskChoices(useDesksOf(deskSpacesOfPage({ kind: "workspace", id: workspace.id }, directory)), directory);
+  const desks = deskChoices(useDesksOf(api, deskSpacesOfPage({ kind: "workspace", id: workspace.id }, directory)), directory);
 
   async function act(action: () => Promise<unknown>, failure: string): Promise<boolean> {
     try {

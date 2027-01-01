@@ -53,6 +53,11 @@ export const WAITING_TONE: BadgeTone = { color: "#7a5c00", backgroundColor: "#fd
 const RUNNING_TONE: BadgeTone = { color: "#1d5fa8", backgroundColor: "#e3eefb" };
 export const ERROR_TONE: BadgeTone = { color: colors.error, backgroundColor: colors.errorBg };
 
+/** A sprint's open questions (LIST.md), as on the web: the box, its border, its text, and its buttons. */
+export const QUESTION_TONE: BadgeTone = { color: "#343a80", backgroundColor: "#e6e8fb" };
+export const QUESTION_BORDER = "#b4b9ec";
+export const QUESTION_BUTTON = "#434a9c";
+
 /** Matches the web app's status badge colors. */
 export const STATUS_TONES: Record<TaskStatus, BadgeTone> = {
   Unsorted: WAITING_TONE,

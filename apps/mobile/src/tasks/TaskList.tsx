@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { type ReactElement, useState } from "react";
 import { RefreshControl, SectionList, StyleSheet, Text, View } from "react-native";
 import type { Task } from "life-dashboard-shared-types";
 import { type DropTarget, groupByProject, type TaskDirectory, waitingLookup } from "life-dashboard-task-rules";
@@ -21,10 +21,12 @@ interface TaskListProps {
   order?: readonly string[];
   /** Given, a long-pressed row drags to a new place within its project, and this saves it. */
   onReorder?: (taskId: string, target: DropTarget) => void;
+  /** Under the list, such as what was done lately. */
+  footer?: ReactElement;
 }
 
 /** Open tasks grouped by project, in Priority Ladder order; pull down to reload. */
-export function TaskList({ tasks, show = () => true, directory, onOpen, onComplete, onRefresh, emptyText = "Nothing open here.", order, onReorder }: TaskListProps) {
+export function TaskList({ tasks, show = () => true, directory, onOpen, onComplete, onRefresh, emptyText = "Nothing open here.", order, onReorder, footer }: TaskListProps) {
   const [refreshing, setRefreshing] = useState(false);
   const sections = groupByProject(
     tasks.filter((task) => !task.completed && show(task)),
@@ -53,6 +55,7 @@ export function TaskList({ tasks, show = () => true, directory, onOpen, onComple
       )}
       ItemSeparatorComponent={Separator}
       ListEmptyComponent={<Text style={styles.empty}>{emptyText}</Text>}
+      ListFooterComponent={footer && <View style={styles.footer}>{footer}</View>}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void refresh()} colors={[colors.accent]} />}
       contentContainerStyle={styles.content}
       stickySectionHeadersEnabled={false}
@@ -71,4 +74,5 @@ const styles = StyleSheet.create({
   heading: { fontSize: 13, fontWeight: "600", color: colors.muted, textTransform: "uppercase", marginTop: spacing.lg, marginBottom: spacing.sm },
   separator: { height: spacing.sm },
   empty: { color: colors.muted, textAlign: "center", marginTop: spacing.xl },
+  footer: { marginTop: spacing.lg },
 });

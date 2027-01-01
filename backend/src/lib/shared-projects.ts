@@ -9,6 +9,7 @@ import { ProjectRole, canBeAssigned, projectRole } from "./project-roles";
 import { projectScope } from "./scopes";
 import { workspaceProjectIds } from "./workspace-projects";
 import { deleteStoredFiles } from "./drive";
+import { deleteEpicsOfProject } from "./epics";
 import { IMPORTANCE_MAX, IMPORTANCE_MIN } from "./tasks";
 
 /** A shared Project's settings (COLLABORATION.md, Project settings). */
@@ -187,7 +188,10 @@ export async function deleteSharedProject(projectId: string): Promise<void> {
     ...(workspaceId ? await queryByPk(workspacePk(workspaceId), sortKeys.member.prefix) : []),
   ].map((item) => sortKeys.member.idOf(item));
   await Promise.all(people.map((userId) => deleteItem(userPk(userId), sortKeys.projectMembership.for(projectId))));
-  if (workspaceId) await deleteItem(workspacePk(workspaceId), sortKeys.project.for(projectId));
+  if (workspaceId) {
+    await deleteItem(workspacePk(workspaceId), sortKeys.project.for(projectId));
+    await deleteEpicsOfProject(workspaceId, projectId);
+  }
   await deleteStoredFiles(items);
   await Promise.all(items.map((item) => deleteItem(item.pk, item.sk)));
 }

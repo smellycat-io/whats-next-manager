@@ -1,8 +1,8 @@
 import { useState, type FormEvent } from "react";
 import type { Project, ProjectInput, Workspace } from "life-dashboard-shared-types";
 import type { TaskDirectory } from "life-dashboard-task-rules";
+import { messageOf } from "life-dashboard-api-client";
 import { api } from "../api";
-import { messageOf } from "../errors";
 import { Heading } from "../layout/Heading";
 import { hashFor } from "./filter";
 

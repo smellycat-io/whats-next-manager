@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import type { TaskOrders } from "life-dashboard-shared-types";
+import { messageOf } from "life-dashboard-api-client";
 import { api } from "../api";
-import { messageOf } from "../errors";
 
 /** The signed-in person's own order for each list (ARCHITECTURE.md, Reordering by hand); a new order shows at once. */
 export function useTaskOrders() {

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Project, ProjectMember, Task } from "life-dashboard-shared-types";
 import { TaskDirectory } from "./directory";
-import { archiveOf, deadlineChip, groupTasks, heldOrder, recentlyDone, sortTasks, taskWhere } from "./task-views";
+import { archiveOf, deadlineChip, groupTasks, heldOrder, recentSince, recentlyDone, sortTasks, taskWhere } from "./task-views";
 
 const TODAY = "2026-12-18";
 
@@ -106,7 +106,7 @@ describe("a task's row", () => {
 
 it("shows Kanban's Done column the last two weeks, counting the rest", () => {
   const done = [task("new", { updatedAt: "2026-12-10T00:00:00Z" }), task("old", { updatedAt: "2026-11-20T00:00:00Z" }), task("unknown")];
-  const { recent, older } = recentlyDone(done, TODAY);
+  const { recent, older } = recentlyDone(done, recentSince(TODAY), TODAY);
   expect(ids(recent)).toEqual(["new", "unknown"]);
   expect(older).toBe(1);
 });

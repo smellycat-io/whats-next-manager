@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 import type { Task } from "life-dashboard-shared-types";
-import { inSprint, sprintLeads, sprintPlan } from "./dashboard";
+import { sprintLeads, sprintPlan } from "./dashboard";
+import { inSprint } from "./places";
 import { TaskDirectory } from "./directory";
-import { DEFAULT_SPRINT_ANCHOR, currentSprint, daysOfSprint, isMonday, isSprintStart, quarterOf, sprintAnchorOf, sprintGoalText, sprintPeriodOn } from "./sprints";
+import { DEFAULT_SPRINT_ANCHOR, currentSprint, daysOfSprint, isSprintStart, quarterOf, sprintAnchorOf, sprintGoalText, sprintPeriodOn } from "./sprints";
 
 // PMI's anchor: Monday, December 28, 2026.
 const PMI = "2026-12-28";
@@ -54,8 +55,6 @@ describe("a Workspace's sprint calendar", () => {
     expect(isSprintStart(PMI, "2027-01-11")).toBe(true);
     expect(isSprintStart(PMI, "2027-01-12")).toBe(false);
     expect(isSprintStart(PMI, "2027-03-22")).toBe(false);
-    expect(isMonday("2026-12-28")).toBe(true);
-    expect(isMonday("2026-12-30")).toBe(false);
   });
 
   it("uses the shared default anchor until a Workspace has its own", () => {
@@ -77,17 +76,20 @@ const task = (id: string, fields: Partial<Task> = {}) =>
 
 describe("what's in a sprint", () => {
   const sprint = { start: "2027-01-11", end: "2027-01-24" };
+  const inIt = { place: "sprint:2027-01-11" };
   const tasks = [
-    task("todo", { status: "To Do" }),
-    task("doing", { status: "In Progress", deadline: "2027-02-20" }),
-    task("due-inside", { deadline: "2027-01-20" }),
-    task("overdue", { deadline: "2027-01-02" }),
-    task("due-later"),
-    task("after", { deadline: "2027-01-25" }),
-    task("done", { status: "Done", completed: true, deadline: "2027-01-12" }),
+    task("todo", { ...inIt, status: "To Do" }),
+    task("doing", { ...inIt, status: "In Progress", deadline: "2027-02-20" }),
+    task("due-inside", { ...inIt, status: "To Do", deadline: "2027-01-20" }),
+    task("overdue", { ...inIt, status: "To Do", deadline: "2027-01-02" }),
+    task("question", { place: "questions:2027-01-11", deadline: "2027-01-21" }),
+    task("its-backlog", { place: "sprint-backlog:2027-01-11" }),
+    task("next", { place: "sprint:2027-01-25", status: "To Do" }),
+    task("by-status-alone", { status: "To Do" }),
+    task("done", { ...inIt, status: "Done", completed: true, deadline: "2027-01-12" }),
   ];
 
-  it("is To Do and In Progress, plus anything due by its last day, open only", () => {
+  it("is the open tasks placed in the sprint itself, not its open questions or backlog (LIST.md)", () => {
     expect(inSprint(tasks, sprint).map((each) => each.id)).toEqual(["todo", "doing", "due-inside", "overdue"]);
   });
 

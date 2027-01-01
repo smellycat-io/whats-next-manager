@@ -1,0 +1,74 @@
+import { useState } from "react";
+import { StyleSheet, View } from "react-native";
+import type { Project, Task, TaskInput, TaskStatus, Workspace } from "life-dashboard-shared-types";
+import { EVERYONE, ledByChoice, personChoices, type TaskDirectory } from "life-dashboard-task-rules";
+import { useSprintPlaces } from "life-dashboard-app-hooks";
+import { useServices } from "../services";
+import { StatusMessage } from "../StatusMessage";
+import { spacing } from "../theme";
+import { KanbanBoard } from "./KanbanBoard";
+import { PeopleSwitch } from "./PeopleSwitch";
+import { SprintFooter, SprintList, type SprintListProps } from "./SprintList";
+
+interface ProjectSprintPageProps {
+  project: Project;
+  workspace: Workspace;
+  /** Every loaded task. */
+  tasks: Task[];
+  directory: TaskDirectory;
+  /** The search, and which tasks are the Project's. */
+  shows: (task: Task) => boolean;
+  searching: boolean;
+  view: "list" | "kanban";
+  onOpen: (taskId: string) => void;
+  onComplete: (task: Task) => void;
+  onMove: (task: Task, status: TaskStatus) => void;
+  onUpdate: (task: Task, fields: TaskInput) => void;
+  onRefresh: () => Promise<void>;
+}
+
+/**
+ * A Workspace Project's List or Kanban, as on the web (LIST.md): by
+ * sprint, in the team's order, with the people switch above.
+ */
+export function ProjectSprintPage({ project, workspace, tasks, directory, shows, searching, view, onOpen, onComplete, onMove, onUpdate, onRefresh }: ProjectSprintPageProps) {
+  const { api } = useServices();
+  const [person, setPerson] = useState(EVERYONE);
+  const own = tasks.filter((task) => task.projectId === project.id);
+  const places = useSprintPlaces(api, project, workspace, own, (task) => shows(task) && ledByChoice(task, person));
+  if (!places) return null;
+  const canEdit = directory.canEdit({ projectId: project.id });
+  const listProps: SprintListProps = { places, tasks, directory, searching, canEdit, onOpen, onComplete, onUpdate, onRefresh };
+  const thisSprint = places.shown.thisSprint;
+  return (
+    <View style={styles.page}>
+      <View style={styles.people}>
+        <PeopleSwitch choices={personChoices(directory.membersOf(project.id))} value={person} onChange={setPerson} />
+      </View>
+      {places.error && <StatusMessage text={places.error} error />}
+      {view === "kanban" ? (
+        <KanbanBoard
+          tasks={tasks}
+          show={() => true}
+          directory={directory}
+          onOpen={onOpen}
+          onComplete={onComplete}
+          onMove={onMove}
+          onReorder={(taskId, target) => canEdit && places.reorderCard(taskId, target)}
+          sprint={{
+            cards: [...places.cards, ...own.filter((task) => task.completed && shows(task) && ledByChoice(task, person))],
+            doneSince: thisSprint.sprint.start,
+            footer: <SprintFooter {...listProps} />,
+          }}
+        />
+      ) : (
+        <SprintList {...listProps} />
+      )}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  page: { flex: 1 },
+  people: { paddingHorizontal: spacing.md, paddingTop: spacing.sm },
+});

@@ -2,6 +2,8 @@ import { type TableItem, getItem, projectPk, queryByPk, workspacePk } from "../d
 import { sortKeys } from "../db/keys";
 import type { Space } from "./spaces";
 import { projectRole } from "./project-roles";
+import { callerDay } from "../http/local-day";
+import { withPlaces } from "./task-places";
 import { workspaceProjectIds } from "./workspace-projects";
 
 export type ProjectRef = { id: string; name: string };
@@ -19,13 +21,19 @@ export async function workspaceProjects(workspaceId: string, seenBy: readonly st
 }
 
 /**
- * A space's tasks, done ones included, with the Project each is in for a
+ * A space's tasks, as they read on `today` (LIST.md), done ones included, with the Project each is in for a
  * Workspace (whose tasks are all in its Projects, so the caller names
  * which, from `workspaceProjects`). Home has all the
  * person's own; an Area those tagged with it, or untagged in a project
  * tagged with it.
  */
-export async function spaceTasks(space: Space, projects: ProjectRef[]): Promise<{ task: TableItem; project?: string; projectId?: string }[]> {
+export async function spaceTasks(space: Space, projects: ProjectRef[], today = callerDay()): Promise<{ task: TableItem; project?: string; projectId?: string }[]> {
+  const found = await storedSpaceTasks(space, projects);
+  const placed = await withPlaces(found.map(({ task }) => task), today);
+  return found.map((entry, index) => ({ ...entry, task: placed[index] }));
+}
+
+async function storedSpaceTasks(space: Space, projects: ProjectRef[]): Promise<{ task: TableItem; project?: string; projectId?: string }[]> {
   if (space.kind === "workspace") {
     const perProject = await Promise.all(
       projects.map(async (project) => (await queryByPk(projectPk(project.id), sortKeys.task.prefix)).map((task) => ({ task, project: project.name, projectId: project.id }))),

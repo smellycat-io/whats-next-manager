@@ -1,13 +1,16 @@
 import { useEffect, useMemo, useState } from "react";
 import type { DriveSpace } from "life-dashboard-api-client";
-import type { Task, TaskStatus } from "life-dashboard-shared-types";
+import type { Task, TaskInput, TaskStatus } from "life-dashboard-shared-types";
+import { DeskNamesContext, useDesksOf, useSprintPlaces } from "life-dashboard-app-hooks";
+import { api } from "../api";
 import { DashboardPage } from "../budget/DashboardPage";
 import { BudgetView } from "../budget/ComingSoon";
 import { QuestionsPage } from "../dashboard/QuestionsPage";
 import { DeadlinesPage } from "../deadlines/DeadlinesPage";
 import { DeskPage } from "../desks/DeskPage";
+import { EpicPage } from "../epics/EpicPage";
+import { EpicsSection } from "../epics/EpicsSection";
 import { useProgramsOf } from "../budget/useProgramsOf";
-import { DeskNamesContext, useDesksOf } from "../desks/useDesksOf";
 import { DrivePage } from "../drive/DrivePage";
 import { chatHash } from "../chat/chat-hash";
 import { ViewSwitch } from "../layout/ViewSwitch";
@@ -23,10 +26,12 @@ import { AddTaskForm } from "./AddTaskForm";
 import { FilingCheck } from "./FilingCheck";
 import { filterTitle, hashFor, matchesFilter, type TaskFilter } from "./filter";
 import { ArchiveView } from "./ArchiveView";
-import { DoneToday } from "./DoneToday";
+import { DoneSection } from "./DoneSection";
+import { PeopleSwitch } from "./PeopleSwitch";
+import { SprintFooter, SprintList } from "./SprintList";
 import { SprintsPage } from "../sprints/SprintsPage";
 import { KanbanBoard } from "./KanbanBoard";
-import { TASK_GROUPINGS, areaParts, deskNamesOf, deskSpacesOfPage, type DropTarget, filterKey, followsManualOrder, involvedTasks, localToday, ownDesks, matchesSearch, matchSummary, searchWords, placeTask, sortTasks, statusChange, type TaskGrouping, type TaskSort, waitingLookup, withManualOrder } from "life-dashboard-task-rules";
+import { EVERYONE, type ListGrouping, SPRINT_GROUPING, TASK_GROUPINGS, areaParts, currentSprint, deskNamesOf, deskSpacesOfPage, doneBetween, doneLately, type DropTarget, filterKey, followsManualOrder, involvedTasks, ledByChoice, localToday, ownDesks, matchesSearch, matchSummary, personChoices, searchWords, placeTask, sortTasks, sprintAnchorOf, statusChange, type TaskGrouping, type TaskSort, waitingLookup, withManualOrder } from "life-dashboard-task-rules";
 import { TaskControls } from "./TaskControls";
 import { TaskGroup, TaskList } from "./TaskList";
 import { useHeldOrder } from "./useHeldOrder";
@@ -35,13 +40,12 @@ import { TaskPanel } from "./TaskPanel";
 import type { TasksState } from "./useTasks";
 import { Heading } from "../layout/Heading";
 
-type View = "dashboard" | "list" | "kanban" | "done" | "sprints" | "deadlines" | "tracker" | "questions" | "chat" | "budget" | "documents" | "manager";
+type View = "dashboard" | "list" | "kanban" | "sprints" | "deadlines" | "tracker" | "questions" | "chat" | "budget" | "documents" | "manager";
 
 const VIEW_LABELS: Record<View, string> = {
   dashboard: "Dashboard",
   list: "List",
   kanban: "Kanban",
-  done: "Done today",
   sprints: "Sprints",
   deadlines: "Deadlines",
   tracker: "Tracker",
@@ -58,11 +62,13 @@ interface TodosPageProps {
   filter: TaskFilter;
   /** On a desk's page (DESKS.md): the desk, shown in place of the space's views. */
   deskId?: string | null;
+  /** On an epic's page (EPICS.md): the epic, shown in place of its Workspace's views. */
+  epicId?: string | null;
   currentUserId: string | null;
 }
 
 /** The To-Dos tab: add tasks, switch between List and Kanban, open one for its progress. */
-export function TodosPage({ tasksState, filter, deskId = null, currentUserId }: TodosPageProps) {
+export function TodosPage({ tasksState, filter, deskId = null, epicId = null, currentUserId }: TodosPageProps) {
   const { tasks, allTasks, directory, loading, error, addTask, updateTask, removeTask, createProject, showProject, showWorkspace, showArea, refresh } = tasksState;
   const budgetOn = usePreview("budget");
   const [view, setView] = useState<View>("kanban");
@@ -73,7 +79,11 @@ export function TodosPage({ tasksState, filter, deskId = null, currentUserId }: 
   const [sort, setSort] = useState<TaskSort>("priority");
   const taskOrders = useTaskOrders();
   const [grouping, setGrouping] = useState<TaskGrouping>("project");
+  // A Workspace Project's List groups by sprint unless another is picked there (LIST.md).
+  const [sprintGrouping, setSprintGrouping] = useState<ListGrouping>(SPRINT_GROUPING.key);
   const [showKey, setShowKey] = useState("");
+  // The people switch, on a Workspace Project's List and Kanban (LIST.md, People switch).
+  const [person, setPerson] = useState(EVERYONE);
   // The search box narrows List and Kanban; like Show, it's the page's own.
   const [query, setQuery] = useState("");
   // Kanban's archive, opened from its Done column.
@@ -84,6 +94,7 @@ export function TodosPage({ tasksState, filter, deskId = null, currentUserId }: 
     setSettingsOpen(false);
     setShowKey("");
     setQuery("");
+    setPerson(EVERYONE);
     setArchiveOpen(false);
   }, [page]);
   // Only a space's page has Documents and a manager; leaving one goes back to its tasks.
@@ -91,12 +102,19 @@ export function TodosPage({ tasksState, filter, deskId = null, currentUserId }: 
   // A desk's page shows in place of its Workspace's or project's views (DESKS.md).
   const deskSpace = filter.kind === "project" || filter.kind === "workspace" ? { kind: filter.kind, id: filter.id } : null;
   // The desks its tasks can be on, for Show, Group by and rows (DESKS.md, List and Kanban).
-  const pageDesks = useDesksOf(deskSpace ? deskSpacesOfPage(deskSpace, directory) : []);
+  const pageDesks = useDesksOf(api, deskSpace ? deskSpacesOfPage(deskSpace, directory) : []);
   const deskNames = useMemo(() => deskNamesOf(pageDesks), [pageDesks]);
   const deskParts = deskSpace ? ownDesks(pageDesks, deskSpace).map((desk) => ({ key: `desk:${desk.id}`, label: `${desk.name} desk`, matches: (task: Task) => task.deskId === desk.id })) : [];
   // The project or Workspace being viewed, if the page is narrowed to one.
   const project = filter.kind === "project" ? directory.project(filter.id) : undefined;
   const workspace = filter.kind === "workspace" ? directory.workspace(filter.id) : undefined;
+  const workspaceOfProject = project?.workspaceId ? directory.workspace(project.workspaceId) : undefined;
+  // A Workspace Project's epics, or the Workspace's own (no project), above the List (EPICS.md).
+  const epicsHere = project?.shared && project.workspaceId
+    ? { workspaceId: project.workspaceId, place: { kind: "project" as const, id: project.id }, newEpic: { projectId: project.id, deskId: null } }
+    : workspace
+      ? { workspaceId: workspace.id, place: { kind: "workspace" as const }, newEpic: { projectId: null, deskId: null } }
+      : null;
   const area = filter.kind === "area" ? directory.area(filter.id) : undefined;
   // A shared Project's programs (its tracker's Programs rows), for Show (DESKS.md, List and Kanban).
   const programParts = useProgramsOf(project?.shared ? project.id : null).map((row) => ({
@@ -116,7 +134,6 @@ export function TodosPage({ tasksState, filter, deskId = null, currentUserId }: 
       ["dashboard", space !== null],
       ["list", true],
       ["kanban", true],
-      ["done", true],
       ["sprints", workspace !== undefined],
       ["deadlines", space !== null],
       ["tracker", hasTracker && space !== null],
@@ -150,7 +167,6 @@ export function TodosPage({ tasksState, filter, deskId = null, currentUserId }: 
   const onTasks = showing === "list" || showing === "kanban";
   // The archive closes as you switch views.
   useEffect(() => setArchiveOpen(false), [showing]);
-  const workspaceOfProject = project?.workspaceId ? directory.workspace(project.workspaceId) : undefined;
   const projectPanelOpen = settingsOpen && project !== undefined;
   const workspacePanelOpen = settingsOpen && workspace !== undefined;
   const areaPanelOpen = settingsOpen && area !== undefined;
@@ -176,18 +192,24 @@ export function TodosPage({ tasksState, filter, deskId = null, currentUserId }: 
       : projectParts.length > 0
         ? projectParts
         : undefined;
-  // Group by Desk where the page has desks; elsewhere it falls back to Project.
-  const groupings = TASK_GROUPINGS.filter((option) => option.key !== "desk" || pageDesks.length > 0);
-  const shownGrouping = groupings.some((option) => option.key === grouping) ? grouping : "project";
   const showOptions = showParts && [{ id: "", label: `All of ${filterTitle(filter, directory)}` }, ...showParts.map(({ key, label }) => ({ id: key, label }))];
   const shownPart = showParts?.find((part) => part.key === showKey);
+  // What Show, the search and the people switch leave of a task list.
+  const shows = (task: Task) => (!shownPart || shownPart.matches(task)) && matchesSearch(task, query, directory) && ledByChoice(task, person);
+  // A Workspace Project's places, in the team's order (LIST.md).
+  const places = useSprintPlaces(api, project, workspaceOfProject, shownTasks, shows);
+  // Group by Desk where the page has desks; elsewhere it falls back to Project. A Workspace Project's List offers Sprint first and no Project.
+  const withDesks = TASK_GROUPINGS.filter((option) => option.key !== "desk" || pageDesks.length > 0);
+  const groupings = places ? [SPRINT_GROUPING, ...withDesks.filter((option) => option.key !== "project")] : withDesks;
+  const shownGrouping: ListGrouping = places ? sprintGrouping : withDesks.some((option) => option.key === grouping) ? grouping : "project";
+  const bySprint = places !== null && shownGrouping === SPRINT_GROUPING.key;
   // Your own order for this list beats the default one, except grouped by person or on another sort (ARCHITECTURE.md, Reordering by hand).
   const listKey = filterKey(filter);
-  const reorderable = followsManualOrder(sort, showing === "list" ? shownGrouping : null);
+  const reorderable = followsManualOrder(sort, showing === "list" ? shownGrouping : null) && !places;
   const yourOrder = reorderable ? taskOrders.orders[listKey] : undefined;
   const inOrder = (list: Task[]) => withManualOrder(sortTasks(list, sort, directory), yourOrder);
   const sortedTasks = useHeldOrder(
-    inOrder((shownPart ? shownTasks.filter(shownPart.matches) : shownTasks).filter((task) => matchesSearch(task, query, directory))),
+    inOrder(shownTasks.filter(shows)),
     selectedTaskId !== null,
     [page, sort, showKey, query, yourOrder?.join(",")].join("|"),
   );
@@ -199,7 +221,17 @@ export function TodosPage({ tasksState, filter, deskId = null, currentUserId }: 
   // My tasks lists those you lead; the ones you're only Involved in are their own box below (COLLABORATION.md, Task people).
   const involved = filter.kind === "mine" ? sortTasks(involvedTasks(tasks, currentUserId).filter((task) => matchesSearch(task, query, directory)), sort, directory) : [];
   const setPriority = (taskId: string, importance: number | null) => void updateTask(taskId, { importance });
-  const viewProps = { directory, today: localToday(), selectedTaskId, onSelect: selectTask, onPriority: setPriority };
+  const today = localToday();
+  const viewProps = { directory, today, selectedTaskId, onSelect: selectTask, onPriority: setPriority };
+  // What was done lately, under the List: this sprint on a Workspace and its Projects, the last 14 days elsewhere (LIST.md).
+  const workspaceSprint = workspace && currentSprint(sprintAnchorOf(workspace), today).sprint;
+  const doneUnderList = places
+    ? { name: "Done this sprint", tasks: places.shown.done }
+    : workspaceSprint
+      ? { name: "Done this sprint", tasks: doneBetween(sortedTasks, workspaceSprint.start, workspaceSprint.end) }
+      : { name: "Done in the last 14 days", tasks: doneLately(sortedTasks, today) };
+  const canEditHere = may("tasks", "edit");
+  const sprintListProps = places && { ...viewProps, places, allTasks, searching: searchWords(query).length > 0, canEdit: canEditHere, onUpdate: (taskId: string, fields: TaskInput) => void updateTask(taskId, fields), onComplete: (taskId: string) => moveTask(taskId, "Done") };
 
   return (
     <DeskNamesContext.Provider value={deskNames}>
@@ -218,6 +250,8 @@ export function TodosPage({ tasksState, filter, deskId = null, currentUserId }: 
               setView("documents");
             }}
           />
+        ) : workspace && epicId ? (
+          <EpicPage key={`epic:${epicId}`} workspaceId={workspace.id} epicId={epicId} tasksState={tasksState} selectedTaskId={selectedTaskId} onOpenTask={selectTask} />
         ) : (
           <>
           <header className="space-header">
@@ -251,11 +285,12 @@ export function TodosPage({ tasksState, filter, deskId = null, currentUserId }: 
             <TaskControls
               search={{ value: query, onChange: setQuery }}
               show={showOptions ? { options: showOptions, value: showKey, onChange: setShowKey } : undefined}
-              grouping={showing === "list" ? { options: groupings, value: shownGrouping, onChange: setGrouping } : undefined}
-              sort={{ value: sort, onChange: setSort, label: showing === "list" ? "Sort by" : "Sort cards by" }}
-              summary={searching ? matchSummary(showing === "list" ? openTasks.length : sortedTasks.length, query) : showing === "list" ? `${openTasks.length} open task${openTasks.length === 1 ? "" : "s"}` : undefined}
+              grouping={showing === "list" ? { options: groupings, value: shownGrouping, onChange: places ? setSprintGrouping : (next) => setGrouping(next as TaskGrouping) } : undefined}
+              sort={bySprint || (places && showing === "kanban") ? undefined : { value: sort, onChange: setSort, label: showing === "list" ? "Sort by" : "Sort cards by" }}
+              summary={searching ? matchSummary(showing === "list" ? openTasks.length : sortedTasks.length, query) : showing === "list" && !bySprint ? `${openTasks.length} open task${openTasks.length === 1 ? "" : "s"}` : undefined}
             />
           )}
+          {onTasks && places && project && <PeopleSwitch choices={personChoices(directory.membersOf(project.id))} value={person} onChange={setPerson} />}
           {!onTasks || !canAdd ? null : adding ? (
             <AddTaskForm
               directory={directory}
@@ -332,11 +367,31 @@ export function TodosPage({ tasksState, filter, deskId = null, currentUserId }: 
           ) : loading ? (
             <p className="empty">Loading…</p>
           ) : showing === "list" ? (
-            <TaskList {...viewProps} tasks={openTasks} grouping={shownGrouping} emptyText={searching ? "No open tasks match. Done ones are in Kanban." : undefined} onComplete={(taskId) => moveTask(taskId, "Done")} onReorder={reorderable ? reorder : undefined} />
-          ) : showing === "done" ? (
-            <DoneToday {...viewProps} tasks={shownTasks} />
+            <>
+            {epicsHere && <EpicsSection key={`epics:${page}`} {...epicsHere} tasksState={tasksState} />}
+            {places && places.error && <p className="status error">{places.error}</p>}
+            {bySprint && sprintListProps ? (
+              <SprintList key={`sprints:${page}`} {...sprintListProps} />
+            ) : (
+              <>
+                <TaskList {...viewProps} tasks={openTasks} grouping={shownGrouping as TaskGrouping} emptyText={searching ? "No open tasks match." : undefined} onComplete={(taskId) => moveTask(taskId, "Done")} onReorder={reorderable ? reorder : undefined} />
+                <div className="task-list">
+                  <DoneSection {...viewProps} {...doneUnderList} onReopen={(taskId) => moveTask(taskId, "To Do")} />
+                </div>
+              </>
+            )}
+            </>
           ) : archiveOpen ? (
-            <ArchiveView {...viewProps} tasks={sortedTasks} onReopen={(taskId) => moveTask(taskId, "To Do")} onDelete={(taskId) => void removeTask(taskId)} onBack={() => setArchiveOpen(false)} />
+            <ArchiveView {...viewProps} tasks={sortedTasks} doneSince={places?.shown.thisSprint.sprint.start} onReopen={(taskId) => moveTask(taskId, "To Do")} onDelete={(taskId) => void removeTask(taskId)} onBack={() => setArchiveOpen(false)} />
+          ) : places && sprintListProps ? (
+            <KanbanBoard
+              {...viewProps}
+              tasks={[...places.cards, ...sortedTasks.filter((task) => task.completed)]}
+              onMove={moveTask}
+              onReorder={canEditHere ? places.reorderCard : undefined}
+              onOpenArchive={() => setArchiveOpen(true)}
+              sprint={{ doneSince: places.shown.thisSprint.sprint.start, footer: <SprintFooter {...sprintListProps} /> }}
+            />
           ) : (
             <KanbanBoard {...viewProps} tasks={sortedTasks} onMove={moveTask} onReorder={reorderable ? reorder : undefined} onOpenArchive={() => setArchiveOpen(true)} />
           )}
@@ -379,7 +434,8 @@ export function TodosPage({ tasksState, filter, deskId = null, currentUserId }: 
           tasks={allTasks}
           directory={directory}
           onMove={moveTask}
-          onUpdate={(taskId, fields) => void updateTask(taskId, fields)}
+          onUpdate={updateTask}
+          onRefresh={() => void refresh()}
           onClose={() => setSelectedTaskId(null)}
         />
       )}

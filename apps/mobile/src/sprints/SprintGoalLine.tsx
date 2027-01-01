@@ -2,13 +2,13 @@ import { useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { NO_SPRINT_GOAL, SPRINT_GOAL_MAX } from "life-dashboard-task-rules";
 import { Button } from "../Button";
-import { TextLink } from "../dashboard/Card";
+import { TextLink } from "../TextLink";
 import { TextField } from "../TextField";
 import { colors, spacing, type } from "../theme";
 
 interface SprintGoalLineProps {
   goal: string | null;
-  /** Given (Owners and Managers), the goal can be set or changed here. */
+  /** Given (whoever can edit the Project's tasks), the goal can be set or changed here. */
   onSave?: (goal: string) => Promise<boolean>;
 }
 

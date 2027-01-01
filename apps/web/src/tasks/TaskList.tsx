@@ -1,11 +1,12 @@
+import type { ReactNode } from "react";
 import type { Task } from "life-dashboard-shared-types";
 import { type DropTarget, groupTasks, type TaskDirectory, type TaskGrouping, type Waiting, waitingLookup } from "life-dashboard-task-rules";
+import { useDeskNames } from "life-dashboard-app-hooks";
 import { useDragReorder } from "../layout/useDragReorder";
-import { TASK_ID_DRAG_TYPE, TaskCard } from "./TaskCard";
+import { TASK_ID_DRAG_TYPE, TaskCard, type TaskCardProps } from "./TaskCard";
 import { Heading } from "../layout/Heading";
-import { useDeskNames } from "../desks/useDesksOf";
 
-interface TaskRowsProps {
+export interface TaskRowsProps {
   directory: TaskDirectory;
   today: string;
   selectedTaskId: string | null;
@@ -21,18 +22,44 @@ interface TaskGroupProps extends TaskRowsProps {
   waitingOn: (task: Task) => Waiting;
   /** From useDragReorder, where its rows can be reordered; `zone` names this box. */
   drag?: { hook: ReturnType<typeof useDragReorder>; zone: string };
+  /** Shown in place of the task count, such as "3 open · 2 done". */
+  count?: ReactNode;
+  /** Given, the box collapses: its heading opens and closes it. */
+  collapse?: { open: boolean; onToggle: () => void };
+  /** More on each row: a note under its name, controls at its end. */
+  rowExtras?: (task: Task) => Pick<TaskCardProps, "note" | "actions">;
+  /** Above its rows, such as a sprint's goal and open questions. */
+  intro?: ReactNode;
+  /** Below its rows, such as a sprint's backlog. */
+  children?: ReactNode;
+  className?: string;
 }
 
 /** One List box: its name and count, then its tasks as rows. */
-export function TaskGroup({ name, tasks, waitingOn, selectedTaskId, drag, ...rows }: TaskGroupProps) {
+export function TaskGroup({ name, tasks, waitingOn, selectedTaskId, drag, count, collapse, rowExtras, intro, children, className = "", ...rows }: TaskGroupProps) {
+  const counted = count ?? <span className="count">{tasks.length}</span>;
+  const open = collapse?.open ?? true;
   return (
-    <section className="task-group" aria-label={name} {...drag?.hook.zone(drag.zone)}>
+    <section className={`task-group ${className}`.trim()} aria-label={name} {...drag?.hook.zone(drag.zone)}>
       <Heading level={2}>
-        {name} <span className="count">{tasks.length}</span>
+        {collapse ? (
+          <button type="button" className="group-toggle" aria-expanded={open} onClick={collapse.onToggle}>
+            {name}
+          </button>
+        ) : (
+          <span>{name}</span>
+        )}
+        {counted}
       </Heading>
-      {tasks.map((task) => (
-        <TaskCard key={task.id} layout="row" task={task} waiting={waitingOn(task)} selected={task.id === selectedTaskId} drag={drag?.hook.item(task.id, drag.zone)} {...rows} />
-      ))}
+      {open && (
+        <>
+          {intro}
+          {tasks.map((task) => (
+            <TaskCard key={task.id} layout="row" task={task} waiting={waitingOn(task)} selected={task.id === selectedTaskId} drag={drag?.hook.item(task.id, drag.zone)} {...rows} {...rowExtras?.(task)} />
+          ))}
+          {children}
+        </>
+      )}
     </section>
   );
 }
@@ -47,7 +74,7 @@ interface TaskListProps extends TaskRowsProps {
   onReorder?: (taskId: string, target: DropTarget) => void;
 }
 
-/** Open tasks in their groups, each a box with its count (ARCHITECTURE.md, To-Dos view switcher). Done tasks show in Kanban and Done today. */
+/** Open tasks in their groups, each a box with its count (ARCHITECTURE.md, To-Dos view switcher). What was done lately shows under them. */
 export function TaskList({ tasks, grouping, emptyText = "Nothing open. Add a task above.", onReorder, ...rows }: TaskListProps) {
   const groups = groupTasks(tasks, grouping, rows.directory, useDeskNames());
   // A row moves within its own box: dropping it in another project's wouldn't move it there.
@@ -61,7 +88,7 @@ export function TaskList({ tasks, grouping, emptyText = "Nothing open. Add a tas
         <TaskGroup key={group.key} name={group.name} tasks={group.tasks} waitingOn={waitingOn} drag={onReorder && { hook: drag, zone: group.key }} {...rows} />
       ))}
       <p className="hint">
-        Priority runs P1 (most important) to P10, inside each Priority Ladder level. Done tasks are hidden here and shown in Kanban.
+        Priority runs P1 (most important) to P10, inside each Priority Ladder level.
         {onReorder && " Drag a row to put it in your own order; only you see it."}
       </p>
     </div>

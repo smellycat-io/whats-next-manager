@@ -4,7 +4,9 @@ import { notFound } from "../http/errors";
 import { pickDefinedFields } from "../http/request-body";
 import { assertAtMostOneWorkArea } from "./areas";
 import { assertValidDesk } from "./desks";
+import { assertValidEpic, logEpicChange, moveBetweenEpics, workspaceOfProject } from "./epics";
 import { recordFilingLesson, verdictOf } from "./filing-lessons";
+import { placeOfSavedTask } from "./task-places";
 import { TaskTarget, assertFitsTarget, assertValidProgram, assertValidTaskFields } from "./task-create";
 import { type TaskFields, normalizeSubtasks, validBlockers } from "./tasks";
 
@@ -30,15 +32,18 @@ export const UPDATABLE_FIELDS = [
   "actualCost",
   "programId",
   "deskId",
+  "epicId",
 ] as const satisfies readonly (keyof TaskFields)[];
 
 /**
  * Changes a task's fields, for the app's PUT and the manager's
  * update_task alike: validated, its costs, blockers, program and desk
  * checked, and when it was finished kept. With `teachesFiling`, a person's
- * own move or answer on their own task teaches the dispatcher.
+ * own move or answer on their own task teaches the dispatcher. A new epic
+ * puts the task at the bottom of that epic's order; with `logsChanges`, a
+ * person's change of it goes in the task's log with an Undo (EPICS.md).
  */
-export async function updateTask(target: TaskTarget, taskId: string, body: Partial<TaskFields>, { teachesFiling = false } = {}) {
+export async function updateTask(target: TaskTarget, taskId: string, body: Partial<TaskFields>, { teachesFiling = false, logsChanges = false } = {}) {
   assertValidTaskFields(body);
   const sk = sortKeys.task.for(taskId);
   // Whether someone would be both the Lead and Involved depends on what it has now.
@@ -64,6 +69,16 @@ export async function updateTask(target: TaskTarget, taskId: string, body: Parti
     if (moved && body.deskId === undefined && current?.deskId) updates.deskId = null;
   }
 
+  const epicBefore = body.epicId !== undefined ? (((await getItem(target.pk, sk))?.epicId as string | undefined) ?? null) : null;
+  const epicChanged = body.epicId !== undefined && body.epicId !== epicBefore;
+  if (epicChanged) await assertValidEpic(target.sharedProjectId, body.epicId);
+
+  // A place, status or deadline can move a Workspace Project's task to another place (LIST.md).
+  const { place, status, deadline, completed } = body;
+  if (place !== undefined || (target.sharedProjectId && (status !== undefined || deadline !== undefined || completed !== undefined))) {
+    Object.assign(updates, await placeOfSavedTask(target.sharedProjectId, await getItem(target.pk, sk), { place, status, deadline, completed }));
+  }
+
   // Requeueing (e.g. after a stale heartbeat) releases the old claim.
   if (body.agentState === "queued") {
     Object.assign(updates, { agentClaimedBy: null, agentClaimedAt: null, agentHeartbeatAt: null });
@@ -81,5 +96,10 @@ export async function updateTask(target: TaskTarget, taskId: string, body: Parti
   const updated = await updateItem(target.pk, sk, updates);
   if (!updated) throw notFound("Task");
   if (verdict) await recordFilingLesson(target.pk, taskId, updated, verdict);
+  if (epicChanged) {
+    const workspaceId = (await workspaceOfProject(target.sharedProjectId!))!;
+    await moveBetweenEpics(workspaceId, taskId, epicBefore, body.epicId ?? null);
+    if (logsChanges) await logEpicChange(target.pk, taskId, workspaceId, target.actorUserId, epicBefore, body.epicId ?? null);
+  }
   return updated;
 }

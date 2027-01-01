@@ -152,7 +152,7 @@ describe("Claude's tools", () => {
     const task = allItems().find((item) => item.name === "Send MAF the brief")!;
     expect(task).toMatchObject({ pk: "PROJECT#maf", assignedToUserId: "sam", createdBy: ME });
 
-    expect(text(await call(token, "open_space", { space: "workspace:pin" }))).toContain("- Send MAF the brief (Backlog, due 2027-01-05, Lead sam@example.com, in MAF, id ");
+    expect(text(await call(token, "open_space", { space: "workspace:pin" }))).toContain("- Send MAF the brief (To Do, due 2027-01-05, Lead sam@example.com, in MAF, id ");
     const taskId = task.sk.replace("TASK#", "");
     expect(text(await call(token, "update_task", { task_id: taskId, project_id: "maf", status: "Done" }))).toContain("Updated");
     expect(allItems().find((item) => item.sk === task.sk)).toMatchObject({ status: "Done", completed: true });

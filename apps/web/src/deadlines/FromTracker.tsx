@@ -1,9 +1,9 @@
 import { useState } from "react";
 import type { DeadlineInput } from "life-dashboard-shared-types";
 import { type DeadlineSpace, trackerOffers, weekdayDate } from "life-dashboard-task-rules";
+import { type ShownDeadline } from "life-dashboard-app-hooks";
 import { useTrackerRows } from "../budget/useProgramsOf";
 import { Heading } from "../layout/Heading";
-import type { ShownDeadline } from "./useDeadlines";
 
 interface FromTrackerProps {
   /** The Workspace or shared Project whose tracker it reads, and whose deadlines it adds to. */

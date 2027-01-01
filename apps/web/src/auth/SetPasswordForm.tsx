@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { messageOf } from "../errors";
+import { authErrorText } from "life-dashboard-auth";
 import { Heading } from "../layout/Heading";
 
 interface SetPasswordFormProps {
@@ -31,7 +31,7 @@ export function SetPasswordForm({ email, save, onSignedIn, sendNewLink }: SetPas
       await save(password);
       onSignedIn();
     } catch (saveError) {
-      setError(messageOf(saveError));
+      setError(authErrorText(saveError));
       setSaving(false);
     }
   }
@@ -42,7 +42,7 @@ export function SetPasswordForm({ email, save, onSignedIn, sendNewLink }: SetPas
       await send();
       setNotice(`A new link is on its way to ${email}.`);
     } catch (sendError) {
-      setError(messageOf(sendError));
+      setError(authErrorText(sendError));
     }
   }
 

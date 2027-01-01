@@ -9,6 +9,7 @@ import { workspaceProjectIds } from "./workspace-projects";
 import { forgetChannelsFor } from "./channels";
 import { leaveWorkspaceChats } from "./private-chats";
 import { handOverTaskPeople } from "./task-people";
+import { idListOf } from "../http/request-body";
 
 function toMember(scope: Scope, item: TableItem) {
   return {
@@ -153,7 +154,7 @@ export async function limitToProjects(workspaceId: string, userId: string, proje
   if (!current) throw notFound("Member");
   const inWorkspace = await workspaceProjectIds(workspaceId);
   if (projectIds !== null) {
-    if (!Array.isArray(projectIds) || projectIds.some((id) => typeof id !== "string" || !inWorkspace.includes(id))) throw badRequest("projectIds must be Projects in this Workspace");
+    idListOf(projectIds, "projectIds must be Projects in this Workspace", { allowed: inWorkspace });
     if (current.role === "owner") throw badRequest("A Workspace owner has all its Projects");
   }
   const updated = (await updateItem(scope.pk, current.sk, { projectIds: projectIds === null ? null : [...new Set(projectIds)] }))!;

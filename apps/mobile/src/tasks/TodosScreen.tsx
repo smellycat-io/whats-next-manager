@@ -26,12 +26,11 @@ interface TodosScreenProps {
 const TODOS_VIEWS: { view: TodosView; label: string }[] = [
   { view: "list", label: "List" },
   { view: "kanban", label: "Kanban" },
-  { view: "done", label: "Done today" },
 ];
 
 /** The to-dos, as lists to swipe between. */
 export function TodosScreen({ tasksState, listVisits, startAt, onOpenTask, onSignOut }: TodosScreenProps) {
-  const { tasks, directory, loading, error, addTask, updateTask, refresh } = tasksState;
+  const { tasks, allTasks, directory, loading, error, addTask, updateTask, refresh } = tasksState;
   // The search narrows every list to the open tasks that match (task-rules matchesSearch, as on the web).
   const [query, setQuery] = useState("");
   const [view, setView] = useState<TodosView>("list");
@@ -64,6 +63,7 @@ export function TodosScreen({ tasksState, listVisits, startAt, onOpenTask, onSig
       ) : (
         <SwipeLists
           tasks={tasks}
+          allTasks={allTasks}
           directory={directory}
           onOpen={onOpenTask}
           onComplete={(task) => void updateTask(task, statusChange("Done"))}
@@ -74,6 +74,7 @@ export function TodosScreen({ tasksState, listVisits, startAt, onOpenTask, onSig
           view={view}
           taskOrders={taskOrders}
           onMove={(task, status) => void updateTask(task, statusChange(status))}
+          onUpdate={(task, fields) => void updateTask(task, fields)}
         />
       )}
     </View>

@@ -1,6 +1,7 @@
 import { TableItem, getItem, queryByPk, userPk } from "../db/client";
 import { sortKeys } from "../db/keys";
 import { badRequest } from "../http/errors";
+import { idListOf } from "../http/request-body";
 
 /**
  * Area kinds decide billing (see CLIENTS-INVOICING.md): Work Areas are
@@ -51,11 +52,11 @@ export async function getAreas(userId: string, areaIds: string[]): Promise<Table
  * number of them.
  */
 export async function assertFilingAreas(userId: string, areaIds: unknown): Promise<string[]> {
-  if (!Array.isArray(areaIds) || areaIds.some((id) => typeof id !== "string")) throw badRequest("areaIds must be a list of Area ids");
-  if (areaIds.length > 1) throw badRequest("A project or Workspace is filed under one Area at most");
+  const ids = idListOf(areaIds, "areaIds must be a list of Area ids");
+  if (ids.length > 1) throw badRequest("A project or Workspace is filed under one Area at most");
   const active = new Set((await activeAreas(userId)).map((area) => sortKeys.area.idOf(area)));
-  if (areaIds.some((id) => !active.has(id))) throw badRequest("That Area isn't one of yours");
-  return areaIds as string[];
+  if (ids.some((id) => !active.has(id))) throw badRequest("That Area isn't one of yours");
+  return ids;
 }
 
 /** The one Area a project or Workspace is filed under, as a list; an older project tagged with several keeps the first. */

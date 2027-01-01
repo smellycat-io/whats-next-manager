@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { PREVIEWS, type Preview } from "life-dashboard-shared-types";
+import { messageOf } from "life-dashboard-api-client";
 import { api } from "../api";
-import { messageOf } from "../errors";
 import { Heading } from "../layout/Heading";
 
 export const PREVIEWS_HASH = "#previews";

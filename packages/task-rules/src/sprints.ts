@@ -60,12 +60,6 @@ function dayNumber(date: string): number {
   return Date.UTC(year, month - 1, day) / 86_400_000;
 }
 
-/** Whether a date is a Monday, as an anchor must be. */
-export function isMonday(date: string): boolean {
-  // Day 0 of the Unix epoch, Jan 1 1970, was a Thursday.
-  return (((dayNumber(date) + 3) % 7) + 7) % 7 === 0;
-}
-
 /** The quarter `index` quarters after the anchor's (before it when negative). */
 export function quarterAt(anchor: string, index: number): Quarter {
   const start = addDays(anchor, index * QUARTER_DAYS);

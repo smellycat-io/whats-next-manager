@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
-import type { DriveSpace } from "life-dashboard-api-client";
+import { type DriveSpace, messageOf } from "life-dashboard-api-client";
 import { type DriveItem, type DriveItemInput, type DriveItemUpdate } from "life-dashboard-shared-types";
 import { api } from "../api";
-import { messageOf } from "../errors";
 import { storeFile } from "./store-file";
 
 /** A space's Drive: its items (without note bodies) and the changes to them. */

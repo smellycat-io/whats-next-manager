@@ -57,7 +57,13 @@ import type {
   WorkspaceMeetings,
   TaskOrders,
   SprintGoal,
+  ProjectSprint,
+  PlaceOrders,
+  Epic,
+  EpicInput,
+  WorkspaceEpics,
 } from "life-dashboard-shared-types";
+import { localToday } from "life-dashboard-task-rules";
 
 /** A non-2xx response, carrying the backend's `{ message }` when it sent one. */
 export class ApiError extends Error {
@@ -69,13 +75,17 @@ export class ApiError extends Error {
   }
 }
 
+/** The text to show a person for a failed call. */
+export function messageOf(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
 /** A shared Project or a Workspace, for the calls that work the same on both. */
 export interface PeopleScope {
   kind: "project" | "workspace";
   id: string;
 }
 
-/** A space with a Drive and an AI manager: an Area, a project (personal or shared) or a Workspace (AI-MANAGER.md). */
 /** A space with Documents and a manager; the person's Home is { kind: "home", id: "me" } (HOME.md). */
 export interface DriveSpace {
   kind: "area" | "project" | "workspace" | "home";
@@ -95,6 +105,8 @@ export interface ApiClientOptions {
   fetch?: typeof fetch;
   /** The waits before each retry of a read the API was too busy for. */
   retryDelaysMs?: number[];
+  /** The person's own day, sent with every call (LIST.md: a sprint ends at their midnight, not the server's). The device's by default. */
+  today?: () => string;
 }
 
 /** A read is tried twice more, after 0.3 s and then 1 s. */
@@ -111,6 +123,7 @@ export class ApiClient {
   private readonly getAccessToken: () => Promise<string>;
   private readonly fetchImpl: typeof fetch;
   private readonly retryDelaysMs: number[];
+  private readonly today: () => string;
 
   constructor(options: ApiClientOptions) {
     this.baseUrl = options.baseUrl.replace(/\/+$/, "");
@@ -118,6 +131,7 @@ export class ApiClient {
     // Bound so a bare `fetch` keeps its window receiver in the browser.
     this.fetchImpl = options.fetch ?? fetch.bind(globalThis);
     this.retryDelaysMs = options.retryDelaysMs ?? READ_RETRY_DELAYS_MS;
+    this.today = options.today ?? (() => localToday());
   }
 
   listTasks(filters: TaskFilters = {}): Promise<Task[]> {
@@ -162,6 +176,11 @@ export class ApiClient {
     return this.request("POST", `${tasksPath(sharedProjectId, taskId)}/comments/${encodeURIComponent(commentId)}/${doIt ? "approve" : "decline"}`, choice);
   }
 
+  /** Undo on a change the task's log noted, such as its epic (EPICS.md). */
+  undoTaskChange(taskId: string, updateId: string, sharedProjectId?: string): Promise<TaskUpdate> {
+    return this.request("POST", `${tasksPath(sharedProjectId, taskId)}/updates/${encodeURIComponent(updateId)}/undo`);
+  }
+
   undoTaskCommentAction(taskId: string, commentId: string, index: number, sharedProjectId?: string): Promise<TaskUpdate> {
     return this.request("POST", `${tasksPath(sharedProjectId, taskId)}/comments/${encodeURIComponent(commentId)}/undo`, { index });
   }
@@ -173,10 +192,10 @@ export class ApiClient {
 
   /**
    * The shared tasks that reach the user across their Projects, each on
-   * their own ladder. `today` is their local date, `YYYY-MM-DD`.
+   * their own ladder.
    */
-  listMyTasks(today: string): Promise<Task[]> {
-    return this.request("GET", `/tasks/mine?today=${today}`);
+  listMyTasks(): Promise<Task[]> {
+    return this.request("GET", "/tasks/mine");
   }
 
   /** The person's Areas; archived ones too when `archived` is true. */
@@ -356,9 +375,54 @@ export class ApiClient {
     return this.request("GET", workspacePath(workspaceId, `/sprints?from=${from}&to=${to}`));
   }
 
-  /** Sets one sprint's goal, by its first day; a blank goal clears it (resolves to null). Owners and Managers only. */
-  async saveSprintGoal(workspaceId: string, startDate: string, goal: string): Promise<SprintGoal | null> {
-    return (await this.request<SprintGoal | undefined>("PUT", workspacePath(workspaceId, `/sprints/${startDate}`), { goal })) ?? null;
+  /** A Workspace Project's sprints starting from `from` to `to` that have a goal or planning (LIST.md, Who plans what). */
+  listProjectSprints(projectId: string, from: string, to: string): Promise<ProjectSprint[]> {
+    return this.request("GET", projectPath(projectId, `/sprints?from=${from}&to=${to}`));
+  }
+
+  /** Sets a Workspace Project's goal for one sprint, by its first day; a blank goal clears it. Anyone who can edit its tasks. */
+  saveProjectSprintGoal(projectId: string, startDate: string, goal: string): Promise<ProjectSprint> {
+    return this.request("PUT", projectPath(projectId, `/sprints/${startDate}`), { goal });
+  }
+
+  /** A Workspace Project's shared order of each place's tasks (LIST.md, Order). */
+  listPlaceOrders(projectId: string): Promise<PlaceOrders> {
+    return this.request("GET", projectPath(projectId, "/place-orders"));
+  }
+
+  /** Saves one place's shared order; ids put in by someone else since keep their spot after these. */
+  savePlaceOrder(projectId: string, place: string, taskIds: string[]): Promise<{ place: string; taskIds: string[] }> {
+    return this.request("PUT", projectPath(projectId, `/place-orders/${encodeURIComponent(place)}`), { taskIds });
+  }
+
+  /** A Workspace's epics the caller can see, and each place's shared order of them (EPICS.md). */
+  listEpics(workspaceId: string): Promise<WorkspaceEpics> {
+    return this.request("GET", workspacePath(workspaceId, "/epics"));
+  }
+
+  /** Makes an epic; Owners and Managers only. */
+  createEpic(workspaceId: string, fields: EpicInput & Pick<Epic, "name" | "ownerUserId">): Promise<Epic> {
+    return this.request("POST", workspacePath(workspaceId, "/epics"), fields);
+  }
+
+  /** Changes, closes or reopens an epic; null clears its description, Project or desk. */
+  updateEpic(workspaceId: string, epicId: string, fields: EpicInput): Promise<Epic> {
+    return this.request("PATCH", workspacePath(workspaceId, `/epics/${encodeURIComponent(epicId)}`), fields);
+  }
+
+  /** Deletes an epic; its tasks stay in their Projects, in no epic. Resolves to how many. */
+  deleteEpic(workspaceId: string, epicId: string): Promise<{ tasksLeft: number }> {
+    return this.request("DELETE", workspacePath(workspaceId, `/epics/${encodeURIComponent(epicId)}`));
+  }
+
+  /** Saves an epic's tasks in their shared order. */
+  saveEpicTaskOrder(workspaceId: string, epicId: string, taskIds: string[]): Promise<Epic> {
+    return this.request("PUT", workspacePath(workspaceId, `/epics/${encodeURIComponent(epicId)}/order`), { taskIds });
+  }
+
+  /** Saves the shared order of a place's epics: "project:<id>", "desk:<id>" or "workspace". */
+  saveEpicOrder(workspaceId: string, place: string, epicIds: string[]): Promise<{ place: string; epicIds: string[] }> {
+    return this.request("PUT", workspacePath(workspaceId, `/epics/orders/${encodeURIComponent(place)}`), { epicIds });
   }
 
   /** A Workspace's meetings, newest first, and the Google account they're made as. */
@@ -769,7 +833,7 @@ export class ApiClient {
     if (body !== undefined) headers["Content-Type"] = "application/json";
 
     const send = () =>
-      this.fetchImpl(`${this.baseUrl}${path}`, {
+      this.fetchImpl(`${this.baseUrl}${path}${path.includes("?") ? "&" : "?"}today=${this.today()}`, {
         method,
         headers,
         body: body === undefined ? undefined : JSON.stringify(body),

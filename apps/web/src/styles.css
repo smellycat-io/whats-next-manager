@@ -32,6 +32,11 @@
   --running-bg: #e3eefb;
   --review: #6b3fa0;
   --review-bg: #efe7f8;
+  /* A sprint's open questions (LIST.md), from the wireframe. */
+  --question-bg: #e6e8fb;
+  --question-border: #b4b9ec;
+  --question-text: #343a80;
+  --question-button: #434a9c;
   --radius: 8px;
   --radius-card: 20px;
   --radius-pill: 999px;
@@ -66,6 +71,10 @@
     --running-bg: #1c2c40;
     --review: #c9a8f0;
     --review-bg: #2e2340;
+    --question-bg: var(--review-bg);
+    --question-border: var(--review);
+    --question-text: var(--text);
+    --question-button: var(--review);
   }
 }
 
@@ -215,6 +224,45 @@ button.quiet:hover {
   margin: 0;
   font-size: 0.9rem;
   color: var(--muted);
+}
+
+/* Forgot password: a plain page, not the sign-in card, so it doesn't read as signing in. */
+
+.forgot-password {
+  min-height: 100vh;
+  padding: 12vh var(--space-xl) var(--space-xl);
+}
+
+.forgot-password form {
+  width: min(26rem, 100%);
+  margin: 0 auto;
+  display: grid;
+  gap: var(--space-lg);
+}
+
+.forgot-password h1 {
+  margin: 0;
+  font-size: 1.5rem;
+}
+
+.forgot-password p {
+  margin: 0;
+}
+
+.forgot-password label {
+  display: grid;
+  gap: var(--space-xs);
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+
+.forgot-password button[type="submit"] {
+  justify-self: start;
+}
+
+.sign-in .forgot-link {
+  margin-top: calc(-1 * var(--space-sm));
+  font-size: 0.85rem;
 }
 
 .link-button {
@@ -589,21 +637,6 @@ button.nav-add {
   display: flex;
   gap: 0.25rem;
   align-items: start;
-}
-
-.add-task-toggle {
-  align-self: flex-start;
-  background: none;
-  border: 1px dashed var(--border);
-  border-radius: var(--radius);
-  color: var(--muted);
-  padding: 0.5rem 0.9rem;
-  cursor: pointer;
-}
-
-.add-task-toggle:hover {
-  color: var(--text);
-  border-color: var(--muted);
 }
 
 .placement {
@@ -1654,8 +1687,10 @@ button.danger {
 }
 
 .filing-check {
-  background: #fdf3d6;
-  border: 1px solid #ecd9a0;
+  /* The queued (yellow) tokens, so it follows dark mode. */
+  --filing-edge: color-mix(in srgb, var(--queued) 25%, var(--queued-bg));
+  background: var(--queued-bg);
+  border: 1px solid var(--filing-edge);
   border-radius: 10px;
   padding: 0.75rem 1rem;
   margin-bottom: 1rem;
@@ -1682,7 +1717,7 @@ button.danger {
   gap: 0.5rem;
   flex-wrap: wrap;
   padding: 0.5rem 0;
-  border-top: 1px solid #ecd9a0;
+  border-top: 1px solid var(--filing-edge);
 }
 .filing-check-task {
   flex: 1 1 15rem;
@@ -1766,8 +1801,8 @@ button.danger {
   font-weight: 600;
 }
 .ownership.owned {
-  background: #d9efe3;
-  color: #1f5c3f;
+  background: var(--surface-sunk);
+  color: var(--accent);
 }
 .ownership.promised {
   background: var(--queued-bg);
@@ -1895,26 +1930,10 @@ button.danger {
   color: var(--muted);
 }
 
-/* A card's status and how soon it's due (TaskCard). */
-.badge.status.unsorted,
+/* How soon a card is due (TaskCard). */
 .badge.due.soon {
   background: var(--queued-bg);
   color: var(--queued);
-}
-
-.badge.status.to-do {
-  color: var(--accent);
-  font-weight: 600;
-}
-
-.badge.status.in-progress {
-  color: var(--running);
-  font-weight: 600;
-}
-
-.badge.status.done,
-.badge.status.backlog {
-  color: var(--muted);
 }
 
 .badge.due.overdue {
@@ -3597,6 +3616,13 @@ button.calendar-item:hover {
 .task-note.attached {
   color: var(--accent);
 }
+.task-note.amber {
+  color: var(--queued);
+}
+.task-note.question {
+  color: var(--question-text);
+  font-weight: 400;
+}
 .deadline-unlinked {
   margin: 0;
   font-size: 13px;
@@ -3711,11 +3737,13 @@ button.calendar-day[aria-pressed="true"] .mark-deadline {
   background: var(--surface-sunk);
   font-size: 13px;
 }
-.desk-form {
+.desk-form,
+.epic-form {
   display: grid;
   gap: var(--space-sm);
 }
-.desk-form label {
+.desk-form label,
+.epic-form label {
   display: grid;
   gap: var(--space-xs);
 }
@@ -3758,12 +3786,12 @@ button.calendar-day[aria-pressed="true"] .mark-deadline {
 .past-chats .link-button {
   text-align: left;
 }
-.desk-add-task {
+.quick-add-task {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-sm);
 }
-.desk-add-task input {
+.quick-add-task input {
   flex: 1 1 14rem;
 }
 .desk-form-actions {
@@ -4026,4 +4054,181 @@ button.calendar-day[aria-pressed="true"] .mark-deadline {
 .sprint-row-detail {
   display: grid;
   gap: var(--space-xs);
+}
+
+/* Epics (EPICS.md): the epic page and the Epics section on Project, desk and Workspace pages. */
+.epic-page {
+  display: grid;
+  gap: var(--space-lg);
+  max-width: 64rem;
+}
+
+.epic-header {
+  display: grid;
+  gap: var(--space-sm);
+}
+
+.epic-meta,
+.epic-result,
+.epic-next,
+.epic-waiting,
+.epic-suggest {
+  margin: 0;
+}
+
+.epic-meta {
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.epic-result {
+  font-size: 1.05rem;
+}
+
+.epic-waiting {
+  color: var(--muted);
+}
+
+.epic-suggest {
+  font-weight: 600;
+}
+
+.epic-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-sm);
+}
+
+.epic-rows {
+  display: grid;
+  gap: var(--space-sm);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.epic-row {
+  display: grid;
+  gap: var(--space-xs);
+  padding: var(--space-sm) var(--space-md);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.epic-row[draggable="true"] {
+  cursor: grab;
+}
+
+.epic-row-when {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-sm);
+}
+
+.epic-row-name {
+  font-weight: 600;
+}
+
+.epic-row .epic-next,
+.epic-row .epic-waiting {
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.epics-closed summary {
+  cursor: pointer;
+  color: var(--muted);
+}
+
+.epics-closed .epic-rows {
+  margin-top: var(--space-sm);
+}
+
+/* A List box that collapses: its heading opens and closes it. */
+.group-toggle {
+  border: 0;
+  background: none;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  text-align: left;
+}
+.group-toggle::before {
+  content: "▾ ";
+  color: var(--muted);
+}
+.group-toggle[aria-expanded="false"]::before {
+  content: "▸ ";
+}
+
+/* A Workspace Project's List by sprint (LIST.md). */
+.sprint-list .sprint-box-dates {
+  margin: var(--space-sm) 0 0;
+}
+.sprint-list .task-group .task-group,
+.sprint-footer .task-group {
+  margin-top: var(--space-sm);
+}
+.task-group.sprint-backlog {
+  background: var(--surface-sunk);
+}
+.task-group.open-questions {
+  background: var(--question-bg);
+  border-color: var(--question-border);
+  color: var(--question-text);
+}
+.task-group.open-questions h2 {
+  color: var(--question-text);
+  border-color: var(--question-border);
+}
+.question-answers {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--space-xs);
+}
+.question-button {
+  border: 1px solid var(--question-button);
+  border-radius: var(--radius-pill);
+  background: var(--question-button);
+  color: var(--question-bg);
+  padding: var(--space-xs) var(--space-md);
+  font-size: 13px;
+  min-height: 32px;
+  cursor: pointer;
+}
+.question-button.quiet {
+  background: none;
+  color: var(--question-button);
+}
+.badge.status-badge {
+  white-space: nowrap;
+}
+.people-switch {
+  flex-wrap: wrap;
+  max-width: 100%;
+  width: fit-content;
+  margin: var(--space-sm) 0;
+}
+.sprint-footer {
+  margin-top: var(--space-lg);
+}
+
+/* Each Project's goal for a sprint, in the Sprints view and the This sprint card. */
+.project-goals {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-xs);
+}
+.project-goal-name {
+  font-weight: 600;
+}
+.project-goal-name::after {
+  content: ":";
 }

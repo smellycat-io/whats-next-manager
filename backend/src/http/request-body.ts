@@ -38,6 +38,19 @@ export function assertOneOf<T extends string>(
   }
 }
 
+/** The most ids a saved order holds (a list's, an epic's, a place's epics): about 200 KB, well inside one item. */
+export const MAX_ORDERED_IDS = 5000;
+
+/**
+ * A list of ids from a request, without repeats: at most `max` of them, and
+ * only ones in `allowed` when it's given. Anything else is rejected with
+ * `message`, which says what the list must be.
+ */
+export function idListOf(value: unknown, message: string, { max = Infinity, allowed }: { max?: number; allowed?: readonly string[] } = {}): string[] {
+  if (!Array.isArray(value) || value.length > max || value.some((id) => typeof id !== "string" || (allowed !== undefined && !allowed.includes(id)))) throw badRequest(message);
+  return [...new Set(value as string[])];
+}
+
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 /** Rejects a value that isn't a `YYYY-MM-DD` date. Absent values pass. */

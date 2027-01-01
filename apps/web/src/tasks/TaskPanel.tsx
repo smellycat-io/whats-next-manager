@@ -4,13 +4,16 @@ import {
   type TaskInput,
   type TaskStatus,
   type TaskUpdate,
-  type TaskUpdateKind,
 } from "life-dashboard-shared-types";
 import { useEffect, useState } from "react";
+import { messageOf } from "life-dashboard-api-client";
+import { useDesksOf, useTaskUpdates } from "life-dashboard-app-hooks";
 import { MoneyField } from "../budget/MoneyField";
 import { usePreview } from "../previews/Previews";
 import { useProgramsOf } from "../budget/useProgramsOf";
-import { useDesksOf } from "../desks/useDesksOf";
+import { EpicField } from "../epics/EpicField";
+import { api } from "../api";
+import { pageIsVisible } from "../page-visible";
 import { AssigneePicker } from "../projects/AssigneePicker";
 import { InvolvedPicker } from "../projects/InvolvedPicker";
 import { AgentBadge } from "./AgentBadge";
@@ -21,6 +24,7 @@ import {
   awaitingManager,
   commentAuthor,
   splitTaskLog,
+  TASK_UPDATE_LABELS,
   deskSpacesOfProject,
   toggledArea,
   hasActiveAgent,
@@ -35,7 +39,6 @@ import { SubtaskEditor } from "./SubtaskEditor";
 import { TaskComments } from "./TaskComments";
 import { useCurrentUserId } from "../auth/useCurrentUserId";
 import { TaskTextField } from "./TaskTextField";
-import { useTaskUpdates } from "./useTaskUpdates";
 import { Heading } from "../layout/Heading";
 
 interface TaskPanelProps {
@@ -44,12 +47,13 @@ interface TaskPanelProps {
   tasks: Task[];
   directory: TaskDirectory;
   onMove: (taskId: string, status: TaskStatus) => void;
-  onUpdate: (taskId: string, fields: TaskInput) => void;
+  /** Resolves once the save is done (or failed and shown). */
+  onUpdate: (taskId: string, fields: TaskInput) => Promise<void>;
+  /** Reloads the tasks after a change made here outside onUpdate, such as Undo on a logged change. */
+  onRefresh: () => void;
   onClose: () => void;
 }
 
-/** What a progress entry is, when it isn't plain progress; "Report" is a desk report attached to it (DESKS.md). */
-const UPDATE_LABELS: Record<TaskUpdateKind, string> = { progress: "Progress", result: "Result", error: "Error", report: "Report", comment: "Comment" };
 
 /** A task's details, editable (its name and description in place), its comments, and its progress log from the dispatcher and agents. */
 export function TaskPanel({
@@ -58,6 +62,7 @@ export function TaskPanel({
   directory,
   onMove,
   onUpdate,
+  onRefresh,
   onClose,
 }: TaskPanelProps) {
   const budgetOn = usePreview("budget");
@@ -66,9 +71,11 @@ export function TaskPanel({
   const [askedManagerAt, setAskedManagerAt] = useState<number | null>(null);
   const [log, setLog] = useState<TaskUpdate[]>([]);
   const { updates, error, reload } = useTaskUpdates(
+    api,
     task.id,
     hasActiveAgent(task) || awaitingManager(askedManagerAt, log),
     sharedProject?.id,
+    pageIsVisible,
   );
   useEffect(() => setLog(updates), [updates]);
   const { comments, progress } = splitTaskLog(updates);
@@ -80,7 +87,19 @@ export function TaskPanel({
   // A personal task can be in more Areas than its project's (AREAS.md, Tasks).
   const areas = areaChoices(task, directory);
   // The desks it can go on: its project's, and a shared project's Workspace's (DESKS.md).
-  const desks = useDesksOf(deskSpacesOfProject(task.projectId, directory));
+  const desks = useDesksOf(api, deskSpacesOfProject(task.projectId, directory));
+  const [undoError, setUndoError] = useState<string | null>(null);
+
+  async function undoChange(updateId: string) {
+    try {
+      await api.undoTaskChange(task.id, updateId, sharedProject?.id);
+      setUndoError(null);
+      void reload();
+      onRefresh();
+    } catch (undoFailure) {
+      setUndoError(`Couldn't undo that: ${messageOf(undoFailure)}`);
+    }
+  }
 
   return (
     <aside className="task-panel" aria-label="Task details">
@@ -242,6 +261,7 @@ export function TaskPanel({
               </dd>
             </>
           )}
+          {sharedProject?.workspaceId && <EpicField task={task} workspaceId={sharedProject.workspaceId} readOnly={readOnly} onChange={(epicId) => void onUpdate(task.id, { epicId }).then(reload)} />}
           {task.agentState && (
             <>
               <dt>Agent</dt>
@@ -312,7 +332,7 @@ export function TaskPanel({
       />
 
       <Heading level={3}>Progress</Heading>
-      {error && <p className="status error">{error}</p>}
+      {(error ?? undoError) && <p className="status error">{error ?? undoError}</p>}
       {progress.length === 0 && !error && (
         <p className="empty">No progress yet.</p>
       )}
@@ -322,12 +342,23 @@ export function TaskPanel({
             <span className="update-when">
               {update.kind !== "progress" && (
                 <strong>
-                  {UPDATE_LABELS[update.kind]} ·{" "}
+                  {TASK_UPDATE_LABELS[update.kind]} ·{" "}
                 </strong>
               )}
               {timeAgo(update.createdAt)}
             </span>
-            <p>{update.text}</p>
+            <p>
+              {update.text}
+              {update.change?.undone && <span className="hint"> · Undone</span>}
+              {update.change && !update.change.undone && !readOnly && (
+                <>
+                  {" "}
+                  <button type="button" className="link-button" onClick={() => void undoChange(update.id)}>
+                    Undo
+                  </button>
+                </>
+              )}
+            </p>
           </li>
         ))}
       </ol>

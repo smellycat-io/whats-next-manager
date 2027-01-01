@@ -114,7 +114,7 @@ export async function spaceContext(space: Space, today: string, readers: readonl
   const projects = space.kind === "workspace" ? await workspaceProjects(space.id, readers) : [];
   const hidden = await hiddenDocuments(space, readers);
 
-  const tasks = (await spaceTasks(space, projects)).filter(({ task }) => !task.completed);
+  const tasks = (await spaceTasks(space, projects, today)).filter(({ task }) => !task.completed);
   const kindLabel = { area: "life Area", project: space.ownerId ? "personal project" : "shared Project", workspace: "Workspace", home: "person's own" }[space.kind];
   const sections = [
     `Today is ${today}. This is the ${kindLabel} "${name}".`,

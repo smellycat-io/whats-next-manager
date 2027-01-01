@@ -1,6 +1,7 @@
 import { randomUUID } from "crypto";
 import { TableItem, deleteItem, getItem, putItem, queryByPk, updateItem, userPk } from "../db/client";
 import { badRequest, conflict, notFound, tooManyRequests } from "../http/errors";
+import { callerDay } from "../http/local-day";
 import { jobsAsked } from "../manager/model";
 import type { ManagerEngine } from "../manager/settings";
 import { checkJobsLeft } from "./ai-jobs";
@@ -9,6 +10,7 @@ import type { ManagerAction, ManagerAttachment } from "life-dashboard-shared-typ
 import { seenDesk, seesDesk } from "./desk-access";
 import { driveItems } from "./drive";
 import type { Space } from "./spaces";
+import { idListOf } from "../http/request-body";
 
 /**
  * Conversations with a space's AI manager (AI-MANAGER.md, Chats). A chat
@@ -166,9 +168,9 @@ async function putMessage(space: Space, chatId: string, at: number, fields: Reco
 /** The attached documents, which must be in the space's Documents. */
 async function attachmentsFrom(space: Space, value: unknown): Promise<ManagerAttachment[]> {
   if (value === undefined) return [];
-  if (!Array.isArray(value) || value.some((id) => typeof id !== "string") || value.length > MAX_ATTACHMENTS) throw badRequest(`attachmentIds must be a list of up to ${MAX_ATTACHMENTS} document ids`);
+  const ids = idListOf(value, `attachmentIds must be a list of up to ${MAX_ATTACHMENTS} document ids`, { max: MAX_ATTACHMENTS });
   const items = new Map((await driveItems(space.drive)).map((item) => [space.drive.items.idOf(item), item]));
-  return (value as string[]).map((id) => {
+  return ids.map((id) => {
     const item = items.get(id);
     if (!item || item.kind === "folder") throw badRequest("Attach notes and files from this space's Documents");
     return { id, name: item.name as string };
@@ -194,7 +196,7 @@ async function ask(space: Space, chatId: string, userId: string, { text, attachm
   }
   // Each message a millisecond on from the last at least, so they sort in the order they were sent.
   const at = Math.max(Date.now(), last ? Date.parse(last.createdAt as string) + 1 : 0);
-  const question = await putMessage(space, chatId, at, { role: "user", sentBy: userId, text, attachments, ...(purpose && { purpose }) });
+  const question = await putMessage(space, chatId, at, { role: "user", sentBy: userId, text, attachments, day: callerDay(), ...(purpose && { purpose }) });
   const reply = await putMessage(space, chatId, at + 1, { role: "manager", text: "", engine, replyState: "queued", askedBy: userId, ...(onOwnKey && { paidBy: "own-key" }) });
   await updateItem(space.pk, space.chats.for(chatId), { lastMessageAt: reply.createdAt });
   return { question, reply };

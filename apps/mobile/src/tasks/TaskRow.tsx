@@ -1,10 +1,10 @@
-import { useContext } from "react";
+import { type ReactNode, useContext } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import type { Task } from "life-dashboard-shared-types";
 import { AGENT_STATE_LABELS, deskName, dueLabel, isWaiting, localToday, taskPeople, type TaskDirectory, type Waiting } from "life-dashboard-task-rules";
+import { useDeskNames } from "life-dashboard-app-hooks";
 import { Badge } from "../Badge";
-import { useDeskNames } from "../desks/useDesksOf";
-import { AGENT_TONES, colors, DUE_TONES, radius, spacing, STATUS_TONES, WAITING_TONE } from "../theme";
+import { AGENT_TONES, colors, DUE_TONES, QUESTION_TONE, radius, spacing, STATUS_TONES, WAITING_TONE } from "../theme";
 import type { DragReorder } from "../useDragReorder";
 import { OpenedTaskContext } from "./opened-task";
 import { PersonChips } from "./PersonChips";
@@ -19,10 +19,16 @@ interface TaskRowProps {
   onComplete?: (task: Task) => void;
   /** From useDragReorder, where it can be dragged: long-press picks it up. */
   drag?: { hook: DragReorder; zone: string };
+  /** A line under its name, such as where it rolled over from; amber, or an open question's own color. */
+  note?: { tone: "amber" | "question"; label: string } | null;
+  /** Buttons under it, such as an open question's answers or Reopen. */
+  actions?: ReactNode;
+  /** Leaves out its status, which a sprint's List shows only in This sprint (LIST.md). */
+  hideStatus?: boolean;
 }
 
 /** One task in the list, like the web app's card; tapping it opens its details, its circle marks it done. */
-export function TaskRow({ task, directory, waiting, onOpen, onComplete, drag }: TaskRowProps) {
+export function TaskRow({ task, directory, waiting, onOpen, onComplete, drag, note, actions, hideStatus = false }: TaskRowProps) {
   const level = directory.priorityName(task);
   // Where it's filed, and the desk it's on: "MAF · Trust formation".
   const where = [directory.filedUnder(task), deskName(task, useDeskNames())].filter(Boolean).join(" · ");
@@ -56,8 +62,9 @@ export function TaskRow({ task, directory, waiting, onOpen, onComplete, drag }: 
       )}
       <View style={styles.body}>
         <Text style={styles.name}>{task.name}</Text>
+        {note && <Text style={[styles.note, note.tone === "question" ? styles.questionNote : styles.amberNote]}>{note.label}</Text>}
         <View style={styles.badges}>
-          <Badge label={task.status} tone={STATUS_TONES[task.status]} />
+          {!hideStatus && <Badge label={task.status} tone={STATUS_TONES[task.status]} />}
           {due && <Badge label={due.label} tone={DUE_TONES[due.urgency]} />}
           {level && <Badge label={level} />}
           {task.importance !== null && <Badge label={`P${task.importance}`} />}
@@ -73,6 +80,7 @@ export function TaskRow({ task, directory, waiting, onOpen, onComplete, drag }: 
           {task.agentState && <Badge label={AGENT_STATE_LABELS[task.agentState]} tone={AGENT_TONES[task.agentState]} />}
         </View>
         {where ? <Text style={styles.where}>{where}</Text> : null}
+        {actions}
       </View>
     </Pressable>
     </View>
@@ -103,4 +111,7 @@ const styles = StyleSheet.create({
   name: { fontSize: 16, color: colors.text },
   badges: { flexDirection: "row", flexWrap: "wrap", gap: spacing.xs },
   where: { fontSize: 12, color: colors.muted },
+  note: { fontSize: 13, fontWeight: "600" },
+  amberNote: { color: WAITING_TONE.color },
+  questionNote: { color: QUESTION_TONE.color, fontWeight: "400" },
 });

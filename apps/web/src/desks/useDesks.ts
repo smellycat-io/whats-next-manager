@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import type { Desk, DeskInput, DriveItem } from "life-dashboard-shared-types";
 import type { DeskSpace } from "life-dashboard-task-rules";
+import { messageOf } from "life-dashboard-api-client";
 import { api } from "../api";
-import { messageOf } from "../errors";
 
 /**
  * A Workspace's or project's desks (DESKS.md) and its Documents, where

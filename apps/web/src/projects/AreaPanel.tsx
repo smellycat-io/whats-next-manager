@@ -1,8 +1,8 @@
 import { useState } from "react";
 import type { Area, AreaInput, AreaKind, ArchivedDocuments } from "life-dashboard-shared-types";
 import type { TaskDirectory } from "life-dashboard-task-rules";
+import { messageOf } from "life-dashboard-api-client";
 import { api } from "../api";
-import { messageOf } from "../errors";
 import { AREA_KIND_LABELS } from "../tasks/placement";
 import { hashFor } from "../tasks/filter";
 import { ConfirmButton } from "./ConfirmButton";

@@ -42,6 +42,12 @@ export async function putItem(item: TableItem): Promise<void> {
   items.set(keyOf(item.pk, item.sk), structuredClone(stored) as TableItem);
 }
 
+export async function createItem(item: TableItem): Promise<boolean> {
+  if (items.has(keyOf(item.pk, item.sk))) return false;
+  await putItem(item);
+  return true;
+}
+
 export async function queryByPk(pk: string, skPrefix = ""): Promise<TableItem[]> {
   return allItems()
     .filter((item) => item.pk === pk && item.sk.startsWith(skPrefix))

@@ -2,7 +2,8 @@ import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { filterKey, ladderGroups, spacesByMostUsed, type SpaceItem, type TaskDirectory } from "life-dashboard-task-rules";
 import { colors, radius, radiusPill, spacing, type } from "../theme";
-import { Card, TextLink } from "./Card";
+import { Card } from "./Card";
+import { TextLink } from "../TextLink";
 
 interface SpacesMenuProps {
   items: SpaceItem[];

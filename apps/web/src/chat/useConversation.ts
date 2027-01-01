@@ -1,7 +1,6 @@
-import type { ConversationRef } from "life-dashboard-api-client";
+import { type ConversationRef, messageOf } from "life-dashboard-api-client";
 import { type ConversationHost, useConversation as useSharedConversation } from "life-dashboard-team-chat";
 import { api } from "../api";
-import { messageOf } from "../errors";
 import { CHAT_READ_EVENT } from "./chat-hash";
 import { pageIsVisible } from "../page-visible";
 

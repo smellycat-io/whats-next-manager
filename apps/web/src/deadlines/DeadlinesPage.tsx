@@ -20,12 +20,13 @@ import {
   type DeadlineSpace,
   type TaskDirectory,
 } from "life-dashboard-task-rules";
+import { type ShownDeadline, useDeadlines } from "life-dashboard-app-hooks";
+import { api } from "../api";
 import { Heading } from "../layout/Heading";
 import { ConfirmButton } from "../projects/ConfirmButton";
 import { TaskCard } from "../tasks/TaskCard";
 import type { TasksState } from "../tasks/useTasks";
 import { FromTracker } from "./FromTracker";
-import { useDeadlines, type ShownDeadline } from "./useDeadlines";
 
 interface DeadlinesPageProps {
   /** The Workspace, Project or Area whose page this is. */
@@ -42,7 +43,7 @@ interface DeadlinesPageProps {
 export function DeadlinesPage({ page, tasksState, onOpenTask }: DeadlinesPageProps) {
   const { allTasks, directory, updateTask } = tasksState;
   const spaces = deadlineSpaces(page, directory);
-  const state = useDeadlines(spaces);
+  const state = useDeadlines(api, spaces);
   const today = localToday();
   const own = spaces[0];
   const canAdd = own !== undefined && mayEditDeadlines(own, directory);

@@ -1,4 +1,5 @@
 import { randomUUID } from "crypto";
+import { callerDay } from "../http/local-day";
 import type Anthropic from "@anthropic-ai/sdk";
 import mammoth from "mammoth";
 import { TASK_STATUSES, type TaskStatus } from "life-dashboard-shared-types";
@@ -8,24 +9,7 @@ import { driveItems, toDriveItem } from "../lib/drive";
 import { IMAGE_TYPES, TEXT_TYPE, WORD_TYPE, XLSX_TYPE, ZIP_TYPES, inflateRaw } from "../lib/file-types";
 import type { Space } from "../lib/spaces";
 import { fileKey, readFile } from "../storage/files";
-import {
-  type ActionContext,
-  type NewRow,
-  type TaskChanges,
-  ToolInputError,
-  addFolder, addNote, moveDocument, unzipDocument,
-  addProject,
-  addTask,
-  addTrackerRows,
-  changeTask,
-  importTracker,
-  proposedTaskAssignee,
-  proposedTaskChange,
-  readTask,
-  readTracker,
-  saveContext,
-  updateTrackerRows,
-} from "./actions";
+import { type ActionContext, addFolder, addNote, addProject, addTask, addTrackerRows, changeTask, importTracker, moveDocument, type NewRow, proposedTaskAssignee, proposedTaskChange, readTask, readTracker, saveContext, stringField, type TaskChanges, ToolInputError, unzipDocument, updateTrackerRows } from "./actions";
 import type { StoredAction } from "../lib/chats";
 import type { ProjectRole } from "../lib/project-roles";
 import { nameOf, seesDocument, spaceContext } from "./context";
@@ -252,16 +236,6 @@ export interface ToolContext extends ActionContext {
 }
 
 type ToolContent = Anthropic.ToolResultBlockParam["content"];
-
-function stringField(input: Record<string, unknown>, name: string, required = false): string | undefined {
-  const value = input[name];
-  if (value === undefined || value === null || value === "") {
-    if (required) throw new ToolInputError(`${name} is required`);
-    return undefined;
-  }
-  if (typeof value !== "string") throw new ToolInputError(`${name} must be text`);
-  return value.trim();
-}
 
 /** A Word file's text. */
 async function wordText(bytes: Uint8Array): Promise<string> {
@@ -599,7 +573,7 @@ export async function runHomeTool(tools: ToolContext, name: string, given: Recor
     const proposal = await proposalFields(tools, space, role, name, input);
     return propose(tools, name, proposal.input, { where, whereName, ...promisedId(name), fields: proposal.fields });
   }
-  const inSpace: ToolContext = { ...tools, space, role, context: elsewhere ? await spaceContext(space, new Date().toISOString().slice(0, 10), [tools.askedBy]) : tools.context, actions: [] };
+  const inSpace: ToolContext = { ...tools, space, role, context: elsewhere ? await spaceContext(space, callerDay(), [tools.askedBy]) : tools.context, actions: [] };
   if (name === "open_space") return inSpace.context.text;
   const { space: _named, ...rest } = input;
   const result = await runSpaceTool(inSpace, { id: name, name, input: rest }, approved?.id);
