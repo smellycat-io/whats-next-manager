@@ -375,14 +375,13 @@ export function programsOf(tracker: DashboardTracker | undefined): Program[] {
  */
 export function trackerSpaces(of: { kind: "home" } | { kind: "area" | "workspace" | "project"; id: string }, directory: TaskDirectory): Omit<DashboardTracker, "rows">[] {
   const project = of.kind === "project" ? directory.project(of.id) : undefined;
-  // An Area reads the trackers of what's filed under it: its Workspaces (and their Projects listed with them) and its shared projects.
-  const filed = of.kind === "area" ? directory.filedInArea(of.id) : undefined;
-  const workspaces = filed ? filed.workspaces : of.kind === "workspace" ? [directory.workspace(of.id)].filter((each) => each !== undefined) : [];
+  // An Area reads the trackers of the shared projects filed under it, which are never a Workspace's.
+  const workspaces = of.kind === "workspace" ? [directory.workspace(of.id)].filter((each) => each !== undefined) : [];
   const projects =
     of.kind === "home"
       ? directory.projectsByName().filter((each) => each.shared)
-      : filed
-        ? [...workspaces.flatMap((workspace) => directory.projectsListedInWorkspace(workspace.id)), ...filed.projects.filter((each) => each.shared)]
+      : of.kind === "area"
+        ? directory.filedInArea(of.id).filter((each) => each.shared)
         : of.kind === "workspace"
           ? directory.projectsInWorkspace(of.id)
           : project?.shared
@@ -407,7 +406,7 @@ export function trackerOf(trackers: DashboardTracker[], projectId: string | unde
 export interface ProjectCard {
   key: string;
   name: string;
-  /** "Studio", "Project", "Program", "Workspace · filed under Legal". */
+  /** "Studio", "Project", "Program", "Project · filed under Legal". */
   detail: string;
   progress: Progress;
   openQuestions: number;
@@ -448,33 +447,19 @@ export function projectCards(scope: DashboardScope, tasks: Task[], trackers: Das
     .filter((card) => scope.kind === "workspace" || card.progress.total > card.progress.done);
 }
 
-/** An Area's "In" cards: one for each Workspace and project filed under it, all of them, Workspaces first. */
+/** An Area's "In" cards: one for each project filed under it. */
 function areaCards(areaId: string, tasks: Task[], trackers: DashboardTracker[], directory: TaskDirectory, today: string): ProjectCard[] {
   const filedUnder = `filed under ${directory.area(areaId)?.name ?? "this Area"}`;
-  const questionsIn = (spaces: { kind: "project" | "workspace"; id: string }[]) =>
-    trackers.filter((tracker) => spaces.some((space) => space.kind === tracker.space.kind && space.id === tracker.space.id)).reduce((count, tracker) => count + openQuestions(tracker.rows).length, 0);
-  const { workspaces, projects } = directory.filedInArea(areaId);
-  return [
-    ...workspaces.map((workspace) => {
-      const listed = directory.projectsListedInWorkspace(workspace.id);
-      return {
-        key: `workspace/${workspace.id}`,
-        name: workspace.name,
-        detail: `Workspace · ${filedUnder}`,
-        progress: progressOf(tasks.filter((task) => listed.some((project) => project.id === task.projectId)), today),
-        openQuestions: questionsIn([{ kind: "workspace", id: workspace.id }, ...listed.map((project) => ({ kind: "project" as const, id: project.id }))]),
-        opens: { kind: "workspace" as const, id: workspace.id },
-      };
-    }),
-    ...projects.map((project) => ({
-      key: `project/${project.id}`,
-      name: project.name,
-      detail: `${project.shared ? "Shared project" : "Project"} · ${filedUnder}`,
-      progress: progressOf(tasks.filter((task) => task.projectId === project.id), today),
-      openQuestions: questionsIn([{ kind: "project", id: project.id }]),
-      opens: { kind: "project" as const, id: project.id },
-    })),
-  ];
+  const questionsIn = (projectId: string) =>
+    trackers.filter((tracker) => tracker.space.kind === "project" && tracker.space.id === projectId).reduce((count, tracker) => count + openQuestions(tracker.rows).length, 0);
+  return directory.filedInArea(areaId).map((project) => ({
+    key: `project/${project.id}`,
+    name: project.name,
+    detail: `${project.shared ? "Shared project" : "Project"} · ${filedUnder}`,
+    progress: progressOf(tasks.filter((task) => task.projectId === project.id), today),
+    openQuestions: questionsIn(project.id),
+    opens: { kind: "project" as const, id: project.id },
+  }));
 }
 
 export type DashboardQuestion = { kind: "task"; question: TaskQuestion } | { kind: "tracker"; space: DashboardTracker["space"]; question: OpenQuestion };

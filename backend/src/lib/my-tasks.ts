@@ -1,3 +1,4 @@
+import { filedUnder } from "./areas";
 import { withoutHiddenCosts } from "./tasks";
 import { TableItem, projectPk } from "../db/client";
 import { resolveHighestUrgencyPriorityLevelId } from "./priority-resolution";
@@ -47,7 +48,7 @@ export async function sharedTasksFor(userId: string, today: string): Promise<Tab
       const reach: Reach = { userId, role, settings: settingsOf(metadata), windowEnd };
       const tasks = (await queryTasks(projectPk(projectId))).filter((task) => reachesMember(task, reach));
       if (tasks.length === 0) return [];
-      const priorityLevelId = await resolveHighestUrgencyPriorityLevelId(userId, (membership?.areaIds as string[] | undefined) ?? []);
+      const priorityLevelId = await resolveHighestUrgencyPriorityLevelId(userId, filedUnder(membership, metadata));
       return tasks.map((task) => ({ ...withoutHiddenCosts(task, role), priorityLevelId }));
     }),
   );

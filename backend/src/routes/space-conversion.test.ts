@@ -36,9 +36,10 @@ describe("making a project a Workspace", () => {
     ]),
   );
 
-  it("puts a personal project, with its tasks and documents, in a new Workspace of the same name, under the same Area", async () => {
+  it("puts a personal project, with its tasks and documents, in a new Workspace of the same name, out of its Area", async () => {
     const response = await request(app).post("/projects/app/make-workspace").expect(201);
-    expect(response.body).toMatchObject({ name: "Sample app", role: "owner", areaIds: ["work"] });
+    expect(response.body).toMatchObject({ name: "Sample app", role: "owner" });
+    expect(response.body).not.toHaveProperty("areaIds");
     const workspaceId = response.body.id;
 
     expect(find(me, "PROJECT#app")).toBeUndefined();
@@ -46,7 +47,8 @@ describe("making a project a Workspace", () => {
     expect(find(`WORKSPACE#${workspaceId}`, "PROJECT#app")).toMatchObject({ name: "Sample app" });
     expect(find("PROJECT#app", "TASK#ship")).toMatchObject({ name: "Ship it" });
     expect(allItems().some((item) => item.pk === "PROJECT#app" && item.name === "Spec")).toBe(true);
-    expect(find(me, `WORKSPACE_MEMBERSHIP#${workspaceId}`)).toMatchObject({ areaIds: ["work"] });
+    expect(find(me, `WORKSPACE_MEMBERSHIP#${workspaceId}`)?.areaIds).toBeUndefined();
+    expect(find(me, "PROJECT_MEMBERSHIP#app")).toMatchObject({ areaIds: [] });
   });
 
   it("brings a shared project's people into the Workspace with their roles", async () => {
@@ -86,12 +88,12 @@ describe("making a Workspace with no Projects a Project", () => {
   );
   const notes = (pk: string) => allItems().filter((item) => item.pk === pk && item.type === "DRIVE_ITEM");
 
-  it("keeps its people, roles, filing and documents, and archives its chats", async () => {
+  it("keeps its people, roles and documents, archives its chats, and files it under no Area", async () => {
     const { body } = await request(app).post("/workspaces/club/make-project").expect(201);
-    expect(body).toMatchObject({ id: "club", name: "Book club", shared: true, role: "owner", workspaceId: null, areaIds: ["fun"] });
+    expect(body).toMatchObject({ id: "club", name: "Book club", shared: true, role: "owner", workspaceId: null, areaIds: [] });
 
     expect(find("PROJECT#club", "MEMBER#sam")).toMatchObject({ role: "staff" });
-    expect(find("USER#sam", "PROJECT_MEMBERSHIP#club")).toMatchObject({ areaIds: ["hobbies"] });
+    expect(find("USER#sam", "PROJECT_MEMBERSHIP#club")?.areaIds ?? []).toEqual([]);
     expect(find("WORKSPACE#club", "METADATA")).toBeUndefined();
     expect(find(me, "WORKSPACE_MEMBERSHIP#club")).toBeUndefined();
 

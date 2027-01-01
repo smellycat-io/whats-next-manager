@@ -245,7 +245,8 @@ Each dashboard's total is its own lines plus the parts under it:
 - **Project:** its programs, and its tasks in no program.
 - **Workspace:** its tracker's programs (lines only), and its Projects.
 - **Area:** the projects filed under it (personal ones, and shared ones
-  you filed there), and its tasks in none of those.
+  in no Workspace that you filed there), and its tasks in none of those.
+  A Workspace's Projects are never in an Area's budget (AREAS.md, Filing).
 
 A project filed under two Areas counts in both Areas.
 

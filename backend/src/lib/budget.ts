@@ -1,3 +1,4 @@
+import { mayFileUnderArea } from "life-dashboard-task-rules";
 import { activeAreas } from "./areas";
 import { can, projectRole } from "./project-roles";
 import { sharedProjectsOf } from "./shared-projects";
@@ -264,17 +265,21 @@ export async function areaBudget(space: Space, { withShared = true, firstAreaOnl
   const allPersonal = await queryByPk(userPk(ownerId), sortKeys.project.prefix);
   const personal = allPersonal.filter(inArea);
   const filed = withShared ? (await queryByPk(userPk(ownerId), sortKeys.projectMembership.prefix)).filter(inArea).map((item) => sortKeys.projectMembership.idOf(item)) : [];
-  const sharedIds = (await Promise.all(filed.map(async (id) => (can(await projectRole(id, ownerId), "budget", "view") ? id : null)))).filter((id): id is string => id !== null);
+  const shared = await Promise.all(
+    filed.map(async (id) => {
+      const metadata = await getItem(projectPk(id), METADATA_SK);
+      // A Workspace's Project is never filed under an Area (AREAS.md, Filing).
+      return metadata && mayFileUnderArea(metadata as { workspaceId?: string }) && can(await projectRole(id, ownerId), "budget", "view") ? { id, metadata } : null;
+    }),
+  );
   const projects = await Promise.all([
     ...personal.map(async (project) => {
       const id = sortKeys.project.idOf(project);
       return { id, name: project.name as string, budget: await projectBudget(spaceFrom({ kind: "project", id, ownerId }), project.name as string) };
     }),
-    ...sharedIds.map(async (id) => {
-      const metadata = await getItem(projectPk(id), METADATA_SK);
-      if (!metadata) return null;
-      return { id, name: metadata.name as string, budget: await projectBudget(spaceFrom({ kind: "project", id, ownerId: null }), metadata.name as string) };
-    }),
+    ...shared
+      .filter((each) => each !== null)
+      .map(async ({ id, metadata }) => ({ id, name: metadata.name as string, budget: await projectBudget(spaceFrom({ kind: "project", id, ownerId: null }), metadata.name as string) })),
   ]);
   const found = projects.filter((project): project is NonNullable<typeof project> => project !== null);
   // A project under this Area that's counted in another (its first) still keeps its tasks out of this one.

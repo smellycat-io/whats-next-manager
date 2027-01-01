@@ -85,18 +85,18 @@ export function AppShell({ tasksState, filter, onSignOut, children }: AppShellPr
   function closeOnLink(event: MouseEvent) {
     if (event.target instanceof Element && event.target.closest("a")) closeMenu();
   }
-  // What's filed under an Area is listed beneath it, and a Workspace's Projects beneath the Workspace (AREAS.md, Filing).
+  // The projects filed under an Area are listed beneath it, and a Workspace's Projects always beneath the Workspace (AREAS.md, Filing).
   const areas = directory.areasByName();
-  const workspaces = directory.unfiledWorkspaces();
+  const workspaces = directory.workspacesByName();
   const projects = directory.unfiledProjects();
   const projectLink = (project: Project, depth = 0) => (
     <NavItem key={project.id} target={{ kind: "project", id: project.id }} current={listFilter} label={project.name} shared={project.shared} depth={depth} />
   );
-  const workspaceGroup = (workspace: Workspace, depth = 0) => (
+  const workspaceGroup = (workspace: Workspace) => (
     <div key={workspace.id} className="nav-group">
-      <NavItem target={{ kind: "workspace", id: workspace.id }} current={listFilter} label={workspace.name} depth={depth} />
-      <ChatLink workspaceId={workspace.id} chats={teamChats.get(workspace.id)} hash={hash} depth={depth + 1} />
-      {directory.projectsListedInWorkspace(workspace.id).map((project) => projectLink(project, depth + 1))}
+      <NavItem target={{ kind: "workspace", id: workspace.id }} current={listFilter} label={workspace.name} />
+      <ChatLink workspaceId={workspace.id} chats={teamChats.get(workspace.id)} hash={hash} depth={1} />
+      {directory.projectsInWorkspace(workspace.id).map((project) => projectLink(project, 1))}
     </div>
   );
 
@@ -141,22 +141,17 @@ export function AppShell({ tasksState, filter, onSignOut, children }: AppShellPr
             />
           )}
         >
-          {areas.map((area) => {
-            const filed = directory.filedInArea(area.id);
-            return (
-              <div key={area.id} className="nav-group">
-                <NavItem target={{ kind: "area", id: area.id }} current={listFilter} label={area.name} />
-                {filed.workspaces.map((workspace) => workspaceGroup(workspace, 1))}
-                {filed.projects.map((project) => projectLink(project, 1))}
-              </div>
-            );
-          })}
+          {areas.map((area) => (
+            <div key={area.id} className="nav-group">
+              <NavItem target={{ kind: "area", id: area.id }} current={listFilter} label={area.name} />
+              {directory.filedInArea(area.id).map((project) => projectLink(project, 1))}
+            </div>
+          ))}
         </NavSection>
         <NavSection
           heading="Workspaces"
           singular="Workspace"
-          // "None yet" only when there are none: filed ones are listed under their Areas.
-          empty={directory.workspacesByName().length === 0}
+          empty={workspaces.length === 0}
           newForm={(close) => (
             <NewWorkspaceForm
               onCreate={createWorkspace}

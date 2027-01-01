@@ -15,7 +15,7 @@ const MONTHS = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "
 /**
  * The spaces whose deadlines a page's Deadlines tab shows (DEADLINES.md):
  * its own; a Workspace's, its Projects' too; an Area's, those of the
- * spaces filed under it, a filed Workspace's Projects included. The
+ * projects filed under it, never a Workspace's. The
  * directory lists only spaces the person can see.
  */
 export function deadlineSpaces(page: { kind: DeadlineSpace["kind"]; id: string }, directory: TaskDirectory): DeadlineSpace[] {
@@ -24,11 +24,7 @@ export function deadlineSpaces(page: { kind: DeadlineSpace["kind"]; id: string }
   const projectsOf = (workspaceId: string) => directory.projectsInWorkspace(workspaceId).map(({ id, name }) => ({ kind: "project" as const, id, name }));
   const spaces: DeadlineSpace[] = [{ kind: page.kind, id: page.id, name: own.name }];
   if (page.kind === "workspace") spaces.push(...projectsOf(page.id));
-  if (page.kind === "area") {
-    const { workspaces, projects } = directory.filedInArea(page.id);
-    for (const workspace of workspaces) spaces.push({ kind: "workspace", id: workspace.id, name: workspace.name }, ...projectsOf(workspace.id));
-    spaces.push(...projects.map(({ id, name }) => ({ kind: "project" as const, id, name })));
-  }
+  if (page.kind === "area") spaces.push(...directory.filedInArea(page.id).map(({ id, name }) => ({ kind: "project" as const, id, name })));
   return spaces.filter((space, index) => spaces.findIndex((other) => other.kind === space.kind && other.id === space.id) === index);
 }
 

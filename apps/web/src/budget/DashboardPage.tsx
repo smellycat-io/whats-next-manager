@@ -54,7 +54,7 @@ interface DashboardPageProps {
  * Projects follow the Workspace's sprint instead (Sprint dashboards).
  */
 export function DashboardPage({ of, tasksState, currentUserId, canSeeBudget, onOpenTask, onOpenChats, onOpenQuestions, onOpenSprints, onOpenList, onPlanSprint, canAddProjects, canAddPrograms }: DashboardPageProps) {
-  const { allTasks, directory, updateTask, refresh, createProject, showProject, showWorkspace } = tasksState;
+  const { allTasks, directory, updateTask, refresh, createProject, showProject } = tasksState;
   const today = localToday();
   const space: DriveSpace = of.kind === "home" ? { kind: "home", id: "me" } : of;
   const { scope, tasks, trackers, groups, error, reloadTrackers } = useSpaceQuestions(of, tasksState);
@@ -84,7 +84,7 @@ export function DashboardPage({ of, tasksState, currentUserId, canSeeBudget, onO
       cards={projectCards(scope, tasks, trackers, directory, today)}
       today={today}
       add={add}
-      tile={area && <FileHereTile area={area} directory={directory} onProjectFiled={showProject} onWorkspaceFiled={showWorkspace} />}
+      tile={area && <FileHereTile area={area} directory={directory} onProjectFiled={showProject} />}
     />
   );
 

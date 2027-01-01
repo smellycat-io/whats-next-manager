@@ -21,8 +21,8 @@ settings › Change its kind; `POST /projects/:id/make-workspace`):
   is shared as it moves (as `shareProject` does).
 - A shared project's people join the Workspace with the role they had
   on the project.
-- The Workspace is filed under the Area the project was filed under
-  (the owner's own filing).
+- The project leaves the Area it was filed under: a Workspace and its
+  Projects are never filed under one (AREAS.md, Filing).
 
 `projectToWorkspace` in `backend/src/lib/space-conversion.ts`.
 
@@ -31,8 +31,8 @@ settings › Change its kind; `POST /projects/:id/make-workspace`):
 The owner of a Workspace with no Projects can make it a Project
 (Workspace settings › Change its kind; `POST /workspaces/:id/make-project`):
 - It becomes a shared Project with the same name and id, in no Workspace.
-- Everyone on it stays, with the same role, and keeps their own Area
-  filing.
+- Everyone on it stays, with the same role. It's filed under no Area,
+  since a Workspace never was (AREAS.md, Filing).
 - Its Documents, manager chats, tracker and budget move over.
 - A Project outside a Workspace has no Chat, so its chat is archived
   before the Workspace goes (`archiveWorkspaceChats`,
