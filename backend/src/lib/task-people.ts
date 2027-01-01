@@ -5,6 +5,7 @@ import { METADATA_SK, sortKeys } from "../db/keys";
 import { badRequest } from "../http/errors";
 import { type ProjectRole, canBeAssigned, projectRole } from "./project-roles";
 import { workspaceScope } from "./scopes";
+import { idListOf } from "../http/request-body";
 
 /**
  * A shared task's people (COLLABORATION.md, Task people): its Lead
@@ -53,7 +54,7 @@ export async function assertTaskPeople(projectId: string | undefined, body: { as
     if (lead || involved?.length) throw badRequest("Only tasks in shared Projects have a Lead or people Involved");
     return;
   }
-  if (involved !== undefined && (!Array.isArray(involved) || involved.some((id) => typeof id !== "string"))) throw badRequest("involvedUserIds must be a list of people");
+  if (involved !== undefined) idListOf(involved, "involvedUserIds must be a list of people");
   const finalLead = lead !== undefined ? lead : ((current?.assignedToUserId as string | undefined) ?? null);
   const finalInvolved = involved ?? ((current?.involvedUserIds as string[] | undefined) ?? []);
   const problem = taskPeopleProblem(finalLead, finalInvolved);

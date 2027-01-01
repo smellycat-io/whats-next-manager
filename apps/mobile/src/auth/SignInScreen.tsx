@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
-import { isUnconfirmed } from "life-dashboard-auth";
-import { messageOf } from "life-dashboard-api-client";
+import { AUTHENTICATOR_CODE_ERRORS, authErrorText } from "life-dashboard-auth";
 import { Button } from "../Button";
 import { TextLink } from "../TextLink";
 import { useServices } from "../services";
@@ -39,7 +38,7 @@ export function SignInScreen({ onSignedIn }: { onSignedIn: () => void }) {
       }
       onSignedIn();
     } catch (signInError) {
-      setError(isUnconfirmed(signInError) ? "Verify your account first, with the link we emailed you." : messageOf(signInError));
+      setError(authErrorText(signInError, needsCode ? AUTHENTICATOR_CODE_ERRORS : {}));
       setSigningIn(false);
     }
   }

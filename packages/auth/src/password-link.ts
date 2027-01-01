@@ -1,4 +1,4 @@
-import { cognitoCode } from "./cognito-errors";
+import { authErrorText } from "./auth-errors";
 
 /** Seconds before "Send again" works, so a second tap doesn't send a second email at once. */
 export const RESEND_WAIT_SECONDS = 15;
@@ -48,18 +48,10 @@ export async function requestPasswordLink(
 }
 
 function passwordLinkError(error: unknown): string {
-  switch (cognitoCode(error)) {
-    case "UserNotFoundException":
-      return "No account uses that email.";
-    case "LimitExceededException":
-    case "TooManyRequestsException":
-      return "Too many tries for now. Wait a few minutes, then try again.";
+  return authErrorText(
+    error,
     // An account whose email was never verified has nowhere to send the link.
-    case "InvalidParameterException":
-      return "That account isn't verified yet. Open the verify link we emailed when it was made.";
-    case "NetworkError":
-      return "Couldn't reach What's Next. Check your connection and try again.";
-    default:
-      return "Couldn't send the link. Try again in a minute.";
-  }
+    { InvalidParameterException: "That account isn't verified yet. Open the verify link we emailed when it was made." },
+    "Couldn't send the link. Try again in a minute.",
+  );
 }

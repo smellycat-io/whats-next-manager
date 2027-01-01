@@ -50,6 +50,17 @@ export interface ActionContext {
 /** A request the model can fix: its message goes back to it as a tool error. */
 export class ToolInputError extends Error {}
 
+/** A text field of a tool's input, trimmed; blank counts as absent. */
+export function stringField(input: Record<string, unknown>, name: string, required = false): string | undefined {
+  const value = input[name];
+  if (value === undefined || value === null || value === "") {
+    if (required) throw new ToolInputError(`${name} is required`);
+    return undefined;
+  }
+  if (typeof value !== "string") throw new ToolInputError(`${name} must be text`);
+  return value.trim();
+}
+
 /** A document the chat's readers may see; one in a desk's folder some of them aren't on reads as missing. */
 async function seenDocument(actions: ActionContext, documentId: string): Promise<TableItem> {
   if (actions.context.hiddenDocuments?.has(documentId)) throw new ToolInputError(`No document has the id ${documentId}`);

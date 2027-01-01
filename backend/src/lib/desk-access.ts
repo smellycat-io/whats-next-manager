@@ -4,6 +4,7 @@ import { badRequest, notFound } from "../http/errors";
 import { driveItems, withContents } from "./drive";
 import { type Space, spaceFrom } from "./spaces";
 import { workspaceProjectIds } from "./workspace-projects";
+import { idListOf } from "../http/request-body";
 
 /**
  * Who sees which desks (DESKS.md, decided Dec 18 and Dec 21): a Workspace
@@ -74,9 +75,7 @@ export async function workspaceDeskIds(workspaceId: string): Promise<string[]> {
 
 /** Refuses a desk list that isn't the Workspace's desks. */
 export async function assertWorkspaceDesks(workspaceId: string, deskIds: unknown): Promise<string[]> {
-  const inWorkspace = await workspaceDeskIds(workspaceId);
-  if (!Array.isArray(deskIds) || deskIds.some((id) => typeof id !== "string" || !inWorkspace.includes(id))) throw badRequest("deskIds must be desks in this Workspace");
-  return [...new Set(deskIds as string[])];
+  return idListOf(deskIds, "deskIds must be desks in this Workspace", { allowed: await workspaceDeskIds(workspaceId) });
 }
 
 /** Limits a Workspace member to some of its desks, or with null gives them all again. An owner always has all. */

@@ -11,6 +11,7 @@ import type { ProjectRole } from "./project-roles";
 import { type Scope, scopeOf } from "./scopes";
 import { handOverTaskPeople } from "./task-people";
 import { workspaceProjectIds } from "./workspace-projects";
+import { idListOf } from "../http/request-body";
 
 /**
  * Inviting someone by email (COLLABORATION.md, Joining): the invite is
@@ -125,8 +126,7 @@ export async function inviteByEmail(
 async function assertLimitable(scope: Scope, role: ProjectRole, projectIds: unknown): Promise<void> {
   if (scope.kind !== "workspace") throw badRequest("Only a Workspace invite can name Projects");
   if (role === "owner") throw badRequest("A Workspace owner has all its Projects");
-  const inWorkspace = await workspaceProjectIds(scope.id);
-  if (!Array.isArray(projectIds) || projectIds.some((id) => typeof id !== "string" || !inWorkspace.includes(id))) throw badRequest("projectIds must be Projects in this Workspace");
+  idListOf(projectIds, "projectIds must be Projects in this Workspace", { allowed: await workspaceProjectIds(scope.id) });
 }
 
 /** Withdraws an invite; tasks waiting for that person lose them (as Lead or Involved). */
