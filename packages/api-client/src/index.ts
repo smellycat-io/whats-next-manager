@@ -1,4 +1,6 @@
 import type {
+  MoveTaskInput,
+  MovedTask,
   AccessRequest,
   Area,
   AreaInput,
@@ -391,9 +393,9 @@ export class ApiClient {
     return this.request("GET", projectPath(projectId, "/place-orders"));
   }
 
-  /** Saves one place's shared order; ids put in by someone else since keep their spot after these. */
-  savePlaceOrder(projectId: string, place: string, taskIds: string[]): Promise<{ place: string; taskIds: string[] }> {
-    return this.request("PUT", projectPath(projectId, `/place-orders/${encodeURIComponent(place)}`), { taskIds });
+  /** Moves a Workspace Project's task to a place and spot (LIST.md, Moving a task), over the team's order as it's stored. */
+  moveTask(projectId: string, taskId: string, move: MoveTaskInput): Promise<MovedTask> {
+    return this.request("POST", projectPath(projectId, `/tasks/${encodeURIComponent(taskId)}/move`), move);
   }
 
   /** A Workspace's epics the caller can see, and each place's shared order of them (EPICS.md). */

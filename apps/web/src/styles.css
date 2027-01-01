@@ -4243,3 +4243,76 @@ button.calendar-day[aria-pressed="true"] .mark-deadline {
 .project-goal-name::after {
   content: ":";
 }
+
+/* Move on a List row (LIST.md, Moving a task): a drag without dragging. */
+.move-menu {
+  position: relative;
+}
+.move-menu > summary {
+  list-style: none;
+  cursor: pointer;
+  color: var(--muted);
+  font-size: 13px;
+  padding: var(--space-xs) var(--space-sm);
+  border-radius: var(--radius);
+}
+.move-menu > summary::-webkit-details-marker {
+  display: none;
+}
+.move-menu > summary:hover,
+.move-menu[open] > summary {
+  color: var(--text);
+  background: var(--surface-sunk);
+}
+.move-menu-list {
+  position: absolute;
+  z-index: 20;
+  right: 0;
+  top: calc(100% + var(--space-xs));
+  display: grid;
+  min-width: 200px;
+  padding: var(--space-xs);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: 0 6px 20px rgb(0 0 0 / 0.12);
+}
+.move-menu-list button {
+  border: 0;
+  background: none;
+  color: var(--text);
+  text-align: left;
+  padding: var(--space-sm);
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+.move-menu-list button:hover,
+.move-menu-list button:focus-visible {
+  background: var(--surface-sunk);
+}
+
+/* The deadline pop-up (LIST.md, Deadlines). */
+.deadline-popup {
+  max-width: 420px;
+  padding: var(--space-xl);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  color: var(--text);
+}
+.deadline-popup::backdrop {
+  background: rgb(0 0 0 / 0.3);
+}
+.deadline-popup h2 {
+  margin-top: 0;
+}
+.deadline-popup-date {
+  display: grid;
+  gap: var(--space-xs);
+  position: relative;
+}
+.deadline-popup-answers {
+  display: grid;
+  gap: var(--space-sm);
+  margin-top: var(--space-lg);
+}

@@ -33,10 +33,16 @@ export interface UndoOffer {
 
 const MOVED_TO: Record<string, string> = {
   sprint: "Added to the sprint",
+  questions: "Asked to add to the sprint",
   "sprint-backlog": "Moved to the sprint backlog",
   quarter: "Moved to the quarter's backlog",
   backlog: "Moved to the Backlog",
 };
+
+/** What Undo says a move did: "Moved to the Backlog". */
+export function movedText(place: string): string {
+  return MOVED_TO[parsePlace(place)?.kind ?? ""] ?? "Moved";
+}
 
 /**
  * What these changes to `before` can be undone as, or null: marking it
@@ -48,5 +54,5 @@ export function undoOfferFor(before: Task, fields: TaskInput): UndoOffer | null 
   if (marksDone(before, fields)) return { text: "Done", task: before, undo: undoDone(before) };
   const to = parsePlace(fields.place);
   if (!to || !before.place || fields.place === before.place) return null;
-  return { text: MOVED_TO[to.kind] ?? "Moved", task: before, undo: { place: rolledOverPlace(before) ?? before.place } };
+  return { text: movedText(fields.place as string), task: before, undo: { place: rolledOverPlace(before) ?? before.place } };
 }

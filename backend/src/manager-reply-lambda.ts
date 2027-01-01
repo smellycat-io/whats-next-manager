@@ -4,6 +4,7 @@ import { guessImportance } from "./manager/importance";
 import { listen, sweepQuietChannels } from "./manager/listener";
 import { notifyMessage } from "./notify/chat-notifications";
 import { notifyTaskComment } from "./notify/task-comments";
+import { notifyTaskMove } from "./notify/task-moves";
 import { answerTaskComment } from "./manager/task-comment-answers";
 import type { ChatTarget } from "./lib/chat-listening";
 import { writeReply } from "./manager/reply";
@@ -13,7 +14,7 @@ const targetOf = (job: { workspaceId: string; chatId?: string }): ChatTarget => 
 /**
  * The manager's reply function: invoked asynchronously by the API
  * (manager/reply-function.ts) for a reply to write, a new task's
- * importance to guess, a deadline's tasks to match, a chat message to notify people of, or an @manager
+ * importance to guess, a deadline's tasks to match, a chat message, comment or move to notify people of, or an @manager
  * to answer; and every two minutes by a schedule, to read the chats that
  * have gone quiet (CHAT.md).
  */
@@ -31,6 +32,8 @@ export async function handler(job: ReplyJob | BackgroundJob): Promise<void> {
       return notifyMessage(targetOf(job), job.messageId).catch((error) => console.error("Notifying failed", error));
     case "task_comment_notify":
       return notifyTaskComment(job.pk, job.sk).catch((error) => console.error("Notifying a comment failed", error));
+    case "task_move_notify":
+      return notifyTaskMove(job).catch((error) => console.error("Notifying a move failed", error));
     case "task_comment_answer":
       return answerTaskComment(job.pk, job.sk).catch((error) => console.error("Answering a comment failed", error));
     case "chat_sweep":

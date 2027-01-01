@@ -12,6 +12,8 @@ import { TaskFields, deleteTask, toTask, withoutHiddenCosts } from "../lib/tasks
 import { createTask } from "../lib/task-create";
 import { withPlaces } from "../lib/task-places";
 import { updateTask } from "../lib/task-update";
+import { moveTask } from "../lib/task-moves";
+import type { MoveTaskInput, MovedTask, Task } from "life-dashboard-shared-types";
 import { taskQueueRouter } from "./task-queue";
 import { taskUpdatesRouter } from "./task-updates";
 import { askForImportanceGuess } from "../manager/reply-function";
@@ -100,6 +102,13 @@ taskRoutes.put("/:id", async (req, res) => {
   // The user's own answers and moves teach the dispatcher, which files only their own tasks.
   const updated = await updateTask(taskTargetOf(req), req.params.id, body, { teachesFiling: !isDelegated(req), logsChanges: true });
   res.json(await placedFor(req, updated));
+});
+
+// A Workspace Project's task to another place or spot (LIST.md, Moving a task): { place, spot, deadline?, undoStatus? }.
+taskRoutes.post("/:id/move", async (req, res) => {
+  const { item, order } = await moveTask(taskTargetOf(req), req.params.id, bodyOf<MoveTaskInput>(req.body));
+  const moved: MovedTask = { task: shownTo(req)(item) as Task, order };
+  res.json(moved);
 });
 
 // Deletes the task's progress log with it, so no TASK_UPDATE items are

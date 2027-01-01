@@ -10,6 +10,7 @@ export * from "./members";
 export * from "./completion";
 export * from "./ordering";
 export * from "./places";
+export * from "./moves";
 export * from "./sprint-list";
 export * from "./task-views";
 export * from "./time";
