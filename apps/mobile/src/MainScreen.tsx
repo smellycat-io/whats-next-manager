@@ -1,4 +1,6 @@
 import { type ReactNode, useEffect, useState } from "react";
+import type { MoveSetup } from "life-dashboard-app-hooks";
+import { MoveSetupContext } from "./tasks/moveSetup";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import type { Desk, Epic, Task } from "life-dashboard-shared-types";
 import { type DeskSpace, deskNamesOf, filterKey, type SpaceItem, type TaskFilter } from "life-dashboard-task-rules";
@@ -55,6 +57,8 @@ export function MainScreen({ onSignOut }: { onSignOut: () => void }) {
   // An epic opened from a dashboard or desk shows over it (EPICS.md).
   const [openEpic, setOpenEpic] = useState<Pick<Epic, "workspaceId" | "id"> | null>(null);
   const { allTasks, directory, error, updateTask } = tasksState;
+  // Moving a task anywhere: who's moving, reloading after, and its one Undo (LIST.md, Moving a task).
+  const moveSetup: MoveSetup = { moverId: currentUserId, afterMove: tasksState.refresh, offerUndo: tasksState.offerUndo };
   const { api } = useServices();
   const workspaces = directory.workspacesByName();
   const teamChats = useWorkspaceChats(api, workspaces.map((workspace) => workspace.id), chatsHost);
@@ -103,6 +107,7 @@ export function MainScreen({ onSignOut }: { onSignOut: () => void }) {
   // A task opens over the screen it came from, which stays as it was (its list's scroll and page) for when you go back.
   return (
     <OpenedTaskContext.Provider value={lastOpenedTaskId}>
+    <MoveSetupContext.Provider value={moveSetup}>
       <View style={styles.screen}>
         <View style={styles.screen} accessibilityElementsHidden={Boolean(openTask)} importantForAccessibility={openTask ? "no-hide-descendants" : "auto"}>
           {editingLadder ? (
@@ -134,6 +139,7 @@ export function MainScreen({ onSignOut }: { onSignOut: () => void }) {
         )}
         <UndoMessage offer={tasksState.undoOffer} onUndo={tasksState.undoLast} />
       </View>
+    </MoveSetupContext.Provider>
     </OpenedTaskContext.Provider>
   );
 

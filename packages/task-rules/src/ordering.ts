@@ -1,4 +1,4 @@
-import type { AgentState, Subtask, Task, TaskInput, TaskStatus } from "life-dashboard-shared-types";
+import type { AgentState, Subtask, Task, TaskInput, TaskSpot, TaskStatus } from "life-dashboard-shared-types";
 import { localToday } from "./availability";
 import type { TaskDirectory } from "./directory";
 
@@ -97,7 +97,7 @@ export function withManualOrder<T extends { id: string }>(sorted: T[], order: re
 }
 
 /** Where a dragged task lands: just before or just after another task, or (null) at the very end. */
-export type DropTarget = { before: string } | { after: string } | null;
+export type DropTarget = TaskSpot;
 
 /**
  * The list's new order after dragging `taskId` to `target`, from the order

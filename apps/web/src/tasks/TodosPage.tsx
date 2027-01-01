@@ -36,6 +36,8 @@ import { TaskControls } from "./TaskControls";
 import { TaskGroup, TaskList } from "./TaskList";
 import { useHeldOrder } from "./useHeldOrder";
 import { useTaskOrders } from "./useTaskOrders";
+import { useTeamSpots } from "./useTeamSpots";
+import { DeadlinePopup } from "./DeadlinePopup";
 import { TaskPanel } from "./TaskPanel";
 import type { TasksState } from "./useTasks";
 import { Heading } from "../layout/Heading";
@@ -69,7 +71,7 @@ interface TodosPageProps {
 
 /** The To-Dos tab: add tasks, switch between List and Kanban, open one for its progress. */
 export function TodosPage({ tasksState, filter, deskId = null, epicId = null, currentUserId }: TodosPageProps) {
-  const { tasks, allTasks, directory, loading, error, addTask, updateTask, removeTask, createProject, showProject, showWorkspace, showArea, refresh } = tasksState;
+  const { tasks, allTasks, directory, loading, error, addTask, updateTask, removeTask, createProject, showProject, showWorkspace, showArea, refresh, offerUndo } = tasksState;
   const budgetOn = usePreview("budget");
   const [view, setView] = useState<View>("kanban");
   const [adding, setAdding] = useState(false);
@@ -197,7 +199,7 @@ export function TodosPage({ tasksState, filter, deskId = null, epicId = null, cu
   // What Show, the search and the people switch leave of a task list.
   const shows = (task: Task) => (!shownPart || shownPart.matches(task)) && matchesSearch(task, query, directory) && ledByChoice(task, person);
   // A Workspace Project's places, in the team's order (LIST.md).
-  const places = useSprintPlaces(api, project, workspaceOfProject, shownTasks, shows);
+  const places = useSprintPlaces(api, project, workspaceOfProject, shownTasks, shows, { moverId: currentUserId, afterMove: refresh, offerUndo });
   // Group by Desk where the page has desks; elsewhere it falls back to Project. A Workspace Project's List offers Sprint first and no Project.
   const withDesks = TASK_GROUPINGS.filter((option) => option.key !== "desk" || pageDesks.length > 0);
   const groupings = places ? [SPRINT_GROUPING, ...withDesks.filter((option) => option.key !== "project")] : withDesks;
@@ -207,15 +209,19 @@ export function TodosPage({ tasksState, filter, deskId = null, epicId = null, cu
   const listKey = filterKey(filter);
   const reorderable = followsManualOrder(sort, showing === "list" ? shownGrouping : null) && !places;
   const yourOrder = reorderable ? taskOrders.orders[listKey] : undefined;
-  const inOrder = (list: Task[]) => withManualOrder(sortTasks(list, sort, directory), yourOrder);
+  const teamSpots = useTeamSpots(filter.kind === "mine" && reorderable, shownTasks, directory);
+  const inOrder = (list: Task[]) => teamSpots.fill(withManualOrder(sortTasks(list, sort, directory), yourOrder));
   const sortedTasks = useHeldOrder(
     inOrder(shownTasks.filter(shows)),
     selectedTaskId !== null,
     [page, sort, showKey, query, yourOrder?.join(",")].join("|"),
   );
   // A drag places the task among the whole list, Show and search aside, and every task in it gets a place.
-  const reorder = (taskId: string, target: DropTarget) =>
-    void taskOrders.saveOrder(listKey, placeTask(inOrder(shownTasks).map((task) => task.id), taskId, target));
+  const reorder = (taskId: string, target: DropTarget) => {
+    const inList = inOrder(shownTasks);
+    void taskOrders.saveOrder(listKey, placeTask(inList.map((task) => task.id), taskId, target));
+    teamSpots.follow(inList, taskId, target);
+  };
   const searching = searchWords(query).length > 0;
   const openTasks = sortedTasks.filter((task) => !task.completed);
   // My tasks lists those you lead; the ones you're only Involved in are their own box below (COLLABORATION.md, Task people).
@@ -291,6 +297,7 @@ export function TodosPage({ tasksState, filter, deskId = null, epicId = null, cu
             />
           )}
           {onTasks && places && project && <PeopleSwitch choices={personChoices(directory.membersOf(project.id))} value={person} onChange={setPerson} />}
+          {places?.pending && project && <DeadlinePopup key={places.pending.task.id} pending={places.pending} people={directory.membersOf(project.id)} moverId={currentUserId} onAnswer={places.answer} />}
           {!onTasks || !canAdd ? null : adding ? (
             <AddTaskForm
               directory={directory}
@@ -310,7 +317,7 @@ export function TodosPage({ tasksState, filter, deskId = null, epicId = null, cu
             </button>
           )}
           {error && <p className="status error">{error}</p>}
-          {taskOrders.error && <p className="status error">{taskOrders.error}</p>}
+          {(taskOrders.error ?? teamSpots.error) && <p className="status error">{taskOrders.error ?? teamSpots.error}</p>}
           {onTasks && <FilingCheck tasks={shownTasks} directory={directory} onUpdate={(taskId, fields) => void updateTask(taskId, fields)} />}
           {showing === "dashboard" && space ? (
             <DashboardPage

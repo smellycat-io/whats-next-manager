@@ -81,8 +81,8 @@ partition, `SPRINT#<start date>` holds that Project's own goal and
 planning for one sprint (goal, planned, plannedBy, plannedAt,
 teamApproved, updatedBy, updatedAt; an item with no goal and not planned
 is deleted), and `PLACE_ORDER#<place>` holds its team's shared order for
-one place (taskIds, updatedAt, written only over the order as it was
-read). The Project's and the Workspace's `METADATA` may hold
+one place (taskIds, updatedAt; a move puts its task at its spot in the
+order as stored then, and tries again if that changed meanwhile). The Project's and the Workspace's `METADATA` may hold
 `plannedQuarters` (first days of the quarters planned); nothing sets it
 until quarterly planning is built, so no quarter counts as planned.
 

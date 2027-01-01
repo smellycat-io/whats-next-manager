@@ -342,6 +342,25 @@ export interface Epic {
 }
 
 /** Turning a task into an epic: what the confirm settled (EPICS.md, From a task). */
+/** A spot to drop a task at: before or after another, or last (null). */
+export type TaskSpot = { before: string } | { after: string } | null;
+
+/** Moving a Workspace Project's task (LIST.md, Moving a task): where to, which spot, and the deadline pop-up's answer. */
+export interface MoveTaskInput {
+  place: string;
+  spot: TaskSpot;
+  /** A new deadline, or null to take it off; left out keeps it. */
+  deadline?: string | null;
+  /** Undo only: the status to put back, in the place as given, telling no one. */
+  undoStatus?: TaskStatus;
+}
+
+export interface MovedTask {
+  task: Task;
+  /** The place's order as saved, when the task took a spot. */
+  order: { place: string; taskIds: string[] } | null;
+}
+
 export interface EpicFromTaskInput {
   projectId: string;
   taskId: string;

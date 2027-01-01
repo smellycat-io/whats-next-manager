@@ -159,21 +159,8 @@ describe("a Workspace Project's sprints (LIST.md, Who plans what)", () => {
 });
 
 describe("a Workspace Project's shared orders (LIST.md, Order)", () => {
-  it("keep one order per place, for the whole team", async () => {
-    await request(app).put(`${MAF}/place-orders/sprint:2026-12-28`).set(as("sam")).send({ taskIds: ["old", "doing"] }).expect(200);
-    await request(app).put(`${MAF}/place-orders/backlog`).send({ taskIds: ["x"] }).expect(200);
-    expect((await request(app).get(`${MAF}/place-orders`).set(as("fin"))).body).toEqual({ "sprint:2026-12-28": ["old", "doing"], backlog: ["x"] });
-  });
-
-  it("keep what others added since the order was read", async () => {
-    await request(app).put(`${MAF}/place-orders/sprint:2026-12-28`).send({ taskIds: ["a", "b"] }).expect(200);
-    const saved = await request(app).put(`${MAF}/place-orders/sprint:2026-12-28`).send({ taskIds: ["c", "a"] });
-    expect(saved.body.taskIds).toEqual(["c", "a", "b"]);
-  });
-
-  it("are only for a real place that has an order, set by whoever can edit tasks", async () => {
-    for (const place of ["sprint:2027-01-12", "questions:2027-01-11", "quarter:2027-01-11", "nowhere"]) await request(app).put(`${MAF}/place-orders/${place}`).send({ taskIds: [] }).expect(400);
-    await request(app).put(`${MAF}/place-orders/backlog`).set(as("fin")).send({ taskIds: [] }).expect(403);
-    await request(app).put("/projects/solo/place-orders/backlog").send({ taskIds: [] }).expect(404);
+  it("are read by everyone on the Project", async () => {
+    await request(app).post(`${MAF}/tasks/old/move?today=2027-01-05`).set(as("sam")).send({ place: "sprint:2026-12-28", spot: { before: "doing" } }).expect(200);
+    expect((await request(app).get(`${MAF}/place-orders`).set(as("fin"))).body).toEqual({ "sprint:2026-12-28": ["old", "doing"] });
   });
 });
