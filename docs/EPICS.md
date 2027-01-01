@@ -55,8 +55,8 @@ and may also sit under a desk, the Workspace's or its Project's.
   in the epic. Owners and Managers drag tasks into order (long-press on
   the phone), close it (the page suggests it once every task is done) and
   reopen it. A closed epic stays readable. On the web, `#workspace/<id>/epic/<epicId>`.
-- **Epics section**: on a Workspace Project's page (web: above the List;
-  phone: on its dashboard), on a desk's page, and on the Workspace's page
+- **Epics section**: on a Workspace Project's List as its Epics side
+  (`LIST.md`, The Epics side; the phone also keeps it on the dashboard), on a desk's page, and on the Workspace's page
   for epics with no project. Each row: name, "2 of 6 done", and the next
   step or waiting line; closed epics under a Closed fold. Owners and
   Managers add epics here and, on the web, drag them into the place's

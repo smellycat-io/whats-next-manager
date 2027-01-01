@@ -5,7 +5,7 @@ import { byMostVisited, currentSprint, localToday, doneBetween, doneLately, type
 import { colors, spacing } from "../theme";
 import { DoneSection } from "./DoneSection";
 import { KanbanBoard } from "./KanbanBoard";
-import { ProjectSprintPage } from "./ProjectSprintPage";
+import { ProjectSprintPage, type ProjectSprintPageProps } from "./ProjectSprintPage";
 import { TaskList } from "./TaskList";
 import type { TaskOrdersState } from "./useTaskOrders";
 import type { ListVisits } from "./useListVisits";
@@ -38,13 +38,15 @@ interface SwipeListsProps {
   onMove: (task: Task, status: TaskStatus) => void;
   /** Any other change, such as answering an open question. */
   onUpdate: (task: Task, fields: TaskInput) => void;
+  /** A Workspace Project List's Epics side. */
+  epics?: ProjectSprintPageProps["epics"];
 }
 
 /**
  * The to-dos as lists to swipe between, most visited first: tabs on top,
  * dots below them, the next list's name, and its edge peeking in.
  */
-export function SwipeLists({ tasks, allTasks, directory, onOpen, onComplete, onRefresh, listVisits, startAt, query, view, taskOrders, onMove, onUpdate }: SwipeListsProps) {
+export function SwipeLists({ tasks, allTasks, directory, onOpen, onComplete, onRefresh, listVisits, startAt, query, view, taskOrders, onMove, onUpdate, epics }: SwipeListsProps) {
   const { width } = useWindowDimensions();
   const pageWidth = width - PEEK;
   const { visits, loaded, recordVisit } = listVisits;
@@ -168,6 +170,7 @@ export function SwipeLists({ tasks, allTasks, directory, onOpen, onComplete, onR
                 onMove={onMove}
                 onUpdate={onUpdate}
                 onRefresh={onRefresh}
+                epics={epics}
               />
             ) : view === "kanban" ? (
               <KanbanBoard tasks={tasks} show={shows(item)} directory={directory} order={taskOrders.orders[filterKey(item)]} onOpen={onOpen} onComplete={onComplete} onMove={onMove} onReorder={reorderIn(item)} />

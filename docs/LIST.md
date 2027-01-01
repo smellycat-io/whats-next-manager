@@ -19,7 +19,11 @@ row, and on the phone's task screen), the deadline pop-up, one Undo for
 place, status, order and deadline, bringing a task into a planned sprint
 and telling the team, and the My tasks order. Its rules are task-rules
 `moves.ts`. **Phase 4, sprint planning, is built** (`SPRINT-PLANNING.md`).
-Epics on the List and quarterly planning aren't built yet: what those parts do today is in `ARCHITECTURE.md`
+**Phase 5, epics on the List, is built**: the Tasks or Epics switch, the
+Epics side and Group by Epic (task-rules `epic-list.ts`). On the phone the
+Epics side has the sort and "Not in an epic", with no Group by. Quarterly
+goals on epics, the Kanban Epics boards and quarterly planning aren't built
+yet: what those parts do today is in `ARCHITECTURE.md`
 (To-Dos view switcher, Reordering by hand, Done and Undo), `SPRINTS.md`
 and `EPICS.md`.
 

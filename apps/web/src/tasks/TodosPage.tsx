@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import type { DriveSpace } from "life-dashboard-api-client";
 import type { Task, TaskInput, TaskStatus } from "life-dashboard-shared-types";
-import { DeskNamesContext, useDesksOf, useSprintPlaces } from "life-dashboard-app-hooks";
+import { DeskNamesContext, useDesksOf, useEpics, useSprintPlaces } from "life-dashboard-app-hooks";
 import { api } from "../api";
 import { DashboardPage } from "../budget/DashboardPage";
 import { BudgetView } from "../budget/ComingSoon";
@@ -31,7 +31,7 @@ import { PeopleSwitch } from "./PeopleSwitch";
 import { SprintFooter, SprintList } from "./SprintList";
 import { SprintsPage } from "../sprints/SprintsPage";
 import { KanbanBoard } from "./KanbanBoard";
-import { EVERYONE, type ListGrouping, SPRINT_GROUPING, TASK_GROUPINGS, areaParts, currentSprint, deskNamesOf, deskSpacesOfPage, doneBetween, doneLately, type DropTarget, filterKey, followsManualOrder, involvedTasks, ledByChoice, localToday, ownDesks, matchesSearch, matchSummary, personChoices, searchWords, placeTask, sortTasks, sprintAnchorOf, statusChange, type TaskGrouping, type TaskSort, waitingLookup, withManualOrder } from "life-dashboard-task-rules";
+import { EVERYONE, type ListGrouping, SPRINT_GROUPING, TASK_GROUPINGS, areaParts, currentSprint, deskNamesOf, deskSpacesOfPage, doneBetween, doneLately, type DropTarget, filterKey, followsManualOrder, involvedTasks, ledByChoice, localToday, ownDesks, matchesSearch, matchSummary, personChoices, searchWords, placeTask, sortTasks, sprintAnchorOf, statusChange, type TaskGrouping, type TaskSort, waitingLookup, withManualOrder, EPIC_GROUPING, epicPlaceKey, epicsIn, inSharedOrder, notInAnEpic } from "life-dashboard-task-rules";
 import { TaskControls } from "./TaskControls";
 import { TaskGroup, TaskList } from "./TaskList";
 import { useHeldOrder } from "./useHeldOrder";
@@ -84,6 +84,8 @@ export function TodosPage({ tasksState, filter, deskId = null, epicId = null, cu
   const [grouping, setGrouping] = useState<TaskGrouping>("project");
   // A Workspace Project's List groups by sprint unless another is picked there (LIST.md).
   const [sprintGrouping, setSprintGrouping] = useState<ListGrouping>(SPRINT_GROUPING.key);
+  // A Workspace Project's List shows its tasks or its epics (LIST.md, The page, top to bottom).
+  const [listSide, setListSide] = useState<"tasks" | "epics">("tasks");
   const [showKey, setShowKey] = useState("");
   // The sprint being planned on this page's List, if any (SPRINT-PLANNING.md).
   const [planning, setPlanning] = useState<string | null>(null);
@@ -95,7 +97,10 @@ export function TodosPage({ tasksState, filter, deskId = null, epicId = null, cu
   const [archiveOpen, setArchiveOpen] = useState(false);
   // A settings panel belongs to the page it was opened on.
   const page = hashFor(filter);
-  useEffect(() => setPlanning(null), [page]);
+  useEffect(() => {
+    setPlanning(null);
+    setListSide("tasks");
+  }, [page]);
   useEffect(() => {
     setSettingsOpen(false);
     setShowKey("");
@@ -121,6 +126,13 @@ export function TodosPage({ tasksState, filter, deskId = null, epicId = null, cu
     : workspace
       ? { workspaceId: workspace.id, place: { kind: "workspace" as const }, newEpic: { projectId: null, deskId: null } }
       : null;
+  const projectEpics = useEpics(api, project?.shared && workspaceOfProject ? workspaceOfProject.id : null);
+  const epicOrder = project
+    ? inSharedOrder(
+        epicsIn(projectEpics.epics ?? [], { kind: "project", id: project.id }).filter((epic) => epic.status === "Open"),
+        projectEpics.orders[epicPlaceKey({ kind: "project", id: project.id })],
+      )
+    : [];
   const area = filter.kind === "area" ? directory.area(filter.id) : undefined;
   // A shared Project's programs (its tracker's Programs rows), for Show (DESKS.md, List and Kanban).
   const programParts = useProgramsOf(project?.shared ? project.id : null).map((row) => ({
@@ -206,7 +218,7 @@ export function TodosPage({ tasksState, filter, deskId = null, epicId = null, cu
   const places = useSprintPlaces(api, project, workspaceOfProject, shownTasks, shows, { moverId: currentUserId, afterMove: refresh, offerUndo });
   // Group by Desk where the page has desks; elsewhere it falls back to Project. A Workspace Project's List offers Sprint first and no Project.
   const withDesks = TASK_GROUPINGS.filter((option) => option.key !== "desk" || pageDesks.length > 0);
-  const groupings = places ? [SPRINT_GROUPING, ...withDesks.filter((option) => option.key !== "project")] : withDesks;
+  const groupings = places ? [SPRINT_GROUPING, EPIC_GROUPING, ...withDesks.filter((option) => option.key !== "project")] : withDesks;
   const shownGrouping: ListGrouping = places ? sprintGrouping : withDesks.some((option) => option.key === grouping) ? grouping : "project";
   const bySprint = places !== null && shownGrouping === SPRINT_GROUPING.key;
   // Your own order for this list beats the default one, except grouped by person or on another sort (ARCHITECTURE.md, Reordering by hand).
@@ -379,9 +391,39 @@ export function TodosPage({ tasksState, filter, deskId = null, epicId = null, cu
             <p className="empty">Loading…</p>
           ) : showing === "list" ? (
             <>
-            {epicsHere && <EpicsSection key={`epics:${page}`} {...epicsHere} tasksState={tasksState} />}
+            {places && epicsHere && (
+              <ViewSwitch
+                label="Tasks or epics"
+                views={[
+                  { view: "tasks" as const, label: `Tasks ${openTasks.length}` },
+                  { view: "epics" as const, label: `Epics ${epicOrder.length}` },
+                ]}
+                current={listSide}
+                onChange={setListSide}
+              />
+            )}
+            {epicsHere && !places && <EpicsSection key={`epics:${page}`} {...epicsHere} tasksState={tasksState} />}
             {places && places.error && <p className="status error">{places.error}</p>}
-            {bySprint && sprintListProps && planning && project && workspaceOfProject ? (
+            {places && epicsHere && listSide === "epics" ? (
+              <EpicsSection
+                key={`epics:${page}`}
+                {...epicsHere}
+                tasksState={tasksState}
+                side={{
+                  notInEpic: notInAnEpic(shownTasks.filter(shows)).length,
+                  onShowNotInEpic: () => {
+                    setListSide("tasks");
+                    setSprintGrouping(EPIC_GROUPING.key);
+                  },
+                  onOpenTask: selectTask,
+                  done: (
+                    <div className="task-list">
+                      <DoneSection {...viewProps} name="Done this sprint" tasks={places.shown.done} onReopen={canEditHere ? (taskId) => moveTask(taskId, "To Do") : undefined} />
+                    </div>
+                  ),
+                }}
+              />
+            ) : bySprint && sprintListProps && planning && project && workspaceOfProject ? (
               <SprintPlanning
                 key={`planning:${page}:${planning}`}
                 places={sprintListProps.places}
@@ -397,7 +439,7 @@ export function TodosPage({ tasksState, filter, deskId = null, epicId = null, cu
               <SprintList key={`sprints:${page}`} {...sprintListProps} />
             ) : (
               <>
-                <TaskList {...viewProps} tasks={openTasks} grouping={shownGrouping as TaskGrouping} emptyText={searching ? "No open tasks match." : undefined} onComplete={(taskId) => moveTask(taskId, "Done")} onReorder={reorderable ? reorder : undefined} />
+                <TaskList {...viewProps} tasks={openTasks} grouping={shownGrouping as TaskGrouping | "epic"} epics={epicOrder} emptyText={searching ? "No open tasks match." : undefined} onComplete={(taskId) => moveTask(taskId, "Done")} onReorder={reorderable ? reorder : undefined} />
                 <div className="task-list">
                   <DoneSection {...viewProps} {...doneUnderList} onReopen={(taskId) => moveTask(taskId, "To Do")} />
                 </div>

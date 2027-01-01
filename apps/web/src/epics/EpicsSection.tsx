@@ -1,7 +1,7 @@
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { can } from "life-dashboard-shared-types";
-import { type EpicPlace, epicPlaceKey, epicSummary, epicTasks, epicsIn, inSharedOrder, placeTask } from "life-dashboard-task-rules";
-import { useEpics } from "life-dashboard-app-hooks";
+import { EPIC_SORTS, type EpicPlace, type EpicSort, epicPlaceKey, epicSummary, epicTasks, epicsIn, inSharedOrder, memberName, placeTask, sortEpicRows } from "life-dashboard-task-rules";
+import { useEpics, useWorkspacePeople } from "life-dashboard-app-hooks";
 import { api } from "../api";
 import { Heading } from "../layout/Heading";
 import { useDragReorder } from "../layout/useDragReorder";
@@ -18,18 +18,24 @@ interface EpicsSectionProps {
   /** Where a new epic goes: the page's Project or desk. */
   newEpic: { projectId: string | null; deskId: string | null };
   tasksState: TasksState;
+  /** As a Workspace Project List's Epics side (LIST.md, The Epics side): its sort, "Not in an epic", and Done this sprint. */
+  side?: { notInEpic: number; onShowNotInEpic: () => void; onOpenTask: (taskId: string) => void; done: ReactNode };
 }
 
 /**
  * A place's epics (EPICS.md): a Project's, a desk's, or the Workspace's own,
  * in the order its Owners and Managers set, with Add an epic, and closed
  * ones under a fold. Hidden for someone who can't add one while there are none.
+ * As a List's Epics side, each row also shows its owner and tasks, the
+ * epics sort three ways, and the tasks in no epic come last.
  */
-export function EpicsSection({ workspaceId, place, newEpic, tasksState }: EpicsSectionProps) {
+export function EpicsSection({ workspaceId, place, newEpic, tasksState, side }: EpicsSectionProps) {
   const { allTasks, directory } = tasksState;
   const { epics, orders, error, create, saveOrder } = useEpics(api, workspaceId);
   const currentUserId = useCurrentUserId();
   const [adding, setAdding] = useState(false);
+  const [sort, setSort] = useState<EpicSort>("order");
+  const people = useWorkspacePeople(api, workspaceId);
   const role = directory.workspace(workspaceId)?.role;
   const canEdit = role !== undefined && can(role, "epics", "edit");
   const key = epicPlaceKey(place);
@@ -41,13 +47,29 @@ export function EpicsSection({ workspaceId, place, newEpic, tasksState }: EpicsS
   const closed = here.filter((epic) => epic.status === "Closed");
   const drag = useDragReorder({
     type: EPIC_ID_DRAG_TYPE,
-    disabled: !canEdit,
+    // Only the team's order drags (EPICS.md); a sort just shows it another way.
+    disabled: !canEdit || sort !== "order",
     onDrop: (epicId, target) => void saveOrder(key, placeTask(open.map((epic) => epic.id), epicId, target)),
   });
-  if (epics === null || (here.length === 0 && !canEdit)) return null;
-  const row = (epic: (typeof here)[number], draggable: boolean) => (
-    <EpicRow key={epic.id} epic={epic} summary={epicSummary(epic, epicTasks(epic, allTasks), allTasks, directory)} drag={draggable ? drag.item(epic.id, key) : undefined} />
+  if (epics === null || (here.length === 0 && !canEdit && !side)) return null;
+  const withSummary = (epic: (typeof here)[number]) => {
+    const tasks = epicTasks(epic, allTasks);
+    return { epic, tasks, summary: epicSummary(epic, tasks, allTasks, directory) };
+  };
+  const ownerOf = (userId: string) => {
+    const owner = people.find((person) => person.userId === userId);
+    return owner ? memberName(owner) : "Someone";
+  };
+  const row = ({ epic, tasks, summary }: ReturnType<typeof withSummary>, draggable: boolean) => (
+    <EpicRow
+      key={epic.id}
+      epic={epic}
+      summary={summary}
+      drag={draggable ? drag.item(epic.id, key) : undefined}
+      {...(side ? { ownerName: ownerOf(epic.ownerUserId), tasks, onOpenTask: side.onOpenTask } : {})}
+    />
   );
+  const openRows = sortEpicRows(open.map(withSummary), sort);
 
   return (
     <section className="dash-card epics" aria-labelledby={`epics-${key}`}>
@@ -55,6 +77,18 @@ export function EpicsSection({ workspaceId, place, newEpic, tasksState }: EpicsS
         <Heading level={2} id={`epics-${key}`}>
           Epics <span className="count">{open.length}</span>
         </Heading>
+        {side && open.length > 1 && (
+          <label className="epics-sort">
+            Sort by{" "}
+            <select value={sort} onChange={(event) => setSort(event.target.value as EpicSort)}>
+              {EPIC_SORTS.map((option) => (
+                <option key={option.key} value={option.key}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         {canEdit && !adding && (
           <button type="button" className="outline-button small" onClick={() => setAdding(true)}>
             Add an epic
@@ -80,16 +114,27 @@ export function EpicsSection({ workspaceId, place, newEpic, tasksState }: EpicsS
         <p className="empty">No open epics. An epic is one result that takes several tasks, like forming a trust.</p>
       ) : (
         <ol className="epic-rows" {...drag.zone(key)}>
-          {open.map((epic) => row(epic, true))}
+          {openRows.map((each) => row(each, true))}
         </ol>
       )}
-      {canEdit && open.length > 1 && <p className="hint">Drag an epic to change the order; everyone sees the same order.</p>}
+      {canEdit && open.length > 1 && sort === "order" && <p className="hint">Drag an epic to change the order; everyone sees the same order.</p>}
+      {side && (
+        <p className="epics-not-in-one">
+          Not in an epic: {side.notInEpic} open task{side.notInEpic === 1 ? "" : "s"}.{" "}
+          {side.notInEpic > 0 && (
+            <button type="button" className="link-button" onClick={side.onShowNotInEpic}>
+              See them
+            </button>
+          )}
+        </p>
+      )}
       {closed.length > 0 && (
         <details className="epics-closed">
           <summary>Closed ({closed.length})</summary>
-          <ol className="epic-rows">{closed.map((epic) => row(epic, false))}</ol>
+          <ol className="epic-rows">{closed.map((epic) => row(withSummary(epic), false))}</ol>
         </details>
       )}
+      {side?.done}
     </section>
   );
 }

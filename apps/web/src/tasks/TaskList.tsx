@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
-import type { Task } from "life-dashboard-shared-types";
-import { type DropTarget, groupTasks, type TaskDirectory, type TaskGrouping, type Waiting, waitingLookup } from "life-dashboard-task-rules";
+import type { Task, Epic } from "life-dashboard-shared-types";
+import { type DropTarget, groupTasks, type TaskDirectory, type TaskGrouping, type Waiting, waitingLookup, groupByEpic } from "life-dashboard-task-rules";
 import { useDeskNames } from "life-dashboard-app-hooks";
 import { useDragReorder } from "../layout/useDragReorder";
 import { TASK_ID_DRAG_TYPE, TaskCard, type TaskCardProps } from "./TaskCard";
@@ -67,7 +67,9 @@ export function TaskGroup({ name, tasks, waitingOn, selectedTaskId, drag, count,
 interface TaskListProps extends TaskRowsProps {
   /** Open tasks, already narrowed and sorted. */
   tasks: Task[];
-  grouping: TaskGrouping;
+  grouping: TaskGrouping | "epic";
+  /** For Group by Epic: the Project's open epics, in the team's order. */
+  epics?: Pick<Epic, "id" | "name">[];
   /** Said when there's nothing to list; by default, nothing's open. */
   emptyText?: string;
   /** Given, rows drag to a new place within their box, and this saves it. */
@@ -75,8 +77,9 @@ interface TaskListProps extends TaskRowsProps {
 }
 
 /** Open tasks in their groups, each a box with its count (ARCHITECTURE.md, To-Dos view switcher). What was done lately shows under them. */
-export function TaskList({ tasks, grouping, emptyText = "Nothing open. Add a task above.", onReorder, ...rows }: TaskListProps) {
-  const groups = groupTasks(tasks, grouping, rows.directory, useDeskNames());
+export function TaskList({ tasks, grouping, epics = [], emptyText = "Nothing open. Add a task above.", onReorder, ...rows }: TaskListProps) {
+  const desks = useDeskNames();
+  const groups = grouping === "epic" ? groupByEpic(tasks, epics) : groupTasks(tasks, grouping, rows.directory, desks);
   // A row moves within its own box: dropping it in another project's wouldn't move it there.
   const drag = useDragReorder({ type: TASK_ID_DRAG_TYPE, sameZoneOnly: true, disabled: !onReorder, onDrop: (taskId, target) => onReorder?.(taskId, target) });
   const waitingOn = waitingLookup(tasks);
