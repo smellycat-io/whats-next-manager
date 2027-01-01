@@ -4406,3 +4406,60 @@ button.calendar-day[aria-pressed="true"] .mark-deadline {
   margin: var(--space-md) 0 0;
   color: var(--muted);
 }
+
+/* The Workspace and Project dashboards' sprint cards (BUDGETS.md, Sprint dashboards). */
+.badge.planned {
+  background: var(--signal);
+  color: var(--signal-text);
+}
+.badge.questions {
+  background: var(--question-bg);
+  color: var(--question-text);
+}
+.sprint-projects {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.sprint-projects li + li {
+  border-top: 1px solid var(--border);
+}
+.sprint-project {
+  display: grid;
+  gap: var(--space-xs);
+  width: 100%;
+  padding: var(--space-sm) 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.sprint-project:hover .sprint-project-name strong {
+  text-decoration: underline;
+}
+.sprint-project-name {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+}
+.sprint-numbers {
+  display: grid;
+  gap: 2px;
+}
+.plan-sprint-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-sm);
+}
+.sprint-epic-group {
+  display: grid;
+  gap: var(--space-sm);
+}
+.sprint-epic-group h3 {
+  margin: var(--space-sm) 0 0;
+  font-size: 13px;
+  color: var(--muted);
+}

@@ -10,6 +10,8 @@ interface CalendarCardProps {
   deadlines: CalendarDeadline[];
   today: string;
   onOpenTask: (taskId: string) => void;
+  /** A Workspace's or Project's sprint days, and the line naming them; else the next 14 days from today. */
+  sprint?: { days: string[]; label: string };
 }
 
 /**
@@ -17,9 +19,12 @@ interface CalendarCardProps {
  * tasks due, and a red outline, date and bar for a deadline, listed first
  * (DEADLINES.md). Google Calendar isn't connected yet, so no day has events
  * and the key leaves them out (wireframes): a Connect slot keeps their place.
+ * A Workspace or Project shows its sprint's days instead (BUDGETS.md,
+ * Sprint dashboards), the next sprint's in a planning week.
  */
-export function CalendarCard({ tasks, deadlines, today, onOpenTask }: CalendarCardProps) {
-  const [chosen, setChosen] = useState(today);
+export function CalendarCard({ tasks, deadlines, today, onOpenTask, sprint }: CalendarCardProps) {
+  const days = sprint?.days ?? sprintDays(today);
+  const [chosen, setChosen] = useState(days.includes(today) ? today : days[0]);
   const dueOn = (date: string) => tasks.filter((task) => !task.completed && task.deadline?.slice(0, 10) === date);
   const due = dueOn(chosen);
   const chosenDeadlines = deadlinesOn(deadlines, chosen);
@@ -27,10 +32,13 @@ export function CalendarCard({ tasks, deadlines, today, onOpenTask }: CalendarCa
   return (
     <section className="dash-card calendar-card" aria-labelledby="calendar-title">
       <header className="dash-card-header">
-        <Heading level={2} id="calendar-title">Calendar</Heading>
+        <div>
+          <Heading level={2} id="calendar-title">Calendar</Heading>
+          {sprint && <p className="dash-card-sub">{sprint.label}</p>}
+        </div>
       </header>
       <div className="calendar-days" role="group" aria-label="Pick a day">
-        {sprintDays(today).map((date) => {
+        {days.map((date) => {
           const { weekday, day } = weekdayOf(date);
           const hasDue = dueOn(date).length > 0;
           const hasDeadline = deadlinesOn(deadlines, date).length > 0;

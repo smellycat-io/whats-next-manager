@@ -346,6 +346,20 @@ export function TodosPage({ tasksState, filter, deskId = null, epicId = null, cu
               onOpenChats={() => setView("manager")}
               onOpenQuestions={() => setView("questions")}
               onOpenSprints={() => setView("sprints")}
+              onOpenList={(side) => {
+                setView("list");
+                setListSide(side ?? "tasks");
+              }}
+              onPlanSprint={
+                canEditHere
+                  ? (startDate) => {
+                      setView("list");
+                      setListSide("tasks");
+                      setSprintGrouping(SPRINT_GROUPING.key);
+                      setPlanning(startDate);
+                    }
+                  : undefined
+              }
               canAddProjects={may("projects", "edit")}
               canAddPrograms={Boolean(project?.shared) && may("programs", "edit")}
             />

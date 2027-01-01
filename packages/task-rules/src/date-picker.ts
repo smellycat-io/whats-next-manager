@@ -7,6 +7,12 @@ import { addDays } from "./dashboard";
 
 const MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 
+/** "March 29", for a date in a sentence. */
+export function monthDay(date: string): string {
+  const [, month, day] = date.slice(0, 10).split("-").map(Number);
+  return `${MONTH_NAMES[month - 1]} ${day}`;
+}
+
 /** "December 2026" for a month ("2026-12") or any date in it. */
 export function monthTitle(month: string): string {
   const [year, number] = month.split("-").map(Number);
