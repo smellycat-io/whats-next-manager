@@ -50,6 +50,22 @@ export function moveOutcome(task: PlacedTask & Pick<Task, "assignedToUserId">, t
   };
 }
 
+/**
+ * Where a card dropped on a sprint Kanban column goes (LIST.md, Kanban),
+ * saved as one move with its status; null for Done, which only marks it
+ * done and keeps no order. To Do and In Progress put it in this sprint,
+ * from wherever it was, the sprint's backlog included. Unsorted keeps it
+ * where it is, or puts it in its sprint's backlog, since a sprint's own
+ * tasks are never Unsorted.
+ */
+export function cardDrop(task: PlacedTask, status: TaskStatus, days: PlaceDays): { place: string; status: TaskStatus } | null {
+  if (status === "Done") return null;
+  if (status !== "Unsorted") return { place: placeKey({ kind: "sprint", start: currentSprint(days.anchor, days.today).sprint.start }), status };
+  const now = placeNow(task, days);
+  const place: Place = now.kind === "sprint" || now.kind === "questions" ? { kind: "sprint-backlog", start: now.start } : now;
+  return { place: placeKey(place), status };
+}
+
 /** What the deadline pop-up asks about, or null when the move needs no answer. */
 export interface DeadlineQuestion {
   deadline: string;

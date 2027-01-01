@@ -79,9 +79,10 @@ it's read, so no job runs. A task may also hold `reviewedFor`, the first
 day of the sprint whose planning last reviewed it. A task stored with no place reads by the
 first rule that fits (`LIST.md`, Existing tasks). In the Project's
 partition, `SPRINT#<start date>` holds that Project's own goal and
-planning for one sprint (goal, planned, plannedBy, plannedAt,
-teamApproved, updatedBy, updatedAt; an item with no goal and not planned
-is deleted; one whose plannedAt is before its first day was planned early,
+planning for one sprint (goal, planned, plannedBy, plannedAt, plannedOn
+(the finisher's own day), teamApproved, updatedBy, updatedAt; an item with
+no goal and not planned is deleted; one whose plannedOn is before its first
+day was planned early,
 `SPRINT-PLANNING.md`), and `PLACE_ORDER#<place>` holds its team's shared order for
 one place (taskIds, updatedAt; a move puts its task at its spot in the
 order as stored then, and tries again if that changed meanwhile). The Project's and the Workspace's `METADATA` may hold

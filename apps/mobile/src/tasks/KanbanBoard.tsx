@@ -21,7 +21,13 @@ interface KanbanBoardProps {
   /** A card dropped next to another, or at a column's end, takes that place in the person's own order. */
   onReorder: (taskId: string, target: DropTarget) => void;
   /** A Workspace Project's sprint board, as on the web (LIST.md, Kanban): its cards in the team's order, no Backlog column, Done from the sprint's first day, and the sprint's backlog and open questions under it. */
-  sprint?: { cards: Task[]; doneSince: string; footer: ReactNode };
+  sprint?: {
+    cards: Task[];
+    doneSince: string;
+    footer: ReactNode;
+    /** A card dropped on another column of a sprint board: one save of status, place and spot; false for Done (LIST.md, Kanban). */
+    onDropCard: (taskId: string, status: TaskStatus, target: DropTarget) => boolean;
+  };
 }
 
 /**
@@ -45,12 +51,17 @@ export function KanbanBoard({ tasks, show, directory, order, onOpen, onComplete,
     onDrop(taskId, target, zone) {
       const status = zone as TaskStatus;
       const task = tasks.find((each) => each.id === taskId);
-      if (task && task.status !== status) {
-        onMove(task, status);
-        setColumn(status);
-      }
       const last = columnOf(status).filter((each) => each.id !== taskId).at(-1);
-      onReorder(taskId, target ?? (last ? { after: last.id } : null));
+      const spot = target ?? (last ? { after: last.id } : null);
+      if (!task || task.status === status) return onReorder(taskId, spot);
+      setColumn(status);
+      // A sprint board saves the status, place and spot in one go; Done keeps no order.
+      if (sprint) {
+        if (!sprint.onDropCard(taskId, status, spot)) onMove(task, status);
+      } else {
+        onMove(task, status);
+        if (status !== "Done") onReorder(taskId, spot);
+      }
     },
   });
 

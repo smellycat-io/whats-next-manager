@@ -123,6 +123,9 @@ export function useTasks(): TasksState {
       setTasks((current) => current.map((each) => (each.id === task.id ? { ...each, ...fields } : each)));
       try {
         const saved = await api.updateTask(task.id, fields, sharedProjectId);
+        // A status change can move the task, and in a planned sprint give it a Lead: Undo puts those back.
+        const moved = sharedProjectId && offersUndo && !offer && undoOfferFor(task, fields, saved);
+        if (moved) setUndoOffer(moved);
         // A shared task's ladder level is the user's own, which only "My
         // tasks" carries, so it's reloaded rather than taken from the save.
         if (sharedProjectId) await loadTasks();

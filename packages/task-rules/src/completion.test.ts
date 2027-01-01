@@ -22,6 +22,16 @@ describe("undoDone", () => {
 
 
 describe("undoOfferFor", () => {
+  it("undoes a status change that brought a task into a planned sprint: place, status and the Lead it got", () => {
+    const before = task("a", { status: "Backlog", place: "backlog", assignedToUserId: null });
+    const after = task("a", { status: "In Progress", place: "sprint:2026-12-28", assignedToUserId: "me" });
+    expect(undoOfferFor(before, { status: "In Progress" }, after)).toMatchObject({
+      text: "Added to the sprint",
+      undo: { place: "backlog", status: "Backlog", assignedToUserId: null },
+    });
+    expect(undoOfferFor(before, { status: "Backlog" }, before)).toBeNull();
+  });
+
   it("offers a task just marked done back as it was", () => {
     expect(undoOfferFor(task("a", { status: "In Progress" }), { status: "Done", completed: true })).toMatchObject({ text: "Done", undo: { status: "In Progress", completed: false } });
   });

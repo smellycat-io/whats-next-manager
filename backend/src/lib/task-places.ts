@@ -1,6 +1,6 @@
 import type { EpicRef } from "life-dashboard-shared-types";
 import { getEpic, workspaceOfProject } from "./epics";
-import { type PlaceChange, type PlaceDays, type PlacedTask, parsePlace, placeAfter, placeForNew, placeShows, readTask, sprintAnchorOf, plannedEarly } from "life-dashboard-task-rules";
+import { type PlaceChange, type PlaceDays, type PlacedTask, parsePlace, moveOutcome, placeAfter, placeForNew, placeShows, readTask, sprintAnchorOf, plannedEarly, planningDay } from "life-dashboard-task-rules";
 import { badRequest } from "../http/errors";
 import { type TableItem, getItem, projectPk, queryByPk, workspacePk } from "../db/client";
 import { METADATA_SK, sortKeys } from "../db/keys";
@@ -23,7 +23,7 @@ export async function placeDaysOf(projectId: string, today = callerDay()): Promi
     anchor: sprintAnchorOf(workspace as { sprintAnchor?: string | null } | undefined),
     today,
     plannedSprints: new Set(sprints.filter((sprint) => sprint.planned === true).map((sprint) => sortKeys.sprint.idOf(sprint))),
-    plannedEarly: new Set(sprints.filter((sprint) => sprint.planned === true && plannedEarly((sprint.plannedAt as string | undefined) ?? null, sortKeys.sprint.idOf(sprint))).map((sprint) => sortKeys.sprint.idOf(sprint))),
+    plannedEarly: new Set(sprints.filter((sprint) => sprint.planned === true && plannedEarly(planningDay(sprint as { plannedOn?: string; plannedAt?: string }), sortKeys.sprint.idOf(sprint))).map((sprint) => sortKeys.sprint.idOf(sprint))),
     // Which quarters the Project has planned; nothing marks one yet (quarterly planning isn't built).
     plannedQuarters: new Set((project?.plannedQuarters as string[] | undefined) ?? []),
   };
@@ -82,4 +82,28 @@ export async function placeOfSavedTask(projectId: string | undefined, current: T
   }
   if (!days) return {};
   return placeAfter(placedOf(current), change, days) ?? {};
+}
+
+/**
+ * A status changed somewhere other than a move (Kanban, the task panel,
+ * the manager, the connector) follows a move's rule when it brings the
+ * task into a planned sprint (LIST.md, Once a sprint is planned): someone
+ * else's task goes to the sprint's open questions instead, and one with no
+ * Lead becomes the changer's own. `updates` is where the status puts it.
+ * Returns what changes on top, and whether the team hears.
+ */
+export async function statusBringsIn(projectId: string, current: TableItem | undefined, updates: { place?: unknown }, actorUserId: string): Promise<{ fields: Record<string, unknown>; broughtIn: boolean }> {
+  const to = parsePlace(updates.place as string | undefined);
+  const days = current && to?.kind === "sprint" ? await placeDaysOf(projectId) : null;
+  if (!current || !days || !to) return { fields: {}, broughtIn: false };
+  const lead = (current.assignedToUserId as string | undefined) ?? null;
+  const outcome = moveOutcome({ ...placedOf(current), assignedToUserId: lead }, to, days, actorUserId);
+  if (!outcome.broughtIn) return { fields: {}, broughtIn: false };
+  return {
+    fields: {
+      ...(outcome.takesSpot ? {} : { place: outcome.place, status: "Backlog" }),
+      ...(outcome.leadUserId ? { assignedToUserId: outcome.leadUserId } : {}),
+    },
+    broughtIn: true,
+  };
 }

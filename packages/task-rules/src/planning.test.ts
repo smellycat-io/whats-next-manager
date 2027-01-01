@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Task } from "life-dashboard-shared-types";
-import { deadlineIntoSprint, isReviewed, pickFrom, plannableSprints, plannedEarly, reviewedCount, rollOverChoices, rollOverTasks } from "./planning";
+import { deadlineIntoSprint, isReviewed, pickFrom, plannableSprints, plannedEarly, planningDay, takeOutOf, reviewedCount, rollOverChoices, rollOverTasks } from "./planning";
 import { type PlaceDays, placeNow } from "./places";
 import { sprintLayout } from "./sprint-list";
 
@@ -18,9 +18,16 @@ describe("which sprints can be planned (SPRINT-PLANNING.md, Starting)", () => {
   });
 
   it("knows a sprint planned before it started", () => {
-    expect(plannedEarly("2027-01-08T10:00:00Z", "2027-01-11")).toBe(true);
-    expect(plannedEarly("2027-01-11T10:00:00Z", "2027-01-11")).toBe(false);
+    expect(plannedEarly("2027-01-08", "2027-01-11")).toBe(true);
+    expect(plannedEarly("2027-01-11", "2027-01-11")).toBe(false);
     expect(plannedEarly(null, "2027-01-11")).toBe(false);
+  });
+
+  it("goes by the planner's own day: 6 pm in Salt Lake City on the last day is still early", () => {
+    // January 10, 6 pm MST is January 11, 1 am UTC.
+    const saved = { plannedOn: "2027-01-10", plannedAt: "2027-01-11T01:00:00.000Z" };
+    expect(plannedEarly(planningDay(saved), "2027-01-11")).toBe(true);
+    expect(planningDay({ plannedOn: null, plannedAt: "2027-01-08T10:00:00Z" })).toBe("2027-01-08");
   });
 
   it("puts what rolls over into a sprint planned early in its open questions, not its backlog", () => {
@@ -62,5 +69,11 @@ describe("the steps (SPRINT-PLANNING.md, The steps)", () => {
     expect(isReviewed(seen, "2027-01-11")).toBe(true);
     expect(isReviewed(seen, "2027-01-25")).toBe(false);
     expect(reviewedCount([seen, later], "2027-01-11")).toBe("1 of 2 reviewed");
+  });
+});
+
+describe("Take out (SPRINT-PLANNING.md, Pick tasks)", () => {
+  it("sends a task to the sprint's own backlog and keeps its deadline", () => {
+    expect(takeOutOf("2027-01-11")).toEqual({ place: "sprint-backlog:2027-01-11", answer: "keep" });
   });
 });
