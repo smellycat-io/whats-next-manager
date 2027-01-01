@@ -32,6 +32,11 @@ describe("undoOfferFor", () => {
     expect(undoOfferFor(asked, { place: "sprint-backlog:2026-12-28" })?.text).toBe("Moved to the sprint backlog");
   });
 
+  it("offers a rolled-over open question back to the sprint it rolled over from, so it still says so", () => {
+    const rolled = task("a", { place: "questions:2027-01-11", status: "Backlog", rolledOverFrom: "2026-12-28" });
+    expect(undoOfferFor(rolled, { place: "sprint:2027-01-11" })).toMatchObject({ text: "Added to the sprint", undo: { place: "sprint:2026-12-28" } });
+  });
+
   it("offers nothing for other changes", () => {
     expect(undoOfferFor(task("a"), { importance: 3 })).toBeNull();
     expect(undoOfferFor(task("a", { place: "backlog" }), { place: "backlog" })).toBeNull();

@@ -7,6 +7,7 @@ import {
   inPlaceOrder,
   localToday,
   narrowLayout,
+  openUnsorted,
   placeTask,
   quarterOf,
   sprintAfter,
@@ -25,6 +26,10 @@ export interface SprintPlaces {
   saveGoal: (startDate: string, goal: string) => Promise<boolean>;
   /** Puts a task next to the one it was dropped by, in the place's order for the whole team; everyone else keeps their order. */
   reorder: (place: string, taskId: string, target: DropTarget) => void;
+  /** Kanban's open cards (LIST.md, Kanban): every open Unsorted task, wherever it is, then this sprint's. */
+  cards: Task[];
+  /** A drag within a Kanban column: the card moves in the order of the place it's in. */
+  reorderCard: (taskId: string, target: DropTarget) => void;
   error: string | null;
 }
 
@@ -46,20 +51,27 @@ export function useSprintPlaces(api: ApiClient, project: Project | undefined, wo
   const own = [...(projectSprints.sprints.get(projectId)?.values() ?? [])];
   // Nothing marks a quarter planned yet: quarterly planning isn't built.
   const days: PlaceDays = { anchor, today, plannedSprints: new Set(own.filter((each) => each.planned).map((each) => each.startDate)), plannedQuarters: new Set() };
+  const shown = narrowLayout(sprintLayout(tasks, days, placeOrders.orders), shows);
+  const reorder = (place: string, taskId: string, target: DropTarget) =>
+    void placeOrders.save(
+      place,
+      placeTask(
+        inPlaceOrder(tasks, place, placeOrders.orders[place]).map((task) => task.id),
+        taskId,
+        target,
+      ),
+    );
   return {
-    shown: narrowLayout(sprintLayout(tasks, days, placeOrders.orders), shows),
+    shown,
     days,
     goalOf: (startDate) => projectGoal(projectSprints.sprints, projectId, startDate),
     saveGoal: (startDate, goal) => projectSprints.saveGoal(projectId, startDate, goal),
-    reorder: (place, taskId, target) =>
-      void placeOrders.save(
-        place,
-        placeTask(
-          inPlaceOrder(tasks, place, placeOrders.orders[place]).map((task) => task.id),
-          taskId,
-          target,
-        ),
-      ),
+    reorder,
+    cards: [...openUnsorted(shown), ...shown.thisSprint.tasks],
+    reorderCard: (taskId, target) => {
+      const place = tasks.find((task) => task.id === taskId)?.place;
+      if (place) reorder(place, taskId, target);
+    },
     error: projectSprints.error ?? placeOrders.error,
   };
 }

@@ -163,12 +163,24 @@ export interface PlaceChange {
   place?: string;
 }
 
-/** Whether a task can be put in this place today: one the List shows, in no sprint or quarter that's over. */
+/**
+ * Whether a task can be put in this place today: one the List shows, in no
+ * sprint or quarter that's over. An ended sprint itself is allowed too, as
+ * Undo puts a rolled-over task back there (`rolledOverPlace`): it reads as
+ * rolled over again.
+ */
 export function placeShows(place: Place, days: PlaceDays): boolean {
   if (!isPlaceOn(days.anchor, place)) return false;
   if (place.start === null) return true;
   if (place.kind === "quarter") return placeNow({ place: placeKey(place), status: "Backlog", deadline: null, completed: false }, days).kind === "quarter";
-  return place.start >= thisSprintOf(days).start && sprintShows(days, place.start);
+  const current = thisSprintOf(days).start;
+  if (place.start < current) return place.kind === "sprint";
+  return sprintShows(days, place.start);
+}
+
+/** Where a task was before it rolled over, to put it back there (Undo): its ended sprint. Null for one that didn't roll over. */
+export function rolledOverPlace(task: { rolledOverFrom?: string | null }): string | null {
+  return task.rolledOverFrom ? placeKey({ kind: "sprint", start: task.rolledOverFrom }) : null;
 }
 
 /** Where a new task goes, or one from before places, and the status that gives it (LIST.md, Existing tasks). */
@@ -189,7 +201,11 @@ export function placeForNew(task: PlacedTask, days: PlaceDays): { place: string;
  */
 export function placeAfter(task: PlacedTask, change: PlaceChange, days: PlaceDays): { place: string; status: TaskStatus } | null {
   const chosen = parsePlace(change.place);
-  if (chosen) return { place: placeKey(chosen), status: statusIn(chosen, change.status ?? statusIn(placeNow(task, days), task.status)) };
+  if (chosen) {
+    // The status the place gives as it reads today: an ended sprint's is its rolled-over place's.
+    const reads = placeNow({ ...task, completed: false, place: placeKey(chosen) }, days);
+    return { place: placeKey(chosen), status: statusIn(reads, change.status ?? statusIn(placeNow(task, days), task.status)) };
+  }
   if (change.completed === true || change.status === "Done") return null;
   const reopening = task.completed && (change.completed === false || change.status !== undefined);
   const deadlineMoves = Boolean(change.deadline) && change.deadline !== task.deadline;

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { StyleSheet, View } from "react-native";
 import type { Project, Task, TaskInput, TaskStatus, Workspace } from "life-dashboard-shared-types";
-import { EVERYONE, ledByChoice, personChoices, placeKey, type TaskDirectory } from "life-dashboard-task-rules";
+import { EVERYONE, ledByChoice, personChoices, type TaskDirectory } from "life-dashboard-task-rules";
 import { useSprintPlaces } from "life-dashboard-app-hooks";
 import { useServices } from "../services";
 import { StatusMessage } from "../StatusMessage";
@@ -40,7 +40,6 @@ export function ProjectSprintPage({ project, workspace, tasks, directory, shows,
   const canEdit = directory.canEdit({ projectId: project.id });
   const listProps: SprintListProps = { places, tasks, directory, searching, canEdit, onOpen, onComplete, onUpdate, onRefresh };
   const thisSprint = places.shown.thisSprint;
-  const sprintKey = placeKey({ kind: "sprint", start: thisSprint.sprint.start });
   return (
     <View style={styles.page}>
       <View style={styles.people}>
@@ -55,9 +54,9 @@ export function ProjectSprintPage({ project, workspace, tasks, directory, shows,
           onOpen={onOpen}
           onComplete={onComplete}
           onMove={onMove}
-          onReorder={(taskId, target) => canEdit && places.reorder(sprintKey, taskId, target)}
+          onReorder={(taskId, target) => canEdit && places.reorderCard(taskId, target)}
           sprint={{
-            cards: [...thisSprint.tasks, ...own.filter((task) => task.completed && shows(task) && ledByChoice(task, person))],
+            cards: [...places.cards, ...own.filter((task) => task.completed && shows(task) && ledByChoice(task, person))],
             doneSince: thisSprint.sprint.start,
             footer: <SprintFooter {...listProps} />,
           }}

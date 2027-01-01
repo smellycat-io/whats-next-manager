@@ -86,6 +86,22 @@ export function narrowLayout<T>(layout: SprintLayout<T>, keep: (task: T) => bool
   };
 }
 
+/**
+ * A Workspace Project's open Unsorted tasks, wherever they are, in the
+ * List's order: Kanban's Unsorted column shows them all (LIST.md, Kanban).
+ */
+export function openUnsorted<T extends Task>(layout: SprintLayout<T>): T[] {
+  const sections = [layout.thisSprint, ...layout.coming];
+  const all = [...sections.flatMap((each) => [...each.tasks, ...each.questions, ...each.backlog]), ...(layout.quarterBacklog ?? []), ...layout.backlog];
+  return all.filter((task) => task.status === "Unsorted");
+}
+
+/** This sprint without its Unsorted tasks, for under Kanban's columns, where the Unsorted column already shows them. */
+export function withoutUnsorted<T extends Task>(section: SprintSection<T>): SprintSection<T> {
+  const sorted = (task: T) => task.status !== "Unsorted";
+  return { ...section, tasks: section.tasks.filter(sorted), questions: section.questions.filter(sorted), backlog: section.backlog.filter(sorted) };
+}
+
 /** Tasks finished from `from` to `to`, on this device's days, newest first (LIST.md, Done this sprint). */
 export function doneBetween<T extends Task>(tasks: T[], from: string, to: string): T[] {
   const finishedAt = (task: Task) => task.completedAt ?? task.updatedAt ?? "";

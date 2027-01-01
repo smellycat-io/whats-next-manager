@@ -8,10 +8,16 @@ Workspace Project task has a place, status and place keep each other
 right wherever a status or deadline changes, sprints roll over as tasks
 are read on the person's own day, and the Sprints view and This sprint
 card count a sprint's tasks by place. The rules are task-rules
-`places.ts`; the data is in `DATA-MODEL.md` (Places). The List's new
-layout, moving tasks and the rest aren't built yet: what the List does
-today is in `ARCHITECTURE.md` (To-Dos view switcher, Reordering by hand,
-Done and Undo), `SPRINTS.md` and `EPICS.md`.
+`places.ts`; the data is in `DATA-MODEL.md` (Places). **Phase 2 is built**
+too, on web and phone: the List by sprint (When the quarter has no plan),
+open questions with Undo, the team's order within a section or Kanban
+column, the people switch, Kanban's sprint board with its Unsorted column,
+each Project's sprint goal, and the done sections in place of Done today.
+Its rules are task-rules `sprint-list.ts`. Moving tasks between sections
+(phase 3), sprint planning, epics on the List and quarterly planning
+aren't built yet: what those parts do today is in `ARCHITECTURE.md`
+(To-Dos view switcher, Reordering by hand, Done and Undo), `SPRINTS.md`
+and `EPICS.md`.
 
 Elise has decided everything in this file (2026-12-31). If something isn't
 covered, or doesn't fit the code, ask her and don't guess.
@@ -161,6 +167,8 @@ In detail:
 - Each task says why it's there ("Due January 8. The deadline came after
   planning.") and has **Add to the sprint** and **Sprint backlog**. Anyone
   who can edit tasks can answer. Both have Undo.
+  Undo puts back where it rolled over from too, so it says the same reason
+  again.
 - Its status is Backlog until it's added, then To Do.
 - The section is hidden when it's empty. It isn't a place to drop or Move a
   task to: dropping on it puts the task in the sprint.
@@ -191,7 +199,8 @@ In detail:
   finish planning can set it, and the Workspace's Sprints view and This
   sprint card list each Project's goal. Goals already saved for a
   Workspace sprint stay as they are and stay readable. Project goals start
-  empty.
+  empty. The Sprints view stops offering to set a Workspace goal. A
+  Project's goal is set on its List, and in sprint planning once that's built.
 - **Each Project's team plans its own sprints**, one Project at a
   time, based on those quarterly goals.
 - So whether a sprint is planned belongs to **one Project and one sprint**.
@@ -233,6 +242,10 @@ personal order on a Workspace Project's List.
 Each person's own order (`TASK_ORDER#<list key>`) stops applying to these
 Lists. It stays for the lists that aren't a Workspace's, and for My tasks.
 
+**Until phase 3**, a drag inside one section, or inside one Kanban column,
+saves the team's order. Moving a task to another section waits for phase 3.
+Dragging a card to another Kanban column still changes its status.
+
 ## My tasks
 
 My tasks mixes Projects, so each person has their own order there, with one
@@ -263,11 +276,19 @@ of this.
 ## Kanban
 
 - It shows **this sprint only**, with the sprint's backlog and open
-  questions as sections at the bottom. They're the List's own
-  sections, not second copies.
-- The Backlog column goes away, since the sprint's backlog is at
-  the bottom. Unsorted stays a column. Dragging a card between a column and
-  the sprint's backlog works.
+  questions as sections at the bottom. They're the List's own sections, not
+  second copies.
+- It has the people switch too.
+- The Backlog column goes away, since the sprint's backlog is at the bottom.
+  Dragging a card between a column and the sprint's backlog works.
+- **Unsorted stays a column**, and shows all of the Project's open Unsorted
+  tasks, wherever they are. Otherwise nobody would see them here. One shown
+  in the column isn't repeated in the sprint's backlog below. Reordering it
+  changes the order of the place it's in.
+- **Done shows what was done this sprint.** Archive holds everything finished
+  before this sprint, so nothing falls between the two.
+- **The Workspace's own Kanban**, which mixes Projects, keeps today's board,
+  Backlog column included.
 
 ## People switch
 
@@ -406,8 +427,7 @@ New. The names are suggestions.
 - **Order**: one item per Project and place, holding `taskIds`, in the
   style of `EPIC_ORDER#<place>`. My tasks keeps its own per person.
   Built as `PLACE_ORDER#<place>` (`GET /projects/:id/place-orders`, `PUT
-  /projects/:id/place-orders/:place`); the List doesn't use it until
-  phase 2.
+  /projects/:id/place-orders/:place`).
 - The API checks that the date is a real sprint start (`isSprintStart`) or
   quarter start for that Workspace.
 - The rules for a task's place, status and order go in task-rules with
@@ -436,6 +456,9 @@ temporary, and delete it once the data has moved.
 Areas, Home and Projects outside
 a Workspace keep today's List, with what was done in the last 14 days at the
 bottom in place of the Done today tab.
+
+My tasks, and the phone's All and My lists, show the last 14 days too,
+because they mix Workspace and personal tasks.
 
 ## Build order
 

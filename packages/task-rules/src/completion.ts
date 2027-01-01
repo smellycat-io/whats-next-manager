@@ -1,5 +1,5 @@
 import type { Task, TaskInput } from "life-dashboard-shared-types";
-import { parsePlace } from "./places";
+import { parsePlace, rolledOverPlace } from "./places";
 
 /**
  * Marking a task done or changing its place, and taking it back
@@ -37,10 +37,15 @@ const MOVED_TO: Record<string, string> = {
   backlog: "Moved to the Backlog",
 };
 
-/** What these changes to `before` can be undone as, or null: marking it done, or moving it to another place (LIST.md, Moving a task). */
+/**
+ * What these changes to `before` can be undone as, or null: marking it
+ * done, or moving it to another place (LIST.md, Moving a task). A task
+ * that had rolled over goes back to its ended sprint, so it reads as
+ * rolled over again, with the same reason.
+ */
 export function undoOfferFor(before: Task, fields: TaskInput): UndoOffer | null {
   if (marksDone(before, fields)) return { text: "Done", task: before, undo: undoDone(before) };
   const to = parsePlace(fields.place);
-  if (to && before.place && fields.place !== before.place) return { text: MOVED_TO[to.kind] ?? "Moved", task: before, undo: { place: before.place } };
-  return null;
+  if (!to || !before.place || fields.place === before.place) return null;
+  return { text: MOVED_TO[to.kind] ?? "Moved", task: before, undo: { place: rolledOverPlace(before) ?? before.place } };
 }

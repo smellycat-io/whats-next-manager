@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
 import type { Task, TaskInput } from "life-dashboard-shared-types";
-import { type SprintSection, type TaskDirectory, answerQuestion, placeKey, questionReason, rangeLabel, rolledOverLabel, sprintCounts, statusChange, waitingLookup } from "life-dashboard-task-rules";
+import { type SprintSection, type TaskDirectory, answerQuestion, placeKey, questionReason, rangeLabel, rolledOverLabel, sprintCounts, statusChange, waitingLookup, withoutUnsorted } from "life-dashboard-task-rules";
 import type { SprintPlaces } from "life-dashboard-app-hooks";
 import { SprintGoalLine } from "../sprints/SprintGoalLine";
 import { colors, QUESTION_BORDER, QUESTION_BUTTON, QUESTION_TONE, radiusPill, spacing, type } from "../theme";
@@ -113,7 +113,8 @@ export function SprintList(props: SprintListProps) {
 /** Under Kanban's column: this sprint's open questions and backlog, the List's own sections (LIST.md, Kanban). */
 export function SprintFooter(props: SprintListProps) {
   const sections = useSections(props);
-  const section = props.places.shown.thisSprint;
+  // Unsorted tasks are in the Unsorted column above, so they aren't repeated here.
+  const section = withoutUnsorted(props.places.shown.thisSprint);
   return (
     <View style={styles.footer} {...sections.drag.panHandlers}>
       <OpenQuestions {...props} section={section} sections={sections} />

@@ -105,10 +105,18 @@ describe("saving a Workspace Project's task moves it (LIST.md, Moving a task and
     expect(stored("asked")).toMatchObject({ place: "sprint-backlog:2026-12-28", status: "Backlog" });
   });
 
+  it("puts a rolled-over open question back where it rolled over from, for Undo, so it still says so", async () => {
+    resetTable([...allItems(), { pk: "PROJECT#maf", sk: "TASK#rolled", type: "TASK", name: "Rolled", projectId: "maf", status: "To Do", completed: false, deadline: "2027-01-15", place: "sprint:2026-12-28" }]);
+    const read = await request(app).put(`${MAF}/tasks/rolled?today=2027-01-12`).send({ place: "sprint:2027-01-11" });
+    expect(read.body).toMatchObject({ place: "sprint:2027-01-11", status: "To Do", rolledOverFrom: null });
+    const undone = await request(app).put(`${MAF}/tasks/rolled?today=2027-01-12`).send({ place: "sprint:2026-12-28" }).expect(200);
+    expect(undone.body).toMatchObject({ place: "questions:2027-01-11", status: "Backlog", rolledOverFrom: "2026-12-28" });
+  });
+
   it("takes only a place the List shows today, on an open Workspace Project task, from whoever can edit tasks", async () => {
     const put = (path: string, place: string) => request(app).put(`${path}?today=2027-01-05`).send({ place });
-    // An ended sprint, one past the next in an unplanned quarter, a planning quarter, and not a place.
-    await put(`${MAF}/tasks/old`, "sprint:2026-12-14").expect(400);
+    // An ended sprint's backlog, one past the next in an unplanned quarter, a planning quarter, and not a place.
+    await put(`${MAF}/tasks/old`, "sprint-backlog:2026-12-14").expect(400);
     await put(`${MAF}/tasks/old`, "sprint:2027-01-25").expect(400);
     await put(`${MAF}/tasks/old`, "quarter:2026-12-28").expect(400);
     await put(`${MAF}/tasks/old`, "someday").expect(400);

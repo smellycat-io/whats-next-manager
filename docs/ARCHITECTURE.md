@@ -383,8 +383,9 @@ switching applies uniformly to every list/project, quick or structured:
   two weeks (by `completedAt`), with **Archive · N older** under it. A
   Workspace Project's Kanban shows this sprint only: no Backlog column,
   Done from the sprint's first day with everything before it in the
-  archive, the team's order, and the sprint's open questions and backlog
-  under the columns (`LIST.md`).
+  archive, the team's order, an Unsorted column with all the Project's
+  open Unsorted tasks wherever they are, and the sprint's open questions
+  and backlog under the columns, without those Unsorted ones (`LIST.md`).
   The archive lists the rest, most recently finished first, each with
   **Reopen**. How long it keeps them is each person's own setting
   (Account › Tasks: 1 month, 3 months, 6 months by default, 1 year or

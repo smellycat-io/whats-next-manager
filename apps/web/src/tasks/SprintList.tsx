@@ -1,6 +1,6 @@
 import { type ReactNode, useState } from "react";
 import type { Task, TaskInput } from "life-dashboard-shared-types";
-import { type SprintSection, answerQuestion, placeKey, questionReason, rangeLabel, rolledOverLabel, sprintCounts, statusChange, waitingLookup } from "life-dashboard-task-rules";
+import { type SprintSection, answerQuestion, placeKey, questionReason, rangeLabel, rolledOverLabel, sprintCounts, statusChange, waitingLookup, withoutUnsorted } from "life-dashboard-task-rules";
 import { useDragReorder } from "../layout/useDragReorder";
 import { SprintGoalLine } from "../sprints/SprintGoalLine";
 import { DoneSection } from "./DoneSection";
@@ -129,7 +129,8 @@ export function SprintList(props: SprintListProps) {
 /** Under Kanban's columns: this sprint's open questions and backlog, the List's own sections (LIST.md, Kanban). */
 export function SprintFooter(props: SprintListProps) {
   const sections = useSections(props);
-  const section = props.places.shown.thisSprint;
+  // Unsorted tasks are in the Unsorted column above, so they aren't repeated here.
+  const section = withoutUnsorted(props.places.shown.thisSprint);
   return (
     <div className="task-list sprint-footer">
       <OpenQuestions {...props} section={section} collapse={sections.collapse} />

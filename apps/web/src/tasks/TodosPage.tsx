@@ -31,7 +31,7 @@ import { PeopleSwitch } from "./PeopleSwitch";
 import { SprintFooter, SprintList } from "./SprintList";
 import { SprintsPage } from "../sprints/SprintsPage";
 import { KanbanBoard } from "./KanbanBoard";
-import { EVERYONE, type ListGrouping, SPRINT_GROUPING, TASK_GROUPINGS, areaParts, currentSprint, deskNamesOf, deskSpacesOfPage, doneBetween, doneLately, type DropTarget, filterKey, followsManualOrder, involvedTasks, ledByChoice, localToday, ownDesks, matchesSearch, matchSummary, personChoices, placeKey, searchWords, placeTask, sortTasks, sprintAnchorOf, statusChange, type TaskGrouping, type TaskSort, waitingLookup, withManualOrder } from "life-dashboard-task-rules";
+import { EVERYONE, type ListGrouping, SPRINT_GROUPING, TASK_GROUPINGS, areaParts, currentSprint, deskNamesOf, deskSpacesOfPage, doneBetween, doneLately, type DropTarget, filterKey, followsManualOrder, involvedTasks, ledByChoice, localToday, ownDesks, matchesSearch, matchSummary, personChoices, searchWords, placeTask, sortTasks, sprintAnchorOf, statusChange, type TaskGrouping, type TaskSort, waitingLookup, withManualOrder } from "life-dashboard-task-rules";
 import { TaskControls } from "./TaskControls";
 import { TaskGroup, TaskList } from "./TaskList";
 import { useHeldOrder } from "./useHeldOrder";
@@ -232,7 +232,6 @@ export function TodosPage({ tasksState, filter, deskId = null, epicId = null, cu
       : { name: "Done in the last 14 days", tasks: doneLately(sortedTasks, today) };
   const canEditHere = may("tasks", "edit");
   const sprintListProps = places && { ...viewProps, places, allTasks, searching: searchWords(query).length > 0, canEdit: canEditHere, onUpdate: (taskId: string, fields: TaskInput) => void updateTask(taskId, fields), onComplete: (taskId: string) => moveTask(taskId, "Done") };
-  const thisSprintKey = places && placeKey({ kind: "sprint", start: places.shown.thisSprint.sprint.start });
 
   return (
     <DeskNamesContext.Provider value={deskNames}>
@@ -384,12 +383,12 @@ export function TodosPage({ tasksState, filter, deskId = null, epicId = null, cu
             </>
           ) : archiveOpen ? (
             <ArchiveView {...viewProps} tasks={sortedTasks} doneSince={places?.shown.thisSprint.sprint.start} onReopen={(taskId) => moveTask(taskId, "To Do")} onDelete={(taskId) => void removeTask(taskId)} onBack={() => setArchiveOpen(false)} />
-          ) : places && sprintListProps && thisSprintKey ? (
+          ) : places && sprintListProps ? (
             <KanbanBoard
               {...viewProps}
-              tasks={[...places.shown.thisSprint.tasks, ...sortedTasks.filter((task) => task.completed)]}
+              tasks={[...places.cards, ...sortedTasks.filter((task) => task.completed)]}
               onMove={moveTask}
-              onReorder={canEditHere ? (taskId, target) => places.reorder(thisSprintKey, taskId, target) : undefined}
+              onReorder={canEditHere ? places.reorderCard : undefined}
               onOpenArchive={() => setArchiveOpen(true)}
               sprint={{ doneSince: places.shown.thisSprint.sprint.start, footer: <SprintFooter {...sprintListProps} /> }}
             />

@@ -196,12 +196,26 @@ describe("a place chosen for a task (LIST.md, Open questions in a sprint)", () =
     expect(placeAfter(task({ place: "sprint:2026-12-28", status: "To Do" }), { place: "questions:2026-12-28" }, today)).toEqual({ place: "questions:2026-12-28", status: "Backlog" });
   });
 
+  it("puts a rolled-over task back where it rolled over from, as Undo does, so it says the same again", () => {
+    const later = on("2027-01-12");
+    const rolled = task({ place: "sprint:2026-12-28", status: "To Do", deadline: "2027-01-15" });
+    expect(readTask(rolled, later)).toMatchObject({ place: "questions:2027-01-11", status: "Backlog", rolledOverFrom: "2026-12-28" });
+    const added = { ...rolled, ...placeAfter(rolled, { place: "sprint:2027-01-11" }, later) };
+    expect(readTask(added, later).rolledOverFrom).toBeNull();
+    // The ended sprint itself is a place Undo can save.
+    expect(placeShows({ kind: "sprint", start: "2026-12-28" }, later)).toBe(true);
+    const undone = { ...added, ...placeAfter(added, { place: "sprint:2026-12-28" }, later) };
+    expect(undone).toMatchObject({ place: "sprint:2026-12-28", status: "Backlog" });
+    expect(readTask(undone, later)).toMatchObject({ place: "questions:2027-01-11", status: "Backlog", rolledOverFrom: "2026-12-28" });
+  });
+
   it("must be one the List shows today", () => {
     expect(placeShows({ kind: "sprint", start: "2026-12-28" }, today)).toBe(true);
     expect(placeShows({ kind: "sprint-backlog", start: "2027-01-11" }, today)).toBe(true);
     expect(placeShows({ kind: "backlog", start: null }, today)).toBe(true);
-    // Ended, past the next sprint in an unplanned quarter, not a sprint start, or an unplanned quarter.
-    expect(placeShows({ kind: "sprint", start: "2026-12-28" }, on("2027-01-12"))).toBe(false);
+    // An ended sprint's backlog or questions, past the next sprint in an unplanned quarter, not a sprint start, or an unplanned quarter.
+    expect(placeShows({ kind: "sprint-backlog", start: "2026-12-28" }, on("2027-01-12"))).toBe(false);
+    expect(placeShows({ kind: "questions", start: "2026-12-28" }, on("2027-01-12"))).toBe(false);
     expect(placeShows({ kind: "sprint", start: "2027-01-25" }, today)).toBe(false);
     expect(placeShows({ kind: "sprint", start: "2027-01-12" }, today)).toBe(false);
     expect(placeShows({ kind: "quarter", start: "2026-12-28" }, today)).toBe(false);

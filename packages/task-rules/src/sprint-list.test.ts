@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import type { ProjectMember, Task } from "life-dashboard-shared-types";
-import { NO_ONE_YET, answerQuestion, doneBetween, doneLately, ledByChoice, narrowLayout, personChoices, questionReason, rolledOverLabel, sprintCounts, sprintLayout } from "./sprint-list";
+import { NO_ONE_YET, answerQuestion, doneBetween, doneLately, ledByChoice, narrowLayout, openUnsorted, personChoices, questionReason, rolledOverLabel, sprintCounts, sprintLayout, withoutUnsorted } from "./sprint-list";
 
 // PMI's calendar: sprint 1 is December 28 to January 10, sprint 2 January 11 to 24; Q1 2027 has no plan.
 const PMI = "2026-12-28";
@@ -60,6 +60,31 @@ describe("sprintLayout, for a quarter with no plan (LIST.md, When the quarter ha
 
 afterEach(() => {
   delete process.env.TZ;
+});
+
+describe("Kanban's Unsorted column (LIST.md, Kanban)", () => {
+  const tasks = [
+    task("a", { place: "sprint:2026-12-28" }),
+    task("u1", { place: "backlog", status: "Unsorted" }),
+    task("u2", { place: "sprint-backlog:2026-12-28", status: "Unsorted" }),
+    task("u3", { place: "sprint:2027-01-11", status: "Unsorted" }),
+    task("sb", { place: "sprint-backlog:2026-12-28", status: "Backlog" }),
+    task("gone", { place: "backlog", status: "Unsorted", completed: true, completedAt: at(4) }),
+  ];
+  const layout = sprintLayout(tasks, days("2027-01-05"), { backlog: ["u1"] });
+
+  it("shows every open Unsorted task, wherever it is, and no done one", () => {
+    expect(ids(openUnsorted(layout)).sort()).toEqual(["u1", "u2", "u3"]);
+  });
+
+  it("isn't repeated in the sprint's backlog below", () => {
+    expect(ids(withoutUnsorted(layout.thisSprint).backlog)).toEqual(["sb"]);
+    expect(ids(withoutUnsorted(layout.thisSprint).tasks)).toEqual(["a"]);
+  });
+
+  it("follows the people switch and the search", () => {
+    expect(ids(openUnsorted(narrowLayout(layout, (each) => each.id === "u2")))).toEqual(["u2"]);
+  });
 });
 
 describe("done sections", () => {
