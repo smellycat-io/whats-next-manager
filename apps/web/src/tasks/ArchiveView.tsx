@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { DEFAULT_ARCHIVE_PERIOD, type ArchivePeriod, type Task } from "life-dashboard-shared-types";
-import { ARCHIVE_PERIOD_LABELS, archiveOf, deadlineChip, taskWhere, type TaskDirectory } from "life-dashboard-task-rules";
+import { ARCHIVE_PERIOD_LABELS, archiveOf, deadlineChip, taskWhere, type TaskDirectory, WORDS } from "life-dashboard-task-rules";
 import { useDeskNames } from "life-dashboard-app-hooks";
 import { api } from "../api";
 import { settingsHash } from "../account/settings-tabs";
@@ -75,7 +75,7 @@ export function ArchiveView({ tasks, directory, today, onSelect, onReopen, onDel
           </p>
         </div>
         <button type="button" className="link-button" onClick={onBack}>
-          Back to Kanban
+          Back to {WORDS.board}
         </button>
       </header>
       {kept.length === 0 ? <p className="hint">Nothing in the archive yet.</p> : rows(kept)}

@@ -1,20 +1,7 @@
 import { useState } from "react";
 import { ScrollView, StyleSheet, Switch, Text, View } from "react-native";
 import type { ProjectMember, Task, TaskInput } from "life-dashboard-shared-types";
-import {
-  deadlineIntoSprint,
-  takeOutOf,
-  isReviewed,
-  memberName,
-  pickFrom,
-  questionReason,
-  rangeLabel,
-  reviewedCount,
-  rollOverChoices,
-  rollOverTasks,
-  sectionOf,
-  shortDate,
-} from "life-dashboard-task-rules";
+import { deadlineIntoSprint, takeOutOf, isReviewed, memberName, pickFrom, questionReason, rangeLabel, reviewedCount, rollOverChoices, rollOverTasks, sectionOf, shortDate, WORDS } from "life-dashboard-task-rules";
 import { type SprintPlaces, useEpics } from "life-dashboard-app-hooks";
 import { Button } from "../Button";
 import { Card } from "../dashboard/Card";
@@ -25,6 +12,7 @@ import { TextLink } from "../TextLink";
 import { ViewSwitch } from "../ViewSwitch";
 import { colors, spacing, type } from "../theme";
 import { SprintGoalLine } from "./SprintGoalLine";
+import { SprintInfo } from "./SprintInfo";
 
 type Step = "roll-over" | "goal" | "pick" | "finish";
 const STEPS: { view: Step; label: string }[] = [
@@ -70,6 +58,7 @@ export function SprintPlanningScreen({ places, startDate, projectId, workspaceId
         <Text style={styles.title} accessibilityRole="header">
           Plan the sprint, {rangeLabel(sprint.start, sprint.end)}
         </Text>
+        <SprintInfo sprint={sprint} />
         <Button label="Back" quiet onPress={onClose} />
       </View>
       <Text style={styles.hint}>Everything is saved as you go. Do the steps in any order; anything you don&apos;t decide stays where it is.</Text>
@@ -124,8 +113,8 @@ function GoalStep({ places, startDate, projectId, workspaceId }: { places: Sprin
   return (
     <Card title="Sprint goal">
       <SprintGoalLine goal={places.goalOf(startDate)} onSave={(goal) => places.saveGoal(startDate, goal)} />
-      <Text style={styles.label}>The Project&apos;s epics</Text>
-      {open.length === 0 ? <Text style={styles.hint}>No open epics.</Text> : open.map((epic) => <Text key={epic.id} style={styles.text}>{epic.name}</Text>)}
+      <Text style={styles.label}>The Project&apos;s {WORDS.epics}</Text>
+      {open.length === 0 ? <Text style={styles.hint}>No open {WORDS.epics}.</Text> : open.map((epic) => <Text key={epic.id} style={styles.text}>{epic.name}</Text>)}
     </Card>
   );
 }
@@ -150,7 +139,7 @@ function PickTasks(props: PickProps) {
     <>
       <Text style={styles.hint}>{reviewedCount([...section.tasks, ...sprintBacklog, ...later], startDate)}. Changing a task marks it reviewed.</Text>
       <PickGroup {...props} title="In the sprint" tasks={section.tasks} inSprint />
-      <PickGroup {...props} title="Sprint backlog" tasks={sprintBacklog} inSprint={false} />
+      <PickGroup {...props} title={WORDS.sprintBacklog} tasks={sprintBacklog} inSprint={false} />
       <PickGroup {...props} title={laterLabel} tasks={later} inSprint={false} />
     </>
   );

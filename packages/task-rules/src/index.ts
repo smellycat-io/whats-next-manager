@@ -32,6 +32,7 @@ export * from "./comments";
 export * from "./task-loading";
 export * from "./people";
 export * from "./date-picker";
+export * from "./words";
 export * from "./sprints";
 export * from "./epics";
 export * from "./epic-from-task";

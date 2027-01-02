@@ -1,6 +1,6 @@
 import { randomUUID } from "crypto";
 import type { EpicFromTaskInput, Subtask, Task } from "life-dashboard-shared-types";
-import { MAX_SUBTASKS_TO_EPIC, whyNotAnEpic } from "life-dashboard-task-rules";
+import { MAX_SUBTASKS_TO_EPIC, whyNotAnEpic, WORDS, capitalized } from "life-dashboard-task-rules";
 import { type TableItem, type TableWrite, MAX_WRITES_TOGETHER, getItem, projectPk, updateItem, workspacePk, writeTogether } from "../db/client";
 import { sortKeys } from "../db/keys";
 import { badRequest, conflict, notFound } from "../http/errors";
@@ -93,7 +93,7 @@ export async function convertTask(workspaceId: string, fields: EpicFromTaskInput
         updateUnchanged(item, { blockedByTaskIds: without(item.blockedByTaskIds, taskId), blockedByEpicIds: [...without(item.blockedByEpicIds, epicId), epicId], updatedAt: now }),
       ),
     ],
-    "Turning this task into an epic",
+    `Turning this task into ${WORDS.anEpic}`,
   );
   return epic;
 }
@@ -103,7 +103,7 @@ async function convertedEpic(workspaceId: string, epicId: string): Promise<{ epi
   const epic = await getEpic(workspaceId, epicId);
   const projectId = epic?.projectId as string | undefined;
   const task = epic?.fromTaskId && projectId ? await getItem(projectPk(projectId), sortKeys.task.for(epic.fromTaskId as string)) : undefined;
-  if (!epic || !task || task.convertedToEpicId !== epicId) throw notFound("Epic turned from a task");
+  if (!epic || !task || task.convertedToEpicId !== epicId) throw notFound(`${capitalized(WORDS.epic)} turned from a task`);
   return { epic, task, projectId: projectId! };
 }
 

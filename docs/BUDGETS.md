@@ -187,7 +187,7 @@ of them not waiting on anything, in My tasks' order on a Workspace and
 the team's order on a Project. Up to five rows in all, then a link to
 the List. Someone who can edit a task can mark it done here, with Undo.
 
-**Epics in this sprint.** The open epics with a task in the sprint, as
+**Mini-projects in this sprint.** The open epics with a task in the sprint, as
 the List counts them (open there, or done in its days), each once, in the first group that fits: All tasks done,
 Waiting, Closest to done (one epic, the furthest along of the rest), and
 Moving. They show as Closest to done, Moving, Waiting, All tasks done.

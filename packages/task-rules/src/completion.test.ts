@@ -39,7 +39,7 @@ describe("undoOfferFor", () => {
   it("offers an answered open question back to its place", () => {
     const asked = task("a", { place: "questions:2026-12-28", status: "Backlog" });
     expect(undoOfferFor(asked, { place: "sprint:2026-12-28" })).toMatchObject({ text: "Added to the sprint", undo: { place: "questions:2026-12-28" } });
-    expect(undoOfferFor(asked, { place: "sprint-backlog:2026-12-28" })?.text).toBe("Moved to the sprint backlog");
+    expect(undoOfferFor(asked, { place: "sprint-backlog:2026-12-28" })?.text).toBe('Moved to "If we can get to it"');
   });
 
   it("offers a rolled-over open question back to the sprint it rolled over from, so it still says so", () => {

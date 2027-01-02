@@ -190,8 +190,8 @@ describe("Epics in this sprint", () => {
 
   it("describes each row and the others", () => {
     expect(sprintEpicDetail("MAF", "You", 2)).toBe("MAF · Owner: You · 2 in this sprint");
-    expect(otherEpicsLine(2)).toBe("2 other open epics have nothing in this sprint.");
-    expect(otherEpicsLine(1)).toBe("1 other open epic has nothing in this sprint.");
+    expect(otherEpicsLine(2)).toBe("2 other open mini-projects have nothing in this sprint.");
+    expect(otherEpicsLine(1)).toBe("1 other open mini-project has nothing in this sprint.");
     expect(otherEpicsLine(0)).toBeNull();
   });
 });

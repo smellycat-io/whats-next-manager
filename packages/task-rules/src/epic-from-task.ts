@@ -1,6 +1,7 @@
 import type { Task } from "life-dashboard-shared-types";
 import { shortDate } from "./dashboard";
 import { dollars } from "./tracker";
+import { WORDS } from "./words";
 
 /**
  * Turning a Workspace Project's task into an epic (EPICS.md, From a task),
@@ -19,8 +20,8 @@ type Convertible = Pick<Task, "completed" | "epicId" | "agentState" | "subtasks"
 
 /** Why a task can't become an epic, said plainly, or null when it can. */
 export function whyNotAnEpic(task: Convertible): string | null {
-  if (task.completed) return "A finished task can't become an epic. Reopen it first.";
-  if (task.epicId) return "This task is already in an epic. Take it out of the epic first.";
+  if (task.completed) return `A finished task can't become ${WORDS.anEpic}. Reopen it first.`;
+  if (task.epicId) return `This task is already in ${WORDS.anEpic}. Take it out of the ${WORDS.epic} first.`;
   if (task.agentState === "claimed") return "An agent is working on this task. Wait until it's done.";
   if (task.subtasks.length > MAX_SUBTASKS_TO_EPIC) return `This task has more than ${MAX_SUBTASKS_TO_EPIC} subtasks, too many to move at once.`;
   return null;

@@ -21,7 +21,7 @@ and telling the team, and the My tasks order. Its rules are task-rules
 `moves.ts`. **Phase 4, sprint planning, is built** (`SPRINT-PLANNING.md`).
 **Phase 5, epics on the List, is built**: the Tasks or Epics switch, the
 Epics side and Group by Epic (task-rules `epic-list.ts`). On the phone the
-Epics side has the sort and "Not in an epic", with no Group by. Quarterly
+Epics side has the sort and "Not in a mini-project", with no Group by. Quarterly
 goals on epics, the Kanban Epics boards and quarterly planning aren't built
 yet: what those parts do today is in `ARCHITECTURE.md`
 (To-Dos view switcher, Reordering by hand, Done and Undo), `SPRINTS.md`
@@ -51,17 +51,19 @@ The wireframes leave out some things the List already has. Keep them:
 
 ## The page, top to bottom
 
-1. **Tasks or Epics**: a toggle for the whole List, each side
+On screen these words are plain (ARCHITECTURE.md, Words on screen): an epic is a mini-project, a sprint's backlog is If we can get to it, the quarter's backlog is Sometime this quarter, and Kanban is the WorkBoard.
+
+1. **Tasks or Mini-projects**: a toggle for the whole List, each side
    with its count. It replaces the Epics section above the List.
 2. **Search, Show, Group by, Add**: Group by gains Sprint (the
-   default) and Epic. A search opens the sections that have a match.
+   default) and Mini-project. A search opens the sections that have a match.
    Sort by is hidden while grouped by Sprint, because the order is the
    team's.
 3. **People switch**: Everyone, then each person. See People
    switch.
 4. **This sprint**: dates, sprint goal, and how many tasks are
    open and done. Always first.
-5. **Sprint backlog**: inside every sprint, under its tasks.
+5. **If we can get to it** (the sprint's backlog): inside every sprint, under its tasks.
    See Where a task is.
 6. **Open questions**: inside a sprint, for tasks softly assigned
    to it. At the top until the sprint is planned, then at the bottom. See
@@ -71,8 +73,9 @@ The wireframes leave out some things the List already has. Keep them:
    name and "sprints". The next sprint starts open, the others
    start closed, and the quarter's planning week is marked after the last
    sprint.
-8. **Q1 backlog**: inside the quarter, under its sprints. Tasks
-   planned for the quarter with no sprint yet.
+8. **Sometime this quarter** (the quarter's backlog): inside the quarter,
+   under its sprints. Tasks planned for the quarter with no sprint yet.
+   Another quarter's is "Sometime in Q2".
 9. **Backlog**: open tasks in no quarter and no sprint. It
    collapses.
 10. **Done this sprint**: replaces the Done today tab. Newest
@@ -173,7 +176,7 @@ The wireframe uses `#e6e8fb`, border `#b4b9ec`, text `#343a80`, button
 In detail:
 
 - Each task says why it's there ("Due January 8. The deadline came after
-  planning.") and has **Add to the sprint** and **Sprint backlog**. Anyone
+  planning.") and has **Add to the sprint** and **If we can get to it**. Anyone
   who can edit tasks can answer. Both have Undo.
   Undo puts back where it rolled over from too, so it says the same reason
   again.
@@ -411,7 +414,7 @@ In detail:
   bar, and the owner. It opens to show its tasks. This is `EpicRow` with
   more on it, not a second component.
 - Sort by: our order, waiting first, closest to done.
-- "Not in an epic" last, with a count and a link to those tasks.
+- "Not in a mini-project" last, with a count and a link to those tasks.
 
 Dragging epics into order stays as it is in `EPICS.md`.
 

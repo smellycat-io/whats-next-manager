@@ -77,7 +77,7 @@ export async function placeOfSavedTask(projectId: string | undefined, current: T
   if (change.place !== undefined) {
     const place = parsePlace(change.place);
     if (!days) throw badRequest("Only a Workspace Project's tasks have a place");
-    if (!place || !placeShows(place, days)) throw badRequest("place must be a sprint, backlog or quarter the List shows today");
+    if (!place || !placeShows(place, days)) throw badRequest("That isn't a place on the List now");
     if (current?.completed === true) throw badRequest("A done task has no place to move to; reopen it first");
   }
   if (!days) return {};

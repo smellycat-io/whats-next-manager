@@ -34,7 +34,7 @@ describe("Group by Epic", () => {
     expect(groups.map((group) => [group.name, group.tasks.map((each) => each.id)])).toEqual([
       ["First", ["3"]],
       ["Second", ["1"]],
-      ["Not in an epic", ["2", "4"]],
+      ["Not in a mini-project", ["2", "4"]],
     ]);
   });
 });

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { can } from "life-dashboard-shared-types";
-import { commentAuthor, deskTaskProjects, epicSummary, epicTasks, localToday, memberName, placeTask, statusChange, waitingLookup } from "life-dashboard-task-rules";
+import { commentAuthor, deskTaskProjects, epicSummary, epicTasks, localToday, memberName, placeTask, statusChange, waitingLookup, WORDS, capitalized } from "life-dashboard-task-rules";
 import { useEpicComments, useEpics, useWorkspacePeople } from "life-dashboard-app-hooks";
 import { api } from "../api";
 import { useCurrentUserId } from "../auth/useCurrentUserId";
@@ -55,7 +55,7 @@ export function EpicPage({ workspaceId, epicId, tasksState, selectedTaskId, onOp
   if (!epic) {
     return (
       <p className="empty">
-        This epic isn't here any more. <a href={back}>Back to {workspace?.name ?? "the Workspace"}</a>
+        This {WORDS.epic} isn&apos;t here any more. <a href={back}>Back to {workspace?.name ?? "the Workspace"}</a>
       </p>
     );
   }
@@ -85,16 +85,16 @@ export function EpicPage({ workspaceId, epicId, tasksState, selectedTaskId, onOp
     <div className="epic-page">
       <p className="breadcrumb">
         <a href={back}>{workspace?.name ?? "Workspace"}</a> / {project && <a href={hashFor({ kind: "project", id: project.id })}>{project.name}</a>}
-        {project && " / "}Epic
+        {project && " / "}{capitalized(WORDS.epic)}
       </p>
       <EpicHeader epic={epic} summary={summary} ownerName={owner ? memberName(owner) : "Someone"} projectName={project?.name ?? null} onOpenTask={onOpenTask}>
         {!open && epic.closedAt && <p className="hint">Closed {shortDate(epic.closedAt)}. It stays here to read.</p>}
-        {summary.canClose && <p className="epic-suggest">Every task is done.{canEdit ? " Close the epic?" : " An Owner or Manager can close it."}</p>}
+        {summary.canClose && <p className="epic-suggest">Every task is done.{canEdit ? ` Close the ${WORDS.epic}?` : " An Owner or Manager can close it."}</p>}
         {canEdit && (
           <div className="epic-actions">
             {open ? (
               <button type="button" className={summary.canClose ? "primary" : "outline-button"} onClick={() => void update(epic.id, { status: "Closed" })}>
-                Close epic
+                Close {WORDS.epic}
               </button>
             ) : (
               <button type="button" className="outline-button" onClick={() => void update(epic.id, { status: "Open" })}>
@@ -103,14 +103,14 @@ export function EpicPage({ workspaceId, epicId, tasksState, selectedTaskId, onOp
             )}
             {fromTask && makeTaskButton}
             <button type="button" className="link-button" aria-expanded={settingsOpen} onClick={() => setSettingsOpen((shown) => !shown)}>
-              Epic settings
+              {capitalized(WORDS.epic)} settings
             </button>
           </div>
         )}
       </EpicHeader>
       {error && <p className="status error">{error}</p>}
       {settingsOpen && (
-        <section className="dash-card" aria-label="Epic settings">
+        <section className="dash-card" aria-label={`${capitalized(WORDS.epic)} settings`}>
           <EpicForm
             workspaceId={workspaceId}
             directory={directory}
@@ -124,9 +124,9 @@ export function EpicPage({ workspaceId, epicId, tasksState, selectedTaskId, onOp
             }}
             onCancel={() => setSettingsOpen(false)}
           />
-          {fromTask && <p className="hint">This epic came from a task. Deleting it deletes that task and its comments too. To keep them, make it a task again instead. {makeTaskButton}</p>}
+          {fromTask && <p className="hint">This {WORDS.epic} came from a task. Deleting it deletes that task and its comments too. To keep them, make it a task again instead. {makeTaskButton}</p>}
           <ConfirmButton
-            confirmLabel={[tasks.length ? `Delete it; ${counted(tasks.length)} stay in their project with no epic` : "Delete the epic", fromTask && "the task it came from and its comments go too"].filter(Boolean).join(". ")}
+            confirmLabel={[tasks.length ? `Delete it; ${counted(tasks.length)} stay in their project with no ${WORDS.epic}` : `Delete the ${WORDS.epic}`, fromTask && "the task it came from and its comments go too"].filter(Boolean).join(". ")}
             onConfirm={() =>
               void remove(epic.id).then((done) => {
                 if (!done) return;
@@ -135,7 +135,7 @@ export function EpicPage({ workspaceId, epicId, tasksState, selectedTaskId, onOp
               })
             }
           >
-            Delete epic
+            Delete {WORDS.epic}
           </ConfirmButton>
         </section>
       )}
@@ -152,8 +152,8 @@ export function EpicPage({ workspaceId, epicId, tasksState, selectedTaskId, onOp
           onPriority={(taskId, importance) => void updateTask(taskId, { importance })}
           drag={reorderable ? { hook: drag, zone: "epic" } : undefined}
         />
-        {tasks.length === 0 && <p className="empty">No tasks yet. Add one here, or pick this epic in a task's details.</p>}
-        {reorderable && tasks.length > 1 && <p className="hint">Drag a task to change the epic's order; everyone sees the same order.</p>}
+        {tasks.length === 0 && <p className="empty">No tasks yet. Add one here, or pick this {WORDS.epic} in a task&apos;s details.</p>}
+        {reorderable && tasks.length > 1 && <p className="hint">Drag a task to change the {WORDS.epic}&apos;s order; everyone sees the same order.</p>}
       </div>
       {open && <QuickAddTask choices={choices} fields={{ epicId: epic.id }} placeholder="What's a step toward this?" tasksState={tasksState} />}
       {comments && (

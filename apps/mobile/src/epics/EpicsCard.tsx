@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { type Epic, can } from "life-dashboard-shared-types";
-import { EPIC_SORTS, type EpicPlace, type EpicSort, epicPlaceKey, epicSummary, epicTasks, epicsIn, inSharedOrder, memberName, sortEpicRows } from "life-dashboard-task-rules";
+import { EPIC_SORTS, type EpicPlace, type EpicSort, epicPlaceKey, epicSummary, epicTasks, epicsIn, inSharedOrder, memberName, sortEpicRows, WORDS, capitalized, NOT_IN_AN_EPIC } from "life-dashboard-task-rules";
 import { useEpics, useWorkspacePeople } from "life-dashboard-app-hooks";
 import { Button } from "../Button";
 import { Card } from "../dashboard/Card";
@@ -68,25 +68,25 @@ export function EpicsCard({ workspaceId, place, newEpic, tasksState, currentUser
   }
 
   return (
-    <Card title="Epics" sub={open.length ? `${open.length} open` : undefined} link={canEdit && name === null ? { label: "Add an epic", onPress: () => setName("") } : undefined}>
+    <Card title={capitalized(WORDS.epics)} sub={open.length ? `${open.length} open` : undefined} link={canEdit && name === null ? { label: `Add ${WORDS.anEpic}`, onPress: () => setName("") } : undefined}>
       {error && <StatusMessage text={error} error />}
       {name !== null && (
         <View style={styles.form}>
-          <TextField accessibilityLabel="Epic name" placeholder="Form the MAF trust" value={name} onChangeText={setName} maxLength={120} autoFocus />
+          <TextField accessibilityLabel={`${capitalized(WORDS.epic)} name`} placeholder="Form the MAF trust" value={name} onChangeText={setName} maxLength={120} autoFocus />
           <TextField accessibilityLabel="The result we want" placeholder="The result we want" value={result} onChangeText={setResult} maxLength={300} />
           <View style={styles.actions}>
-            <Button label="Add epic" onPress={() => void add()} disabled={!name.trim()} />
+            <Button label={`Add ${WORDS.anEpic}`} onPress={() => void add()} disabled={!name.trim()} />
             <Button label="Cancel" onPress={() => setName(null)} quiet />
           </View>
         </View>
       )}
-      {open.length === 0 && <Text style={styles.muted}>No open epics. An epic is one result that takes several tasks.</Text>}
+      {open.length === 0 && <Text style={styles.muted}>No open {WORDS.epics}. {capitalized(WORDS.anEpic)} is one result that takes several tasks.</Text>}
       {side && open.length > 1 && <ViewSwitch views={EPIC_SORTS.map((option) => ({ view: option.key, label: option.label }))} current={sort} onChange={setSort} />}
       {sortEpicRows(open.map(withSummary), sort).map(row)}
       {side && (
         <View style={styles.actions}>
           <Text style={styles.muted}>
-            Not in an epic: {side.notInEpic} open task{side.notInEpic === 1 ? "" : "s"}.
+            {NOT_IN_AN_EPIC}: {side.notInEpic} open task{side.notInEpic === 1 ? "" : "s"}.
           </Text>
           {side.notInEpic > 0 && <TextLink label="See them" onPress={side.onShowNotInEpic} />}
         </View>

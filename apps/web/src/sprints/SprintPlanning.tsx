@@ -1,22 +1,10 @@
 import { useState } from "react";
 import type { ProjectMember, Task, TaskInput } from "life-dashboard-shared-types";
-import {
-  deadlineIntoSprint,
-  takeOutOf,
-  isReviewed,
-  personLabel,
-  pickFrom,
-  questionReason,
-  rangeLabel,
-  reviewedCount,
-  rollOverChoices,
-  rollOverTasks,
-  sectionOf,
-  shortDate,
-} from "life-dashboard-task-rules";
+import { deadlineIntoSprint, takeOutOf, isReviewed, personLabel, pickFrom, questionReason, rangeLabel, reviewedCount, rollOverChoices, rollOverTasks, sectionOf, shortDate, WORDS } from "life-dashboard-task-rules";
 import { type SprintPlaces, useEpics } from "life-dashboard-app-hooks";
 import { api } from "../api";
 import { Heading } from "../layout/Heading";
+import { SprintInfo } from "./SprintInfo";
 import { ViewSwitch } from "../layout/ViewSwitch";
 import { epicHash } from "../tasks/filter";
 import { SprintGoalLine } from "./SprintGoalLine";
@@ -68,7 +56,7 @@ export function SprintPlanning({ places, startDate, projectId, workspaceId, peop
     <section className="sprint-planning" aria-labelledby="sprint-planning-title">
       <header className="sprint-planning-header">
         <Heading level={2} id="sprint-planning-title">
-          Plan the sprint, {rangeLabel(sprint.start, sprint.end)}
+          Plan the sprint, {rangeLabel(sprint.start, sprint.end)} <SprintInfo sprint={sprint} />
         </Heading>
         <button type="button" className="link-button" onClick={onClose}>
           Back to the List
@@ -144,9 +132,9 @@ function GoalStep({ places, startDate, projectId, workspaceId }: { places: Sprin
   return (
     <div className="planning-step">
       <SprintGoalLine goal={places.goalOf(startDate)} onSave={(goal) => places.saveGoal(startDate, goal)} />
-      <Heading level={3}>The Project&apos;s epics</Heading>
+      <Heading level={3}>The Project&apos;s {WORDS.epics}</Heading>
       {open.length === 0 ? (
-        <p className="hint">No open epics.</p>
+        <p className="hint">No open {WORDS.epics}.</p>
       ) : (
         <ul className="planning-list">
           {open.map((epic) => (
@@ -182,7 +170,7 @@ function PickTasks(props: PickProps) {
     <div className="planning-step">
       <p className="hint">{reviewedCount(all, startDate)}. Changing a task marks it reviewed; the marks start over each sprint.</p>
       <PickGroup {...props} name="In the sprint" tasks={section.tasks} inSprint />
-      <PickGroup {...props} name="Sprint backlog" tasks={sprintBacklog} inSprint={false} />
+      <PickGroup {...props} name={WORDS.sprintBacklog} tasks={sprintBacklog} inSprint={false} />
       <PickGroup {...props} name={laterLabel} tasks={later} inSprint={false} />
     </div>
   );

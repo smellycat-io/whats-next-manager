@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { NO_PROJECT, type SprintEpic, type SprintEpics, type TaskDirectory, otherEpicsLine, sprintEpicDetail } from "life-dashboard-task-rules";
+import { NO_PROJECT, type SprintEpic, type SprintEpics, type TaskDirectory, otherEpicsLine, sprintEpicDetail, WORDS, capitalized } from "life-dashboard-task-rules";
 import { Heading } from "../layout/Heading";
 import { EpicRow } from "../epics/EpicRow";
 
@@ -36,8 +36,8 @@ export function SprintEpicsCard({ epics, directory, ownerName, where, onOpenTask
   );
   const summaryLine =
     "workspace" in where
-      ? `${count} ${count === 1 ? "epic has" : "epics have"} tasks in this sprint, across ${where.workspace}`
-      : `${count} ${where.project} ${count === 1 ? "epic has" : "epics have"} tasks in this sprint`;
+      ? `${count} ${count === 1 ? `${WORDS.epic} has` : `${WORDS.epics} have`} tasks in this sprint, across ${where.workspace}`
+      : `${count} ${where.project} ${count === 1 ? `${WORDS.epic} has` : `${WORDS.epics} have`} tasks in this sprint`;
   const seeAll = onSeeAll ?? (epics.others.length > 0 ? () => setAll((open) => !open) : undefined);
 
   return (
@@ -45,13 +45,13 @@ export function SprintEpicsCard({ epics, directory, ownerName, where, onOpenTask
       <header className="dash-card-header">
         <div>
           <Heading level={2} id="sprint-epics-title">
-            Epics in this sprint
+            {capitalized(WORDS.epics)} in this sprint
           </Heading>
-          <p className="dash-card-sub">{count === 0 ? "No epic has tasks in this sprint." : summaryLine}</p>
+          <p className="dash-card-sub">{count === 0 ? `No ${WORDS.epic} has tasks in this sprint.` : summaryLine}</p>
         </div>
         {seeAll && (
           <button type="button" className="link-button" aria-expanded={onSeeAll ? undefined : all} onClick={seeAll}>
-            {!onSeeAll && all ? "Show fewer" : "See all epics"}
+            {!onSeeAll && all ? "Show fewer" : `See all ${WORDS.epics}`}
           </button>
         )}
       </header>

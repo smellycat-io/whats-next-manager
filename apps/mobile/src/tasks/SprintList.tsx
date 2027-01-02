@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
 import type { Task, TaskInput } from "life-dashboard-shared-types";
-import { type SprintSection, type TaskDirectory, answerQuestion, placeKey, questionReason, rangeLabel, rolledOverLabel, sprintCounts, statusChange, waitingLookup, withoutUnsorted } from "life-dashboard-task-rules";
+import { type SprintSection, type TaskDirectory, answerQuestion, placeKey, questionReason, rangeLabel, rolledOverLabel, sprintCounts, statusChange, waitingLookup, withoutUnsorted, WORDS } from "life-dashboard-task-rules";
 import type { SprintPlaces } from "life-dashboard-app-hooks";
 import { Button } from "../Button";
 import { SprintGoalLine } from "../sprints/SprintGoalLine";
@@ -10,6 +10,7 @@ import { useDragReorder } from "../useDragReorder";
 import { DoneSection } from "./DoneSection";
 import { ListSection } from "./ListSection";
 import { TaskRow } from "./TaskRow";
+import { SprintInfo } from "../sprints/SprintInfo";
 
 export interface SprintListProps {
   places: SprintPlaces;
@@ -86,6 +87,7 @@ export function SprintList(props: SprintListProps) {
       <ListSection
         key={sprint.start}
         title={name}
+        info={current ? <SprintInfo sprint={sprint} /> : undefined}
         count={sprintCounts(each.tasks.length, current ? shown.done.length : 0)}
         {...sections.place(key, [...each.tasks, ...each.questions, ...each.backlog], startsOpen)}
       >
@@ -110,7 +112,7 @@ export function SprintList(props: SprintListProps) {
             {shown.coming.map((each, index) => sprintBox(`Sprint ${each.sprint.number}`, each, false, index === 0))}
             {shown.planning && <Text style={styles.hint}>Planning week, {rangeLabel(shown.planning.start, shown.planning.end)}</Text>}
             {shown.quarterBacklog && (
-              <PlaceSection {...props} title={`${shown.quarter.label} backlog`} tasks={shown.quarterBacklog} zone={placeKey({ kind: "quarter", start: shown.quarter.start })} sections={sections} />
+              <PlaceSection {...props} title={WORDS.quarterBacklog(shown.quarter)} tasks={shown.quarterBacklog} zone={placeKey({ kind: "quarter", start: shown.quarter.start })} sections={sections} />
             )}
           </ListSection>
         ) : (
@@ -172,7 +174,7 @@ function PlaceSection(props: SprintListProps & { title: string; zone: string; se
 function SprintBacklog(props: SprintListProps & { section: SprintSection<Task>; sections: Sections }) {
   const { section } = props;
   if (section.backlog.length === 0) return null;
-  return <PlaceSection {...props} title="Sprint backlog" tasks={section.backlog} zone={placeKey({ kind: "sprint-backlog", start: section.sprint.start })} />;
+  return <PlaceSection {...props} title={WORDS.sprintBacklog} tasks={section.backlog} zone={placeKey({ kind: "sprint-backlog", start: section.sprint.start })} />;
 }
 
 /**
@@ -209,7 +211,7 @@ function OpenQuestions({ section, sections, directory, canEdit, onOpen, onUpdate
                   <Text style={[styles.answerLabel, styles.answerMainLabel]}>Add to the sprint</Text>
                 </Pressable>
                 <Pressable accessibilityRole="button" onPress={() => answer(task, "sprint-backlog")} style={styles.answer}>
-                  <Text style={styles.answerLabel}>Sprint backlog</Text>
+                  <Text style={styles.answerLabel}>{WORDS.sprintBacklog}</Text>
                 </Pressable>
               </View>
             ) : undefined
