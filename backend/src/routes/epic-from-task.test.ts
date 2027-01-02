@@ -112,7 +112,7 @@ describe("turning a task into an epic", () => {
       return (await convert({}, "boss").expect(400)).body.message;
     };
     expect(await refused({ completed: true, status: "Done" })).toMatch(/finished task/);
-    expect(await refused({ epicId: "other" })).toMatch(/already in an epic/);
+    expect(await refused({ epicId: "other" })).toMatch(/already in a mini-project/);
     expect(await refused({ agentState: "claimed" })).toMatch(/agent is working/);
   });
 });

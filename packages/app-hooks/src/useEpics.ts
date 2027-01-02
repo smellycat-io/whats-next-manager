@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import type { Epic, EpicFromTaskInput, EpicInput, Task } from "life-dashboard-shared-types";
 import { type ApiClient, messageOf } from "life-dashboard-api-client";
+import { WORDS } from "life-dashboard-task-rules";
 
 export interface EpicsState {
   /** Null while loading. */
@@ -36,7 +37,7 @@ export function useEpics(api: ApiClient, workspaceId: string | null): EpicsState
         setEpics(loaded.epics);
         setOrders(loaded.orders);
       },
-      (loadError) => current && setError(`Couldn't load the epics: ${messageOf(loadError)}`),
+      (loadError) => current && setError(`Couldn't load the ${WORDS.epics}: ${messageOf(loadError)}`),
     );
     return () => {
       current = false;
@@ -62,17 +63,17 @@ export function useEpics(api: ApiClient, workspaceId: string | null): EpicsState
     orders,
     error,
     create: async (fields) => {
-      const made = await attempt("make the epic", () => api.createEpic(workspaceId!, fields));
+      const made = await attempt(`make the ${WORDS.epic}`, () => api.createEpic(workspaceId!, fields));
       if (made) setEpics((current) => [...(current ?? []), made]);
       return made;
     },
     update: async (epicId, fields) => {
-      const saved = await attempt("save the epic", () => api.updateEpic(workspaceId!, epicId, fields));
+      const saved = await attempt(`save the ${WORDS.epic}`, () => api.updateEpic(workspaceId!, epicId, fields));
       if (saved) replace(saved);
       return saved !== null;
     },
     remove: async (epicId) => {
-      const done = await attempt("delete the epic", () => api.deleteEpic(workspaceId!, epicId));
+      const done = await attempt(`delete the ${WORDS.epic}`, () => api.deleteEpic(workspaceId!, epicId));
       if (done) setEpics((current) => (current ?? []).filter((epic) => epic.id !== epicId));
       return done !== null;
     },
@@ -81,7 +82,7 @@ export function useEpics(api: ApiClient, workspaceId: string | null): EpicsState
       await attempt("save the new order", () => api.saveEpicOrder(workspaceId!, place, epicIds));
     },
     fromTask: async (fields) => {
-      const made = await attempt("turn it into an epic", () => api.convertTaskToEpic(workspaceId!, fields));
+      const made = await attempt(`turn it into ${WORDS.anEpic}`, () => api.convertTaskToEpic(workspaceId!, fields));
       if (made) setEpics((current) => [...(current ?? []), made]);
       return made;
     },

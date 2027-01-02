@@ -70,12 +70,22 @@ goals. They can't be set any more.
     the one today is in is marked Now.
 - **The Workspace and Project dashboards** follow the fixed sprint in
   place of the rolling two-week one: This sprint, Tasks this sprint and
-  Epics in this sprint (BUDGETS.md, Sprint dashboards). The Workspace's
+  Mini-projects in this sprint (BUDGETS.md, Sprint dashboards). The Workspace's
   This sprint card opens the Sprints view.
 - One `SprintHeader` (name, dates, goals) and one `SprintRow` (a quarter's
   sprint or planning week) per app, with `ProjectGoals` listing each
   Project's goal and `SprintGoalLine` showing one goal, and setting it on
   a Project's List.
+
+## What a sprint is
+
+Once per page, beside the main sprint heading (This sprint on the List
+and the dashboards, the Sprints view's header, Plan the sprint), an info
+icon says: "A sprint is two weeks of work your team picks together. This
+one is December 28 to January 10.", with that sprint's own dates. On the
+web it opens by pointing at it or tabbing to it (Escape hides it); on the
+phone, by tapping it. One `SprintInfo` per app; the words are
+`sprintExplained` in task-rules `words.ts`.
 
 ## Not built yet
 

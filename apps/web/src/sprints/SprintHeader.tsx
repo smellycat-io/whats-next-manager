@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { type PlanningWeek, type Sprint, rangeLabel, weekdayDate } from "life-dashboard-task-rules";
 import { SprintGoalLine } from "./SprintGoalLine";
+import { SprintInfo } from "./SprintInfo";
 
 interface SprintHeaderProps {
   sprint: Sprint;
@@ -17,7 +18,7 @@ export function SprintHeader({ sprint, planning, goal, children }: SprintHeaderP
   return (
     <div className="sprint-header">
       <p className="sprint-kicker">
-        {sprint.quarter.label} · Sprint {sprint.number}
+        {sprint.quarter.label} · Sprint {sprint.number} <SprintInfo sprint={sprint} />
       </p>
       <p className="sprint-dates">{rangeLabel(sprint.start, sprint.end)}</p>
       {planning && (

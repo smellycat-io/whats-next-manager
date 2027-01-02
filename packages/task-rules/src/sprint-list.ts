@@ -27,7 +27,7 @@ export interface SprintSection<T> {
 export interface SprintLayout<T> {
   thisSprint: SprintSection<T>;
   /** The quarter the coming sprints are in, once it's planned; null shows the next sprint alone, with no quarter heading. */
-  quarter: Pick<Quarter, "index" | "label" | "start"> | null;
+  quarter: (Pick<Quarter, "index" | "label" | "start"> & { current: boolean }) | null;
   coming: SprintSection<T>[];
   /** The planned quarter's planning week, marked after its last sprint. */
   planning: PlanningWeek | null;
@@ -64,7 +64,7 @@ export function sprintLayout<T extends Task>(tasks: T[], days: PlaceDays, orders
   const planned = days.plannedQuarters?.has(quarter.start) ?? false;
   return {
     thisSprint: section(thisSprint),
-    quarter: planned ? { index: quarter.index, label: quarter.label, start: quarter.start } : null,
+    quarter: planned ? { index: quarter.index, label: quarter.label, start: quarter.start, current: quarter.index === quarterOf(days.anchor, days.today).index } : null,
     coming: (planned ? quarter.sprints.filter((sprint) => sprint.start >= next.start) : [next]).map(section),
     planning: planned ? quarter.planning : null,
     quarterBacklog: planned ? inPlace(placeKey({ kind: "quarter", start: quarter.start })) : null,

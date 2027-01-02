@@ -1,6 +1,6 @@
 import { type ReactNode, useState } from "react";
 import { can } from "life-dashboard-shared-types";
-import { EPIC_SORTS, type EpicPlace, type EpicSort, epicPlaceKey, epicSummary, epicTasks, epicsIn, inSharedOrder, memberName, placeTask, sortEpicRows } from "life-dashboard-task-rules";
+import { EPIC_SORTS, type EpicPlace, type EpicSort, epicPlaceKey, epicSummary, epicTasks, epicsIn, inSharedOrder, memberName, placeTask, sortEpicRows, WORDS, capitalized, NOT_IN_AN_EPIC } from "life-dashboard-task-rules";
 import { useEpics, useWorkspacePeople } from "life-dashboard-app-hooks";
 import { api } from "../api";
 import { Heading } from "../layout/Heading";
@@ -75,7 +75,7 @@ export function EpicsSection({ workspaceId, place, newEpic, tasksState, side }: 
     <section className="dash-card epics" aria-labelledby={`epics-${key}`}>
       <header className="dash-card-header">
         <Heading level={2} id={`epics-${key}`}>
-          Epics <span className="count">{open.length}</span>
+          {capitalized(WORDS.epics)} <span className="count">{open.length}</span>
         </Heading>
         {side && open.length > 1 && (
           <label className="epics-sort">
@@ -91,7 +91,7 @@ export function EpicsSection({ workspaceId, place, newEpic, tasksState, side }: 
         )}
         {canEdit && !adding && (
           <button type="button" className="outline-button small" onClick={() => setAdding(true)}>
-            Add an epic
+            Add {WORDS.anEpic}
           </button>
         )}
       </header>
@@ -101,7 +101,7 @@ export function EpicsSection({ workspaceId, place, newEpic, tasksState, side }: 
           workspaceId={workspaceId}
           directory={directory}
           initial={{ ownerUserId: currentUserId, ...newEpic }}
-          submitLabel="Add epic"
+          submitLabel={`Add ${WORDS.anEpic}`}
           onSave={async (fields) => {
             const made = await create(fields);
             if (made) setAdding(false);
@@ -111,16 +111,16 @@ export function EpicsSection({ workspaceId, place, newEpic, tasksState, side }: 
         />
       )}
       {open.length === 0 ? (
-        <p className="empty">No open epics. An epic is one result that takes several tasks, like forming a trust.</p>
+        <p className="empty">No open {WORDS.epics}. {capitalized(WORDS.anEpic)} is one result that takes several tasks, like forming a trust.</p>
       ) : (
         <ol className="epic-rows" {...drag.zone(key)}>
           {openRows.map((each) => row(each, true))}
         </ol>
       )}
-      {canEdit && open.length > 1 && sort === "order" && <p className="hint">Drag an epic to change the order; everyone sees the same order.</p>}
+      {canEdit && open.length > 1 && sort === "order" && <p className="hint">Drag {WORDS.anEpic} to change the order; everyone sees the same order.</p>}
       {side && (
         <p className="epics-not-in-one">
-          Not in an epic: {side.notInEpic} open task{side.notInEpic === 1 ? "" : "s"}.{" "}
+          {NOT_IN_AN_EPIC}: {side.notInEpic} open task{side.notInEpic === 1 ? "" : "s"}.{" "}
           {side.notInEpic > 0 && (
             <button type="button" className="link-button" onClick={side.onShowNotInEpic}>
               See them

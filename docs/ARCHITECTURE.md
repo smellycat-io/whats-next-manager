@@ -369,7 +369,7 @@ switching applies uniformly to every list/project, quick or structured:
   or changing the page, sort, Show or search, sorts again. On the phone a
   task opens over its list, which keeps its scroll and page, and the row
   last opened stays marked when you go back.
-- **Kanban** — status-based columns (`Unsorted / Backlog / To Do / In
+- **WorkBoard** (Kanban in the code and web address) — status-based columns (`Unsorted / Backlog / To Do / In
   Progress / Done`). `Unsorted` holds tasks dropped in from the phone (or
   later, email) that haven't been sorted into an Area and project yet;
   the dispatcher in `AGENT-WORKERS.md` moves them out. Requires a `status` field on tasks, separate from `completed`
@@ -501,6 +501,26 @@ Two things side by side in this tab:
   or delete Tasks, Projects, Budget cards, Goals, and Google Calendar
   events on request. Full agent design, tool access, and open questions
   are in `AGENT.md`.
+
+## Words on screen
+
+Four words people see are plain words, kept in one list, task-rules
+`words.ts` (`WORDS`), that web, phone, notifications, API messages and the
+manager all read. Changing a word is one edit there. The code, saved data,
+the API and web addresses keep the old names.
+
+| In the code | On screen |
+| --- | --- |
+| epic, epics | mini-project, mini-projects |
+| sprint backlog | If we can get to it |
+| quarter backlog | Sometime this quarter; another quarter, Sometime in Q2 |
+| Kanban | WorkBoard |
+
+Sentences name a place in quotes where it reads better: Moved to "If we
+can get to it". The manager replies with these words and still
+understands the old ones when someone types them (`SCREEN_WORDS` in the
+manager's instructions). `WORDS` is `PLAIN_WORDS` today; a second set
+(the Agile words) can sit beside it later, with a setting to choose.
 
 ## Repo structure — npm workspaces monorepo
 

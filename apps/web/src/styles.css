@@ -4463,3 +4463,50 @@ button.calendar-day[aria-pressed="true"] .mark-deadline {
   font-size: 13px;
   color: var(--muted);
 }
+
+/* The info icon beside a page's main Sprint heading (SprintInfo). */
+.sprint-info {
+  position: relative;
+  display: inline-flex;
+  vertical-align: middle;
+  margin-left: var(--space-xs);
+}
+.info-button {
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 1px solid var(--muted);
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
+  cursor: help;
+}
+.info-tip {
+  display: none;
+  position: absolute;
+  top: calc(100% + var(--space-xs));
+  left: 0;
+  z-index: 20;
+  width: max-content;
+  max-width: 280px;
+  padding: var(--space-sm) var(--space-md);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 1.4;
+  text-transform: none;
+  letter-spacing: normal;
+}
+.sprint-info:hover .info-tip,
+.sprint-info:focus-within .info-tip {
+  display: block;
+}
+.sprint-info.hidden .info-tip {
+  display: none;
+}

@@ -16,7 +16,7 @@ describe("turning a task into an epic (EPICS.md, From a task)", () => {
   it("says plainly why a task can't be one", () => {
     expect(whyNotAnEpic(task())).toBeNull();
     expect(whyNotAnEpic(task({ completed: true }))).toMatch(/finished task/);
-    expect(whyNotAnEpic(task({ epicId: "e" }))).toMatch(/already in an epic/);
+    expect(whyNotAnEpic(task({ epicId: "e" }))).toMatch(/already in a mini-project/);
     expect(whyNotAnEpic(task({ agentState: "claimed" }))).toMatch(/agent is working/);
     expect(whyNotAnEpic(task({ agentState: "queued" }))).toBeNull();
     expect(whyNotAnEpic(task({ subtasks: Array.from({ length: 96 }, () => ({}) as Task["subtasks"][number]) }))).toMatch(/more than 95 subtasks/);

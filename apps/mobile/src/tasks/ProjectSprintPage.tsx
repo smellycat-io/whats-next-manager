@@ -1,7 +1,7 @@
 import { type ReactNode, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import type { Project, Task, TaskInput, TaskStatus, Workspace } from "life-dashboard-shared-types";
-import { EVERYONE, ledByChoice, notInAnEpic, personChoices, type TaskDirectory } from "life-dashboard-task-rules";
+import { EVERYONE, ledByChoice, notInAnEpic, personChoices, type TaskDirectory, WORDS, capitalized } from "life-dashboard-task-rules";
 import { useSprintPlaces } from "life-dashboard-app-hooks";
 import { useServices } from "../services";
 import { StatusMessage } from "../StatusMessage";
@@ -63,7 +63,7 @@ export function ProjectSprintPage({ project, workspace, tasks, directory, shows,
           <ViewSwitch
             views={[
               { view: "tasks" as const, label: "Tasks" },
-              { view: "epics" as const, label: "Epics" },
+              { view: "epics" as const, label: capitalized(WORDS.epics) },
             ]}
             current={side}
             onChange={setSide}

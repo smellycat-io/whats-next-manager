@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import type { Epic } from "life-dashboard-shared-types";
-import { type EpicSummary, progressLabel, waitingLabel } from "life-dashboard-task-rules";
+import { type EpicSummary, progressLabel, waitingLabel, WORDS, capitalized } from "life-dashboard-task-rules";
 import { Heading } from "../layout/Heading";
 
 /** "Next: File the form" and "Waiting on Sam for Legal review", each only when there is one. */
@@ -39,7 +39,7 @@ export function EpicHeader({ epic, summary, ownerName, projectName, onOpenTask, 
     <header className="epic-header">
       <div className="space-title">
         <Heading level={1}>{epic.name}</Heading>
-        <span className="kind-badge">{epic.status === "Closed" ? "Closed epic" : "Epic"}</span>
+        <span className="kind-badge">{epic.status === "Closed" ? `Closed ${WORDS.epic}` : capitalized(WORDS.epic)}</span>
       </div>
       <p className="epic-meta">
         Owner: {ownerName} · {projectName ?? "Across the Workspace"}

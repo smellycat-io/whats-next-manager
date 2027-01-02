@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import QRCode from "qrcode";
 import { AUTHENTICATOR_CODE_ERRORS, NotSignedInError, authErrorText, cognitoCode, type MfaSetup } from "life-dashboard-auth";
 import { ARCHIVE_PERIODS, type ArchivePeriod } from "life-dashboard-shared-types";
-import { ARCHIVE_PERIOD_LABELS, type TaskDirectory } from "life-dashboard-task-rules";
+import { ARCHIVE_PERIOD_LABELS, type TaskDirectory, WORDS } from "life-dashboard-task-rules";
 import { SESSION_ENDED_MESSAGE, messageOf } from "life-dashboard-api-client";
 import { api, authSession } from "../api";
 import { ArchivedAreas } from "../projects/ArchivedAreas";
@@ -173,7 +173,7 @@ function TaskArchiveSetting() {
       </label>
       <p className="hint">
         Tasks past your period are set apart in the archive. Nothing is deleted on its own; you can delete a finished task by hand from the archive. Open the archive from a
-        Kanban's Done column.
+        the {WORDS.board}&apos;s Done column.
       </p>
       {status && <p className="status">{status}</p>}
     </>

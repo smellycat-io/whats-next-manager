@@ -1,6 +1,7 @@
 import type { Epic, Task } from "life-dashboard-shared-types";
 import type { EpicSummary } from "./epics";
 import type { TaskGroup } from "./task-views";
+import { WORDS, capitalized } from "./words";
 
 /**
  * A Workspace Project's List as epics (LIST.md, The Epics side), and its
@@ -15,9 +16,9 @@ export const EPIC_SORTS = [
 export type EpicSort = (typeof EPIC_SORTS)[number]["key"];
 
 /** Group by Epic on the Tasks side. */
-export const EPIC_GROUPING = { key: "epic", label: "Epic" } as const;
+export const EPIC_GROUPING = { key: "epic", label: capitalized(WORDS.epic) } as const;
 
-export const NOT_IN_AN_EPIC = "Not in an epic";
+export const NOT_IN_AN_EPIC = `Not in ${WORDS.anEpic}`;
 
 /** How far along an epic is, 0 to 1; one with no tasks yet is at 0. */
 export function doneShare({ progress }: Pick<EpicSummary, "progress">): number {

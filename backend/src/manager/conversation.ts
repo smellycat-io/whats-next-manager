@@ -11,6 +11,7 @@ import { Space, SpaceRef, spaceFrom } from "../lib/spaces";
 import { SpaceContext, spaceContext } from "./context";
 import { seesDesk } from "../lib/desk-access";
 import { withDesk } from "./desk";
+import { WORDS } from "life-dashboard-task-rules";
 
 /**
  * What every manager reply starts from, whichever model writes it: the
@@ -68,6 +69,9 @@ const TRACKER_COLUMNS = TRACKER_TABS.map((tab) => {
  * conventions (TRACKER.md): shared by the manager and the Claude connector.
  */
 /** How the manager tells people about a task it adds, wherever it answers: its own chats, team chat and task comments. */
+/** The words people see (WORDS in task-rules): replies use them, and the old ones people type still mean the same. */
+export const SCREEN_WORDS = `On screen, epics are called ${WORDS.epics}, a sprint's backlog is "${WORDS.sprintBacklog}", the quarter's backlog is "${WORDS.quarterBacklog({ label: "", current: true })}" (or "${WORDS.quarterBacklog({ label: "Q2", current: false })}" for another quarter), and Kanban is the ${WORDS.board}. Use those words when you write to people. Someone who says epic, sprint backlog, quarter backlog or Kanban means the same things, and your tools still name them the old way.`;
+
 export const NAME_NEW_TASKS = "When you add a task, say so in your reply: its title, who it's assigned to (or that no one is yet), and its deadline if it has one.";
 
 export const FILING_GUIDE = `When someone drops in meeting notes, transcripts, spreadsheets or other files (attached, or pasted in), file everything:
@@ -106,6 +110,8 @@ How to work:
 - In a shared space, each message starts with who sent it.
 
 ${FILING_GUIDE}
+
+${SCREEN_WORDS}
 
 Tone: fun, casual and direct. Short, plain answers: no corporate voice, no hedging, no long preambles. Use Markdown lists only when they help.`;
 

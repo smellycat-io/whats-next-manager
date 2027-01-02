@@ -1,5 +1,5 @@
 import { CHAT_MANAGER_ID, TRACKER_TABS, TRACKER_TEMPLATE, type TaskStatus, type TrackerRowInput, type TrackerTab } from "life-dashboard-shared-types";
-import { columnsOf, invitedLabel, readXlsxSheets, trackerRowsFromSheets, zipEntries, ZipError } from "life-dashboard-task-rules";
+import { columnsOf, invitedLabel, readXlsxSheets, trackerRowsFromSheets, zipEntries, ZipError, WORDS, capitalized } from "life-dashboard-task-rules";
 import { type TableItem, getItem, projectPk, queryByPk, userPk } from "../db/client";
 import { METADATA_SK, sortKeys } from "../db/keys";
 import { HttpError, badRequest, conflict, forbidden, notFound } from "../http/errors";
@@ -340,7 +340,7 @@ export async function readTask(actions: ActionContext, taskId: string): Promise<
   return [
     `Task "${task.name}" (id ${taskId}): ${facts.join(", ")}`,
     `Description: ${(task.description as string | undefined) || "none"}`,
-    ...(epic ? [`Epic: "${epic}"`] : []),
+    ...(epic ? [`${capitalized(WORDS.epic)}: "${epic}"`] : []),
     `Waits on: ${blockers.length ? blockers.map((item) => `"${item.name}" (task_id ${sortKeys.task.idOf(item)})`).join(", ") : "nothing"}`,
     `## Comments (${comments.length})`,
     ...(comments.length ? comments.map(line) : ["None."]),

@@ -1,5 +1,6 @@
 import type { Task, TaskInput } from "life-dashboard-shared-types";
 import { parsePlace, rolledOverPlace } from "./places";
+import { WORDS, quoted } from "./words";
 
 /**
  * Marking a task done or changing its place, and taking it back
@@ -37,12 +38,13 @@ export type UndoOffer =
 const MOVED_TO: Record<string, string> = {
   sprint: "Added to the sprint",
   questions: "Asked to add to the sprint",
-  "sprint-backlog": "Moved to the sprint backlog",
-  quarter: "Moved to the quarter's backlog",
+  "sprint-backlog": `Moved to ${quoted(WORDS.sprintBacklog)}`,
+  // Only the quarter being planned has a backlog: this one, until the planning week.
+  quarter: `Moved to ${quoted(WORDS.quarterBacklog({ label: "", current: true }))}`,
   backlog: "Moved to the Backlog",
 };
 
-/** What Undo says a move did: "Moved to the Backlog". */
+/** What Undo says a move did: "Moved to the Backlog", Moved to "If we can get to it". */
 export function movedText(place: string): string {
   return MOVED_TO[parsePlace(place)?.kind ?? ""] ?? "Moved";
 }

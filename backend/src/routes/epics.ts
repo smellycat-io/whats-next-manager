@@ -14,6 +14,7 @@ import { listMembers } from "../lib/members";
 import type { Scope } from "../lib/scopes";
 import { spaceFrom } from "../lib/spaces";
 import { listWorkspaceProjects } from "../lib/workspaces";
+import { WORDS, capitalized } from "life-dashboard-task-rules";
 
 const NAME_MAX = 120;
 /** Long enough for a task's whole description, when an epic is turned from one. */
@@ -62,12 +63,12 @@ export function epicsRouter(scopeOf: (req: Request) => Scope): Router {
     if (await getItem(workspace.pk, workspace.desks.for(deskId))) return;
     const project = projectId && spaceFrom({ kind: "project", id: projectId, ownerId: null });
     if (project && (await getItem(project.pk, project.desks.for(deskId)))) return;
-    throw badRequest("deskId must be a desk of the Workspace or of the epic's Project");
+    throw badRequest(`deskId must be a desk of the Workspace or of the ${WORDS.epic}'s Project`);
   }
 
   async function epicOrThrow(scope: Scope, userId: string, epicId: string): Promise<TableItem> {
     const epic = await getEpic(scope.id, epicId);
-    if (!epic || (epic.projectId && !(await reachableProjects(scope, userId)).has(epic.projectId as string))) throw notFound("Epic");
+    if (!epic || (epic.projectId && !(await reachableProjects(scope, userId)).has(epic.projectId as string))) throw notFound(capitalized(WORDS.epic));
     return epic;
   }
 
@@ -125,7 +126,7 @@ export function epicsRouter(scopeOf: (req: Request) => Scope): Router {
       updates.name = name;
     }
     if (body.description !== undefined) updates.description = manyLines(body.description, "description", DESCRIPTION_MAX);
-    if (epic.fromTaskId && body.projectId !== undefined && body.projectId !== epic.projectId) throw badRequest("An epic turned from a task stays in that task's Project");
+    if (epic.fromTaskId && body.projectId !== undefined && body.projectId !== epic.projectId) throw badRequest(`${capitalized(WORDS.anEpic)} turned from a task stays in that task's Project`);
     const projectId = body.projectId !== undefined ? body.projectId : ((epic.projectId as string | undefined) ?? null);
     if (body.ownerUserId !== undefined || body.projectId !== undefined || body.deskId !== undefined) {
       await assertFits(scope, req.userId, { ownerUserId: body.ownerUserId !== undefined ? body.ownerUserId : epic.ownerUserId, projectId, deskId: body.deskId !== undefined ? body.deskId : epic.deskId });
@@ -133,7 +134,7 @@ export function epicsRouter(scopeOf: (req: Request) => Scope): Router {
     }
     // An epic in a Project holds only that Project's tasks.
     if (projectId && body.projectId !== undefined && (await tasksOfEpic(scope.id, req.params.epicId)).some((task) => task.projectId !== projectId)) {
-      throw badRequest("Some of its tasks are in another Project; take them out of the epic first");
+      throw badRequest(`Some of its tasks are in another Project; take them out of the ${WORDS.epic} first`);
     }
     if (body.status !== undefined && body.status !== epic.status) updates.closedAt = body.status === "Closed" ? updates.updatedAt : null;
     if (body.status !== undefined) updates.status = body.status;
@@ -216,7 +217,7 @@ export function epicsRouter(scopeOf: (req: Request) => Scope): Router {
     await epicOrThrow(scope, req.userId, req.params.epicId);
     const ordered = orderOf(bodyOf<{ taskIds?: unknown }>(req.body).taskIds, "taskIds");
     const saved = await changeEpicOrder(scope.id, req.params.epicId, (current) => [...ordered, ...current.filter((id) => !ordered.includes(id))]);
-    if (!saved) throw notFound("Epic");
+    if (!saved) throw notFound(capitalized(WORDS.epic));
     res.json(toEpic(scope.id, saved));
   });
 

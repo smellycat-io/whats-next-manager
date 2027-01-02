@@ -1,9 +1,10 @@
 import { type ReactNode, useState } from "react";
 import type { Task, TaskInput } from "life-dashboard-shared-types";
-import { type SprintSection, answerQuestion, placeKey, questionReason, rangeLabel, rolledOverLabel, sprintCounts, statusChange, waitingLookup, withoutUnsorted } from "life-dashboard-task-rules";
+import { type SprintSection, answerQuestion, placeKey, questionReason, rangeLabel, rolledOverLabel, sprintCounts, statusChange, waitingLookup, withoutUnsorted, WORDS } from "life-dashboard-task-rules";
 import { useDragReorder } from "../layout/useDragReorder";
 import { MoveMenu } from "./MoveMenu";
 import { SprintGoalLine } from "../sprints/SprintGoalLine";
+import { SprintInfo } from "../sprints/SprintInfo";
 import { DoneSection } from "./DoneSection";
 import { TASK_ID_DRAG_TYPE, type TaskCardProps } from "./TaskCard";
 import { TaskGroup, type TaskRowsProps } from "./TaskList";
@@ -90,7 +91,12 @@ export function SprintList(props: SprintListProps) {
         name={name}
         tasks={section.tasks}
         waitingOn={waitingOn}
-        count={<span className="count">{sprintCounts(section.tasks.length, done.length)}</span>}
+        count={
+          <>
+            {current && <SprintInfo sprint={sprint} />}
+            <span className="count">{sprintCounts(section.tasks.length, done.length)}</span>
+          </>
+        }
         rowExtras={(task) => sections.rowExtras(task, current)}
         intro={
           <>
@@ -131,7 +137,7 @@ export function SprintList(props: SprintListProps) {
             <TaskGroup
               {...rows}
               {...sections.place(placeKey({ kind: "quarter", start: shown.quarter.start }), shown.quarterBacklog)}
-              name={`${shown.quarter.label} backlog`}
+              name={WORDS.quarterBacklog(shown.quarter)}
               tasks={shown.quarterBacklog}
               waitingOn={waitingOn}
               rowExtras={(task) => sections.rowExtras(task, false)}
@@ -143,7 +149,7 @@ export function SprintList(props: SprintListProps) {
       )}
       <TaskGroup {...rows} {...sections.place("backlog", shown.backlog)} name="Backlog" tasks={shown.backlog} waitingOn={waitingOn} rowExtras={(task) => sections.rowExtras(task, false)} />
       <DoneSection {...rows} name="Done this sprint" tasks={shown.done} onReopen={canEdit ? (taskId) => onUpdate(taskId, statusChange("To Do")) : undefined} />
-      <p className="hint">Priority runs P1 (most important) to P10.{canEdit && " Drag a row, or use its Move, to put it in another sprint or backlog or change the team's order; everyone sees it."}</p>
+      <p className="hint">Priority runs P1 (most important) to P10.{canEdit && " Drag a row, or use its Move, to put it somewhere else on the List or change the team's order; everyone sees it."}</p>
     </div>
   );
 }
@@ -172,7 +178,7 @@ function SprintBacklog(props: SprintListProps & { section: SprintSection<Task>; 
       {...rowsOf(props)}
       {...sections.place(placeKey({ kind: "sprint-backlog", start: section.sprint.start }), section.backlog)}
       className="sprint-backlog"
-      name="Sprint backlog"
+      name={WORDS.sprintBacklog}
       tasks={section.backlog}
       waitingOn={sections.waitingOn}
       rowExtras={(task) => sections.rowExtras(task, false)}
@@ -208,7 +214,7 @@ function OpenQuestions(props: SprintListProps & { section: SprintSection<Task>; 
               Add to the sprint
             </button>
             <button type="button" className="question-button quiet" onClick={() => answer(task, "sprint-backlog")}>
-              Sprint backlog
+              {WORDS.sprintBacklog}
             </button>
           </span>
         ),

@@ -14,7 +14,7 @@ import { notifyTaskComment } from "../notify/task-comments";
 import { undoAction } from "./actions";
 import { type Choice, assertAsker, confirmActions, skipActions } from "./approvals";
 import { spaceContext, taskPeopleWords } from "./context";
-import { NAME_NEW_TASKS } from "./conversation";
+import { NAME_NEW_TASKS, SCREEN_WORDS } from "./conversation";
 import { converse } from "./converse";
 import { managerSettings } from "./settings";
 import { type ToolContext, toolsFor } from "./tools";
@@ -28,7 +28,7 @@ import { type ToolContext, toolsFor } from "./tools";
  * of the asker's manager replies (or uses their own key).
  */
 
-const ANSWER_INSTRUCTIONS = `You're the AI manager in What's Next, a task app. Someone asked you something with @manager in a comment on the task below. Answer them in a few plain sentences, as a reply in that thread. Use the task, its comments, and the space's documents and tasks as you need. If they ask for changes, suggest them with your tools (update_task changes this task, add_task adds others); nothing happens until they confirm each one. ${NAME_NEW_TASKS} Don't use markdown headings.`;
+const ANSWER_INSTRUCTIONS = `You're the AI manager in What's Next, a task app. Someone asked you something with @manager in a comment on the task below. Answer them in a few plain sentences, as a reply in that thread. Use the task, its comments, and the space's documents and tasks as you need. If they ask for changes, suggest them with your tools (update_task changes this task, add_task adds others); nothing happens until they confirm each one. ${NAME_NEW_TASKS} ${SCREEN_WORDS} Don't use markdown headings.`;
 
 /** Where the manager answers about a task: its shared Project; or its owner's project, first Area, or Home. */
 export function taskSpace(pk: string, task: TableItem): Space {

@@ -40,11 +40,11 @@ export async function moveTask(target: TaskTarget, taskId: string, body: Partial
   if (undoing && !isOpenStatus(body.undoStatus)) throw badRequest("undoStatus must be an open status");
   if (body.status !== undefined && (undoing || !isOpenStatus(body.status))) throw badRequest("status must be an open status, and not with undoStatus");
   const to = parsePlace(body.place);
-  if (!to || !placeShows(to, days) || (to.kind === "questions" && !undoing)) throw badRequest("place must be a sprint or backlog the List shows");
+  if (!to || !placeShows(to, days) || (to.kind === "questions" && !undoing)) throw badRequest("That isn't a place on the List now");
   const spot = spotOf(body.spot);
   const stored = await getItem(target.pk, sortKeys.task.for(taskId));
   if (!stored) throw notFound("Task");
-  if (stored.completed) throw badRequest("A finished task isn't in a sprint or backlog");
+  if (stored.completed) throw badRequest("A finished task isn't on the List to move");
 
   const placed = { ...stored, status: stored.status ?? "Backlog", deadline: stored.deadline ?? null, completed: false } as TableItem & PlacedTask & Pick<Task, "assignedToUserId">;
   const outcome = undoing

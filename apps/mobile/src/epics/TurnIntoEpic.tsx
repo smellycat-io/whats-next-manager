@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { can, type Epic, type Task } from "life-dashboard-shared-types";
-import { type TaskDirectory, epicNameOf, epicOwnerOf, keptWithTask, memberName, whyNotAnEpic } from "life-dashboard-task-rules";
+import { type TaskDirectory, epicNameOf, epicOwnerOf, keptWithTask, memberName, whyNotAnEpic, WORDS, capitalized } from "life-dashboard-task-rules";
 import { useEpics, useWorkspacePeople } from "life-dashboard-app-hooks";
 import { Button } from "../Button";
 import { useServices } from "../services";
@@ -42,7 +42,7 @@ export function TurnIntoEpic({ task, workspaceId, currentUserId, directory, onCo
     return (
       <View style={styles.box}>
         <Button
-          label="Turn into an epic"
+          label={`Turn into ${WORDS.anEpic}`}
           quiet
           disabled={refusal !== null}
           onPress={() => setDraft({ name: epicNameOf(task.name), description: task.description ?? "", ownerUserId: epicOwnerOf(task, new Set(people.map((person) => person.userId)), currentUserId) })}
@@ -62,17 +62,17 @@ export function TurnIntoEpic({ task, workspaceId, currentUserId, directory, onCo
   const change = (fields: Partial<Draft>) => setDraft({ ...draft, ...fields });
   return (
     <View style={styles.box}>
-      <Text style={styles.text}>Its subtasks become the epic's tasks, in order, and its comments move with it. Anything waiting on this task waits on the epic.</Text>
-      <TextField accessibilityLabel="Epic name" value={draft.name} onChangeText={(name) => change({ name })} maxLength={120} />
+      <Text style={styles.text}>Its subtasks become the {WORDS.epic}&apos;s tasks, in order, and its comments move with it. Anything waiting on this task waits on the {WORDS.epic}.</Text>
+      <TextField accessibilityLabel={`${capitalized(WORDS.epic)} name`} value={draft.name} onChangeText={(name) => change({ name })} maxLength={120} />
       <TextField accessibilityLabel="The result we want" placeholder="The result we want" value={draft.description} onChangeText={(description) => change({ description })} maxLength={20000} multiline />
       <Text style={styles.label}>Owner</Text>
       <PeopleSwitch label="Owner" choices={people.map((person) => ({ id: person.userId, label: memberName(person) }))} value={draft.ownerUserId} onChange={(ownerUserId) => change({ ownerUserId })} />
       {kept.length > 0 && (
-        <Text style={styles.muted}>An epic has no deadline, status, priority, cost or Involved people. These stay with the original task, which is kept out of sight: {kept.join(", ")}.</Text>
+        <Text style={styles.muted}>{capitalized(WORDS.anEpic)} has no deadline, status, priority, cost or Involved people. These stay with the original task, which is kept out of sight: {kept.join(", ")}.</Text>
       )}
       {error && <StatusMessage text={error} error />}
       <View style={styles.actions}>
-        <Button label="Turn into an epic" onPress={() => void convert(draft)} disabled={saving || !draft.name.trim()} />
+        <Button label={`Turn into ${WORDS.anEpic}`} onPress={() => void convert(draft)} disabled={saving || !draft.name.trim()} />
         <Button label="Cancel" onPress={() => setDraft(null)} quiet />
       </View>
     </View>

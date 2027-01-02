@@ -1,5 +1,5 @@
 import type { Task } from "life-dashboard-shared-types";
-import { epicChoices } from "life-dashboard-task-rules";
+import { epicChoices, WORDS, capitalized } from "life-dashboard-task-rules";
 import { useEpics } from "life-dashboard-app-hooks";
 import { api } from "../api";
 
@@ -17,10 +17,10 @@ export function EpicField({ task, workspaceId, readOnly, onChange }: EpicFieldPr
   if (choices.length === 0) return null;
   return (
     <>
-      <dt>Epic</dt>
+      <dt>{capitalized(WORDS.epic)}</dt>
       <dd>
-        <select aria-label="Epic" value={task.epicId ?? ""} disabled={readOnly} onChange={(event) => onChange(event.target.value || null)}>
-          <option value="">No epic</option>
+        <select aria-label={capitalized(WORDS.epic)} value={task.epicId ?? ""} disabled={readOnly} onChange={(event) => onChange(event.target.value || null)}>
+          <option value="">No {WORDS.epic}</option>
           {choices.map((epic) => (
             <option key={epic.id} value={epic.id}>
               {epic.name}

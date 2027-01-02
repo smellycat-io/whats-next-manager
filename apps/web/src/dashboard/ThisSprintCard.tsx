@@ -1,6 +1,7 @@
 import type { ProjectSprint, Task } from "life-dashboard-shared-types";
 import { type PlanningWeek, type Sprint, NO_SPRINT_GOAL, localToday, noSprintLine, openQuestionsLabel, plannedByLine, sprintCounts, sprintDatesLine, sprintTally } from "life-dashboard-task-rules";
 import { Heading } from "../layout/Heading";
+import { SprintInfo } from "../sprints/SprintInfo";
 
 export interface SprintProjectRow {
   id: string;
@@ -34,7 +35,7 @@ export function ThisSprintCard({ sprint, planning, projects, nameOf, workspace, 
       <header className="dash-card-header">
         <div>
           <Heading level={2} id="this-sprint-title">
-            This sprint {alone && <PlannedTag planned={Boolean(alone.sprint?.planned)} />}
+            This sprint <SprintInfo sprint={sprint} /> {alone && <PlannedTag planned={Boolean(alone.sprint?.planned)} />}
           </Heading>
           <p className="dash-card-sub">{planning ? noSprintLine(sprint) : sprintDatesLine(sprint, localToday())}</p>
         </div>
