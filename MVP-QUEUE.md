@@ -12,7 +12,7 @@ The order the dev agent works in, and what's waiting on Elise. Supersedes the bu
 - Live on main (Jan 1, 2027, #296): #278 epics, #279 forgot password, #281 and #282 the code-standards cleanup, phases 1 to 5 of SPRINT-PHASES.md, "Turn into an epic", and #295 the four sprint board and planning fixes. The existing tasks are moved and the migration code is deleted. Q1 2027 isn't planned. Stage and production match.
 
 ## Now
-- Nothing being built. Next is item 4a, the phone dashboards, once the boards are checked and Elise says so.
+- Item 4a, the phone dashboards and "Add a task" on both. Elise said yes on January 1, 2027, and the prompt is written for her to send.
 
 ## Next
 - The numbered queue below, in order.
@@ -26,7 +26,7 @@ One thing in progress at a time.
 2. feature/forgot-password-screen. Built and on production (#279), web and phone. Only the phone's "No account" choice may still be open (see below).
 3. fix/my-tasks-grouping. Prompt written, on hold. Remove Person from Group by on My tasks.
 4. fix/empty-epic-and-sprints-permission. What's left of the epics dashboard fix after #297: an epic with no tasks says "No tasks yet". Also removes the unused "sprints" permission. "Add an epic" stays on the List. Done (#300).
-4a. feature/phone-dashboards. The Workspace and Project dashboards on the phone, to match the web's (#297). Has to be done before Elise's phone review and going live to others. The dashboard chat has drawn the phone boards, and added an "Add a task" field that the web dashboards don't have yet. Prompt not written: the boards need checking first.
+4a. feature/phone-dashboards. The Workspace and Project dashboards on the phone, to match the web's (#297). Has to be done before Elise's phone review and going live to others. Also adds an "Add a task" box to Tasks this sprint, on web and phone. Order on the phone (Elise, Jan 1): This sprint, Tasks this sprint, Ask your manager, Mini-projects in this sprint, Open questions, Calendar, Chat, Projects (Programs on a Project), Desks, Budget. Prompt written.
 5. Code-standards review pass. Done (#281, #282).
 6. feature/workspace-beta (F30). Hide the personal dashboard, Areas and personal Projects for Workspace-only accounts. An account with no Workspace sees "Please contact us if you are interested in the beta program." Each account needs a list of add-ons. Prompt not written.
 7. refactor/vault-label. Rename Documents to Vault in menus, titles and docs only. Code names stay. Prompt not written.
