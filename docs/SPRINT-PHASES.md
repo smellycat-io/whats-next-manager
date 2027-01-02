@@ -134,6 +134,11 @@ gets split into its own phases when they're approved: the year's calendar
 with the December break, the Workspace's goals, closing a quarter, and
 planning one.
 
+Also in phase 6: when the List shows next quarter, its section is named
+"Sometime in Q2", but Undo after a move there says Moved to "Sometime this
+quarter". Undo should name the quarter the way its section does. Today only
+one quarter can have a backlog, so the two always match.
+
 ## Not part of this
 
 - How people hear about changes (the notifications design).
