@@ -12,7 +12,7 @@ The order the dev agent works in, and what's waiting on Elise. Supersedes the bu
 - Live on main (Jan 1, 2027, #296): #278 epics, #279 forgot password, #281 and #282 the code-standards cleanup, phases 1 to 5 of SPRINT-PHASES.md, "Turn into an epic", and #295 the four sprint board and planning fixes. The existing tasks are moved and the migration code is deleted. Q1 2027 isn't planned. Stage and production match.
 
 ## Now
-- Item 4a, the phone dashboards and "Add a task" on both. Elise said yes on January 1, 2027, and the prompt is written for her to send.
+- Item 4a, the phone dashboards and "Add a task" on both. Being built on feature/phone-dashboards (sent January 1, 2027).
 
 ## Next
 - The numbered queue below, in order.
