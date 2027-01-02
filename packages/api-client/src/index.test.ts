@@ -1,8 +1,13 @@
 import { describe, expect, it, vi } from "vitest";
-import { ApiClient, ApiError } from "./index";
+import { ApiClient, ApiError, SESSION_ENDED_MESSAGE, SessionEndedError } from "./index";
 
 /** A client whose fetch gives each answer in turn (the last one again after that); an Error is thrown, as a failed fetch is. */
 function clientAnsweringEach(...answers: (Response | Error)[]) {
+  return clientWith({}, ...answers);
+}
+
+/** The same, with the client's other options, such as a way to renew the token. */
+function clientWith(options: { refreshAccessToken?: () => Promise<string | null> }, ...answers: (Response | Error)[]) {
   let calls = 0;
   const fetchMock = vi.fn(async (_url: string, _init: RequestInit) => {
     const answer = answers[Math.min(calls++, answers.length - 1)];
@@ -15,6 +20,7 @@ function clientAnsweringEach(...answers: (Response | Error)[]) {
     fetch: fetchMock as unknown as typeof fetch,
     retryDelaysMs: [0, 0],
     today: () => "2027-01-10",
+    ...options,
   });
   return { client, fetchMock };
 }
@@ -77,9 +83,55 @@ describe("ApiClient", () => {
     await expect(client.listTaskUpdates("missing")).rejects.toEqual(new ApiError(404, "Task not found"));
   });
 
-  it("falls back to the raw body when the error isn't JSON", async () => {
-    const { client } = clientAnswering(new Response("Bad gateway", { status: 502 }));
-    await expect(client.listProjects()).rejects.toMatchObject({ status: 502, message: "Bad gateway" });
+  it("never shows API Gateway's own words, or a body that isn't the API's", async () => {
+    const plain = "Something went wrong. Try again in a minute.";
+    await expect(clientAnswering(new Response("Bad gateway", { status: 502 })).client.listProjects()).rejects.toMatchObject({ status: 502, message: plain });
+    await expect(clientAnswering(json({ message: "Endpoint request timed out" }, 504)).client.createTask({ name: "x", source: "web" })).rejects.toMatchObject({ status: 504, message: plain });
+  });
+
+  describe("when the API turns the token away (401)", () => {
+    const expired = () => json({ message: "The incoming token has expired" }, 401);
+
+    it("renews the token and sends the call once more, a write too", async () => {
+      const refreshAccessToken = vi.fn(async () => "token-2");
+      const { client, fetchMock } = clientWith({ refreshAccessToken }, expired(), json({ id: "t1" }, 201));
+      await expect(client.createTask({ name: "Buy milk", source: "web" })).resolves.toEqual({ id: "t1" });
+      expect(fetchMock.mock.calls.map(([, init]) => (init.headers as Record<string, string>).Authorization)).toEqual(["Bearer token-1", "Bearer token-2"]);
+      expect(refreshAccessToken).toHaveBeenCalledTimes(1);
+    });
+
+    it("renews once for every call turned away together", async () => {
+      let renewed: (token: string) => void = () => undefined;
+      const refreshAccessToken = vi.fn(() => new Promise<string | null>((resolve) => (renewed = resolve)));
+      const { client } = clientWith({ refreshAccessToken }, expired(), expired(), json([]), json([]));
+      const both = Promise.all([client.listAreas(), client.listProjects()]);
+      await vi.waitFor(() => expect(refreshAccessToken).toHaveBeenCalled());
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      renewed("token-2");
+      await expect(both).resolves.toEqual([[], []]);
+      expect(refreshAccessToken).toHaveBeenCalledTimes(1);
+    });
+
+    it("ends the session, in plain words, when it can't be renewed or is turned away again", async () => {
+      for (const { refresh, answers } of [
+        { refresh: async () => null, answers: [expired()] },
+        { refresh: async () => "token-2", answers: [expired(), expired()] },
+      ]) {
+        const { client, fetchMock } = clientWith({ refreshAccessToken: refresh }, ...answers);
+        const ended = vi.fn();
+        client.onSessionEnded(ended);
+        const call = client.listAreas();
+        await expect(call).rejects.toBeInstanceOf(SessionEndedError);
+        await expect(call).rejects.toThrow(SESSION_ENDED_MESSAGE);
+        expect(ended).toHaveBeenCalledTimes(1);
+        expect(fetchMock.mock.calls.length).toBeLessThanOrEqual(2);
+      }
+    });
+
+    it("ends the session when there's no token to send and it can't be renewed", async () => {
+      const client = new ApiClient({ baseUrl: "https://api.example.test", getAccessToken: () => Promise.reject(new Error("Refresh Token has expired")), refreshAccessToken: async () => null, fetch: vi.fn() as unknown as typeof fetch });
+      await expect(client.listAreas()).rejects.toThrow(SESSION_ENDED_MESSAGE);
+    });
   });
 
   describe("when the API is too busy", () => {

@@ -1,9 +1,10 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { authSession } from "./api";
+import { api, authSession } from "./api";
 import { turnOffDesktopNotifications } from "./notifications/desktop";
 import { emailLinkFromHash } from "./auth/email-link";
 import { SetPasswordForm } from "./auth/SetPasswordForm";
 import { ForgotPasswordForm } from "./auth/ForgotPasswordForm";
+import { SessionEnded } from "./auth/SessionEnded";
 import { SignInForm } from "./auth/SignInForm";
 import { SignUpForm } from "./auth/SignUpForm";
 import { VerifyAccount } from "./auth/VerifyAccount";
@@ -56,8 +57,12 @@ export function App() {
   // The Forgot password screen, open with the email typed on sign-in; null while closed.
   const [forgotPasswordEmail, setForgotPasswordEmail] = useState<string | null>(null);
 
+  // Set when a call finds the sign-in can't be renewed; signing in again clears it.
+  const [sessionEnded, setSessionEnded] = useState(false);
+
   useEffect(() => {
     void authSession.isSignedIn().then(setSignedIn);
+    return api.onSessionEnded(() => setSessionEnded(true));
   }, []);
 
   async function signOut() {
@@ -65,6 +70,7 @@ export function App() {
     await turnOffDesktopNotifications().catch(() => undefined);
     authSession.signOut();
     setSignedIn(false);
+    setSessionEnded(false);
   }
 
   // Drops an emailed link's email and code from the address bar and history.
@@ -102,6 +108,7 @@ export function App() {
   }
   if (verifyLink) return <VerifyAccount link={verifyLink} onVerified={() => leaveVerifyLink(true)} onCancel={() => leaveVerifyLink(false)} />;
   if (signedIn === null) return null;
+  if (signedIn && sessionEnded) return <SessionEnded onSignIn={() => void signOut()} />;
   if (!signedIn) {
     if (signingUp) return <SignUpForm invited={joinToken !== null} onCancel={() => setSigningUp(false)} />;
     if (forgotPasswordEmail !== null) return <ForgotPasswordForm initialEmail={forgotPasswordEmail} onBack={() => setForgotPasswordEmail(null)} />;

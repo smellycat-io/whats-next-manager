@@ -2,10 +2,12 @@ import {
   AuthenticationDetails,
   CognitoUser,
   CognitoUserAttribute,
+  CognitoRefreshToken,
   CognitoUserPool,
   CognitoUserSession,
   type ICognitoStorage,
 } from "amazon-cognito-identity-js";
+import { cognitoCode } from "./cognito-errors";
 
 /** Where the tokens are kept. amazon-cognito-identity-js reads and writes it synchronously. */
 export type TokenStorage = ICognitoStorage;
@@ -204,6 +206,29 @@ export class AuthSession {
 
   async getAccessToken(): Promise<string> {
     return (await this.currentSession()).getAccessToken().getJwtToken();
+  }
+
+  /**
+   * A new access token from the refresh token, whatever the stored one's
+   * expiry says. amazon-cognito-identity-js judges expiry by the clock
+   * drift it measured when the token arrived; an answer that lands late (a
+   * laptop asleep mid-refresh) or a clock corrected since leaves it sending
+   * an expired token. Refreshing measures the drift again. Null when the
+   * session can't be renewed (signed out, refresh token expired or
+   * revoked); a network failure rejects.
+   */
+  async refreshAccessToken(): Promise<string | null> {
+    const user = this.pool.getCurrentUser();
+    if (!user) return null;
+    const ended = (error: unknown) => cognitoCode(error) === "NotAuthorizedException" || error instanceof NotSignedInError;
+    const settle = <T>(resolve: (value: T | null) => void, reject: (error: unknown) => void) => (error: unknown) => (ended(error) ? resolve(null) : reject(error));
+    const refreshToken = await new Promise<CognitoRefreshToken | null>((resolve, reject) =>
+      user.getSession((error: Error | null, session: CognitoUserSession | null) => (error ? settle(resolve, reject)(error) : resolve(session?.getRefreshToken() ?? null))),
+    );
+    if (!refreshToken?.getToken()) return null;
+    return new Promise((resolve, reject) =>
+      user.refreshSession(refreshToken, (error: Error | null, session: CognitoUserSession | null) => (error ? settle(resolve, reject)(error) : resolve(session?.getAccessToken().getJwtToken() ?? null))),
+    );
   }
 
   /** The signed-in user's id (their Cognito `sub`), as the API knows them. */

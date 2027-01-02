@@ -9,4 +9,5 @@ export const authSession = new AuthSession({ userPoolId: config.userPoolId, clie
 export const api = new ApiClient({
   baseUrl: config.apiUrl,
   getAccessToken: () => authSession.getAccessToken(),
+  refreshAccessToken: () => authSession.refreshAccessToken(),
 });
