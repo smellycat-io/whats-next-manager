@@ -3,6 +3,7 @@ import { ActivityIndicator, StyleSheet, View } from "react-native";
 import { StatusBar } from "expo-status-bar";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import { messageOf } from "life-dashboard-api-client";
+import { SessionEndedScreen } from "./auth/SessionEndedScreen";
 import { SignInScreen } from "./auth/SignInScreen";
 import { TokenStore } from "./auth/token-store";
 import { loadConfig } from "./config";
@@ -28,6 +29,8 @@ const config = loadConfig();
 function Startup() {
   const [services, setServices] = useState<Services | null>(null);
   const [signedIn, setSignedIn] = useState(false);
+  // Set when a call finds the sign-in can't be renewed; signing in again clears it.
+  const [sessionEnded, setSessionEnded] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -39,6 +42,7 @@ function Startup() {
         await tokens.load();
         const started = createServices(configured, tokens);
         setSignedIn(await started.authSession.isSignedIn());
+        started.api.onSessionEnded(() => setSessionEnded(true));
         setServices(started);
       } catch (startError) {
         setError(`Couldn't start: ${messageOf(startError)}`);
@@ -62,11 +66,12 @@ function Startup() {
   function signOut() {
     services?.authSession.signOut();
     setSignedIn(false);
+    setSessionEnded(false);
   }
 
   return (
     <ServicesProvider value={services}>
-      {signedIn ? <MainScreen onSignOut={signOut} /> : <SignInScreen onSignedIn={() => setSignedIn(true)} />}
+      {signedIn && sessionEnded ? <SessionEndedScreen onSignIn={signOut} /> : signedIn ? <MainScreen onSignOut={signOut} /> : <SignInScreen onSignedIn={() => setSignedIn(true)} />}
     </ServicesProvider>
   );
 }

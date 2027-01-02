@@ -1,9 +1,9 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import QRCode from "qrcode";
-import type { MfaSetup } from "life-dashboard-auth";
+import { AUTHENTICATOR_CODE_ERRORS, NotSignedInError, authErrorText, cognitoCode, type MfaSetup } from "life-dashboard-auth";
 import { ARCHIVE_PERIODS, type ArchivePeriod } from "life-dashboard-shared-types";
 import { ARCHIVE_PERIOD_LABELS, type TaskDirectory } from "life-dashboard-task-rules";
-import { messageOf } from "life-dashboard-api-client";
+import { SESSION_ENDED_MESSAGE, messageOf } from "life-dashboard-api-client";
 import { api, authSession } from "../api";
 import { ArchivedAreas } from "../projects/ArchivedAreas";
 import { ConfirmButton } from "../projects/ConfirmButton";
@@ -13,6 +13,16 @@ import { ProfileSpaces } from "./ProfileSpaces";
 import { SETTINGS_TABS, settingsHash, type SettingsTab } from "./settings-tabs";
 import { Heading } from "../layout/Heading";
 import { ViewSwitch } from "../layout/ViewSwitch";
+
+/**
+ * A failure on the person's own account in plain words: Cognito's (an
+ * expired sign-in reads as the session ending) never in its own, the
+ * API's as it says.
+ */
+function accountErrorText(error: unknown, overrides: Record<string, string> = {}): string {
+  if (error instanceof NotSignedInError) return SESSION_ENDED_MESSAGE;
+  return cognitoCode(error) ? authErrorText(error, { NotAuthorizedException: SESSION_ENDED_MESSAGE, ...overrides }) : messageOf(error);
+}
 
 interface AccountPageProps {
   tab: SettingsTab;
@@ -101,7 +111,7 @@ function YourData({ onDeleted }: { onDeleted: () => void }) {
       await authSession.deleteAccount();
       onDeleted();
     } catch (deleteError) {
-      setError(`Couldn't delete your account: ${messageOf(deleteError)}`);
+      setError(`Couldn't delete your account: ${accountErrorText(deleteError)}`);
     }
   }
 
@@ -178,7 +188,7 @@ function TwoStepSignIn() {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    authSession.mfaEnabled().then(setEnabled, (loadError) => setError(messageOf(loadError)));
+    authSession.mfaEnabled().then(setEnabled, (loadError) => setError(accountErrorText(loadError)));
   }, []);
 
   async function start() {
@@ -187,7 +197,7 @@ function TwoStepSignIn() {
       const started = await authSession.startMfaSetup("What's Next");
       setSetup({ ...started, qr: await QRCode.toDataURL(started.uri) });
     } catch (startError) {
-      setError(messageOf(startError));
+      setError(accountErrorText(startError));
     }
   }
 
@@ -200,7 +210,7 @@ function TwoStepSignIn() {
       setCode("");
       setEnabled(true);
     } catch (finishError) {
-      setError(`That code didn't work: ${messageOf(finishError)}`);
+      setError(accountErrorText(finishError, AUTHENTICATOR_CODE_ERRORS));
     }
   }
 
@@ -210,7 +220,7 @@ function TwoStepSignIn() {
       await authSession.turnOffMfa();
       setEnabled(false);
     } catch (offError) {
-      setError(messageOf(offError));
+      setError(accountErrorText(offError));
     }
   }
 

@@ -78,6 +78,16 @@ export class ApiError extends Error {
   }
 }
 
+/** What the person sees when their sign-in can't be renewed; never the authorizer's own words. */
+export const SESSION_ENDED_MESSAGE = "Your session ended. Sign in again";
+
+/** A call turned away because the person's sign-in has ended and can't be renewed. */
+export class SessionEndedError extends Error {
+  constructor() {
+    super(SESSION_ENDED_MESSAGE);
+  }
+}
+
 /** The text to show a person for a failed call. */
 export function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
@@ -105,6 +115,12 @@ export interface ApiClientOptions {
   baseUrl: string;
   /** A current Cognito access token; the caller's auth layer refreshes it. */
   getAccessToken: () => Promise<string>;
+  /**
+   * A new access token, asked for when the API turns one away (401): the
+   * auth layer can think a token good after it expired. Resolves null when
+   * the session can't be renewed. Leave out to never retry.
+   */
+  refreshAccessToken?: () => Promise<string | null>;
   fetch?: typeof fetch;
   /** The waits before each retry of a read the API was too busy for. */
   retryDelaysMs?: number[];
@@ -124,6 +140,10 @@ const BUSY_STATUSES = new Set([429, 500, 502, 503, 504]);
 export class ApiClient {
   private readonly baseUrl: string;
   private readonly getAccessToken: () => Promise<string>;
+  private readonly refreshAccessToken?: () => Promise<string | null>;
+  /** The refresh under way, shared by every call turned away meanwhile. */
+  private refreshing: Promise<string | null> | null = null;
+  private readonly sessionEndedListeners = new Set<() => void>();
   private readonly fetchImpl: typeof fetch;
   private readonly retryDelaysMs: number[];
   private readonly today: () => string;
@@ -131,6 +151,7 @@ export class ApiClient {
   constructor(options: ApiClientOptions) {
     this.baseUrl = options.baseUrl.replace(/\/+$/, "");
     this.getAccessToken = options.getAccessToken;
+    this.refreshAccessToken = options.refreshAccessToken;
     // Bound so a bare `fetch` keeps its window receiver in the browser.
     this.fetchImpl = options.fetch ?? fetch.bind(globalThis);
     this.retryDelaysMs = options.retryDelaysMs ?? READ_RETRY_DELAYS_MS;
@@ -864,8 +885,52 @@ export class ApiClient {
     return this.request("PUT", `${conversationPath(conversation)}/read`, { readThrough });
   }
 
+  /** Runs `listener` when a call finds the person's session has ended; returns a function that stops it. */
+  onSessionEnded(listener: () => void): () => void {
+    this.sessionEndedListeners.add(listener);
+    return () => this.sessionEndedListeners.delete(listener);
+  }
+
+  /**
+   * A call with the current token. One the API turns away (401) is sent
+   * once more with a renewed token: the authorizer refused it before
+   * anything ran, so even a write is safe to resend. If the session can't
+   * be renewed, the call fails with SessionEndedError.
+   */
   private async request<T>(method: string, path: string, body?: unknown): Promise<T> {
-    const headers: Record<string, string> = { Authorization: `Bearer ${await this.getAccessToken()}` };
+    let token: string;
+    try {
+      token = await this.getAccessToken();
+    } catch (error) {
+      token = await this.renewedToken(error);
+    }
+    let response = await this.send(method, path, body, token);
+    if (response.status === 401) {
+      response = await this.send(method, path, body, await this.renewedToken());
+      if (response.status === 401) this.endSession();
+    }
+    if (!response.ok) throw new ApiError(response.status, await errorMessageOf(response));
+    return (response.status === 204 ? undefined : await response.json()) as T;
+  }
+
+  /** A fresh token, or SessionEndedError when the session can't be renewed; without a way to renew, `cause` (or the session ending) instead. */
+  private async renewedToken(cause?: unknown): Promise<string> {
+    if (!this.refreshAccessToken) {
+      if (cause !== undefined) throw cause;
+      return this.endSession();
+    }
+    this.refreshing ??= this.refreshAccessToken().finally(() => (this.refreshing = null));
+    return (await this.refreshing) ?? this.endSession();
+  }
+
+  private endSession(): never {
+    for (const listener of this.sessionEndedListeners) listener();
+    throw new SessionEndedError();
+  }
+
+  /** Sends a call, trying a read again when the API was too busy for it. */
+  private async send(method: string, path: string, body: unknown, token: string): Promise<Response> {
+    const headers: Record<string, string> = { Authorization: `Bearer ${token}` };
     if (body !== undefined) headers["Content-Type"] = "application/json";
 
     const send = () =>
@@ -889,8 +954,7 @@ export class ApiClient {
       }
       if (!response) await new Promise((resolve) => setTimeout(resolve, waits[attempt]));
     }
-    if (!response.ok) throw new ApiError(response.status, await errorMessageOf(response));
-    return (response.status === 204 ? undefined : await response.json()) as T;
+    return response;
   }
 }
 
@@ -944,11 +1008,33 @@ function queryString(filters: object): string {
   return query ? `?${query}` : "";
 }
 
+/**
+ * API Gateway answers for itself, before the API runs, in its own words
+ * ("Endpoint request timed out"). Those never reach the person.
+ */
+const GATEWAY_MESSAGES = new Set([
+  "The incoming token has expired",
+  "Unauthorized",
+  "Forbidden",
+  "Missing Authentication Token",
+  "User is not authorized to access this resource",
+  "Endpoint request timed out",
+  "Internal server error",
+  "Too Many Requests",
+  "Limit Exceeded",
+]);
+
+const SOMETHING_WENT_WRONG = "Something went wrong. Try again in a minute.";
+
+/** The API's own message for a failed call; API Gateway's, or none, become a plain sentence. */
 async function errorMessageOf(response: Response): Promise<string> {
   const text = await response.text();
+  let message: string | undefined;
   try {
-    return (JSON.parse(text) as { message?: string }).message ?? text;
+    message = (JSON.parse(text) as { message?: string }).message;
   } catch {
-    return text || response.statusText;
+    message = undefined;
   }
+  if (!message || GATEWAY_MESSAGES.has(message) || message.startsWith("User is not authorized")) return SOMETHING_WENT_WRONG;
+  return message;
 }

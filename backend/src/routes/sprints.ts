@@ -37,7 +37,7 @@ const notASprintStart = () => badRequest("startDate must be the first day of one
 /**
  * A Workspace's sprint goals (SPRINTS.md): one item per sprint that had a
  * goal, `SPRINT#<start date>` in the Workspace's partition, kept readable
- * for everyone on it. Goals are set on each Project now (below).
+ * for everyone on it (being on it is the settings' view). Goals are set on each Project now (below).
  */
 export function sprintsRouter(scopeOf: (req: Request) => Scope): Router {
   const router = Router({ mergeParams: true });
@@ -45,7 +45,7 @@ export function sprintsRouter(scopeOf: (req: Request) => Scope): Router {
   // ?from=YYYY-MM-DD&to=YYYY-MM-DD → the goals of sprints starting in that range, both ends included.
   router.get("/", async (req, res) => {
     const scope = scopeOf(req);
-    await requireRole(req, scope, "sprints:view");
+    await requireRole(req, scope, "settings:view");
     const goals: SprintGoal[] = (await sprintsInRange(req, scope.pk)).map((item) => ({ startDate: sortKeys.sprint.idOf(item), goal: item.goal as string }));
     res.json(goals);
   });
