@@ -728,6 +728,20 @@ worth its own UI, given how much this app is expected to keep growing.
   never from a client-supplied header, and responds 401 when there are no
   verified claims. There is no local auth-bypass mode; tests and local
   runs mock the claims object.
+- **Expired tokens** — amazon-cognito-identity-js judges a stored access
+  token's expiry by the clock drift it measured when the token arrived. A
+  refresh answer that lands late (a laptop asleep mid-refresh) or a clock
+  corrected since leaves it sending a token that has expired, which the
+  authorizer turns away with a 401. The API client (`packages/api-client`)
+  then renews the token once from the refresh token (`refreshAccessToken`
+  in `packages/auth`, which measures the drift again), shared by every call
+  turned away meanwhile, and sends the call once more; writes too, since
+  the authorizer refused it before anything ran. When the session can't be
+  renewed, web and phone show "Your session ended. Sign in again" with a
+  Sign in button. API Gateway's own messages ("The incoming token has
+  expired", "Endpoint request timed out") are never shown; a failure reads
+  as the API's own message or "Something went wrong. Try again in a
+  minute."
 - **Delegated access** — an agent worker's service user can act on a
   user's data by sending `X-Act-As-User`, honored only when a `DELEGATE`
   record for that pair exists and only on an allowlist of routes. The

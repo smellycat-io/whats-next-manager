@@ -11,7 +11,7 @@ export interface Services {
 
 export function createServices(config: AppConfig, storage: TokenStorage): Services {
   const authSession = new AuthSession({ userPoolId: config.userPoolId, clientId: config.mobileClientId, storage });
-  const api = new ApiClient({ baseUrl: config.apiUrl, getAccessToken: () => authSession.getAccessToken() });
+  const api = new ApiClient({ baseUrl: config.apiUrl, getAccessToken: () => authSession.getAccessToken(), refreshAccessToken: () => authSession.refreshAccessToken() });
   return { authSession, api };
 }
 
