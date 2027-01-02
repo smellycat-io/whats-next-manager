@@ -2,6 +2,8 @@
 
 The order the dev agent works in, and what's waiting on Elise. Supersedes the build order in whats-next-backlog.md for the MVP. The List, sprint planning and quarterly planning work is owned by SPRINT-PHASES.md (phases 1 to 6, each starts only when Elise says so). MVP test: Brian signs in without Elise's help, sees what's his, does it, and Elise, Curt and Brian run the next two-week sprint in the app.
 
+**Who runs this:** the "Feature | Projects, Epics, Tasks" chat is the main dev manager until the MVP is done (Elise, January 1, 2027). It keeps this queue, writes the dev's prompts and checks the dev's work. Elise still decides what starts and says "promote".
+
 ## Done
 - Live on main (promoted Dec 30, 9:19 PM, #276): #262 My Tasks and live updates, #264 manager input, #266 task people, #268 list stability, #270 calendar today mark, #271 drag and drop, #273 undo and Done today, #274 invitees tagged "Invited", #275 fixed two-week sprints with goals.
 - Live on main (Jan 1, 2027, #304): plain words (#303, item 1b).
