@@ -8,6 +8,7 @@ import { planningDay } from "./planning";
 import { placeKey } from "./places";
 import { doneBetween } from "./sprint-list";
 import { type Sprint, SPRINT_LENGTH_DAYS, daysOfSprint } from "./sprints";
+import { WORDS } from "./words";
 
 /*
  * The Workspace and Project dashboards' sprint cards (BUDGETS.md, Sprint
@@ -161,5 +162,5 @@ export function sprintEpicDetail(projectName: string, ownerName: string, inSprin
 /** "2 other open epics have nothing in this sprint.", or null with none. */
 export function otherEpicsLine(count: number): string | null {
   if (count === 0) return null;
-  return count === 1 ? "1 other open epic has nothing in this sprint." : `${count} other open epics have nothing in this sprint.`;
+  return count === 1 ? `1 other open ${WORDS.epic} has nothing in this sprint.` : `${count} other open ${WORDS.epics} have nothing in this sprint.`;
 }

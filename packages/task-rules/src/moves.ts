@@ -6,6 +6,7 @@ import { type DropTarget, placeTask } from "./ordering";
 import { type Place, type PlaceDays, type PlacedTask, placeKey, placeNow } from "./places";
 import type { SprintLayout } from "./sprint-list";
 import { type Sprint, currentSprint, sprintPeriodOn } from "./sprints";
+import { WORDS } from "./words";
 
 /**
  * Moving a Workspace Project's task to another place or spot (LIST.md,
@@ -111,12 +112,12 @@ export interface MoveChoice {
 export function moveChoices(layout: Pick<SprintLayout<unknown>, "thisSprint" | "coming" | "quarter">): MoveChoice[] {
   const sprint = (name: string, start: string): MoveChoice[] => [
     { place: placeKey({ kind: "sprint", start }), label: name },
-    { place: placeKey({ kind: "sprint-backlog", start }), label: `${name}'s backlog` },
+    { place: placeKey({ kind: "sprint-backlog", start }), label: `${name}: ${WORDS.sprintBacklog}` },
   ];
   return [
     ...sprint("This sprint", layout.thisSprint.sprint.start),
     ...layout.coming.flatMap((section) => sprint(layout.quarter ? `Sprint ${section.sprint.number}` : "Next sprint", section.sprint.start)),
-    ...(layout.quarter ? [{ place: placeKey({ kind: "quarter", start: layout.quarter.start }), label: `${layout.quarter.label} backlog` }] : []),
+    ...(layout.quarter ? [{ place: placeKey({ kind: "quarter", start: layout.quarter.start }), label: WORDS.quarterBacklog(layout.quarter) }] : []),
     { place: "backlog", label: "Backlog" },
   ];
 }

@@ -81,7 +81,7 @@ describe("a task's epic", () => {
     await request(app).put("/projects/maf/tasks/maf-2").set(as("fin")).send({ epicId: null }).expect(403);
 
     const log = (await request(app).get("/projects/maf/tasks/maf-1/updates").set(as("reader"))).body;
-    expect(log).toEqual([expect.objectContaining({ kind: "change", text: "Put in epic Form the MAF trust", actorUserId: "sam", change: { field: "epicId", before: null, after: epic.id, undone: false } })]);
+    expect(log).toEqual([expect.objectContaining({ kind: "change", text: "Put in mini-project Form the MAF trust", actorUserId: "sam", change: { field: "epicId", before: null, after: epic.id, undone: false } })]);
 
     const undone = await request(app).post(`/projects/maf/tasks/maf-1/updates/${encodeURIComponent(log[0].id)}/undo`).set(as("pat"));
     expect(undone.body.change.undone).toBe(true);
@@ -99,7 +99,7 @@ describe("a task's epic", () => {
     await request(app).put("/projects/maf/tasks/maf-1").send({ epicId: first.id }).expect(200);
     await request(app).put("/projects/maf/tasks/maf-1").send({ epicId: second.id }).expect(200);
     const log = (await request(app).get("/projects/maf/tasks/maf-1/updates")).body;
-    expect(log.map((entry: { text: string }) => entry.text)).toEqual(["Put in epic Form the MAF trust", "Moved from epic Form the MAF trust to epic Insure the collection"]);
+    expect(log.map((entry: { text: string }) => entry.text)).toEqual(["Put in mini-project Form the MAF trust", "Moved from mini-project Form the MAF trust to mini-project Insure the collection"]);
     await request(app).post(`/projects/maf/tasks/maf-1/updates/${encodeURIComponent(log[0].id)}/undo`).expect(409);
   });
 

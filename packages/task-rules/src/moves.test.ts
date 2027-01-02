@@ -69,7 +69,7 @@ describe("the deadline pop-up (LIST.md, Deadlines)", () => {
 describe("Move", () => {
   it("offers every sprint and backlog the List shows", () => {
     const layout = sprintLayout([], days());
-    expect(moveChoices(layout).map((choice) => choice.label)).toEqual(["This sprint", "This sprint's backlog", "Next sprint", "Next sprint's backlog", "Backlog"]);
+    expect(moveChoices(layout).map((choice) => choice.label)).toEqual(["This sprint", "This sprint: If we can get to it", "Next sprint", "Next sprint: If we can get to it", "Backlog"]);
   });
 
   it("steps up and down within a section, and knows where to put a task back", () => {

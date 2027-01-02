@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import type { Epic } from "life-dashboard-shared-types";
-import { type EpicSummary, progressLabel, waitingLabel } from "life-dashboard-task-rules";
+import { type EpicSummary, progressLabel, waitingLabel, WORDS, capitalized } from "life-dashboard-task-rules";
 import { colors, radius, spacing, type } from "../theme";
 
 /** "Next: File the form" and "Waiting on Sam for Legal review", each only when there is one. */
@@ -38,7 +38,7 @@ export function ProgressBar({ summary }: { summary: EpicSummary }) {
 export function EpicHeader({ epic, summary, ownerName, projectName, children }: EpicHeaderProps) {
   return (
     <View style={styles.header}>
-      <Text style={styles.kicker}>{epic.status === "Closed" ? "Closed epic" : "Epic"}</Text>
+      <Text style={styles.kicker}>{epic.status === "Closed" ? `Closed ${WORDS.epic}` : capitalized(WORDS.epic)}</Text>
       <Text style={styles.title} accessibilityRole="header">
         {epic.name}
       </Text>

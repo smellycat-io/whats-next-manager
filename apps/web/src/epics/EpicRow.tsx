@@ -1,6 +1,6 @@
 import type { HTMLAttributes } from "react";
 import type { Epic, Task } from "life-dashboard-shared-types";
-import { type EpicSummary, progressLabel } from "life-dashboard-task-rules";
+import { type EpicSummary, progressLabel, WORDS } from "life-dashboard-task-rules";
 import { epicHash } from "../tasks/filter";
 import { EpicNextLines } from "./EpicHeader";
 
@@ -39,7 +39,7 @@ export function EpicRow({ epic, summary, drag, ownerName, tasks, onOpenTask, det
       {detail !== undefined && <span className="hint">{detail}</span>}
       <EpicNextLines summary={summary} onOpenTask={onOpenTask} />
       {ownerName !== undefined && <span className="hint">Owner: {ownerName}</span>}
-      {detail !== undefined && summary.canClose && <p className="epic-next">All tasks done. Close it on the epic page.</p>}
+      {detail !== undefined && summary.canClose && <p className="epic-next">All tasks done. Close it on the {WORDS.epic} page.</p>}
       {tasks && onOpenTask && tasks.length > 0 && (
         <details className="epic-row-tasks">
           <summary>Its tasks ({tasks.length})</summary>

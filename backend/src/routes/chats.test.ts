@@ -390,7 +390,7 @@ describe("chats on a shared space", () => {
     putItem({ pk: "PROJECT#maf", sk: "TASK#brief", type: "TASK", name: "Send the brief", status: "To Do", completed: false, projectId: "maf", epicId: "trust" });
     claude.mockResolvedValueOnce(calls("read_task", { task_id: "brief" })).mockResolvedValueOnce(says("It's part of forming the trust."));
     await ask("/workspaces/pin", "What's the brief part of?");
-    expect(JSON.stringify(claude.mock.calls.at(-1)![0].messages.at(-1))).toContain('Epic: \\"Form the MAF trust\\"');
+    expect(JSON.stringify(claude.mock.calls.at(-1)![0].messages.at(-1))).toContain('Mini-project: \\"Form the MAF trust\\"');
   });
 
   it("set a task's Lead and who's Involved, someone invited included, behind Do it, with Undo", async () => {

@@ -31,7 +31,7 @@ import { PeopleSwitch } from "./PeopleSwitch";
 import { SprintFooter, SprintList } from "./SprintList";
 import { SprintsPage } from "../sprints/SprintsPage";
 import { KanbanBoard } from "./KanbanBoard";
-import { EVERYONE, type ListGrouping, SPRINT_GROUPING, TASK_GROUPINGS, areaParts, currentSprint, deskNamesOf, deskSpacesOfPage, doneBetween, doneLately, type DropTarget, filterKey, followsManualOrder, involvedTasks, ledByChoice, localToday, ownDesks, matchesSearch, matchSummary, personChoices, searchWords, placeTask, sortTasks, sprintAnchorOf, statusChange, type TaskGrouping, type TaskSort, waitingLookup, withManualOrder, EPIC_GROUPING, epicPlaceKey, epicsIn, inSharedOrder, notInAnEpic } from "life-dashboard-task-rules";
+import { EVERYONE, type ListGrouping, SPRINT_GROUPING, TASK_GROUPINGS, areaParts, currentSprint, deskNamesOf, deskSpacesOfPage, doneBetween, doneLately, type DropTarget, filterKey, followsManualOrder, involvedTasks, ledByChoice, localToday, ownDesks, matchesSearch, matchSummary, personChoices, searchWords, placeTask, sortTasks, sprintAnchorOf, statusChange, type TaskGrouping, type TaskSort, waitingLookup, withManualOrder, EPIC_GROUPING, epicPlaceKey, epicsIn, inSharedOrder, notInAnEpic, WORDS, capitalized } from "life-dashboard-task-rules";
 import { TaskControls } from "./TaskControls";
 import { TaskGroup, TaskList } from "./TaskList";
 import { useHeldOrder } from "./useHeldOrder";
@@ -48,7 +48,7 @@ type View = "dashboard" | "list" | "kanban" | "sprints" | "deadlines" | "tracker
 const VIEW_LABELS: Record<View, string> = {
   dashboard: "Dashboard",
   list: "List",
-  kanban: "Kanban",
+  kanban: WORDS.board,
   sprints: "Sprints",
   deadlines: "Deadlines",
   tracker: "Tracker",
@@ -407,10 +407,10 @@ export function TodosPage({ tasksState, filter, deskId = null, epicId = null, cu
             <>
             {places && epicsHere && (
               <ViewSwitch
-                label="Tasks or epics"
+                label={`Tasks or ${WORDS.epics}`}
                 views={[
                   { view: "tasks" as const, label: `Tasks ${openTasks.length}` },
-                  { view: "epics" as const, label: `Epics ${epicOrder.length}` },
+                  { view: "epics" as const, label: `${capitalized(WORDS.epics)} ${epicOrder.length}` },
                 ]}
                 current={listSide}
                 onChange={setListSide}

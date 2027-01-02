@@ -3,7 +3,7 @@ import type { MoveSetup } from "life-dashboard-app-hooks";
 import { MoveSetupContext } from "./tasks/moveSetup";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import type { Desk, Epic, Task } from "life-dashboard-shared-types";
-import { type DeskSpace, deskNamesOf, filterKey, type SpaceItem, type TaskFilter } from "life-dashboard-task-rules";
+import { type DeskSpace, deskNamesOf, filterKey, type SpaceItem, type TaskFilter, WORDS } from "life-dashboard-task-rules";
 import { DeskNamesContext, useDesksOf } from "life-dashboard-app-hooks";
 import { useServices } from "./services";
 import { chatSummary, useWorkspaceChats } from "life-dashboard-team-chat";
@@ -82,7 +82,7 @@ export function MainScreen({ onSignOut }: { onSignOut: () => void }) {
     setTab("home");
     setOpenEpic({ workspaceId: epic.workspaceId, id: epic.id });
     tasksState.offerUndo({
-      text: "Turned into an epic",
+      text: `Turned into ${WORDS.anEpic}`,
       task,
       undo: async () => {
         await api.undoTaskToEpic(epic.workspaceId, epic.id);

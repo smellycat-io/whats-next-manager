@@ -1,5 +1,7 @@
 # Epics
 
+On screen an epic is a **mini-project** (ARCHITECTURE.md, Words on screen); the code, data and API keep the name epic. Labels below are quoted as people see them.
+
 An epic is one result that takes several tasks, often more than one
 sprint: "Form the MAF trust" (find trustees, finalize the trust
 documents, pay the fees, file the form), "Insure the MAF collection",
@@ -61,13 +63,13 @@ and may also sit under a desk, the Workspace's or its Project's.
   step or waiting line; closed epics under a Closed fold. Owners and
   Managers add epics here and, on the web, drag them into the place's
   order. The task list below is as before.
-- **Task details**: an Epic field (the picker, plus No epic). Changing it
-  adds a "Change" entry to the task's log ("Put in epic Form the MAF
-  trust", "Moved from epic A to epic B", "Taken out of epic A") with an
+- **Task details**: a Mini-project field (the picker, plus No mini-project). Changing it
+  adds a "Change" entry to the task's log ("Put in mini-project Form the MAF
+  trust", "Moved from mini-project A to mini-project B", "Taken out of mini-project A") with an
   Undo, which works while the task still has what the change gave it and
   adds no entry of its own.
-- **Epic settings** (web): name, result, owner, Project and desk, and
-  Delete epic. Deleting keeps its tasks in their Projects, in no epic,
+- **Mini-project settings** (web): name, result, owner, Project and desk, and
+  Delete mini-project. Deleting keeps its tasks in their Projects, in no epic,
   after a confirm that says how many. An epic can't move to a Project
   while it holds another Project's tasks. Deleting a Project deletes its
   epics and its epic order along with its tasks.
@@ -79,7 +81,7 @@ and may also sit under a desk, the Workspace's or its Project's.
 ## From a task
 
 Owners and Managers turn a Workspace Project's task into an epic from its
-details: **Turn into an epic**, on web and phone. It's refused, with the
+details: **Turn into a mini-project**, on web and phone. It's refused, with the
 reason shown, for a finished task, one already in an epic, one an agent
 has claimed, or one with more than 95 subtasks (everything is written at
 once, and one write holds 100 items). A queued one leaves the agents'

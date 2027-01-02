@@ -6,6 +6,7 @@ import { changeSavedOrder } from "./saved-order";
 import { addTaskUpdate } from "./tasks";
 import { workspaceProjectIds } from "./workspace-projects";
 import { queryTasks } from "./task-items";
+import { WORDS } from "life-dashboard-task-rules";
 
 /**
  * Epics (EPICS.md): `EPIC#<id>` in a Workspace's partition, each holding
@@ -43,11 +44,11 @@ export async function workspaceOfProject(projectId: string): Promise<string | nu
 /** Checks a task can go in this epic: an open one of its Project's Workspace, in that Project or in none. */
 export async function assertValidEpic(sharedProjectId: string | undefined, epicId: unknown): Promise<void> {
   if (epicId === undefined || epicId === null) return;
-  if (typeof epicId !== "string") throw badRequest("epicId must be an epic's id");
+  if (typeof epicId !== "string") throw badRequest(`epicId must be ${WORDS.anEpic}'s id`);
   const workspaceId = sharedProjectId && (await workspaceOfProject(sharedProjectId));
-  if (!workspaceId) throw badRequest("Only a Workspace Project's tasks can be in an epic");
+  if (!workspaceId) throw badRequest(`Only a Workspace Project's tasks can be in ${WORDS.anEpic}`);
   const epic = await getEpic(workspaceId, epicId);
-  if (!epic) throw badRequest("epicId must be an epic of the task's Workspace");
+  if (!epic) throw badRequest(`epicId must be ${WORDS.anEpic} of the task's Workspace`);
   if (epic.status === "Closed") throw badRequest(`${epic.name} is closed`);
   if (epic.projectId && epic.projectId !== sharedProjectId) throw badRequest(`${epic.name} is in another Project`);
 }
@@ -71,12 +72,13 @@ export async function deleteEpicsOfProject(workspaceId: string, projectId: strin
   await Promise.all([...epics.map((epic) => deleteItem(pk, epic.sk)), deleteItem(pk, sortKeys.epicOrder.for(`project:${projectId}`))]);
 }
 
-/** "Put in epic Form the MAF trust", "Moved from epic A to epic B", "Taken out of epic A". */
+/** "Put in mini-project Form the trust", "Moved from mini-project A to mini-project B", "Taken out of mini-project A". */
 async function changeText(workspaceId: string, before: string | null, after: string | null): Promise<string> {
-  const nameOf = async (epicId: string) => ((await getEpic(workspaceId, epicId))?.name as string | undefined) ?? "an epic since deleted";
-  if (before && after) return `Moved from epic ${await nameOf(before)} to epic ${await nameOf(after)}`;
-  if (after) return `Put in epic ${await nameOf(after)}`;
-  return `Taken out of epic ${await nameOf(before as string)}`;
+  const nameOf = async (epicId: string) => ((await getEpic(workspaceId, epicId))?.name as string | undefined) ?? `${WORDS.anEpic} since deleted`;
+  const { epic } = WORDS;
+  if (before && after) return `Moved from ${epic} ${await nameOf(before)} to ${epic} ${await nameOf(after)}`;
+  if (after) return `Put in ${epic} ${await nameOf(after)}`;
+  return `Taken out of ${epic} ${await nameOf(before as string)}`;
 }
 
 /** Notes a person's change of a task's epic in its log, with what Undo needs (EPICS.md, Task log). */

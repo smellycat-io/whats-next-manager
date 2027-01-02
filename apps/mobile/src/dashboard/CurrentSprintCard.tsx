@@ -7,6 +7,7 @@ import { SprintHeader } from "../sprints/SprintHeader";
 import { colors, type } from "../theme";
 import { Card } from "./Card";
 import { useServices } from "../services";
+import { SprintInfo } from "../sprints/SprintInfo";
 
 interface CurrentSprintCardProps {
   workspace: Workspace;
@@ -25,7 +26,7 @@ export function CurrentSprintCard({ workspace, projects, tasks, onOpenSprints }:
   const projectSprints = useProjectSprints(api, projects.map((project) => project.id), sprint.start, sprint.start);
   const count = inSprint(tasks, sprint).length;
   return (
-    <Card title="This sprint" link={{ label: "Open sprint calendar", onPress: onOpenSprints }}>
+    <Card title="This sprint" link={{ label: "Open sprint calendar", onPress: onOpenSprints }} right={<SprintInfo sprint={sprint} />}>
       <SprintHeader sprint={sprint} planning={planning} goal={goals.get(sprint.start) ?? null}>
         <ProjectGoals projects={projects} sprints={projectSprints.sprints} startDate={sprint.start} />
         <Text style={styles.count}>

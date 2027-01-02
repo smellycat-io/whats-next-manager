@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { can, type Task } from "life-dashboard-shared-types";
-import { type TaskDirectory, type UndoOffer, epicNameOf, epicOwnerOf, keptWithTask, whyNotAnEpic } from "life-dashboard-task-rules";
+import { type TaskDirectory, type UndoOffer, epicNameOf, epicOwnerOf, keptWithTask, whyNotAnEpic, WORDS, capitalized } from "life-dashboard-task-rules";
 import { useEpics, useWorkspacePeople } from "life-dashboard-app-hooks";
 import { api } from "../api";
 import { epicHash, hashFor } from "../tasks/filter";
@@ -36,7 +36,7 @@ export function TurnIntoEpic({ task, workspaceId, currentUserId, directory, onRe
     return (
       <div className="turn-into-epic">
         <button type="button" className="outline-button small" disabled={refusal !== null} onClick={() => setOpen(true)}>
-          Turn into an epic
+          Turn into {WORDS.anEpic}
         </button>
         {refusal && <p className="hint">{refusal}</p>}
       </div>
@@ -44,9 +44,9 @@ export function TurnIntoEpic({ task, workspaceId, currentUserId, directory, onRe
   }
 
   return (
-    <section className="dash-card turn-into-epic" aria-label="Turn into an epic">
+    <section className="dash-card turn-into-epic" aria-label={`Turn into ${WORDS.anEpic}`}>
       <p>
-        Its subtasks become the epic's tasks, in order, and its comments move with it. Anything waiting on this task waits on the epic.
+        Its subtasks become the {WORDS.epic}&apos;s tasks, in order, and its comments move with it. Anything waiting on this task waits on the {WORDS.epic}.
       </p>
       <EpicForm
         workspaceId={workspaceId}
@@ -59,14 +59,14 @@ export function TurnIntoEpic({ task, workspaceId, currentUserId, directory, onRe
           deskId: task.deskId,
         }}
         fixedPlace="all"
-        submitLabel="Turn into an epic"
+        submitLabel={`Turn into ${WORDS.anEpic}`}
         onCancel={() => setOpen(false)}
         onSave={async ({ name, description, ownerUserId }) => {
           const epic = await fromTask({ projectId: task.projectId, taskId: task.id, name, description: description ?? null, ownerUserId });
           if (!epic) return false;
           onRefresh();
           offerUndo({
-            text: "Turned into an epic",
+            text: `Turned into ${WORDS.anEpic}`,
             task,
             undo: async () => {
               await api.undoTaskToEpic(workspaceId, epic.id);
@@ -79,7 +79,7 @@ export function TurnIntoEpic({ task, workspaceId, currentUserId, directory, onRe
       >
         {kept.length > 0 && (
           <div className="kept-with-task">
-            <p>An epic has no deadline, status, priority, cost or Involved people. These stay with the original task, which is kept out of sight:</p>
+            <p>{capitalized(WORDS.anEpic)} has no deadline, status, priority, cost or Involved people. These stay with the original task, which is kept out of sight:</p>
             <ul>
               {kept.map((line) => (
                 <li key={line}>{line}</li>

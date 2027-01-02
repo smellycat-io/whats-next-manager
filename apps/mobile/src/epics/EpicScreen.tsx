@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { BackHandler, ScrollView, StyleSheet, Text, View } from "react-native";
 import { can } from "life-dashboard-shared-types";
-import { commentAuthor, deskTaskProjects, epicSummary, epicTasks, memberName, placeTask, statusChange, timeAgo, waitingLookup } from "life-dashboard-task-rules";
+import { commentAuthor, deskTaskProjects, epicSummary, epicTasks, memberName, placeTask, statusChange, timeAgo, waitingLookup, WORDS } from "life-dashboard-task-rules";
 import { type EpicComments, useEpicComments, useEpics, useWorkspacePeople } from "life-dashboard-app-hooks";
 import { messageOf } from "life-dashboard-api-client";
 import { TextField } from "../TextField";
@@ -59,7 +59,7 @@ export function EpicScreen({ workspaceId, epicId, tasksState, onOpenTask, onBack
     return (
       <View style={styles.content}>
         {back}
-        <Text style={styles.muted}>{error ?? (epics === null ? "Loading…" : "This epic isn't here any more.")}</Text>
+        <Text style={styles.muted}>{error ?? (epics === null ? "Loading…" : `This ${WORDS.epic} isn't here any more.`)}</Text>
       </View>
     );
   }
@@ -76,8 +76,8 @@ export function EpicScreen({ workspaceId, epicId, tasksState, onOpenTask, onBack
       <ScrollView contentContainerStyle={styles.content} scrollEnabled={drag.dragging === null}>
         {back}
         <EpicHeader epic={epic} summary={summary} ownerName={owner ? memberName(owner) : "Someone"} projectName={epic.projectId ? (directory.project(epic.projectId)?.name ?? null) : null}>
-          {summary.canClose && <Text style={styles.suggest}>Every task is done.{canEdit ? " Close the epic?" : " An Owner or Manager can close it."}</Text>}
-          {canEdit && <Button label={open ? "Close epic" : "Reopen"} onPress={() => void update(epic.id, { status: open ? "Closed" : "Open" })} quiet={!summary.canClose} />}
+          {summary.canClose && <Text style={styles.suggest}>Every task is done.{canEdit ? ` Close the ${WORDS.epic}?` : " An Owner or Manager can close it."}</Text>}
+          {canEdit && <Button label={open ? `Close ${WORDS.epic}` : "Reopen"} onPress={() => void update(epic.id, { status: open ? "Closed" : "Open" })} quiet={!summary.canClose} />}
           {canEdit && epic.fromTaskId && (
             <Button
               label="Make it a task again"
@@ -95,7 +95,7 @@ export function EpicScreen({ workspaceId, epicId, tasksState, onOpenTask, onBack
         </EpicHeader>
         {error && <StatusMessage text={error} error />}
         <Card title="Tasks" sub={reorderable && tasks.length > 1 ? "Long-press a task to move it; everyone sees the same order." : undefined}>
-          {tasks.length === 0 && <Text style={styles.muted}>No tasks yet. Add one here, or pick this epic in a task's details.</Text>}
+          {tasks.length === 0 && <Text style={styles.muted}>No tasks yet. Add one here, or pick this {WORDS.epic} in a task&apos;s details.</Text>}
           {tasks.map((task) => (
             <TaskRow
               key={task.id}

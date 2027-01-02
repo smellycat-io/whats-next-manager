@@ -1,4 +1,5 @@
 import { ROLE_ACCESS, SECTIONS, type AccessLevel, type JoinTarget, type ProjectRole, type Section } from "life-dashboard-shared-types";
+import { WORDS, capitalized } from "./words";
 
 /** The sections as a profile names them (PERMISSIONS.md, Sections). */
 export const SECTION_LABELS: Record<Section, string> = {
@@ -12,7 +13,7 @@ export const SECTION_LABELS: Record<Section, string> = {
   manager: "AI manager",
   chat: "Chat",
   settings: "Settings",
-  epics: "Epics",
+  epics: capitalized(WORDS.epics),
 };
 
 // Where a section's levels read better than "Can change" and "Can see".

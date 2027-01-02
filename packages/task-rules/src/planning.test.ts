@@ -47,7 +47,7 @@ describe("the steps (SPRINT-PLANNING.md, The steps)", () => {
 
   it("rolls over the open questions and the rolled-over backlog, into the sprint, its backlog or the Backlog", () => {
     expect(rollOverTasks(layout, "2027-01-11")).toEqual({ tasks: [due, rolled], forInformation: false });
-    expect(rollOverChoices(layout, "2027-01-11").map((choice) => choice.label)).toEqual(["This sprint", "Sprint backlog", "Backlog"]);
+    expect(rollOverChoices(layout, "2027-01-11").map((choice) => choice.label)).toEqual(["This sprint", "If we can get to it", "Backlog"]);
   });
 
   it("lists this sprint's open tasks for information while planning the next one early", () => {

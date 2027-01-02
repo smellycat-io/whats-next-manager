@@ -15,6 +15,7 @@ import { ProjectGoals } from "./ProjectGoals";
 import { SprintHeader } from "./SprintHeader";
 import { SprintRow } from "./SprintRow";
 import { useServices } from "../services";
+import { SprintInfo } from "./SprintInfo";
 
 type Tab = "sprint" | "quarter";
 const TABS: { view: Tab; label: string }[] = [
@@ -64,7 +65,7 @@ export function SprintsView({ workspace, tasksState, onOpenTask }: SprintsViewPr
       {(error ?? projectSprints.error) && <StatusMessage text={(error ?? projectSprints.error) as string} error />}
       {tab === "sprint" ? (
         <>
-          <Card title="This sprint">
+          <Card title="This sprint" right={<SprintInfo sprint={sprint} />}>
             <SprintHeader sprint={sprint} planning={planning} goal={goals.get(sprint.start) ?? null}>
               <ProjectGoals projects={projects} sprints={projectSprints.sprints} startDate={sprint.start} />
             </SprintHeader>

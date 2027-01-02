@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { ViewSwitch } from "../ViewSwitch";
 import { ActivityIndicator, StyleSheet, View } from "react-native";
-import { statusChange, type TaskFilter } from "life-dashboard-task-rules";
+import { statusChange, type TaskFilter, WORDS } from "life-dashboard-task-rules";
 import { Button } from "../Button";
 import { StatusMessage } from "../StatusMessage";
 import { TextField } from "../TextField";
@@ -30,7 +30,7 @@ interface TodosScreenProps {
 
 const TODOS_VIEWS: { view: TodosView; label: string }[] = [
   { view: "list", label: "List" },
-  { view: "kanban", label: "Kanban" },
+  { view: "kanban", label: WORDS.board },
 ];
 
 /** The to-dos, as lists to swipe between. */

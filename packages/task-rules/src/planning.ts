@@ -4,6 +4,7 @@ import type { MoveChoice } from "./moves";
 import { type PlaceDays, placeKey, sprintAfter } from "./places";
 import type { SprintLayout, SprintSection } from "./sprint-list";
 import { type Sprint, currentSprint } from "./sprints";
+import { WORDS } from "./words";
 
 /**
  * Planning a Project's sprint (SPRINT-PLANNING.md): which sprints can be
@@ -59,8 +60,8 @@ export function rollOverTasks<T extends Task>(layout: SprintLayout<T>, start: st
 export function rollOverChoices(layout: Pick<SprintLayout<unknown>, "quarter">, start: string): MoveChoice[] {
   return [
     { place: placeKey({ kind: "sprint", start }), label: "This sprint" },
-    { place: placeKey({ kind: "sprint-backlog", start }), label: "Sprint backlog" },
-    layout.quarter ? { place: placeKey({ kind: "quarter", start: layout.quarter.start }), label: `${layout.quarter.label} backlog` } : { place: "backlog", label: "Backlog" },
+    { place: placeKey({ kind: "sprint-backlog", start }), label: WORDS.sprintBacklog },
+    layout.quarter ? { place: placeKey({ kind: "quarter", start: layout.quarter.start }), label: WORDS.quarterBacklog(layout.quarter) } : { place: "backlog", label: "Backlog" },
   ];
 }
 
@@ -75,7 +76,7 @@ export function pickFrom<T>(layout: SprintLayout<T>, start: string): { sprintBac
   return {
     sprintBacklog: section?.backlog ?? [],
     later: layout.quarterBacklog ?? layout.backlog,
-    laterLabel: layout.quarter ? `${layout.quarter.label} backlog` : "Backlog",
+    laterLabel: layout.quarter ? WORDS.quarterBacklog(layout.quarter) : "Backlog",
   };
 }
 
